@@ -221,8 +221,10 @@ class Extras {
         final state = '${c['State'] ?? ''}';
         final status = '${c['Status'] ?? ''}';
         if ('${c['Image'] ?? ''}'.contains('pihole')) {
-          // Ask this host's Pi-hole directly: does DNS answer here?
-          pihole = state != 'running' ? 'stopped' : (await NetCheck.dnsQuery('127.0.0.1') != null ? 'answers' : 'no answer');
+          // Ask this host's Pi-hole directly: does DNS answer here? Loopback
+          // answers in milliseconds, so a short wait; an idle Pi-hole cost
+          // a full 2 s every scan.
+          pihole = state != 'running' ? 'stopped' : (await NetCheck.dnsQuery('127.0.0.1', timeout: const Duration(milliseconds: 500)) != null ? 'answers' : 'no answer');
         }
         if (state == 'running') {
           running++;
