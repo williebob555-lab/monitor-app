@@ -17,6 +17,23 @@ import java.io.File
 class MainActivity : FlutterActivity() {
     private val main = Handler(Looper.getMainLooper())
 
+    companion object {
+        /** The activity while it is on screen: Android's install
+         *  confirmation is started from here, where a foreground app may
+         *  open it (from the install broadcast it was silently blocked). */
+        @Volatile var resumed: java.lang.ref.WeakReference<MainActivity>? = null
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = java.lang.ref.WeakReference(this)
+    }
+
+    override fun onPause() {
+        if (resumed?.get() === this) resumed = null
+        super.onPause()
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         Migration.run(applicationContext)
@@ -91,6 +108,13 @@ class MainActivity : FlutterActivity() {
                     ) {
                         requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
                     }
+                    result.success(null)
+                }
+                "location" -> result.success(mapOf("on" to Location.on(ctx), "granted" to Location.granted(ctx)))
+                "setLocation" -> {
+                    val on = call.argument<Boolean>("on") == true
+                    Location.set(ctx, on)
+                    if (on && !Location.granted(ctx)) requestPermissions(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION), 8)
                     result.success(null)
                 }
                 "log" -> {

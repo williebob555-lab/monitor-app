@@ -222,10 +222,18 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
 
   List<FleetDeviceUpdate> _fleet(AppState st) {
     final now = DateTime.now().toUtc();
+    final allowed = controlsAllowed(st.host.folder);
+    final requestsAllowed = allowed == null || allowed.contains(st.host.id);
     return [
       for (final device in st.assessment.devices)
         if (device.report.id != st.host.id)
-          FleetDeviceUpdate(device, st.latestUpdateVersion, st.lastAsk(device.report.id, 'update'), now),
+          FleetDeviceUpdate(
+            device,
+            st.latestUpdateVersion,
+            st.lastAsk(device.report.id, 'update'),
+            now,
+            requestsAllowed: requestsAllowed,
+          ),
     ]..sort((a, b) => a.report.name.toLowerCase().compareTo(b.report.name.toLowerCase()));
   }
 
@@ -244,7 +252,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             if (devices.any((device) => device.report.kind == 'windows'))
               const Text('Windows starts its installer and may restart Monitor App.'),
             if (devices.any((device) => device.report.kind == 'android'))
-              const Text('On Android, open the update notification and approve installation on the device.'),
+              const Text('On Android, open Monitor App on the device and tap Update when prompted.'),
           ],
         ),
         actions: [
@@ -261,10 +269,15 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
     );
     if (ok != true || !mounted) return;
     final selected = devices.map((device) => device.report.id).toSet();
-    for (final row in _fleet(st)) {
-      if (selected.contains(row.report.id) && row.canSend) {
-        st.ask(row.report.id, 'update', 'update');
-      }
+    final eligible = _fleet(st).where(
+      (row) => selected.contains(row.report.id) && row.canSend,
+    );
+    if (eligible.isEmpty) {
+      setState(() {});
+      return;
+    }
+    for (final row in eligible) {
+      st.ask(row.report.id, 'update', 'update');
     }
   }
 

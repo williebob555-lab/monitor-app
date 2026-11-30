@@ -260,4 +260,4 @@ This file records completed user-visible, operational, architectural, packaging,
 
 ## Monitor App 2.x fleet updates (unreleased)
 
-- Setup separates a sent request, a host response, and a fresh report of the installed version. Batch requests exclude devices that are already current, inactive, or waiting on an earlier request.
+- Setup separates update requests, host replies, and fresh reports of the installed version. The fleet count excludes inactive systems and old installs. Batch requests recheck who can send and which devices are eligible when the user confirms.

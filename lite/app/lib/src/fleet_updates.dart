@@ -5,12 +5,19 @@ import 'theme.dart';
 import 'widgets.dart';
 
 class FleetDeviceUpdate {
-  const FleetDeviceUpdate(this.device, this.target, this.last, this.now);
+  const FleetDeviceUpdate(
+    this.device,
+    this.target,
+    this.last,
+    this.now, {
+    required this.requestsAllowed,
+  });
 
   final DeviceStatus device;
   final String? target;
   final (ControlRequest, ControlResult?)? last;
   final DateTime now;
+  final bool requestsAllowed;
 
   Report get report => device.report;
 
@@ -19,22 +26,28 @@ class FleetDeviceUpdate {
       report.app ??
       report.controls.where((c) => c.key == 'update').firstOrNull?.value;
 
-  bool get current =>
-      device.fresh &&
-      version != null &&
-      target != null &&
-      compareVersions(version!, target!) >= 0;
+  bool get reporting => device.fresh && device.level != Level.inactive;
 
-  bool get _waiting =>
-      last != null &&
-      last!.$2 == null &&
-      now.difference(last!.$1.time).abs() <= ControlRequest.maxAge;
+  bool get current {
+    final reported = version;
+    final latest = target;
+    return reporting &&
+        reported != null &&
+        latest != null &&
+        compareVersions(reported, latest) >= 0;
+  }
+
+  bool _recent(DateTime time) =>
+      now.difference(time).abs() <= ControlRequest.maxAge;
+
+  bool get _waiting {
+    if (last case (final request, null)) return _recent(request.time);
+    return false;
+  }
 
   bool get _recentAnswer {
     final result = last?.$2;
-    return result != null &&
-        result.ok &&
-        now.difference(result.time).abs() <= ControlRequest.maxAge;
+    return result != null && result.ok && _recent(result.time);
   }
 
   bool get _canAsk => report.controls.any(
@@ -42,30 +55,33 @@ class FleetDeviceUpdate {
   );
 
   bool get canSend =>
+      requestsAllowed &&
       _canAsk &&
-      device.fresh &&
-      device.level != Level.inactive &&
+      reporting &&
       !current &&
       !_waiting &&
       !_recentAnswer;
 
   (String, Level) get progress {
+    if (!reporting) return (device.title, device.level);
     if (current) return ('Version confirmed', Level.ok);
     if (_waiting) return ('Waiting for device', Level.warn);
-    if (last case (_, final ControlResult answer)) {
+    if (last case (_, final ControlResult answer) when _recent(answer.time)) {
       if (!answer.ok) return ('Request failed', Level.fault);
       if (report.kind == 'android') {
-        return ('Check the install prompt', Level.warn);
+        return ('Open Monitor App to install', Level.warn);
       }
       return ('Waiting for a version report', Level.warn);
     }
-    if (last != null) return ('Request expired', Level.warn);
-    if (!device.fresh || device.level == Level.inactive) {
-      return (device.title, device.level);
-    }
     if (!_canAsk) return ('Updates on the device', Level.inactive);
+    if (!requestsAllowed) {
+      return ('This device cannot send requests', Level.inactive);
+    }
+    if (last case (_, null)) return ('Request expired', Level.warn);
     return (
-      target == null ? 'Version reported' : 'Update available',
+      target != null && version != null
+          ? 'Update available'
+          : 'Check for an update',
       Level.inactive,
     );
   }
@@ -82,7 +98,7 @@ class FleetUpdates extends StatelessWidget {
     final eligible = rows.where((row) => row.canSend).toList();
     final target = rows.firstOrNull?.target;
     final seen = rows
-        .where((row) => row.device.fresh && row.version != null)
+        .where((row) => row.reporting && row.version != null)
         .length;
     final current = rows.where((row) => row.current).length;
     return Column(
@@ -92,7 +108,7 @@ class FleetUpdates extends StatelessWidget {
         Text('Fleet updates', style: Theme.of(context).textTheme.titleMedium),
         if (target != null)
           Text(
-            '$current of $seen recently reporting devices on $target or newer',
+            '$current of $seen other devices reporting a version are on $target or newer',
             style: const TextStyle(color: C.muted),
           ),
         const SizedBox(height: 6),
@@ -148,14 +164,14 @@ class _FleetRow extends StatelessWidget {
                   Text(
                     row.version == null
                         ? 'Version unavailable'
-                        : '${row.device.fresh ? 'Version' : 'Last reported version'} ${row.version}',
+                        : '${row.reporting ? 'Version' : 'Last reported version'} ${row.version}',
                     style: const TextStyle(color: C.muted, fontSize: 12),
                   ),
                   if (!row.current &&
                       answer != null &&
                       answer.message.isNotEmpty)
                     Text(
-                      answer.message,
+                      'Last reply: ${answer.message}',
                       style: const TextStyle(color: C.muted, fontSize: 12),
                     ),
                 ],

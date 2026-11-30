@@ -36,19 +36,23 @@ void main() {
       addTearDown(() => root.deleteSync(recursive: true));
       final state = AppState(_Host(root.path))..latestUpdateVersion = '2.6.6';
       addTearDown(state.dispose);
+      final now = DateTime.now();
       Report device(
         String id,
         String name,
         String kind,
         String version, {
         bool stale = false,
+        bool oldCopy = false,
       }) {
         return Report(
           id: id,
           name: name,
           kind: kind,
           app: version,
-          time: DateTime.now().subtract(Duration(hours: stale ? 1 : 0)),
+          time: now.subtract(
+            Duration(hours: stale ? 1 : 0, seconds: oldCopy ? 1 : 0),
+          ),
           controls: kind == 'linux'
               ? []
               : [
@@ -62,9 +66,23 @@ void main() {
         );
       }
 
-      void reports(String phoneVersion) {
+      void reports(String phoneVersion, {bool phoneStale = false}) {
         state.reports = {
-          'phone': device('phone', 'Phone', 'android', phoneVersion),
+          'phone': device(
+            'phone',
+            'Phone',
+            'android',
+            phoneVersion,
+            stale: phoneStale,
+          ),
+          'old-phone': device(
+            'old-phone',
+            'Phone',
+            'android',
+            '2.6.6',
+            oldCopy: true,
+            stale: phoneStale,
+          ),
           'laptop': device('laptop', 'Laptop', 'windows', '2.6.0'),
           'old': device('old', 'Old computer', 'windows', '2.6.6', stale: true),
           'server': device('server', 'Server', 'linux', '2.6.6'),
@@ -81,14 +99,17 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('1 of 3 recently reporting devices on 2.6.6 or newer'),
+        find.text(
+          '1 of 3 other devices reporting a version are on 2.6.6 or newer',
+        ),
         findsOneWidget,
       );
-      expect(find.text('Last reported version 2.6.6'), findsOneWidget);
+      expect(find.text('Last reported version 2.6.6'), findsNWidgets(2));
+      expect(find.text('Old copy'), findsOneWidget);
       await tester.tap(find.text('Request updates for 2 devices'));
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('On Android, open the update notification'),
+        find.textContaining('On Android, open Monitor App'),
         findsOneWidget,
       );
       expect(state.folder.myRequests('local'), isEmpty);
@@ -113,13 +134,61 @@ void main() {
       );
       state.setShowMap(false);
       await tester.pumpAndSettle();
-      expect(find.text('Check the install prompt'), findsOneWidget);
+      expect(find.text('Open Monitor App to install'), findsOneWidget);
       expect(find.text('Version confirmed'), findsOneWidget);
+
+      reports('2.4.0', phoneStale: true);
+      await tester.pumpAndSettle();
+      expect(find.text('Open Monitor App to install'), findsNothing);
+      expect(find.text('Last reported version 2.4.0'), findsOneWidget);
+      expect(
+        find.text('Last reply: Update notification posted'),
+        findsOneWidget,
+      );
 
       reports('2.6.6');
       await tester.pumpAndSettle();
-      expect(find.text('Check the install prompt'), findsNothing);
+      expect(find.text('Open Monitor App to install'), findsNothing);
       expect(find.text('Version confirmed'), findsNWidgets(2));
     },
   );
+
+  testWidgets('setting access is checked again when sending fleet requests', (
+    tester,
+  ) async {
+    final root = Directory.systemTemp.createTempSync('monitor-fleet-allow-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final state = AppState(_Host(root.path))..latestUpdateVersion = '2.7.4';
+    addTearDown(state.dispose);
+    state.reports = {
+      'laptop': Report(
+        id: 'laptop',
+        name: 'Laptop',
+        kind: 'windows',
+        time: DateTime.now(),
+        app: '2.7.1',
+        controls: [
+          Control(key: 'update', label: 'Update', options: ['update']),
+        ],
+      ),
+    };
+    state.assessment = assess(state.reports, myId: state.host.id);
+    await tester.binding.setSurfaceSize(const Size(390, 840));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(theme: buildTheme(), home: SetupPage(state)),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Request update'));
+    await tester.pumpAndSettle();
+    File.fromUri(root.uri.resolve('settings.json'))
+        .writeAsStringSync('{"controls":{"allow":[]}}');
+    await tester.tap(find.text('Send requests'));
+    await tester.pumpAndSettle();
+
+    expect(state.folder.myRequests('local'), isEmpty);
+    expect(find.text('Request update'), findsNothing);
+    expect(find.text('This device cannot send requests'), findsOneWidget);
+  });
 }

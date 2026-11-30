@@ -392,4 +392,4 @@ A handoff must report the literal commands run, whether each succeeded, the envi
 
 ## Monitor App 2.x fleet updates
 
-From `lite/app`, run `flutter test test/fleet_updates_test.dart`. The Setup test writes real core request and result files, tests batch confirmation at phone width, and verifies that an Android reply does not count as a fresh report of the target version.
+From `lite/app`, run `flutter test test/fleet_updates_test.dart`. The phone-width Setup tests use real core request, result, and settings files. They cover version confirmation, stale reports, duplicate installs, and a change in request permissions while the confirmation dialog is open.
