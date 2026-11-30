@@ -34,7 +34,7 @@ It has no server, no database, no pairing and no networking code of its own:
 
 | Piece | Where | When | Budget (self-measured, logged) |
 |---|---|---|---|
-| `monitor-agent` | Windows, Linux, Docker | starts at sign-in (Docker: with the server), one cycle a minute, sleeps in between | under 40 MB, under 300 ms CPU per cycle |
+| `monitor-agent` | Windows, Linux, Docker | starts at sign-in (Docker: with the server), one cycle a minute, sleeps in between | under 40 MB, under 300 ms CPU per cycle (it restarts itself once at start with a small young-object space, `DART_VM_OPTIONS`; `MONITOR_VM_OPTIONS=off` skips that) |
 | Alarm collector | Android | system alarm every 60 s (screen on) or 5 min (screen off; Android stretches this to about 9 min when the phone is idle), then exits | under 5 s and 500 ms CPU per run |
 | The app | everywhere | only while open; reads the folder every 10 s, nothing in the background | under 150 MB (Android 250 MB: it counts the screen's graphics buffers) |
 
@@ -57,14 +57,50 @@ syncs like everything else.
 * **A device, opened up**: the device in the middle and its parts around it
   (battery, processor, memory, storage, network, links, and any extra readings
   it publishes), each with its value and live line.
-* **A part**: its live chart since the app opened, its history (24 h, 7 days,
-  a year) with low, average and high, an archive coverage strip, its details, and anything else on that
-  device that needs a look.
+* **A part**: its live readings, details, and history over 24 hours, seven days,
+  or a year. The archive strip shows where samples exist. The seven-day and
+  year charts show hourly and daily averages. Reload archive reads newly
+  synced files, and Explain collection gaps checks the available detail.
 * **Notifications (phones and tablets)**: on another device's page, switch on
   "Notify me on this phone". The phone then tells you once if that device
   stops reporting for 30 minutes, or its Syncthing folder stays not up to date
-  for 15 minutes, and clears the notification when it is over. It is checked
-  at the end of each normal collection run, so it costs nothing extra.
+  for 15 minutes. It costs nothing extra: it is checked at the end of each
+  normal collection run. From 2.6.9 each switch is kept as two rules in
+  `rules/`, so a computer does the watching (see below). Until a 2.6.9
+  computer is running, the phone checks these itself.
+
+## Rules and notifications (2.6.9+)
+
+* **Rules.** Each rule is a file, `rules/<id>.json` (FORMAT.md "Rules"),
+  saying when, about what, and what to do: notify, add a note to history, or
+  send a control. A rule fires once per episode and is judged by one device,
+  so it never fires twice. Every firing is written to
+  `rules/<id>/fired/<device>.jsonl` with the reason.
+* **Notifications.** Every device shows each new firing meant for it once:
+  a toast on Windows, a desktop notification on Linux, a notification on
+  Android. Servers without a desktop show nothing.
+* **Ready-made rules**, all switched off at first: a device stopped reporting,
+  UPS on battery, disk over 90 %, container unhealthy, DNS not answering,
+  Syncthing folder stuck. Until the app has a rule screen, turn one on by
+  changing `"enabled": false` to `true` in its file.
+* **Location (phones, 2.7+)**: off by default. Once switched on in the app,
+  the phone adds its rough position (about 1 km) from what Android already
+  knows. Every device in the folder can read it.
+
+## Optional extras (each off until you set it up)
+
+* **Disk health (SMART, 2.7.1)**: a small read-only timer on a Linux host
+  shares each disk's health with the collector
+  (`packaging/linux/smart-export.sh`; steps in packaging/docker/README.md).
+* **Shops (2.7.1-2.7.3)**: one computer named in `model/fetch.json` fetches
+  offers once a day through official shop APIs (eBay needs a developer key
+  in that computer's own `keys.json`). It keeps price history, writes
+  `price.below` / `price.instock` events for rules, answers "find me one"
+  for a project's missing cables, and finds exact-model front photos on the
+  maker's site (robots.txt obeyed). FORMAT.md has the files.
+* **Local AI (2.7.2)**: with Ollama on a computer, the app can ask for a
+  plain-words week summary or an explanation of a finding. Nothing leaves
+  your machines.
 
 ## Updates
 

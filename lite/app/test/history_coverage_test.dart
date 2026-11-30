@@ -74,6 +74,52 @@ void main() {
     expect(window.values('cpu'), [1, 2, 0, null]);
   });
 
+  testWidgets('missing detail is distinct from a completed gap check', (
+    tester,
+  ) async {
+    final root = Directory.systemTemp.createTempSync('monitor-gap-detail-');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final now = DateTime.now();
+
+    Future<void> openCheck(String key) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildTheme(),
+          home: Scaffold(
+            body: GapDiagnostics(
+              key: ValueKey(key),
+              read: () async => folderGaps(root.path, now, days: 1)['alpha'],
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Explain collection gaps'));
+      await tester.pumpAndSettle();
+    }
+
+    await openCheck('empty');
+    expect(
+      find.text('Detailed collection history is unavailable for this period.'),
+      findsOneWidget,
+    );
+
+    final writer = HistoryWriter(
+      SyncFolder(root.path).deviceDir('alpha'),
+      '${root.path}/spool',
+    );
+    for (final minute in [11, 10]) {
+      final at = now.subtract(Duration(minutes: minute));
+      writer.add({'t': at.millisecondsSinceEpoch ~/ 1000, 'cpu': 20}, at);
+    }
+    writer.flush(now);
+
+    await openCheck('with samples');
+    expect(
+      find.text('No collection gaps found between the available samples.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('part history displays coverage from the actual archive reader', (
     tester,
   ) async {
@@ -115,11 +161,19 @@ void main() {
       find.text('5-minute slots · dark sections have no archived sample'),
       findsOneWidget,
     );
+    final synced = now.subtract(const Duration(hours: 3));
+    writer.add({'t': synced.millisecondsSinceEpoch ~/ 1000, 'cpu': 0}, synced);
+    writer.flush(now);
+    await tester.tap(find.byTooltip('Reload archive'));
+    await tester.pumpAndSettle();
+    expect(find.text('3 of 288 slots'), findsOneWidget);
+
     await tester.tap(find.text('7 days'));
     await tester.pumpAndSettle();
     expect(
       find.text('hourly slots · dark sections have no archived sample'),
       findsOneWidget,
     );
+    expect(find.text('Charts show hourly averages.'), findsOneWidget);
   });
 }

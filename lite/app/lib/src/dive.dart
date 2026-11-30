@@ -225,6 +225,9 @@ class Chart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final v = values.whereType<double>().toList();
+    if (archivePlot != null && v.isEmpty) {
+      return Text('No archived readings for $label.', style: const TextStyle(color: C.muted, fontSize: 12));
+    }
     final last = v.isEmpty ? null : v.last;
     final top = series.max ?? (v.isEmpty ? 1.0 : math.max(v.reduce(math.max), 1.0));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -264,25 +267,37 @@ class PartPage extends StatefulWidget {
   State<PartPage> createState() => _PartPageState();
 }
 
+Future<List<Gap>?> _readCollectionGaps(
+  String root,
+  DateTime end,
+  int days,
+  Map<String, String> kinds,
+  String deviceId,
+) => Isolate.run(() => folderGaps(root, end, days: days, kinds: kinds)[deviceId]);
+
 class _PartPageState extends State<PartPage> {
   HistoryRange range = HistoryRange.day;
   HistoryRange? _loadedRange;
+  String? _loadedDir;
   int _seq = -1;
   HistoryCoverage? coverage;
 
   void _load(Report r) {
-    if (r.seq == _seq && range == _loadedRange) return;
+    final dir = widget.state.dirOf(r.id);
+    final sameArchive = range == _loadedRange && dir == _loadedDir;
+    if (sameArchive && r.seq == _seq) return;
     // History files change at most every 15 minutes: no need to re-read on
     // every live update.
-    if (range == _loadedRange && coverage?.records.isNotEmpty == true &&
+    if (sameArchive && coverage?.records.isNotEmpty == true &&
         r.seq >= _seq && r.seq - _seq < 30) {
       return;
     }
     _seq = r.seq;
     _loadedRange = range;
+    _loadedDir = dir;
     final until = DateTime.now();
     try {
-      coverage = HistoryCoverage(range, until, readHistoryRange(widget.state.dirOf(r.id), range, until));
+      coverage = HistoryCoverage(range, until, readHistoryRange(dir, range, until));
     } catch (_) {
       coverage = null;
     }
@@ -348,6 +363,11 @@ class _PartPageState extends State<PartPage> {
                     const SizedBox(height: 14),
                     Section(
                       'History',
+                      trailing: IconButton(
+                        tooltip: 'Reload archive',
+                        onPressed: () => setState(() => _loadedRange = null),
+                        icon: const Icon(Icons.refresh, size: 20),
+                      ),
                       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
@@ -368,21 +388,25 @@ class _PartPageState extends State<PartPage> {
                           const Text('Archive unavailable.', style: TextStyle(color: C.muted))
                         else ...[
                               CoverageBand(archive),
-                              if (!r.isThing && range != HistoryRange.year && archive.records.isNotEmpty)
+                              if (!r.isThing && range != HistoryRange.year)
                                 GapDiagnostics(
                                   key: ValueKey((r.id, archive.end, range)),
-                                  read: () {
-                                    final root = widget.state.folder.root;
-                                    final kinds = widget.state.reports.map((id, report) => MapEntry(id, report.kind));
-                                    final days = range == HistoryRange.day ? 1 : 7;
-                                    final id = r.id;
-                                    final now = archive.end;
-                                    return Isolate.run(() => folderGaps(root, now, days: days, kinds: kinds)[id] ?? <Gap>[]);
-                                  },
+                                  read: () => _readCollectionGaps(
+                                    widget.state.folder.root,
+                                    archive.end,
+                                    range == HistoryRange.day ? 1 : 7,
+                                    widget.state.reports.map((id, report) => MapEntry(id, report.kind)),
+                                    r.id,
+                                  ),
                                 ),
                               const SizedBox(height: 12),
                               if (archive.records.isEmpty)
                                 const Text('No readings in this archive window.', style: TextStyle(color: C.muted)),
+                              if (archive.records.isNotEmpty && range != HistoryRange.day)
+                                Text(
+                                  range == HistoryRange.week ? 'Charts show hourly averages.' : 'Charts show daily averages.',
+                                  style: const TextStyle(color: C.muted, fontSize: 12),
+                                ),
                               if (archive.records.isNotEmpty)
                               for (final x in p.series) ...[
                                 Chart(

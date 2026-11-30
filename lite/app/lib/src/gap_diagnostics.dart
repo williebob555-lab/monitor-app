@@ -6,14 +6,14 @@ import 'theme.dart';
 class GapDiagnostics extends StatefulWidget {
   const GapDiagnostics({super.key, required this.read});
 
-  final Future<List<Gap>> Function() read;
+  final Future<List<Gap>?> Function() read;
 
   @override
   State<GapDiagnostics> createState() => _GapDiagnosticsState();
 }
 
 class _GapDiagnosticsState extends State<GapDiagnostics> {
-  Future<List<Gap>>? _diagnosis;
+  Future<List<Gap>?>? _diagnosis;
 
   void _read() {
     final pending = widget.read();
@@ -33,9 +33,15 @@ class _GapDiagnosticsState extends State<GapDiagnostics> {
           label: const Text('Explain collection gaps'),
         )
       else
-        FutureBuilder<List<Gap>>(
+        FutureBuilder<List<Gap>?>(
           future: _diagnosis,
           builder: (context, result) {
+            if (result.connectionState != ConnectionState.done) {
+              return const Text(
+                'Reading collection history…',
+                style: TextStyle(color: C.muted),
+              );
+            }
             if (result.hasError) {
               return TextButton(
                 onPressed: _read,
@@ -45,13 +51,13 @@ class _GapDiagnosticsState extends State<GapDiagnostics> {
             final gaps = result.data;
             if (gaps == null) {
               return const Text(
-                'Reading collection history…',
+                'Detailed collection history is unavailable for this period.',
                 style: TextStyle(color: C.muted),
               );
             }
             if (gaps.isEmpty) {
               return const Text(
-                'No collection gaps identified in the available detail.',
+                'No collection gaps found between the available samples.',
                 style: TextStyle(color: C.muted),
               );
             }

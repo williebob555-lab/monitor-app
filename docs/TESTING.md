@@ -392,6 +392,4 @@ A handoff must report the literal commands run, whether each succeeded, the envi
 
 ## Monitor App 2.x archive coverage
 
-From `lite/app`, run `flutter test test/history_coverage_test.dart`. It checks sparse data, valid zeros, and timestamps outside the selected window. A phone-width test writes data through the core history writer and opens the production part history screen.
-
-The gap explanation test drives the production history view with gap evidence returned by the core reader.
+From `lite/app`, run `flutter test test/history_coverage_test.dart`. It checks sparse data, valid zeros, and timestamps outside the selected window. The phone-width test uses the production history writer and reloads newly arrived archive data while the part screen stays open. The gap tests exercise the core evidence and the view's response when there is no detailed history to check.

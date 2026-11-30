@@ -96,13 +96,29 @@ way; ChatGPT can ask for a release in its PR.
 Suggestions from Claude, kept current as data is added. UI decisions are
 ChatGPT's; nothing here is an order.
 
+### TOP PRIORITY: Wilson's own complaints (2026-11-27 evening)
+
+1. **UPS status takes too many submenus.** Wilson: "I hate how many
+   submenus I have to go through just to read off the UPS status." Put it on
+   Home (or the first screen), readable with zero taps, one tap at most for
+   detail. Data: `glance(folder.readThings())` -> `GlanceLine` (`label`
+   "UPS", `text` "On mains, 100 %, 70.5 min" / "On battery, 64 %, 22 min
+   left", `level`, `thingId` to open). It also lists disks with warnings.
+   Order: power source, charge, runtime.
+2. **Dual-boot machines look like two machines.** wc-alpha/wc-desktop and
+   laptop/laptop-f must be ONE row/box everywhere (lists, Dive, graphs), not
+   only on the map: `assess().machines`, `systemsOf(id)` (table below).
+
 ### Data that is ready and not yet shown (or barely)
 
 | Data | Where | Idea |
 |---|---|---|
 | Pattern history | `readPatternHistory(dir, now)`, `seriesOf(lines, key)` | A small "over the months" line under each pattern (battery drain trend shows battery ageing) |
 | Patterns from phones | each phone's `patterns.json`, or `findPatterns` | Same patterns section on phone pages as on computers |
-| UPS source | reading `ups.source` ("USB", "UPower on the host (exported file)", ...) | Say where the UPS numbers come from; when it is UPower, `ups.load` is unknown and there is no alarm control, so hide the beeper row instead of showing it disabled |
+| UPS source (2.6.8) | reading `ups.source` in words ("UPower 1.91.5 on the host (exported file), plus USB HID for load and alarm"), and `from` on each UPS reading (`upower`, `upower-export`, `hid`, `nut`, `sysfs`) | Say where the UPS numbers come from, per row if you like (a small "UPower" / "USB" tag). With UPower only, `ups.load` is unknown and there is no `ups.alarm` or alarm control: hide the beeper row instead of showing it disabled |
+| UPS host protection (2.6.8) | reading `ups.hostAction` (declared), e.g. "host powers off at 20 %" | A calm line on the UPS page: what the host does at low battery. It is the host's own UPower setting, read-only: no button |
+| UPS identity (2.6.8) | reading `ups.identity` | Under the UPS's details: "USB 0764:0601 on port 1-5 (no serial)"; its note says moving it to another port gives it a new id |
+| Unavailable vs zero | `value: null` with `src: "unknown"` and a `note` (FORMAT.md "Unavailable is never zero") | Never draw null as 0 or an empty bar: show "unknown" and the note. A 0 is a real zero |
 | Settings from any device | `controls`, `sendRequest`, `myRequests`, `resultOf` | Already on device pages; a single "Waiting for…" list across devices would help on a phone |
 | Twins | `node.links` `via: dual-boot`, `Level.inactive` | One machine card, the running system on top, the other as a quiet line ("Fedora, last up 2 h ago") |
 | UPS patterns (2.6.7) | the UPS thing's `patterns.json` (`readPatternHistory(thingDir, now)` for months) | "On battery 2 times, 17 min in all", usual load, runtime when full (estimated); the runtime line over months shows the battery ageing |
@@ -110,8 +126,35 @@ ChatGPT's; nothing here is an order.
 | Shared model (2.6.7, row 5) | `ModelStore(root, myId)`: `list()`, `get`, `put`, `retire`, `history`, `asOf`; FORMAT.md "Model" | Real storage for #81's planning workbench and an "Add a thing" / "This is mine" action. Items survive restarts and appear on every device. Show `src` on every prop. Conflicts resolve on their own; `health().conflicts` lists them until then |
 | Projects and racks (2.6.7, row 6, answers #81) | `ProjectStore(root, myId)`, `Project`, `Assembly`, `Placement` (`item`, `thing`, `u: (bottom, top)`, `face`), `Qty`; `assembly.check()` gives problems as sentences, weight/power `Total`s with coverage, free units; FORMAT.md "Projects" | Swap #81's in-memory draft for `put`/`get`; the checks it does in the UI can come from `check()` so every device agrees |
 | Events (2.6.7, row 7) | `readEvents(root, from, to)`; FORMAT.md "Events" | A quiet list per device ("Power cut 21:04, back 21:31"); markers on history charts |
-| History gaps (2.6.7, row 4) | `findGaps(times, restSecondsFor(kind), from:, to:)`, `explainGaps(...)`, `Gap.why` (off, asleep, collector, unknown) | A quiet band on history charts where a device wrote nothing; only `collector` is a problem worth colour |
+| History gaps (2.6.7, row 4) | `readHistoryRange`, `folderGaps`, `Gap.why` (off, asleep, collector, unknown) | [PR #88](https://github.com/williebob555-lab/monitor-app/pull/88) adds archive coverage, reload after sync, and on-demand gap explanations. |
 | Automatic updates (2.6.7) | `settings.json` `update.auto` (default true), each device's log `update:` lines | One switch in Setup ("Install updates on their own"); "Update all" can show each device's version catching up |
+| Service health (2.6.8, row 10, answers #89) | container `ct.http` (status or `no answer`), `ct.httpMs`; Pi-hole `ph.*` on the Pi-hole container; FORMAT.md container row | #89's health dot beside Docker health: `ct.http` level is the colour. `ph.api` = `needs its password` is a setup note, not a fault |
+| Unplaced rack height (2.6.8, answers #81) | `Placement.height` (int U), `Placement.units` | Save the 2U of an amplifier with no position yet; `check()` says when a placed range disagrees |
+| Android parity (2.6.8, row 9) | phone `st.state`, `ts.state`, `drive.*` | Syncthing peer/folder counts on phones need a place to paste Syncthing-Fork's API key (Settings > GUI in that app). Proposal: a field on the phone's own page that saves to the app's private settings, never to the shared folder |
+| Network layers (2.6.8, row 11) | `net.gateway`, `net.dns`, `net.dnsDirect`, `net.internet`, `net.ifaces`, `net.pihole`; `assess().network` titles | Home's network line already shows `assess().network.title`, which now says which layer failed. A device's Network part can show the four checks as a row of four dots (router, DNS, public DNS, internet) |
+| Who may change settings (2.6.8, row 14) | `controlsAllowed(folder)` (null = everyone), `settings.json` `controls.allow` | An "Allowed to change settings" list in Setup; save it into settings.json without touching other keys |
+| History health (2.6.8, row 13) | `checkHistory(deviceDir, now, Retention.load(folder))` -> `.problems`, `.readMs` | Setup's storage line can say "all green" or the first problem; please time `readHistoryRange` for a year on the tablet and show it there |
+| Unusual for this device (2.6.9, row 16) | readings group Unusual, keys `unusual.*`, value is the sentence | A quiet note on the part it concerns (key after `unusual.` is the reading key); never a red alarm |
+| Topology over time (row 17) | `topologyAt(root, t)` -> `Moment` (`devices[id].up`, `.reach`, `.things`, `.containers`, `fromHourly`) | The timeline drag on the map: rebuild the map at the dragged time; say "hourly" when `fromHourly` |
+| Rules files (row 18) | `RuleSet.load(folder)` -> `rules` and `problems` (file name -> sentences); `RuleSet.save(folder, rule)`; `validateRule(json)` | A rule editor: show `problems` next to the field; save only through `RuleSet.save`. Rules fire from 2.6.9 (row 19) |
+| Default rules (row 21) | `rules/<id>.json` for the six defaults, all `enabled: false` | A rule list with on/off switches; turning one on is `RuleSet.save(folder, rule with enabled: true)` |
+| Observed to modeled (row 22) | `suggestLinks(folder.readReports(), folder.readThings(), items, now)` -> `LinkSuggestion` (`name`, `type`, `observes`, `parentObserves`, `relinkItem`); `acceptLink(ModelStore(root, me), s)` | "This is mine" on a device or thing page; "This is your <item> on a new port" for a relink |
+| Connector library (row 23) | `Library.load(root)`: `connectors` (id, label, family, fit, genders, pins, signals, alsoMates, note), `signals` (kind, direction, limits), `family(f)`, `mates(plug, receptacle)`, `common(a, b)`, `problems` | Port pickers grouped by family; show `note` (the traps: RP-SMA, TRS MIDI A/B, barrel sizes) |
+| Connection check (row 24) | `checkChain(Port, [Link], Port, want:)` -> `ChainVerdict` (`verdict`, `layers[]`: `layer`, `verdict`, `evidence`, `reasons`) | "Why this works / won't" on a connection: one line per layer, reasons as written, evidence shown as verified/estimated/unknown |
+| Physical constraints (row 25) | `checkPhysical(assembly)` -> `Finding` (`topic`, `level`, `evidence`, `text`); fields in FORMAT "Physical constraints" | Warnings drawn on the rack/board/cabinet; estimated findings look different from verified ones |
+| What's missing (row 27) | `projectNeeds(project, items)` -> `lines` (`name`, `qty`, `status` owned/to-buy/missing, `why`), `toBuy`, `connectionProblems`, `unconnected`, `physical`, `openTasks`; project `connections` in FORMAT | The BOM list in a project: owned vs to buy vs missing, then the issues |
+| One past moment (row 28) | `systemAt(root, t)` -> `items`, `projects`, `live` (Moment), `upAt(item)` | One timeline for the map, inventory and projects |
+| Location, opt-in (row 29) | Android channel `location` -> `{on, granted}`, `setLocation({on})` (asks for coarse permission); reading `loc` = "lat,lon" (about 1 km), note has age and accuracy | A switch on the phone's own page, off by default; show `loc` as a place, never on other devices' pages unless switched on |
+| Products (row 30) | `ProductStore(root, me)`: `put/get/ids/asOf`, `of(item)`, `link(ModelStore, item, productId)`; `Product` (`maker`, `model`, `specs`, `images`, `docs`, `offers`, `bestOffer()`) | Product lens of an item: photo, specs with src, manuals, offers; manual entry form |
+| Notifications (row 20) | Nothing new for the UI: the phone's "Notify me on this phone" switch now becomes rule files (FORMAT "Phone switches"); the notify action's `on` lists devices | A rule editor's notify action: "show on" every device or chosen ones |
+| Why a rule fired (row 19) | `firedLines(root, ruleId)`: `t`, `subject`, `since`, `why`, `did`, `notify`, `by`; `rule.fired` events | "Why did this fire" view on a rule; `rule.fired` events as notes on the history |
+| One machine, two systems (2.7.1) | `assess().machines` -> `Machine` (`current`, `others`, `systems`, `name`, `level`); `assess().systemsOf(id)` | Wilson (2026-11-27): wc-alpha/wc-desktop and laptop/laptop-f must look like ONE machine everywhere, not just on the map. Device lists, home rows, Dive and graphs: one row per `Machine`, titled by the running system, the other system shown as "also boots Fedora/Windows", history graphs drawn across `systemsOf(id)` |
+| Disks (2.7.1, row 38) | things of type `disk` (FORMAT "Things written today") | Disks under their host like the UPS: health dot, temperature, wear bar |
+| Price history (2.7.3, row 32) | `priceHistory(root, productId)` (points: `t`, `best`, `currency`, `seller`, `url`, `inStock`, `offers`); product extra `watch.below`; events `price.below`, `price.instock`, `price.changed` | A small price line on the product lens and a "tell me under $N" field that writes `watch.below` |
+| Front photos (2.7.3, row 31a) | `model/products/<id>/front.jpg` + `front.json` (`status` confirmed/review/none, `page`, `reasons`); product `rackUnits` for the shape check | The rack faceplate uses `front.jpg` when `confirmed`; a `review` photo only behind a "looks right?" confirm, with the source page link |
+| Find me one (2.7.3, row 33) | `requestDiscover(root, me, projectId)`, then poll `discoverAnswer(root, id)`: `needs[]` with `candidates[]` (`title`, `price`, `url`, `verdict`, `evidence`, `reasons`); `BomLine.from`/`to` on missing lines | A "Find me one" button on the project's missing list; each candidate with its verdict dot, price and link; say plainly that the ends were read from the listing title |
+| Local AI (2.7.1, row 37) | `requestAi(root, me, 'week-summary' or 'explain', text:, small:)`, then poll `aiAnswer(root, id)`; `ai.models` reading shows which computers can answer | A "Summarise my week" button on Home and "Explain" next to a connection verdict; hide both when no computer has `ai.models` |
+| Containers not visible (2.7.1) | reading `ct.access` = `not visible`, reason in `note` | Show the note on the host's Containers part instead of an empty list |
 | Docker | things of type `compose-project` / `container` | Project rows inside the host box; `ct.url` as the tap target; `cp.problems` is the only thing worth colour |
 
 ### Wilson's recorded preferences (from his feedback)
@@ -139,7 +182,7 @@ ChatGPT's; nothing here is an order.
 * Docker collectors report no ICMP ping time. From 2.6.6 every computer also
   writes `peers.<id>.tcpMs` (`PeerView.tcpMs`), the TCP handshake time; show
   it when `ping` is missing (it is a different measure, so label it).
-* wc-desktop is pinned to 2.6.3 and reads no UPS data by Wilson's choice:
-  its UPS thing shows unknown values with a reason. Show the reason, not an
-  error.
+* wc-desktop reads no UPS data until its host UPower export is set up (it has
+  no USB HID access by design): its UPS thing shows unknown values with a
+  reason. Show the reason, not an error.
 * Windows and Android write no things (USB devices) yet.
