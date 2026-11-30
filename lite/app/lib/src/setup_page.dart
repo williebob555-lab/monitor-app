@@ -252,7 +252,7 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
             if (devices.any((device) => device.report.kind == 'windows'))
               const Text('Windows starts its installer and may restart Monitor App.'),
             if (devices.any((device) => device.report.kind == 'android'))
-              const Text('On Android, open Monitor App on the device and tap Update when prompted.'),
+              const Text('On Android, open Monitor App on the device and follow the install instructions.'),
           ],
         ),
         actions: [
