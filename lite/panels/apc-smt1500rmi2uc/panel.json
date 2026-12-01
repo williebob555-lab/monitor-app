@@ -1,0 +1,287 @@
+{
+  "v": 1,
+  "id": "apc-smt1500rmi2uc",
+  "name": "APC Smart-UPS 1500 (SMT1500RMI2UC)",
+  "kind": "ups",
+  "scale": 1.0,
+  "sizeMm": [
+    482.6,
+    88.9
+  ],
+  "sizePx": [
+    483,
+    89
+  ],
+  "images": {
+    "panel": "panel.png",
+    "preview": "preview.png",
+    "previewScale": 4
+  },
+  "source": {
+    "image": "front.png",
+    "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images"
+  },
+  "palette": "monitor-panel-1",
+  "features": [
+    {
+      "id": "grille",
+      "kind": "vent",
+      "px": [
+        13,
+        16,
+        346,
+        60
+      ],
+      "mm": [
+        12.5,
+        16.2,
+        346.2,
+        60.1
+      ],
+      "src": "declared",
+      "pattern": "slots",
+      "color": "grey.4"
+    },
+    {
+      "id": "logo",
+      "kind": "logo",
+      "px": [
+        42,
+        38,
+        40,
+        13
+      ],
+      "mm": [
+        42.3,
+        37.9,
+        39.8,
+        13.1
+      ],
+      "src": "declared",
+      "text": "APC",
+      "color": "grey.12",
+      "clear": false
+    },
+    {
+      "id": "controls",
+      "kind": "recess",
+      "px": [
+        384,
+        13,
+        72,
+        67
+      ],
+      "mm": [
+        383.7,
+        13.1,
+        71.6,
+        66.7
+      ],
+      "src": "declared",
+      "color": "grey.1"
+    },
+    {
+      "id": "power",
+      "kind": "button",
+      "px": [
+        388,
+        17,
+        63,
+        6
+      ],
+      "mm": [
+        388.0,
+        17.3,
+        63.1,
+        6.3
+      ],
+      "src": "declared",
+      "text": "⏻",
+      "color": "grey.2",
+      "action": "power"
+    },
+    {
+      "id": "led-online",
+      "kind": "led",
+      "px": [
+        395,
+        26,
+        5,
+        2
+      ],
+      "mm": [
+        395.1,
+        25.9,
+        4.5,
+        1.6
+      ],
+      "src": "declared",
+      "color": "green",
+      "state": "on",
+      "bind": "ups.status",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led-battery",
+      "kind": "led",
+      "px": [
+        410,
+        26,
+        5,
+        2
+      ],
+      "mm": [
+        409.8,
+        25.9,
+        4.5,
+        1.6
+      ],
+      "src": "declared",
+      "color": "amber",
+      "state": "off",
+      "bind": "ups.onBattery",
+      "off": "#8a5c0c",
+      "on": "#f5c542"
+    },
+    {
+      "id": "led-fault",
+      "kind": "led",
+      "px": [
+        425,
+        26,
+        5,
+        2
+      ],
+      "mm": [
+        424.6,
+        25.9,
+        4.5,
+        1.6
+      ],
+      "src": "declared",
+      "color": "red",
+      "state": "off",
+      "off": "#8f1a1e",
+      "on": "#f47b7f"
+    },
+    {
+      "id": "led-replace",
+      "kind": "led",
+      "px": [
+        440,
+        26,
+        5,
+        2
+      ],
+      "mm": [
+        439.7,
+        25.9,
+        4.5,
+        1.6
+      ],
+      "src": "declared",
+      "color": "red",
+      "state": "off",
+      "off": "#8f1a1e",
+      "on": "#f47b7f"
+    },
+    {
+      "id": "lcd",
+      "kind": "screen",
+      "px": [
+        389,
+        39,
+        60,
+        13
+      ],
+      "mm": [
+        388.8,
+        39.2,
+        60.3,
+        13.1
+      ],
+      "src": "declared",
+      "text": "SMART-UPS 1500",
+      "color": "grey.1",
+      "ink": "blue.4",
+      "bind": "ups.charge"
+    },
+    {
+      "id": "esc",
+      "kind": "button",
+      "px": [
+        388,
+        60,
+        28,
+        7
+      ],
+      "mm": [
+        387.7,
+        59.6,
+        28.4,
+        7.3
+      ],
+      "src": "declared",
+      "text": "ESC",
+      "color": "grey.2"
+    },
+    {
+      "id": "up",
+      "kind": "button",
+      "px": [
+        422,
+        60,
+        28,
+        7
+      ],
+      "mm": [
+        422.1,
+        59.6,
+        28.4,
+        7.3
+      ],
+      "src": "declared",
+      "text": "↑",
+      "color": "grey.2"
+    },
+    {
+      "id": "enter",
+      "kind": "button",
+      "px": [
+        388,
+        69,
+        28,
+        7
+      ],
+      "mm": [
+        387.7,
+        68.5,
+        28.4,
+        7.3
+      ],
+      "src": "declared",
+      "text": "↵",
+      "color": "grey.2"
+    },
+    {
+      "id": "down",
+      "kind": "button",
+      "px": [
+        422,
+        69,
+        28,
+        7
+      ],
+      "mm": [
+        422.1,
+        68.5,
+        28.4,
+        7.3
+      ],
+      "src": "declared",
+      "text": "↓",
+      "color": "grey.2"
+    }
+  ]
+}

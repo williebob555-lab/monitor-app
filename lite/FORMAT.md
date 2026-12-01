@@ -709,6 +709,102 @@ px wide), with `front.json`:
 
 Kept until the product's maker, model or revision changes.
 
+### Panel art (`model/products/<id>/panel/`, pixel-art faceplates)
+
+Every device front is drawn in one shared pixel-art style, so a rack of
+different makes reads as one picture. Made from a photo, a product image or
+a schematic: the chassis is traced from the image and flattened to a few
+colours of the shared palette; ports, LEDs, screens, buttons, bays, vents
+and labels are redrawn as standard parts at their real positions.
+
+On the fetching computer, each product with a `confirmed` front photo gets
+a `panel/` folder next to `front.jpg` (redrawn when the photo or the spec
+changes). By hand: `dart run bin/panelart.dart <spec.json> <out-dir>` in
+`lite/core`, or `<image> --u 2` for a quick automatic one. Worked examples
+with their source images: `lite/panels/`.
+
+Files in `panel/`:
+
+| File | What |
+|---|---|
+| `panel.png` | The panel at 1x: `scale` pixels per millimetre (1, so 19 in x 1U = 483 x 44 px). Transparent outside the chassis. Draw it with nearest-neighbour scaling at a whole multiple (2x, 3x, 4x), never smoothed |
+| `preview.png` | The same at 4x, for people |
+| `panel.json` | Size, scale and every part, below |
+| `spec.json` | Optional, hand-written: corrections and additions (below). When present it is used instead of automatic finding |
+
+`panel.json`:
+
+```json
+{"v": 1, "id": "apc-smt1500rmi2uc", "name": "APC Smart-UPS 1500", "kind": "ups",
+ "scale": 1.0, "sizeMm": [482.6, 88.9], "sizePx": [483, 89],
+ "images": {"panel": "panel.png", "preview": "preview.png", "previewScale": 4},
+ "source": {"image": "front.png", "license": "..."}, "palette": "monitor-panel-1",
+ "features": [
+   {"id": "lcd", "kind": "screen", "px": [389, 39, 60, 13], "mm": [389.3, 39.1, 60.3, 14.2],
+    "src": "declared", "text": "SMART-UPS 1500", "color": "grey.1", "ink": "blue.4", "bind": "ups.charge"},
+   {"id": "led-battery", "kind": "led", "px": [410, 26, 5, 2], "mm": [...], "src": "declared",
+    "color": "amber", "state": "off", "off": "#8a5c0c", "on": "#f5c542", "bind": "ups.onBattery"},
+   {"id": "port1", "kind": "rj45", "px": [207, 12, 12, 9], "mm": [...], "src": "detected", "flip": true, "label": "1"}
+ ]}
+```
+
+- `px` is the part's box in `panel.png` pixels `[x, y, w, h]` from the
+  top-left; `mm` the same in millimetres. Multiply `px` by the drawing
+  scale to place overlays (a lit LED, a highlight on a port with a fault).
+- `src`: `detected` (found automatically: a guess, may be wrong or
+  missing) or `declared` (written in a spec).
+- `kind`: `rj45`, `sfp`, `usb-a`, `usb-c`, `vga`, `hdmi`, `serial`,
+  `iec`, `xlr`, `trs`, `opening` (ports); `led`; `screen`; `button`,
+  `power`, `knob`, `handle`; `bay` (drive bay); `vent`; `label`, `logo`;
+  `plate`, `recess` (flat areas behind other parts). Unknown kinds may be
+  added; draw them as nothing special.
+- `led`: `color` is a name (`green`, `amber`, `orange`, `red`, `blue`,
+  `cyan`, `white`, `violet`), `state` (`on` / `off`) is how `panel.png`
+  shows it, `on` / `off` are the exact colours to paint its `px` box for
+  the live state.
+- `screen`: `text` as drawn, `color` the glass, `ink` the text colour.
+- `bind` (optional): the reading key the part shows (`ups.onBattery`,
+  `ups.charge`, ...); `label`: the name printed on or under a port.
+- Colours are palette names `ramp.step` (`grey.0` darkest) or `#rrggbb`.
+  The palette is fixed in `lite/core/lib/src/panelart/palette.dart`: ramps
+  `grey`, `warm`, `blue`, `cyan`, `green`, `lime`, `amber`, `orange`,
+  `red`, `violet`, `pink`.
+
+`spec.json` (hand-written, all keys optional except a size):
+
+```json
+{"id": "dell-poweredge-r640", "name": "Dell PowerEdge R640", "kind": "server",
+ "image": "../front.jpg", "u": 1,
+ "corners": [[112, 80], [1890, 64], [1902, 260], [108, 250]],
+ "colours": 10, "detect": true,
+ "features": [
+   {"id": "bay", "kind": "bay", "src": [173, 29, 293, 67], "latch": "orange.2",
+    "repeat": {"n": 5, "dx": 366, "from": 0}, "label": "bay #"},
+   {"id": "power", "kind": "power", "mm": [457, 2, 9, 8]}
+ ]}
+```
+
+- Size: `u` (rack units, 19 in wide unless `widthMm`), or `sizeMm: [w, h]`
+  for anything else (a desktop switch, a pedal, a Eurorack module).
+- `corners`: the panel's four corners in the image (top-left, top-right,
+  bottom-right, bottom-left) for a photo taken at an angle; it is
+  straightened. Or `crop: [x, y, w, h]`. Neither: the whole image.
+- A part's place is `src` (pixels of the source image, easiest when
+  reading positions off the photo) or `mm`. `repeat` places `n` copies
+  `dx`/`dy` apart (source pixels when `src` is used); `#` in `label` or
+  `bind` becomes the copy's number, starting at `from` (1).
+- Any other key on a part (`text`, `color`, `state`, `bind`, `flip`,
+  `pattern` `slots`/`vslots`/`dots`/`honeycomb` for vents, `latch` for
+  bays, `small` for 3x5 text, `clear: false` to letter over the photo)
+  is passed through to `panel.json`.
+- A declared part replaces any found part in the same place (except
+  `plate` and `recess`, which are backgrounds). `detect: false` turns
+  finding off.
+
+What finding does today: lit LEDs anywhere; RJ45, SFP and USB-A openings
+on light chassis (dark gear needs its ports declared); grilles. Screens,
+buttons and labels are always declared.
+
 ### Find me one (`discover/`, 2.7.3, roadmap row 33)
 
 For a project's missing cables and adapters (the `missing` lines of "What's

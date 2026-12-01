@@ -1,0 +1,13 @@
+{
+  "id": "dell-poweredge-r640", "name": "Dell PowerEdge R640 (10 x 2.5 in)", "kind": "server",
+  "image": "front.png", "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images",
+  "u": 1,
+  "features": [
+    {"id": "bay", "kind": "bay", "src": [173, 29, 293, 67], "latch": "orange.2", "color": "grey.3", "repeat": {"n": 5, "dx": 366, "from": 0}, "label": "bay #"},
+    {"id": "bayb", "kind": "bay", "src": [173, 102, 293, 67], "latch": "orange.2", "color": "grey.3", "repeat": {"n": 5, "dx": 366, "from": 5}, "label": "bay #"},
+    {"id": "vga", "kind": "vga", "src": [1950, 62, 43, 67]},
+    {"id": "usb", "kind": "usb-a", "src": [2024, 51, 27, 47]},
+    {"id": "usb-c", "kind": "usb-c", "src": [2030, 112, 20, 33]},
+    {"id": "power", "kind": "power", "src": [2017, 9, 39, 34], "color": "grey.3"}
+  ]
+}

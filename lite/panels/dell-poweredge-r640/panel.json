@@ -1,0 +1,296 @@
+{
+  "v": 1,
+  "id": "dell-poweredge-r640",
+  "name": "Dell PowerEdge R640 (10 x 2.5 in)",
+  "kind": "server",
+  "scale": 1.0,
+  "sizeMm": [
+    482.6,
+    44.45
+  ],
+  "sizePx": [
+    483,
+    44
+  ],
+  "images": {
+    "panel": "panel.png",
+    "preview": "preview.png",
+    "previewScale": 4
+  },
+  "source": {
+    "image": "front.png",
+    "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images"
+  },
+  "palette": "monitor-panel-1",
+  "features": [
+    {
+      "id": "bay0",
+      "kind": "bay",
+      "px": [
+        39,
+        7,
+        66,
+        15
+      ],
+      "mm": [
+        39.2,
+        6.7,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 0"
+    },
+    {
+      "id": "bay1",
+      "kind": "bay",
+      "px": [
+        122,
+        7,
+        66,
+        15
+      ],
+      "mm": [
+        122.1,
+        6.7,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 1"
+    },
+    {
+      "id": "bay2",
+      "kind": "bay",
+      "px": [
+        205,
+        7,
+        66,
+        15
+      ],
+      "mm": [
+        205.0,
+        6.7,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 2"
+    },
+    {
+      "id": "bay3",
+      "kind": "bay",
+      "px": [
+        288,
+        7,
+        66,
+        15
+      ],
+      "mm": [
+        288.0,
+        6.7,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 3"
+    },
+    {
+      "id": "bay4",
+      "kind": "bay",
+      "px": [
+        371,
+        7,
+        66,
+        15
+      ],
+      "mm": [
+        370.9,
+        6.7,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 4"
+    },
+    {
+      "id": "bayb5",
+      "kind": "bay",
+      "px": [
+        39,
+        23,
+        66,
+        15
+      ],
+      "mm": [
+        39.2,
+        23.5,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 5"
+    },
+    {
+      "id": "bayb6",
+      "kind": "bay",
+      "px": [
+        122,
+        23,
+        66,
+        15
+      ],
+      "mm": [
+        122.1,
+        23.5,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 6"
+    },
+    {
+      "id": "bayb7",
+      "kind": "bay",
+      "px": [
+        205,
+        23,
+        66,
+        15
+      ],
+      "mm": [
+        205.0,
+        23.5,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 7"
+    },
+    {
+      "id": "bayb8",
+      "kind": "bay",
+      "px": [
+        288,
+        23,
+        66,
+        15
+      ],
+      "mm": [
+        288.0,
+        23.5,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 8"
+    },
+    {
+      "id": "bayb9",
+      "kind": "bay",
+      "px": [
+        371,
+        23,
+        66,
+        15
+      ],
+      "mm": [
+        370.9,
+        23.5,
+        66.4,
+        15.4
+      ],
+      "src": "declared",
+      "latch": "orange.2",
+      "color": "grey.3",
+      "label": "bay 9"
+    },
+    {
+      "id": "vga",
+      "kind": "vga",
+      "px": [
+        442,
+        14,
+        10,
+        15
+      ],
+      "mm": [
+        441.8,
+        14.3,
+        9.7,
+        15.4
+      ],
+      "src": "declared"
+    },
+    {
+      "id": "usb",
+      "kind": "usb-a",
+      "px": [
+        459,
+        12,
+        6,
+        11
+      ],
+      "mm": [
+        458.6,
+        11.7,
+        6.1,
+        10.8
+      ],
+      "src": "declared"
+    },
+    {
+      "id": "usb-c",
+      "kind": "usb-c",
+      "px": [
+        460,
+        26,
+        5,
+        8
+      ],
+      "mm": [
+        459.9,
+        25.8,
+        4.5,
+        7.6
+      ],
+      "src": "declared"
+    },
+    {
+      "id": "power",
+      "kind": "power",
+      "px": [
+        457,
+        2,
+        9,
+        8
+      ],
+      "mm": [
+        457.0,
+        2.1,
+        8.8,
+        7.8
+      ],
+      "src": "declared",
+      "color": "grey.3"
+    }
+  ]
+}

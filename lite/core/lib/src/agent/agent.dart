@@ -702,6 +702,8 @@ class Agent {
         unawaited(fetchOffers(root, ProductStore(root, id), sourcesFrom(LocalConfig.dir), now, me: id)
             // Front photos (row 31a) from makers' sites, same daily pass.
             .then((lines) async => [...lines, ...await updateFrontPhotos(root, id, ProductStore(root, id), now)])
+            // Pixel-art faceplates from confirmed photos (panel art).
+            .then((lines) async => [...lines, ...await updateProductPanels(root, ProductStore(root, id))])
             .then((lines) {
           for (final l in lines) {
             f.log(id, l);
