@@ -765,4 +765,6 @@ The app bundles fonts generated from `lite/style/fonts.json` so standard Flutter
 
 The live map and Device Dive use an explicit front-slot artwork assignment from the saved room. Both systems of a dual-boot machine share the same artwork. If several different panels are assigned, the device retains its generic icon. Live bindings follow the displayed report, and an absent binding clears the sample reading or light from the artwork.
 
+The SSH terminal uses a separate monospaced font built from the 5x7 kit with distinct lowercase letters and complete printable ASCII. The terminal preserves the case of commands, paths, and fingerprints. The on-screen connection and identity prompts share the room's palette and use ordinary text for explanations.
+
 With the shared planning contract available, an explicit save writes a project revision through `ProjectStore`. If a newer revision is already present, the UI keeps the working copy open for review or export. Known equipment height and planned rack position are saved independently through the typed placement contract.

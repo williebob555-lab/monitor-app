@@ -1,0 +1,24 @@
+<!-- Copy to user-mapping.xml on wc-beta (chmod 600) and fill in. Never put
+     it in the Monitor folder or the repository.
+     password: the SHA-256 of your Guacamole password, made with
+       printf '%s' 'your-guacamole-password' | sha256sum | cut -d' ' -f1
+     wc-desktop's hostname: its tailnet address (tailscale ip -4 on it).
+     username/password inside the connection: the KRdp login you set in
+     System Settings > Remote Desktop on wc-desktop. -->
+<user-mapping>
+  <authorize username="wilson" password="PUT-THE-SHA256-HERE" encoding="sha256">
+    <connection name="wc-desktop">
+      <protocol>rdp</protocol>
+      <param name="hostname">100.x.y.z</param>
+      <param name="port">3389</param>
+      <param name="username">KRDP-USER</param>
+      <param name="password">KRDP-PASSWORD</param>
+      <param name="security">tls</param>
+      <!-- KRdp makes its own self-signed certificate; the session stays
+           inside the tailnet. -->
+      <param name="ignore-cert">true</param>
+      <param name="resize-method">display-update</param>
+      <param name="enable-wallpaper">true</param>
+    </connection>
+  </authorize>
+</user-mapping>

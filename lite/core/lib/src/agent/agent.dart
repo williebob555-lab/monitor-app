@@ -24,6 +24,7 @@ import '../control.dart';
 import '../patterns.dart';
 import '../model.dart';
 import '../shape.dart';
+import '../remote.dart';
 import '../events.dart';
 import '../integrity.dart';
 import '../unusual.dart';
@@ -186,6 +187,8 @@ class Agent {
   final _containers = Containers();
   final _smart = Smart();
   DateTime? _fetchAt;
+  DateTime? _hostKeysAt;
+  Reading? _hostKeys;
   bool _fetching = false;
   bool _drawing = false;
   bool _discovering = false;
@@ -489,6 +492,14 @@ class Agent {
         }
       }
       extra = [...extra, ..._unusual];
+      // SSH host key fingerprints (public only), so a remote session can
+      // check it reached this computer (docs/REMOTE-SCREEN.md). Read once
+      // an hour: they change only on a reinstall.
+      if (_hostKeysAt == null || now.difference(_hostKeysAt!) >= const Duration(hours: 1)) {
+        _hostKeysAt = now;
+        _hostKeys = Platform.isLinux ? hostKeysReading(readHostKeyFingerprints()) : null;
+      }
+      if (_hostKeys != null) extra = [...extra, _hostKeys!];
       _step('extras');
 
       // Things plugged into this machine (UPS, audio interface), Linux only.

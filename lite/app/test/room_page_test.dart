@@ -273,7 +273,18 @@ void main() {
     await tester.tapAt(at(tester, screen.centre));
     await tester.pumpAndSettle();
     expect(page(tester).focus.screen, isTrue);
-    expect(find.textContaining('Remote screen'), findsOneWidget);
+    // No tailnet address in its file: no Terminal, and the reason shown.
+    expect(find.textContaining('has not published a tailnet address'), findsOneWidget);
+    expect(find.widgetWithText(TextButton, 'Terminal'), findsNothing);
+    // With one, the Terminal button is offered.
+    final f = File('${st.folder.deviceDir('alpha')}/now.json');
+    final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
+    f.writeAsStringSync(jsonEncode({...j, 'ts': {'ip': '100.101.2.3'}}));
+    st.reports = st.folder.readReports();
+    st.notifyListeners(); // the app does this when files change
+    await tester.pump();
+    expect(find.widgetWithText(TextButton, 'Terminal'), findsOneWidget);
+    expect(page(tester).remoteFor(mon).$1!.ip, '100.101.2.3');
   });
 
   testWidgets('editing: drag a thing on the floor plan and it is saved where it was dropped', (tester) async {

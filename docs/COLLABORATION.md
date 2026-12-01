@@ -108,8 +108,8 @@ phone and tablet checks are recorded in `TODO.md`.
 pages and styles the shapes browser, preview, and space switcher. The
 PR lists the core calls needed for the in-app panel photo inbox.
 
-ChatGPT is taking the finish picker and its pixel swatches in #126. The
-remote-session presentation will use the connection path from row 31d.
+#126 adds the finish picker and the styling for the SSH terminal from #129.
+The Fedora desktop session still needs the Guacamole client from row 31d.
 
 This is where the whole UI is heading. It is Wilson's own goal, not a
 backend suggestion.

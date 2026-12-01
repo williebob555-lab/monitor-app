@@ -122,6 +122,8 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Show explicitly linked faceplates on the live map and device pages. Keep recorded maps tied to the data captured at the selected time.
 - [x] Style the shapes browser, preview, and space switcher from the shared pixel palette.
 - [x] Style the wall and floor picker and preview finishes before saving them.
-- [ ] Add the terminal theme, touch keys, confirmation styling, and connection states once the remote-session backend exposes the UI contract.
+- [x] Style the real SSH terminal, touch keys, confirmation dialogs, and connection states on the monitor glass.
+- [ ] Style the Fedora desktop session on the glass when the Guacamole client is wired into the app.
+- [ ] Verify SSH on Wilson's laptop and tablet over the tailnet.
 - [ ] Add the panel photo inbox and product-linked artwork after core exposes the required calls.
 - [ ] Verify room navigation and layout on an installed phone and tablet.

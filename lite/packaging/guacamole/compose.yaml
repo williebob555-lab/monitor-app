@@ -1,0 +1,27 @@
+# Apache Guacamole on wc-beta, for the Fedora desktop on the room's monitor
+# (docs/REMOTE-SCREEN.md; Wilson chose Guacamole on wc-beta 2026-12-01).
+# Reachable ONLY on beta's tailnet address (set TAILNET_IP in .env); no
+# public port, nothing on the LAN. Its own login (user-mapping.xml); the
+# RDP password for wc-desktop lives only in that file on beta, never in the
+# Monitor folder. Images pinned to one version; update by changing it here.
+name: monitor-guacamole
+services:
+  guacd:
+    image: guacamole/guacd:1.5.5
+    restart: unless-stopped
+    networks: [guac]
+  guacamole:
+    image: guacamole/guacamole:1.5.5
+    restart: unless-stopped
+    depends_on: [guacd]
+    environment:
+      GUACD_HOSTNAME: guacd
+      GUACAMOLE_HOME: /etc/guacamole
+    volumes:
+      - ./user-mapping.xml:/etc/guacamole/user-mapping.xml:ro
+      - ./guacamole.properties:/etc/guacamole/guacamole.properties:ro
+    ports:
+      - "${TAILNET_IP:?set TAILNET_IP to wc-beta's tailnet address in .env}:8085:8080"
+    networks: [guac]
+networks:
+  guac: {}
