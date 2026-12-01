@@ -261,4 +261,5 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x Home status (unreleased)
 
 - Home shows UPS power source, charge, and reported runtime above the network summary. Tap once for details. Recent disk warnings appear below the UPS.
-- Attached disks show SMART status, temperature, and measured endurance used when reported.
+- Unrecognized UPS power states appear as unavailable on Home.
+- Attached disks show available SMART status, temperature, and endurance used. Estimates and declared values retain their source labels.

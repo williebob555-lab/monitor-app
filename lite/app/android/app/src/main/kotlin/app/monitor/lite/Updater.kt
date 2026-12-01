@@ -111,8 +111,11 @@ object Updater {
         val sha = get(sums).inputStream.bufferedReader().use { it.readText() }.lines()
             .map { it.trim().split(Regex("\\s+\\*?")) }.firstOrNull { it.size == 2 && it[1] == want }?.get(0)?.lowercase()
             ?: return "$bestV: $want is not in SHA256SUMS"
-        if (ctx.getSystemService(PowerManager::class.java).isInteractive) return "$bestV found; waiting for the screen to be off"
         val f = File(ctx.cacheDir, want)
+        // Already downloaded and handed over once; it needs one tap, which
+        // opens with the app. Doing it again would only repeat the prompt.
+        if (Installer.waitingFile(ctx)?.absolutePath == f.absolutePath) return "$bestV waits for one tap: it opens the next time Monitor App is opened"
+        if (ctx.getSystemService(PowerManager::class.java).isInteractive) return "$bestV found; waiting for the screen to be off"
         val md = MessageDigest.getInstance("SHA-256")
         get(url).inputStream.use { input ->
             f.outputStream().use { out ->

@@ -47,6 +47,13 @@ void main() {
       );
       await show(Reading(key: 'disk.wear', value: null, src: 'unknown'));
       expect(find.byType(LinearProgressIndicator), findsNothing);
+      await show(Reading(key: 'disk.wear', value: 0, src: 'unknown'));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      await show(Reading(key: 'disk.wear', value: 12, src: 'estimated'));
+      expect(
+        find.text('12% of rated endurance used (estimated)'),
+        findsOneWidget,
+      );
     },
   );
 
@@ -113,4 +120,45 @@ void main() {
       expect(opened, 'UPS');
     },
   );
+
+  testWidgets('Home leaves an unrecognized UPS power source unavailable', (
+    tester,
+  ) async {
+    final now = DateTime.now();
+    Future<void> show(Reading source) => tester.pumpWidget(
+      MaterialApp(
+        theme: buildTheme(),
+        home: Scaffold(
+          body: HomeGlance(
+            {
+              'ups': Thing(
+                Report(
+                  id: 'ups',
+                  name: 'UPS',
+                  kind: 'thing',
+                  time: now,
+                  node: NodeDecl(id: 'ups', type: 'ups'),
+                  readings: [source],
+                ),
+                'host',
+              ),
+            },
+            now: now,
+            onOpen: (_) {},
+          ),
+        ),
+      ),
+    );
+
+    await show(Reading(key: 'ups.status', value: 'mains'));
+    expect(find.text('On mains'), findsOneWidget);
+    for (final source in [
+      Reading(key: 'ups.status', value: 'unrecognized'),
+      Reading(key: 'ups.status', value: 'mains', src: 'unknown'),
+    ]) {
+      await show(source);
+      expect(find.text('On mains'), findsNothing);
+      expect(find.text('Power source unavailable'), findsOneWidget);
+    }
+  });
 }

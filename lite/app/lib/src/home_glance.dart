@@ -25,35 +25,34 @@ class HomeGlance extends StatelessWidget {
       child: Column(
         children: [
           for (final row in rows) ...[
-            if (row != rows.first) const Divider(height: 1),
-            ListTile(
-              leading: ExcludeSemantics(
-                child: Icon(
-                  row.label.startsWith('UPS') ? Icons.power : Icons.storage,
-                  color:
-                      things[row.thingId]?.report.connected != false &&
-                          (row.level == Level.warn || row.level == Level.fault)
-                      ? C.of(row.level)
-                      : C.muted,
-                ),
-              ),
-              title: Text(
-                row.label,
-                style: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-              subtitle: Text(_status(row)),
-              trailing: const Icon(Icons.chevron_right, size: 18),
-              onTap: () => onOpen(row.thingId),
-            ),
+            if (row != rows.first) const Divider(height: 1, color: C.line),
+            _tile(row),
           ],
         ],
       ),
     );
   }
 
-  String _status(GlanceLine row) {
+  Widget _tile(GlanceLine row) {
     final report = things[row.thingId]?.report;
-    if (report?.connected == false) return 'Disconnected';
+    final isUps = report?.node?.type == 'ups';
+    final disconnected = report?.connected == false;
+    final source = report?.readings
+        .where((reading) => reading.key == 'ups.status')
+        .firstOrNull;
+    final powerUnknown =
+        isUps &&
+        row.level != Level.inactive &&
+        (source?.src == 'unknown' ||
+            !const {
+              'mains',
+              'battery',
+              'battery, low',
+            }.contains(source?.value));
+    final showWarning =
+        !disconnected &&
+        !powerUnknown &&
+        (row.level == Level.warn || row.level == Level.fault);
     final runtime = report?.readings
         .where((reading) => reading.key == 'ups.runtime')
         .firstOrNull;
@@ -61,6 +60,27 @@ class HomeGlance extends StatelessWidget {
         row.level != Level.inactive &&
         runtime?.src == 'estimated' &&
         runtime?.value != null;
-    return estimated ? '${row.text} (estimated runtime)' : row.text;
+    final caption = disconnected
+        ? 'Disconnected'
+        : powerUnknown
+        ? 'Power source unavailable'
+        : estimated
+        ? '${row.text} (estimated runtime)'
+        : row.text;
+    return ListTile(
+      leading: ExcludeSemantics(
+        child: Icon(
+          isUps ? Icons.power : Icons.storage,
+          color: showWarning ? C.of(row.level) : C.muted,
+        ),
+      ),
+      title: Text(
+        row.label,
+        style: const TextStyle(fontWeight: FontWeight.w600),
+      ),
+      subtitle: Text(caption),
+      trailing: const Icon(Icons.chevron_right, size: 18),
+      onTap: () => onOpen(row.thingId),
+    );
   }
 }

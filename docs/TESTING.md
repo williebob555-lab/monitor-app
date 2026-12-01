@@ -393,4 +393,4 @@ A handoff must report the literal commands run, whether each succeeded, the envi
 ## Monitor App 2.x Home status
 
 From `lite/app`, run `flutter test test/home_glance_test.dart`. The phone-width test uses the core glance projection and checks UPS placement, a recorded zero runtime, stale disk warnings, and direct navigation.
-The same suite verifies that disk wear displays a measured zero and omits unavailable values.
+The suite also verifies that an unrecognized UPS state stays unavailable, a measured zero stays visible for disk wear, and disk wear with an unknown source stays hidden. Estimated endurance is labeled.

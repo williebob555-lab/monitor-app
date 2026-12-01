@@ -17,10 +17,12 @@ class DiskHealth extends StatelessWidget {
     final health = readings['disk.health'];
     final temp = readings['disk.temp'];
     final wear = readings['disk.wear'];
-    final temperature = status.fresh ? temp?.value : null;
-    final endurance = status.fresh ? wear?.value : null;
+    Object? current(Reading? reading) =>
+        status.fresh && reading?.src != 'unknown' ? reading?.value : null;
+    final temperature = current(temp);
+    final endurance = current(wear);
     final label = status.fresh
-        ? switch (health?.value) {
+        ? switch (current(health)) {
             'passed' => 'SMART passed',
             'asleep' => 'Asleep',
             'FAILING' => 'SMART failing',
@@ -41,7 +43,7 @@ class DiskHealth extends StatelessWidget {
             Text(label, style: const TextStyle(color: C.muted, fontSize: 12)),
             if (temperature is num && temperature.isFinite)
               Text(
-                '${_number(temperature)} °C',
+                '${_number(temperature)} °C${_source(temp)}',
                 style: const TextStyle(color: C.muted, fontSize: 12),
               ),
           ],
@@ -49,7 +51,7 @@ class DiskHealth extends StatelessWidget {
         if (endurance is num && endurance.isFinite && endurance >= 0) ...[
           const SizedBox(height: 5),
           Text(
-            '${_number(endurance)}% of rated endurance used',
+            '${_number(endurance)}% of rated endurance used${_source(wear)}',
             style: const TextStyle(color: C.muted, fontSize: 12),
           ),
           const SizedBox(height: 4),
@@ -70,3 +72,9 @@ class DiskHealth extends StatelessWidget {
 String _number(num value) => value == value.roundToDouble()
     ? '${value.round()}'
     : value.toStringAsFixed(1);
+
+String _source(Reading? reading) => switch (reading?.src) {
+  'estimated' => ' (estimated)',
+  'declared' => ' (declared)',
+  _ => '',
+};
