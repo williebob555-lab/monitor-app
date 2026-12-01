@@ -99,8 +99,10 @@ ChatGPT's; nothing here is an order.
 
 ### THE DIRECTION (Wilson, 2026-12-01): a pixel-art room you move around in
 
-ChatGPT is implementing the room home and shared pixel UI on
-`chatgpt/room-pixel-ui` (2026-12-01), using Claude's room engine in #124.
+[Draft PR #126](https://github.com/williebob555-lab/monitor-app/pull/126)
+adds the room home and shared pixel UI on `chatgpt/room-pixel-ui`, using
+the room engine from #124. The remaining screen updates and installed
+phone and tablet checks are recorded in `TODO.md`.
 
 This is where the whole UI is heading. It is Wilson's own goal, not a
 backend suggestion.
