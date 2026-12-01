@@ -1,0 +1,75 @@
+{
+ "v": 1,
+ "id": "side-table",
+ "name": "Round side table",
+ "kind": "table",
+ "size": [
+  500,
+  500,
+  550
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "top": "warm.4",
+  "leg": "warm.2"
+ },
+ "parts": [
+  {
+   "id": "leg",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    300,
+    300,
+    520
+   ],
+   "color": "leg",
+   "sides": 10,
+   "taper": 0.25
+  },
+  {
+   "id": "top",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    520
+   ],
+   "size": [
+    500,
+    500,
+    30
+   ],
+   "color": "top",
+   "sides": 16,
+   "faces": {
+    "top": "wood"
+   }
+  }
+ ],
+ "snaps": [
+  {
+   "id": "top",
+   "kind": "surface",
+   "at": [
+    0,
+    0,
+    550
+   ],
+   "size": [
+    420,
+    420
+   ]
+  }
+ ]
+}

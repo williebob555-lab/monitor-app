@@ -1,0 +1,72 @@
+{
+ "v": 1,
+ "id": "mug",
+ "name": "Mug",
+ "kind": "mug",
+ "size": [
+  130,
+  100,
+  100
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "mug": "pink.3",
+  "coffee": "warm.1"
+ },
+ "parts": [
+  {
+   "id": "cup",
+   "shape": "cylinder",
+   "at": [
+    -15,
+    0,
+    0
+   ],
+   "size": [
+    90,
+    90,
+    100
+   ],
+   "color": "mug",
+   "sides": 12
+  },
+  {
+   "id": "coffee",
+   "shape": "cylinder",
+   "at": [
+    -15,
+    0,
+    95
+   ],
+   "size": [
+    70,
+    70,
+    5
+   ],
+   "color": "coffee",
+   "sides": 12
+  },
+  {
+   "id": "handle",
+   "shape": "rbox",
+   "at": [
+    45,
+    0,
+    25
+   ],
+   "size": [
+    30,
+    20,
+    55
+   ],
+   "color": "mug",
+   "r": 8
+  }
+ ]
+}

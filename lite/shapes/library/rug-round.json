@@ -1,0 +1,42 @@
+{
+ "v": 1,
+ "id": "rug-round",
+ "name": "Round rug",
+ "kind": "rug",
+ "size": [
+  1400,
+  1400,
+  10
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "rug": "cyan.2"
+ },
+ "parts": [
+  {
+   "id": "rug",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    1400,
+    1400,
+    10
+   ],
+   "color": "rug",
+   "sides": 20,
+   "faces": {
+    "top": "rug"
+   }
+  }
+ ]
+}

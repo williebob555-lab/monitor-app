@@ -1,0 +1,104 @@
+{
+ "v": 1,
+ "id": "desk-lamp-arm",
+ "name": "Desk lamp",
+ "kind": "lamp",
+ "size": [
+  260,
+  260,
+  480
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "metal": "amber.3",
+  "shade": "amber.4",
+  "base": "grey.2"
+ },
+ "parts": [
+  {
+   "id": "base",
+   "shape": "cylinder",
+   "at": [
+    0,
+    -40,
+    0
+   ],
+   "size": [
+    170,
+    170,
+    25
+   ],
+   "color": "base",
+   "sides": 12
+  },
+  {
+   "id": "arm-low",
+   "shape": "box",
+   "at": [
+    0,
+    -40,
+    25
+   ],
+   "size": [
+    22,
+    22,
+    260
+   ],
+   "color": "metal"
+  },
+  {
+   "id": "joint",
+   "shape": "cylinder",
+   "at": [
+    0,
+    -40,
+    285
+   ],
+   "size": [
+    40,
+    40,
+    40
+   ],
+   "color": "metal",
+   "sides": 8
+  },
+  {
+   "id": "arm-high",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    300
+   ],
+   "size": [
+    22,
+    100,
+    22
+   ],
+   "color": "metal"
+  },
+  {
+   "id": "shade",
+   "shape": "cylinder",
+   "at": [
+    0,
+    40,
+    320
+   ],
+   "size": [
+    160,
+    160,
+    140
+   ],
+   "color": "shade",
+   "sides": 10,
+   "taper": 0.4
+  }
+ ]
+}

@@ -290,9 +290,10 @@ class RoomPainter extends CustomPainter {
       final edge = switch (lvl) {
         Level.warn => px('amber', 3),
         Level.fault => px('red', 3),
-        _ => px(ramp, step - 2),
+        // Chunky and dark, in the darkest step of its own colour.
+        _ => px(ramp, 0),
       };
-      c.drawPath(path, stroke(edge, (lvl == Level.warn || lvl == Level.fault) ? onePx * 3 : onePx * 2));
+      c.drawPath(path, stroke(edge, (lvl == Level.warn || lvl == Level.fault) ? onePx * 4 : onePx * 3)..strokeJoin = StrokeJoin.round);
       if (editing && selected == o.id) c.drawPath(path, stroke(px('cyan', 3), onePx * 4));
       if (editing && o.guess && f.side == 'top') {
         // Guessed positions are hatched on the plan until someone checks them.
@@ -387,6 +388,21 @@ class RoomPainter extends CustomPainter {
         final screen = Rect.fromLTWH(w * 0.62, h * 0.3, w * 0.28, h * 0.4);
         c.drawRect(screen, fill(up ? px('cyan', 0) : px('grey', 0)));
         _led(c, w * 0.62, h * 0.78, 8, 4, lvl);
+      case 'rug':
+        _rug(c, w, h, ramp, step);
+      case 'books':
+        _books(c, w, h, o.id);
+      case 'picture':
+        _picture(c, w, h);
+      case 'face':
+        _faceDecor(c, w, h);
+      case 'clock':
+        _clock(c, w, h);
+      case 'stripes':
+        final band = math.max(4.0, math.min(w, h) / 8);
+        for (var y = 0.0; y < h; y += band * 2) {
+          c.drawRect(Rect.fromLTWH(0, y, w, band), fill(px(ramp, step + 1)));
+        }
       case 'label':
         final dot = math.max(1.0, math.min(h / 12, w / (pixelTextWidth(o.name.toUpperCase(), 1) + 4)));
         pixelText(c, o.name.toUpperCase(), (w - pixelTextWidth(o.name.toUpperCase(), dot)) / 2, (h - 7 * dot) / 2, dot, light);
@@ -458,6 +474,94 @@ class RoomPainter extends CustomPainter {
       if (y + size > area.bottom) break;
       _led(c, area.left + (i % perRow) * step, y, size, size * 0.6, live.level(sid) ?? Level.inactive);
     }
+  }
+
+  // ---- cozy things ----
+
+  void _rug(Canvas c, double w, double h, String ramp, int step) {
+    final m = math.min(w, h) * 0.07;
+    c.drawRect(Rect.fromLTWH(m, m, w - 2 * m, h - 2 * m), fill(px('amber', 4)));
+    c.drawRect(Rect.fromLTWH(m * 1.6, m * 1.6, w - 3.2 * m, h - 3.2 * m), fill(px(ramp, step)));
+    // A row of diamonds down the middle, and fringe at the ends.
+    final dh = (h - 4 * m) * 0.5, n = math.max(1, ((w - 4 * m) / dh).floor());
+    final dw = (w - 4 * m) / n;
+    for (var i = 0; i < n; i++) {
+      final cx = 2 * m + dw * (i + 0.5), cy = h / 2;
+      c.drawPath(
+          Path()
+            ..moveTo(cx, cy - dh / 2)
+            ..lineTo(cx + dw * 0.4, cy)
+            ..lineTo(cx, cy + dh / 2)
+            ..lineTo(cx - dw * 0.4, cy)
+            ..close(),
+          fill(px('amber', 4)));
+      c.drawRect(Rect.fromCenter(center: Offset(cx, cy), width: dw * 0.16, height: dh * 0.2), fill(px(ramp, 0)));
+    }
+    for (var y = m; y < h - m; y += m * 0.6) {
+      c.drawRect(Rect.fromLTWH(0, y, m * 0.8, m * 0.25), fill(px('warm', 5)));
+      c.drawRect(Rect.fromLTWH(w - m * 0.8, y, m * 0.8, m * 0.25), fill(px('warm', 5)));
+    }
+  }
+
+  static const _spines = [('red', 3), ('blue', 4), ('amber', 4), ('green', 3), ('violet', 3), ('cyan', 3), ('orange', 3), ('pink', 3), ('lime', 3), ('warm', 4)];
+
+  void _books(Canvas c, double w, double h, String seed) {
+    var x = 0.0, i = seed.hashCode.abs();
+    while (x < w) {
+      final bw = 28.0 + (i * 7) % 22, bh = h * (0.72 + ((i * 13) % 28) / 100);
+      if (x + bw > w) break;
+      final (ramp, step) = _spines[i % _spines.length];
+      // Now and then a book leans, drawn as a shorter one with a gap.
+      c.drawRect(Rect.fromLTWH(x, h - bh, bw - 3, bh), fill(px(ramp, step)));
+      c.drawRect(Rect.fromLTWH(x, h - bh + bh * 0.15, bw - 3, bh * 0.06), fill(px(ramp, step + 1)));
+      c.drawRect(Rect.fromLTWH(x, h - bh + bh * 0.75, bw - 3, bh * 0.04), fill(px(ramp, step - 1)));
+      x += bw + (i % 5 == 0 ? 18 : 0);
+      i = i * 31 + 7;
+    }
+  }
+
+  void _picture(Canvas c, double w, double h) {
+    final m = math.min(w, h) * 0.09;
+    final r = Rect.fromLTWH(m, m, w - 2 * m, h - 2 * m);
+    c.drawRect(r, fill(px('cyan', 4)));
+    c.drawCircle(Offset(r.left + r.width * 0.75, r.top + r.height * 0.3), r.height * 0.12, fill(px('amber', 4)));
+    c.drawPath(Path()..moveTo(r.left, r.bottom)..lineTo(r.left + r.width * 0.35, r.top + r.height * 0.45)..lineTo(r.left + r.width * 0.7, r.bottom)..close(), fill(px('green', 2)));
+    c.drawPath(Path()..moveTo(r.left + r.width * 0.4, r.bottom)..lineTo(r.left + r.width * 0.7, r.top + r.height * 0.55)..lineTo(r.right, r.bottom)..close(), fill(px('green', 3)));
+  }
+
+  void _faceDecor(Canvas c, double w, double h) {
+    final e = math.min(w, h) * 0.12;
+    for (final x in [w * 0.35, w * 0.65]) {
+      c.drawRect(Rect.fromCenter(center: Offset(x, h * 0.42), width: e, height: e * 1.4), fill(px('grey', 0)));
+      c.drawRect(Rect.fromCenter(center: Offset(x + e * 0.2, h * 0.42 - e * 0.3), width: e * 0.35, height: e * 0.35), fill(px('grey', 13)));
+    }
+    final mouth = Path()
+      ..moveTo(w * 0.42, h * 0.62)
+      ..lineTo(w * 0.5, h * 0.68)
+      ..lineTo(w * 0.58, h * 0.62);
+    c.drawPath(mouth, stroke(px('grey', 0), e * 0.35));
+    for (final x in [w * 0.25, w * 0.75]) {
+      c.drawRect(Rect.fromCenter(center: Offset(x, h * 0.6), width: e, height: e * 0.5), fill(px('pink', 3)));
+    }
+  }
+
+  /// A clock face with the real time (it moves when the room repaints).
+  void _clock(Canvas c, double w, double h) {
+    final centre = Offset(w / 2, h / 2), rad = math.min(w, h) * 0.42;
+    c.drawCircle(centre, rad, fill(px('grey', 13)));
+    for (var i = 0; i < 12; i++) {
+      final a = i * math.pi / 6;
+      c.drawRect(Rect.fromCenter(center: centre + Offset(math.sin(a), -math.cos(a)) * rad * 0.82, width: rad * 0.08, height: rad * 0.08), fill(px('grey', 3)));
+    }
+    final now = DateTime.now();
+    void hand(double turns, double len, double width, Color colour) {
+      final a = turns * 2 * math.pi;
+      c.drawLine(centre, centre + Offset(math.sin(a), -math.cos(a)) * rad * len, stroke(colour, width)..strokeCap = StrokeCap.square);
+    }
+
+    hand((now.hour % 12 + now.minute / 60) / 12, 0.5, rad * 0.1, px('grey', 1));
+    hand(now.minute / 60, 0.75, rad * 0.06, px('grey', 1));
+    c.drawCircle(centre, rad * 0.06, fill(px('red', 3)));
   }
 
   // ---- things that stand for software ----

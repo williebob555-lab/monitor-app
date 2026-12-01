@@ -1,0 +1,135 @@
+{
+ "v": 1,
+ "id": "headphones-stand",
+ "name": "Headphones on a stand",
+ "kind": "headphones",
+ "size": [
+  220,
+  160,
+  330
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "stand": "grey.3",
+  "phones": "grey.1",
+  "pads": "cyan.2"
+ },
+ "parts": [
+  {
+   "id": "base",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    160,
+    160,
+    20
+   ],
+   "color": "stand",
+   "sides": 12
+  },
+  {
+   "id": "pole",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    20
+   ],
+   "size": [
+    24,
+    24,
+    260
+   ],
+   "color": "stand",
+   "sides": 6
+  },
+  {
+   "id": "band",
+   "shape": "rbox",
+   "at": [
+    0,
+    0,
+    270
+   ],
+   "size": [
+    200,
+    40,
+    50
+   ],
+   "color": "phones",
+   "r": 15
+  },
+  {
+   "id": "cup-left",
+   "shape": "rbox",
+   "at": [
+    -90,
+    0,
+    120
+   ],
+   "size": [
+    40,
+    90,
+    160
+   ],
+   "color": "pads",
+   "r": 15
+  },
+  {
+   "id": "cup-right",
+   "shape": "rbox",
+   "at": [
+    90,
+    0,
+    120
+   ],
+   "size": [
+    40,
+    90,
+    160
+   ],
+   "color": "pads",
+   "r": 15
+  },
+  {
+   "id": "arm-left",
+   "shape": "box",
+   "at": [
+    -95,
+    0,
+    270
+   ],
+   "size": [
+    12,
+    30,
+    30
+   ],
+   "color": "phones"
+  },
+  {
+   "id": "arm-right",
+   "shape": "box",
+   "at": [
+    95,
+    0,
+    270
+   ],
+   "size": [
+    12,
+    30,
+    30
+   ],
+   "color": "phones"
+  }
+ ]
+}
