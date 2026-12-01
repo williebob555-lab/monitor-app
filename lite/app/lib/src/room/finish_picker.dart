@@ -52,21 +52,23 @@ class _FinishPickerState extends State<_FinishPicker> {
   );
 
   @override
-  Widget build(BuildContext context) => FractionallySizedBox(
-    heightFactor: 0.86,
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.86),
     child: SafeArea(
       top: false,
       child: FutureBuilder<void>(
         future: _patterns,
         builder: (context, _) => Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
               child: Text(widget.title, style: pixelTitle),
             ),
-            Expanded(
+            Flexible(
               child: CustomScrollView(
+                shrinkWrap: true,
                 slivers: [
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -107,7 +109,7 @@ class _FinishPickerState extends State<_FinishPicker> {
                 ],
               ),
             ),
-            const Divider(height: 1),
+            const Divider(height: 1, color: C.edge),
             if (!widget.floor)
               CheckboxListTile(
                 title: const Text('Both walls'),

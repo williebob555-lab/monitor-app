@@ -63,6 +63,11 @@ syncs like everything else.
   other devices after sync. The toolbar opens the device overview and
   Setup.
 
+* **Terminal**: at a linked monitor, choose **Terminal** and confirm the
+  SSH session to an eligible computer on the tailnet. The touch key strip
+  has Esc, Tab, Ctrl and arrow keys. Swipe it sideways for punctuation.
+  Back or the room toolbar's close button ends the session.
+
 * **Things and spaces**: open **More things** in the room editor to browse
   furniture, equipment drawn from makers' spec sheets, and your own shapes.
   Preview a shape and see where its dimensions came from. Tap the room's

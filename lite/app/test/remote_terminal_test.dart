@@ -79,13 +79,18 @@ void main() {
     s.terminal.textInput('a');
     await tester.pump();
     expect(s.ctrl, isFalse);
-    await tester.tap(find.byTooltip('Pipe'));
+    final pipe = find.byTooltip('Pipe');
+    await tester.ensureVisible(pipe);
+    await tester.pumpAndSettle();
+    await tester.tap(pipe);
     await tester.pump();
     s.terminal.textInput('hello');
     s.terminal.keyInput(TerminalKey.enter);
     await until(() => screen().contains('echo: |hello'));
     expect(screen(), contains('echo: |hello'));
     if (screenshot != null) {
+      await tester.ensureVisible(find.widgetWithText(OutlinedButton, 'Esc'));
+      await tester.pumpAndSettle();
       await tester.runAsync(() async {
         final boundary = glass.currentContext!.findRenderObject()! as RenderRepaintBoundary;
         final image = await boundary.toImage(pixelRatio: 2);
