@@ -54,6 +54,13 @@ syncs like everything else.
   and runtime where available, followed by recent disk warnings. Tap a row
   for details. Disk temperature and rated endurance appear on its host's page.
 
+* **Projects**: start a draft with a name, then add a rack, equipment, and
+  tasks as details become available. Tap a rack unit to place equipment or
+  record its height and decide on a position later. Link a placement to
+  inventory or a monitor report. **Save project** keeps a revision in the
+  Monitor folder. **Copy plan** includes the layout, equipment, checklist,
+  and the units and sources of recorded quantities.
+
 * **Home**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
   whether each pair reaches the other. Tap a line to read what each side sees.

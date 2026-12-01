@@ -421,3 +421,19 @@ Run `flutter test test/products_page_test.dart` from `lite/app`. It creates an e
 From `lite/app`, run `flutter test test/physical_machines_test.dart`. The phone-width tests confirm a single Home entry for a dual-boot machine and separate, labeled history series in one view, using archive files created through the core writer.
 
 The Map regression switches the active OS while a machine's attached software is collapsed. It checks that the map still shows one machine, retains the collapse, and opens the newly active report.
+
+## Monitor App 2.x project planning
+
+From `lite/app`, run `flutter test test/planning_page_test.dart`. The widget
+tests create and reopen session drafts at phone width, copy a checklist,
+capture equipment without measurements, place and move rack equipment,
+reject an overlap, and exercise entered and missing measurements. A
+desktop-width test verifies that editing a draft name preserves the link
+to its original monitoring report. Verify physical touch and keyboard
+behavior on the installed app separately.
+
+The same suite saves a rack and checklist through the real `ProjectStore`, reopens them through a new page with a second device ID, and checks unplaced equipment height, preservation of measured quantities, repeat saves, and rejection of stale revisions. Installed-device Syncthing transfer is a separate check.
+The same suite opens the project needs view and classifies a persisted owned item separately from an unpurchased equipment entry.
+The same suite adds rack equipment from inventory and verifies the placement retains the item identity after saving.
+The rack test checks that an accessible U label aligns with the centre of its mount group.
+The saved-project evidence test opens a real `ProjectStore` record, checks sources and aggregate coverage on screen, and verifies the text passed to the clipboard.
