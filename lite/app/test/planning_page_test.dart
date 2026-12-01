@@ -363,6 +363,12 @@ void main() {
                   power: Qty(120, 'W', src: 'estimated'),
                   weight: Qty(5, 'kg', src: 'unknown'),
                 ),
+                Placement(
+                  id: 'drawer',
+                  name: 'Drawer',
+                  u: (4, 4),
+                  depth: Qty(500, 'mm', src: 'estimated'),
+                ),
               ],
             ),
           ],
@@ -383,6 +389,26 @@ void main() {
       await openWorkspace(tester, [], store: store);
       await tap(tester, 'Studio rack');
       expect(find.textContaining('Depth 450 mm (declared)'), findsOneWidget);
+      await tap(tester, 'Depth');
+      final amp = find.byKey(const ValueKey('rack-depth:amp'));
+      final drawer = find.byKey(const ValueKey('rack-depth:drawer'));
+      expect(tester.widget<Tooltip>(amp).message, contains('in, measured'));
+      expect(
+        tester.widget<Tooltip>(drawer).message,
+        contains('estimated, extends beyond rack'),
+      );
+      expect(
+        tester.getTopLeft(amp).dx,
+        closeTo(tester.getTopLeft(drawer).dx, 0.1),
+      );
+      expect(
+        tester.getSize(amp).width / tester.getSize(drawer).width,
+        closeTo(14 * 25.4 / 500, 0.001),
+      );
+      await tester.tap(drawer);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit equipment'), findsOneWidget);
+      await tap(tester, 'Cancel');
       await tap(tester, 'Equipment');
       for (final line in [
         'Depth 14 in (measured)',

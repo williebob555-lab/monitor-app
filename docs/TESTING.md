@@ -405,3 +405,4 @@ The same suite opens the project needs view and classifies a persisted owned ite
 The same suite adds rack equipment from inventory and verifies the placement retains the item identity after saving.
 The rack test checks that an accessible U label aligns with the centre of its mount group.
 The saved-project evidence test opens a real `ProjectStore` record, checks sources and aggregate coverage on screen, and verifies the text passed to the clipboard.
+The same test checks that an inch measurement and a millimetre estimate are drawn on the same scale in Depth, identifies an overhang, and opens the corresponding equipment editor.

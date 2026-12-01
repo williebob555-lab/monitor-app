@@ -5,9 +5,12 @@ import 'package:monitor_core/monitor_core.dart';
 import 'planning_draft.dart';
 import 'planning_forms.dart';
 import 'project_needs_page.dart';
+import 'rack_depth_view.dart';
 import 'theme.dart';
 
 const _design = Color(0xFFBCA6FF);
+
+enum _RackView { front, rear, depth }
 
 class PlanningPage extends StatefulWidget {
   const PlanningPage(
@@ -143,7 +146,7 @@ class _ProjectPage extends StatefulWidget {
 class _ProjectPageState extends State<_ProjectPage> {
   ProjectDraft get draft => widget.draft;
   String? _saveError;
-  bool _rear = false;
+  _RackView _rackView = _RackView.front;
 
   void _change(VoidCallback change) => setState(() {
     change();
@@ -454,17 +457,47 @@ class _ProjectPageState extends State<_ProjectPage> {
       )
     else if (draft.rackUnits! < 1 || draft.rackUnits! > 60)
       const Text('The rack view supports heights from 1 to 60U.')
-    else ...[
-      if (draft.equipment.any((e) => e.face == 'rear'))
+    else
+      ..._rackDiagram(draft.rackUnits!),
+  ], page: 'rack');
+
+  List<Widget> _rackDiagram(int units) {
+    final depth = draft.rackDepthMm;
+    final views = [
+      _RackView.front,
+      if (draft.equipment.any((item) => item.face == 'rear')) _RackView.rear,
+      if (depth != null &&
+          depth.isFinite &&
+          depth > 0 &&
+          const {
+            'measured',
+            'declared',
+            'estimated',
+          }.contains(draft.rackDepth?.src))
+        _RackView.depth,
+    ];
+    final view = views.contains(_rackView) ? _rackView : _RackView.front;
+    final rear = view == _RackView.rear;
+    return [
+      if (views.length > 1)
         Align(
           alignment: Alignment.centerLeft,
-          child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Front')),
-              ButtonSegment(value: true, label: Text('Rear')),
+          child: SegmentedButton<_RackView>(
+            showSelectedIcon: false,
+            segments: [
+              for (final mode in views)
+                ButtonSegment(
+                  value: mode,
+                  label: Text(switch (mode) {
+                    _RackView.front => 'Front',
+                    _RackView.rear => 'Rear',
+                    _RackView.depth => 'Depth',
+                  }),
+                ),
             ],
-            selected: {_rear},
-            onSelectionChanged: (side) => setState(() => _rear = side.single),
+            selected: {view},
+            onSelectionChanged: (selected) =>
+                setState(() => _rackView = selected.single),
           ),
         ),
       Text(
@@ -472,17 +505,25 @@ class _ProjectPageState extends State<_ProjectPage> {
         '${_quantityLabel('Depth', draft.rackDepth)}',
         style: const TextStyle(color: C.muted),
       ),
-      _RackElevation(
-        draft.rackUnits!,
-        draft.equipment
-            .where((e) => e.fullDepth || (e.face == 'rear') == _rear)
-            .toList(),
-        depthMm: draft.rackDepthMm,
-        onOpen: (item) => _editEquipment(item: item),
-        onEmpty: _rear ? null : (unit) => _editEquipment(unit: unit),
-      ),
-    ],
-  ], page: 'rack');
+      if (view == _RackView.depth)
+        RackDepthView(
+          units,
+          depth!,
+          draft.equipment,
+          onOpen: (item) => _editEquipment(item: item),
+        )
+      else
+        _RackElevation(
+          units,
+          draft.equipment
+              .where((item) => item.fullDepth || (item.face == 'rear') == rear)
+              .toList(),
+          depthMm: depth,
+          onOpen: (item) => _editEquipment(item: item),
+          onEmpty: rear ? null : (unit) => _editEquipment(unit: unit),
+        ),
+    ];
+  }
 
   Widget _equipment() => _workspaceList([
     Wrap(
