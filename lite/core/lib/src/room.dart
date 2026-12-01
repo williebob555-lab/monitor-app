@@ -26,7 +26,7 @@ const roomLayouts = ['corner', 'open'];
 /// and drawn as a plain box.
 const roomKinds = [
   'rack', 'desk', 'corner-desk', 'shelf', 'table', 'monitor', 'tower', 'laptop',
-  'phone', 'tablet', 'speaker', 'box', 'door', 'window',
+  'phone', 'tablet', 'speaker', 'box', 'door', 'window', 'poster', 'file-cabinet',
 ];
 
 /// Finishes for the floor and the two walls: id -> name. The room view
@@ -283,6 +283,7 @@ class Room implements Versioned {
     this.height = 2500,
     List<RoomObject>? objects,
     this.layout = 'corner',
+    this.place = 'home',
     this.floor = 'planks-oak',
     this.wallLeft = 'paint-grey',
     this.wallRight = 'paint-grey',
@@ -296,6 +297,12 @@ class Room implements Versioned {
   @override
   final String id;
   String name;
+
+  /// Where this space is (Wilson 2026-12-01: his home now, his dorm later):
+  /// `home` unless the file says otherwise. A new place is just new room
+  /// files with its name; a device belongs to the place whose room has it,
+  /// and moves by being placed in another place's room.
+  String place;
   @override
   String state;
 
@@ -320,7 +327,7 @@ class Room implements Versioned {
   DateTime? time;
   final Map<String, Object?> extra;
 
-  static const _known = {'v', 'id', 'name', 'state', 'layout', 'size', 'objects', 'finish', 'rev', 'by', 't'};
+  static const _known = {'v', 'id', 'name', 'state', 'layout', 'place', 'size', 'objects', 'finish', 'rev', 'by', 't'};
 
   /// True when it has walls (the corner layout).
   bool get walled => layout != 'open';
@@ -371,6 +378,7 @@ class Room implements Versioned {
     String fs(String k, String d) => fin[k] is String && (fin[k] as String).isNotEmpty ? fin[k] as String : d;
     return Room(
       layout: roomLayouts.contains(j['layout']) ? j['layout'] as String : 'corner',
+      place: j['place'] is String && validModelId(j['place'] as String) ? j['place'] as String : 'home',
       floor: fs('floor', 'planks-oak'),
       wallLeft: fs('left', 'paint-grey'),
       wallRight: fs('right', 'paint-grey'),
@@ -396,6 +404,7 @@ class Room implements Versioned {
         'name': name,
         'state': state,
         if (layout != 'corner') 'layout': layout,
+        if (place != 'home') 'place': place,
         'size': [_r(left), _r(right), _r(height)],
         'finish': {'floor': floor, 'left': wallLeft, 'right': wallRight},
         'objects': [for (final o in objects) o.toJson()],
@@ -580,7 +589,12 @@ const defaultSizes = <String, (double, double, double)>{
   'box': (300, 300, 300),
   'door': (850, 40, 2050),
   'window': (1200, 40, 1200),
+  'poster': (600, 20, 850),
+  'file-cabinet': (460, 620, 1330),
 };
+
+/// How high a poster hangs: its bottom edge above the floor.
+const posterZ = 1150.0;
 
 /// Height of a rack with [units] units: the units plus top and feet.
 double rackHeightMm(int units) => units * rackUnitMm + 107;
@@ -686,7 +700,54 @@ Room starterRoom(Map<String, Report> reports, Map<String, Thing> things, {String
           id: roomObjectId(room, display), kind: 'laptop', name: display, a: sa, b: sb, w: w, d: d, h: h, rot: rot, on: 'desk', observes: r.id, alsoObserves: also, guess: true));
     }
   }
+  // A poster for each computer that runs containers, on the wall behind it,
+  // and a filing cabinet for the shared folder.
+  final hosts = {
+    for (final t in things.values)
+      if (t.report.node?.type == 'container' || t.report.node?.type == 'compose-project') hostOf(t, things),
+  }..remove(null);
+  final (pw, pd, ph) = defaultSizes['poster']!;
+  var leftAt = 700.0;
+  // Where each computer is: an object, or the rack holding it.
+  final places = [
+    for (final o in room.objects) (o, o.ids.toList()),
+    for (final rack in [leftRack, rightRack])
+      for (final sl in rack.slots)
+        if (sl.observes != null) (rack, [sl.observes!]),
+  ];
+  for (final (at, ids) in places) {
+    final host = ids.where(hosts.contains).firstOrNull;
+    if (host == null) continue;
+    final name = '${reports[host]?.name.replaceFirst(RegExp(r'^wc-'), '') ?? host} containers';
+    if (at.rot == 90) {
+      room.objects.add(RoomObject(id: roomObjectId(room, 'poster'), kind: 'poster', name: name, a: pd / 2, b: at.b, z: posterZ, w: pw, d: pd, h: ph, rot: 90, observes: host, guess: true));
+    } else {
+      // On the left wall: above a rack, or above the desk for the main computer.
+      final a = at.kind == 'rack' ? at.a : leftAt;
+      if (at.kind != 'rack') leftAt += 700;
+      room.objects.add(RoomObject(id: roomObjectId(room, 'poster'), kind: 'poster', name: name, a: a, b: pd / 2, z: posterZ, w: pw, d: pd, h: ph, observes: host, guess: true));
+    }
+  }
+  final (fw, fd, fh) = defaultSizes['file-cabinet']!;
+  // "The quantum files" (Wilson 2026-12-01): the FileBrowser Quantum
+  // container, giving access to media on alpha and synced folders.
+  final files = things.values
+      .where((t) => t.report.node?.type == 'container' && RegExp('filebrowser|quantum', caseSensitive: false).hasMatch('${t.report.name} ${t.report.readings.where((r) => r.key == 'ct.image').firstOrNull?.value ?? ''}'))
+      .firstOrNull;
+  room.objects.add(RoomObject(id: 'file-cabinet', kind: 'file-cabinet', name: files == null ? 'Files' : 'The quantum files', observes: files?.id, a: fd / 2, b: rightRack.b + rightRack.w / 2 + 100 + fw / 2, w: fw, d: fd, h: fh, rot: 90, guess: true));
   return room;
+}
+
+/// The device a container or Compose project runs on (its project's host
+/// for a container).
+String? hostOf(Thing t, Map<String, Thing> things) {
+  final p = t.report.node?.parent;
+  if (p == null) return null;
+  if (t.report.node?.type == 'container') {
+    final proj = things[p];
+    if (proj != null && proj.report.node?.type == 'compose-project') return proj.report.node?.parent;
+  }
+  return p;
 }
 
 /// The drawn panel among [panels] whose name matches [name]: the same
