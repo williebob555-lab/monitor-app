@@ -84,6 +84,7 @@ class RoomPainter extends CustomPainter {
     required this.live,
     required this.panels,
     this.faceArt = const {},
+    this.cables = const [],
     this.focus,
     this.selected,
     this.editing = false,
@@ -100,6 +101,9 @@ class RoomPainter extends CustomPainter {
 
   /// Panel art shapes put on a face (`panel:<name>`), by name.
   final Map<String, PanelArt> faceArt;
+
+  /// Cables from the device files' links (`roomCables`).
+  final List<RoomCable> cables;
 
   /// The object the camera has walked up to; its neighbours are dimmed.
   final String? focus;
@@ -119,9 +123,11 @@ class RoomPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     _shell(canvas);
+    _cables(canvas);
     for (final b in sceneOrder(room, cam)) {
       _box(canvas, b);
     }
+    _cables(canvas, over: true);
     if (tags && focus == null) _tags(canvas, size);
     canvas.restore();
   }
@@ -206,6 +212,47 @@ class RoomPainter extends CustomPainter {
     c.clipRect(Rect.fromLTWH(0, 0, f.width, f.height));
     draw(c, f.width, f.height);
     c.restore();
+  }
+
+  // ---- cables ----
+
+  /// Colour of a cable by what it carries (power black, USB grey, ...).
+  static (String, int) cableInk(String via) => switch (via) {
+        'power' => ('grey', 0),
+        'usb' => ('grey', 8),
+        'audio' => ('violet', 3),
+        'network' => ('blue', 3),
+        'thunderbolt' => ('cyan', 3),
+        _ => ('grey', 6),
+      };
+
+  /// Cables run behind things and along the floor, about 5 mm thick; drawn
+  /// before the objects so whatever stands in front hides them. [over]:
+  /// drawn again over everything, see-through, where you'd want to trace
+  /// them: while editing, and for the selected thing.
+  /// Unplugged ones (an end says `connected: false`) are drawn faint.
+  void _cables(Canvas c, {bool over = false}) {
+    if (cables.isEmpty) return;
+    bool ends(RoomCable k, String? id) => id != null && (k.from.id == id || k.to.id == id);
+    final o = cam.project((0, 0, 0)), u = cam.project((0, 0, 100));
+    final mm = math.sqrt(math.pow(u.$1 - o.$1, 2) + math.pow(u.$2 - o.$2, 2)) / 100;
+    // Over everything they're there to be traced: at least 3 px wide.
+    final width = math.max(over ? 3.0 : onePx * 2, 5 * mm);
+    for (final k in cables) {
+      if (over && !editing && !ends(k, selected)) continue;
+      final (ramp, step) = cableInk(k.via);
+      final dim = (!over && focus != null && !ends(k, focus)) || !k.live;
+      final path = Path();
+      for (final (i, p) in k.path.indexed) {
+        final (x, y, _) = cam.project(p);
+        i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+      }
+      final colour = dim ? px(ramp, math.max(0, step - 2)).withValues(alpha: 0.5) : px(ramp, step);
+      final paint = stroke(over ? colour.withValues(alpha: colour.a * 0.7) : colour, width)
+        ..strokeJoin = StrokeJoin.round
+        ..strokeCap = StrokeCap.round;
+      c.drawPath(path, paint);
+    }
   }
 
   // ---- objects ----

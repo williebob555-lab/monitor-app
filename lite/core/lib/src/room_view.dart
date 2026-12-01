@@ -1,7 +1,9 @@
 import 'dart:math' as math;
 
+import 'report.dart';
 import 'room.dart';
 import 'shape.dart';
+import 'topology.dart';
 
 /// The room view's geometry (no drawing): the camera, the boxes every
 /// object is made of, which faces show, and the viewpoints the camera
@@ -545,3 +547,103 @@ P3 _scale(P3 p, double k) => (p.$1 * k, p.$2 * k, p.$3 * k);
 double _dot(P3 p, P3 q) => p.$1 * q.$1 + p.$2 * q.$2 + p.$3 * q.$3;
 double _len(P3 p) => math.sqrt(_dot(p, p));
 P3 _cross(P3 p, P3 q) => (p.$2 * q.$3 - p.$3 * q.$2, p.$3 * q.$1 - p.$1 * q.$3, p.$1 * q.$2 - p.$2 * q.$1);
+
+// ---- cables between things in the room ----
+
+/// The links drawn as cables: physical ones a person could trace by hand.
+/// Not drawn: dual-boot and docker (not cables), sata and pcie (inside the
+/// box), bluetooth (no wire). Network cables are drawn once a file declares
+/// one; reachability (`peers`) never is.
+const cableVias = {'usb', 'power', 'audio', 'network', 'thunderbolt', 'serial'};
+
+/// One cable in the room, from a device file's `node.links`: nothing is
+/// guessed. [path] runs from the back of one end down to the floor, along
+/// the floor, and up the back of the other.
+class RoomCable {
+  RoomCable({required this.fromId, required this.toId, required this.via, this.detail, required this.from, required this.to, this.fromSlot, this.toSlot, required this.path, required this.live});
+  final String fromId, toId, via;
+  final String? detail;
+  final RoomObject from, to;
+  final RackSlot? fromSlot, toSlot;
+  final List<P3> path;
+
+  /// False when either end says it is unplugged (`connected: false`).
+  final bool live;
+}
+
+/// The cables between objects in [room], from the `node.links` of
+/// [reports] (devices and things). A link whose ends aren't both in the
+/// room is left out; a link declared from both ends is drawn once.
+List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
+  final byId = {for (final r in reports) r.id: r};
+  (RoomObject, RackSlot?)? locate(String id) {
+    final o = room.objects.where((o) => o.ids.contains(id)).firstOrNull;
+    if (o != null) return (o, null);
+    for (final rack in room.objects) {
+      final s = rack.slots.where((s) => s.observes == id).firstOrNull;
+      if (s != null) return (rack, s);
+    }
+    return null;
+  }
+
+  final seen = <String>{};
+  final out = <RoomCable>[];
+  final perPair = <String, int>{};
+  for (final r in reports) {
+    for (final l in r.node?.links ?? const <NodeLink>[]) {
+      if (!cableVias.contains(l.via)) continue;
+      final a = locate(r.id), b = locate(l.to);
+      if (a == null || b == null) continue;
+      if (a.$1.id == b.$1.id && a.$2 == b.$2) continue;
+      // Once per pair of room ends: both systems of a dual-boot machine
+      // declare the same UPS cable, and so do both ends of a link.
+      String end((RoomObject, RackSlot?) e) => '${e.$1.id}/${e.$2?.u.$1 ?? '-'}/${e.$2?.face ?? '-'}';
+      final ends = [end(a), end(b)]..sort();
+      if (!seen.add('${ends[0]}|${ends[1]}|${l.via}')) continue;
+      // Side by side, not on top of each other, when two ends share several.
+      final pair = ([a.$1.id, b.$1.id]..sort()).join('|');
+      final n = perPair[pair] = (perPair[pair] ?? -1) + 1;
+      final live = r.connected != false && byId[l.to]?.connected != false;
+      out.add(RoomCable(
+        fromId: r.id,
+        toId: l.to,
+        via: l.via,
+        detail: l.detail,
+        from: a.$1,
+        to: b.$1,
+        fromSlot: a.$2,
+        toSlot: b.$2,
+        path: _cablePath(room, a, b, n * 25.0),
+        live: live,
+      ));
+    }
+  }
+  return out;
+}
+
+/// Where a cable leaves [o] (or slot [s] of a rack): the middle of its back,
+/// a little above its bottom (or at the slot's height), nudged by [off]
+/// along the back.
+P3 _cableEnd(Room room, RoomObject o, RackSlot? s, double off) {
+  final (fa, fb) = o.front;
+  final (xa, xb) = o.across;
+  var a = o.a - fa * o.d / 2 + xa * off, b = o.b - fb * o.d / 2 + xb * off;
+  // A hand's width off the walls: cables don't run flat against them.
+  if (room.walled) {
+    a = math.max(a, 60.0);
+    b = math.max(b, 60.0);
+  }
+  final base = room.baseOf(o);
+  final (top, bottom) = s == null ? (0.0, 0.0) : slotSpan(o, s);
+  final z = s == null ? base + math.min(o.h / 3, 60.0) : base + o.h - (top + bottom) / 2;
+  return (a, b, z);
+}
+
+List<P3> _cablePath(Room room, (RoomObject, RackSlot?) a, (RoomObject, RackSlot?) b, double off) {
+  final p = _cableEnd(room, a.$1, a.$2, off), q = _cableEnd(room, b.$1, b.$2, off);
+  // Along the floor in two straight runs, turning at whichever corner is
+  // nearer the walls (smaller a + b), where cables are pushed in a room.
+  const lift = 4.0;
+  final turn = room.walled && q.$1 + p.$2 > p.$1 + q.$2 ? (p.$1, q.$2) : (q.$1, p.$2);
+  return [p, (p.$1, p.$2, lift), (turn.$1, turn.$2, lift), (q.$1, q.$2, lift), q];
+}

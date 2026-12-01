@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../device_page.dart';
 import '../remote/open.dart';
@@ -221,6 +222,28 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     _glide.forward(from: 0);
   }
 
+  /// Cables between things, from the device files' declared links.
+  List<RoomCable> get cables => roomCables(room, [...st.reports.values, for (final t in st.things.values) t.report]);
+
+  /// One line per cable at [id] (a device or thing), for the info card:
+  /// "USB to wc-alpha", "Power to wc-alpha (unplugged)".
+  List<String> cablesOf(Iterable<String> ids) => [
+        for (final k in cables)
+          if (ids.contains(k.fromId) || ids.contains(k.toId))
+            '${_via(k.via)} ${ids.contains(k.fromId) ? 'to' : 'from'} ${st.names[ids.contains(k.fromId) ? k.toId : k.fromId] ?? (ids.contains(k.fromId) ? k.toId : k.fromId)}'
+                '${k.detail == null ? '' : ', ${k.detail}'}${k.live ? '' : ' (unplugged)'}',
+      ];
+
+  static String _via(String v) => switch (v) {
+        'usb' => 'USB',
+        'power' => 'Power',
+        'audio' => 'Audio',
+        'network' => 'Network cable',
+        'thunderbolt' => 'Thunderbolt',
+        'serial' => 'Serial',
+        _ => v,
+      };
+
   // ---- remote screen (docs/REMOTE-SCREEN.md) ----
 
   /// The terminal open on the focused monitor's glass, if any.
@@ -261,6 +284,68 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     } on RemoteRefused catch (e) {
       setState(() => remoteNote = e.message);
     }
+  }
+
+  /// Whether something answers at Guacamole's address (tests replace it).
+  Future<bool> Function(Uri) probeGuacamole = (u) async {
+    try {
+      final s = await Socket.connect(u.host, u.port, timeout: const Duration(seconds: 3));
+      s.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  /// Opens the browser at the page (tests replace it).
+  Future<bool> Function(Uri) launch = (u) => launchUrl(u, mode: LaunchMode.externalApplication);
+
+  /// Whether [monitor]'s computer has a desktop to open (wc-desktop).
+  bool hasDesktop(RoomObject monitor) {
+    final t = remoteFor(monitor).$1;
+    return t != null && whyNoDesktop(t.name, desktopNames(st.folder.exists ? st.folder.root : null)) == null;
+  }
+
+  /// The computer's desktop through Guacamole on wc-beta, in the browser
+  /// (Flutter has no web view on Linux; docs/REMOTE-SCREEN.md). Until
+  /// Guacamole runs, says so on the card and opens nothing.
+  Future<void> openDesktop(RoomObject monitor) async {
+    final (t, why) = remoteFor(monitor);
+    final root = st.folder.exists ? st.folder.root : null;
+    final no = t == null ? why : whyNoDesktop(t.name, desktopNames(root));
+    if (no != null) {
+      setState(() => remoteNote = no);
+      return;
+    }
+    final host = st.reports.values.where((r) => r.name == guacamoleHost).firstOrNull;
+    final (base, bad) = guacamoleBase(setting: guacamoleSetting(root), hostIp: host?.tailscaleIp);
+    if (base == null) {
+      setState(() => remoteNote = bad);
+      return;
+    }
+    setState(() => remoteNote = 'Looking for Guacamole on $guacamoleHost…');
+    if (!await probeGuacamole(base)) {
+      if (mounted) setState(() => remoteNote = desktopNotSetUp('${base.host}:${base.port}'));
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Open ${t!.name}\'s desktop?'),
+        content: Text('Through Guacamole on $guacamoleHost, over the tailnet, in your browser. Guacamole asks for its own sign-in.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Open')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) {
+      if (mounted) setState(() => remoteNote = null);
+      return;
+    }
+    final opened = await launch(guacamoleClientUrl(base, t!.name));
+    if (mounted) setState(() => remoteNote = opened ? 'Opened in the browser.' : 'The browser did not open ${base.host}:${base.port}.');
   }
 
   void closeTerminal([String? why]) {
@@ -699,6 +784,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             live: live,
                             panels: panels,
                             faceArt: faceArt,
+                            cables: cables,
                             focus: editing ? null : f.object,
                             selected: selected,
                             editing: editing,
@@ -878,6 +964,7 @@ class _InfoCard extends StatelessWidget {
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (id == null && object.kind != 'rack') 'Not linked to a device. Link it under Edit.',
+      if (id != null && !focus.screen) ...page.cablesOf(slot != null ? [id] : [id, ...object.ids]).take(3),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
@@ -885,13 +972,19 @@ class _InfoCard extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Text(title, style: TextStyle(color: px('grey', 12), fontWeight: FontWeight.w600)),
         for (final l in lines) Text(l, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 10), fontSize: 13)),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: page.back, child: const Text('Back')),
-          if (focus.screen && page.remoteFor(object).$1 != null)
-            TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
-          if (id != null && (st.reports[id] != null || st.things[id] != null))
-            TextButton(onPressed: () => page._openDetails(id), child: const Text('Details')),
-        ]),
+        // Wraps on a phone: Back, Terminal, Desktop and Details don't fit one row.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.end, children: [
+            TextButton(onPressed: page.back, child: const Text('Back')),
+            if (focus.screen && page.remoteFor(object).$1 != null)
+              TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
+            if (focus.screen && page.hasDesktop(object))
+              TextButton(onPressed: () => page.openDesktop(object), child: const Text('Desktop')),
+            if (id != null && (st.reports[id] != null || st.things[id] != null))
+              TextButton(onPressed: () => page._openDetails(id), child: const Text('Details')),
+          ]),
+        ),
       ]),
     );
   }
