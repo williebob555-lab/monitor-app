@@ -222,6 +222,28 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     _glide.forward(from: 0);
   }
 
+  /// Cables between things, from the device files' declared links.
+  List<RoomCable> get cables => roomCables(room, [...st.reports.values, for (final t in st.things.values) t.report]);
+
+  /// One line per cable at [id] (a device or thing), for the info card:
+  /// "USB to wc-alpha", "Power to wc-alpha (unplugged)".
+  List<String> cablesOf(Iterable<String> ids) => [
+        for (final k in cables)
+          if (ids.contains(k.fromId) || ids.contains(k.toId))
+            '${_via(k.via)} ${ids.contains(k.fromId) ? 'to' : 'from'} ${st.names[ids.contains(k.fromId) ? k.toId : k.fromId] ?? (ids.contains(k.fromId) ? k.toId : k.fromId)}'
+                '${k.detail == null ? '' : ', ${k.detail}'}${k.live ? '' : ' (unplugged)'}',
+      ];
+
+  static String _via(String v) => switch (v) {
+        'usb' => 'USB',
+        'power' => 'Power',
+        'audio' => 'Audio',
+        'network' => 'Network cable',
+        'thunderbolt' => 'Thunderbolt',
+        'serial' => 'Serial',
+        _ => v,
+      };
+
   // ---- remote screen (docs/REMOTE-SCREEN.md) ----
 
   /// The terminal open on the focused monitor's glass, if any.
@@ -762,6 +784,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             live: live,
                             panels: panels,
                             faceArt: faceArt,
+                            cables: cables,
                             focus: editing ? null : f.object,
                             selected: selected,
                             editing: editing,
@@ -941,6 +964,7 @@ class _InfoCard extends StatelessWidget {
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (id == null && object.kind != 'rack') 'Not linked to a device. Link it under Edit.',
+      if (id != null && !focus.screen) ...page.cablesOf(slot != null ? [id] : [id, ...object.ids]).take(3),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),

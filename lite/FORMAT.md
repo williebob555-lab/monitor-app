@@ -523,6 +523,14 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   into: `a` along the left wall, `b` along the right wall, `z` up. `size`
   is the left wall's length, the right wall's length and the ceiling. The
   other two sides are open, so nothing hides behind a wall.
+* **Cables** are not stored in the room: they are drawn from the device
+  files' `node.links` (`roomCables`), so the room shows what the computers
+  report and nothing guessed. Drawn: usb, power, audio, network,
+  thunderbolt, serial, between two things that are both in the room, once
+  per pair of ends (both systems of a dual-boot machine declare the same
+  UPS cable). Not drawn: dual-boot, docker, sata, pcie, bluetooth. They run
+  from the back of one end down to the floor, along it, and up the other;
+  faint when an end says `connected: false`.
 * `finish`: the floor's and each wall's look. Floors: `planks-oak`,
   `planks-dark`, `tiles-grey`, `checker`, `carpet-blue`, `carpet-grey`,
   `concrete`; walls: `paint-grey`, `paint-warm`, `paint-blue`, `brick`,

@@ -415,4 +415,42 @@ void main() {
       expect(pickSurface(room, cam, rx, ry), 'right-wall');
     });
   });
+
+  test('cables come from the device files\' links, once each, only physical ones', () {
+    final (reports, things) = fleet();
+    NodeDecl node(String id, String type, String parent, List<NodeLink> links) => NodeDecl(id: id, type: type, parent: parent, links: links);
+    Report withNode(Report r, NodeDecl n, {bool? connected}) =>
+        Report(id: r.id, name: r.name, kind: r.kind, time: r.time, node: n, connected: connected);
+    final ups = things['usb-0764-0601-port15']!.report, motu = things['usb-07fd-000e-828e032865']!.report;
+    final all = [
+      ...reports.values.where((r) => r.id != 'alpha' && r.id != 'desktop'),
+      // alpha declares its UPS power too (the same cable from the other end) and a docker project.
+      withNode(reports['alpha']!, node('alpha', 'device', '', [
+        NodeLink(to: ups.id, via: 'power', dir: 'in'),
+        NodeLink(to: 'compose-x', via: 'docker', dir: 'both'),
+        NodeLink(to: 'desktop', via: 'dual-boot', dir: 'both'),
+      ])),
+      withNode(ups, node(ups.id, 'ups', 'alpha', [NodeLink(to: 'alpha', via: 'usb', dir: 'out'), NodeLink(to: 'alpha', via: 'power', dir: 'out')])),
+      withNode(motu, node(motu.id, 'audio-interface', 'alpha', [NodeLink(to: 'alpha', via: 'usb', dir: 'both')]), connected: false),
+      // The other system of the same machine declares the same UPS cable.
+      withNode(reports['desktop']!, node('desktop', 'device', '', [NodeLink(to: ups.id, via: 'usb', dir: 'in')])),
+    ];
+    final room = starterRoom(reports, things);
+    final cables = roomCables(room, all);
+    expect(cables.map((c) => c.via).toList()..sort(), ['power', 'usb', 'usb']);
+    final tower = room.objectFor('alpha')!;
+    for (final c in cables) {
+      expect({c.from.id, c.to.id}, contains(tower.id));
+      expect(c.path.length, 5);
+      expect(c.path[1].$3, lessThan(10)); // down to the floor
+      expect(c.path[3].$3, lessThan(10));
+    }
+    final upsCables = cables.where((c) => c.fromId == ups.id || c.toId == ups.id).toList();
+    expect(upsCables.every((c) => (c.fromSlot ?? c.toSlot)?.observes == ups.id), isTrue);
+    // Two cables between the same ends lie side by side.
+    expect(upsCables[0].path.first, isNot(upsCables[1].path.first));
+    expect(cables.firstWhere((c) => c.fromId == motu.id).live, isFalse);
+    // Ends not in the room: no cable.
+    expect(roomCables(Room(id: 'empty', name: 'Empty'), all), isEmpty);
+  });
 }
