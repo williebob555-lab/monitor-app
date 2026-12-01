@@ -523,6 +523,255 @@
       "tags": [
         "logitech"
       ]
+    },
+    {
+      "v": 1,
+      "id": "cyberpower-or500lcdrm1u",
+      "name": "CyberPower OR500LCDRM1U",
+      "kind": "ups",
+      "size": [439.4, 236.2, 45.7],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.bhphotovideo.com/c/product/981763-REG/cyberpower_or500lcdrm1u_500va_ups_smart_app.html",
+          "what": "dimensions",
+          "note": "Retailer page, (WxHxD) 439.4 x 45.7 x 236.2 mm; 1U rack UPS. The maker's page could not be read",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "CyberPower",
+      "model": "OR500LCDRM1U",
+      "palette": {
+        "body": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [439.4, 236.2, 45.7],
+          "color": "body",
+          "faces": {
+            "front": "knobs"
+          }
+        }
+      ],
+      "tags": [
+        "cyberpower"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "apc-br1500ms2",
+      "name": "APC Back-UPS Pro BR1500MS2",
+      "kind": "ups",
+      "size": [100, 368, 260],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://iportal.se.com/Contents/docs/BR1500MS2_DATASHEET.PDF",
+          "what": "dimensions",
+          "note": "Datasheet: Width 10 cm, Depth 36.8 cm, Height 26 cm; colour Black aluminium",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "APC",
+      "model": "BR1500MS2",
+      "palette": {
+        "body": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [100, 368, 260],
+          "color": "body",
+          "faces": {
+            "front": "knobs"
+          }
+        }
+      ],
+      "tags": [
+        "apc"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "motu-828-2024",
+      "name": "MOTU 828 (2024)",
+      "kind": "audio-interface",
+      "size": [482, 311, 44],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.thomann.co.uk/motu_828_2024.htm",
+          "what": "dimensions",
+          "note": "Retailer page, W x D x H; 1U rack width",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "MOTU",
+      "model": "828 (2024)",
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [482, 311, 44],
+          "color": "body",
+          "faces": {
+            "front": "knobs"
+          }
+        }
+      ],
+      "tags": [
+        "motu"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "synology-ds1522plus",
+      "name": "Synology DS1522+",
+      "kind": "nas",
+      "size": [230, 223, 166],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.storagereview.com/review/synology-ds1522-review",
+          "what": "dimensions",
+          "note": "Review's spec table, Height x Width x Depth; Synology's own page did not load",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Synology",
+      "model": "DS1522+",
+      "palette": {
+        "body": "grey.1",
+        "front": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, -4.8, 0],
+          "size": [230, 213.3, 166],
+          "color": "body",
+          "r": 5.8
+        },
+        {
+          "id": "front",
+          "shape": "panel",
+          "at": [0, 106.7, 0],
+          "size": [230, 9.7, 166],
+          "color": "front",
+          "faces": {
+            "front": "bays"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, -4.8, 166],
+          "size": [230, 213.3]
+        }
+      ],
+      "tags": [
+        "synology"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "unifi-usw-lite-8-poe",
+      "name": "UniFi Switch Lite 8 PoE",
+      "kind": "switch",
+      "size": [163.7, 99.6, 31.7],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://techspecs.ui.com/unifi/switching/usw-lite-8-poe",
+          "what": "dimensions",
+          "note": "Page lists 99.6 x 163.7 x 31.7 mm without axis names; the ports run along the 163.7 mm side and 31.7 mm is the height",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Ubiquiti",
+      "model": "USW-Lite-8-PoE",
+      "palette": {
+        "body": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [163.7, 99.6, 31.7],
+          "color": "body",
+          "faces": {
+            "front": "ports"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 31.7],
+          "size": [163.7, 99.6]
+        }
+      ],
+      "tags": [
+        "ubiquiti"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "netgear-gs308",
+      "name": "NETGEAR GS308 (v3)",
+      "kind": "switch",
+      "size": [158, 101, 29],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.netgear.com/ca-en/business/wired/switches/unmanaged/gs308/",
+          "what": "dimensions",
+          "note": "Page lists 158 x 101 x 29 mm without axis names; 29 mm is the height",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "NETGEAR",
+      "model": "GS308v3",
+      "palette": {
+        "body": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [158, 101, 29],
+          "color": "body",
+          "faces": {
+            "front": "ports"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 29],
+          "size": [158, 101]
+        }
+      ],
+      "tags": [
+        "netgear"
+      ]
     }
   ]
 }

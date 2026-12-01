@@ -94,7 +94,11 @@ Moving and turning are the room editor's drag and Turn.
    they differ). Every line was read from the page it cites on the date it
    gives; a size not printed on the page was left out rather than guessed
    (Raspberry Pi 5 and the CyberPower CP1500PFCLCD are not in it for that
-   reason). To add equipment: look up the maker's spec page, add a line,
+   reason). Where the maker's page wouldn't load, a retailer's or
+   reviewer's spec table is cited instead and the note says so (18
+   products: NAS, mini PCs, switches, a gateway, UPSes incl. the rack
+   CyberPower OR500LCDRM1U, audio interfaces incl. the MOTU 828, studio
+   monitors, a monitor, a keyboard). To add equipment: look up the maker's spec page, add a line,
    regenerate. Wilson can drop his own CSV in the inbox the same way.
 3. **The shared folder** (`model/shapes/<id>/shape.json`, versioned like
    items). Anything dropped in `<root>/shapes/inbox/`: a shape, a set
