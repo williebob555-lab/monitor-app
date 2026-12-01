@@ -757,7 +757,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "1"
+      "label": "1",
+      "seenMm": [
+        12.0,
+        8.7
+      ]
     },
     {
       "id": "port2",
@@ -776,7 +780,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "2"
+      "label": "2",
+      "seenMm": [
+        11.7,
+        9.8
+      ]
     },
     {
       "id": "port3",
@@ -794,7 +802,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "3"
+      "label": "3",
+      "seenMm": [
+        11.7,
+        10.2
+      ]
     },
     {
       "id": "port4",
@@ -813,7 +825,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "4"
+      "label": "4",
+      "seenMm": [
+        11.8,
+        9.8
+      ]
     },
     {
       "id": "port5",
@@ -831,7 +847,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "5"
+      "label": "5",
+      "seenMm": [
+        11.8,
+        10.2
+      ]
     },
     {
       "id": "port6",
@@ -850,7 +870,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "6"
+      "label": "6",
+      "seenMm": [
+        11.8,
+        9.8
+      ]
     },
     {
       "id": "port7",
@@ -868,7 +892,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "7"
+      "label": "7",
+      "seenMm": [
+        11.8,
+        10.2
+      ]
     },
     {
       "id": "port8",
@@ -887,7 +915,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "8"
+      "label": "8",
+      "seenMm": [
+        11.8,
+        9.8
+      ]
     },
     {
       "id": "port9",
@@ -905,7 +937,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "9"
+      "label": "9",
+      "seenMm": [
+        11.8,
+        10.2
+      ]
     },
     {
       "id": "port10",
@@ -924,7 +960,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "10"
+      "label": "10",
+      "seenMm": [
+        11.7,
+        9.8
+      ]
     },
     {
       "id": "port11",
@@ -942,7 +982,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "11"
+      "label": "11",
+      "seenMm": [
+        11.7,
+        10.2
+      ]
     },
     {
       "id": "port12",
@@ -961,7 +1005,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "12"
+      "label": "12",
+      "seenMm": [
+        11.8,
+        9.8
+      ]
     },
     {
       "id": "port13",
@@ -979,7 +1027,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "13"
+      "label": "13",
+      "seenMm": [
+        11.8,
+        10.2
+      ]
     },
     {
       "id": "port14",
@@ -998,7 +1050,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "14"
+      "label": "14",
+      "seenMm": [
+        11.8,
+        9.8
+      ]
     },
     {
       "id": "port15",
@@ -1016,7 +1072,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "15"
+      "label": "15",
+      "seenMm": [
+        11.8,
+        10.2
+      ]
     },
     {
       "id": "port16",
@@ -1035,7 +1095,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "16"
+      "label": "16",
+      "seenMm": [
+        11.8,
+        9.8
+      ]
     },
     {
       "id": "port17",
@@ -1053,7 +1117,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "17"
+      "label": "17",
+      "seenMm": [
+        11.8,
+        10.2
+      ]
     },
     {
       "id": "port18",
@@ -1072,7 +1140,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "18"
+      "label": "18",
+      "seenMm": [
+        11.7,
+        9.8
+      ]
     },
     {
       "id": "port19",
@@ -1090,7 +1162,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "19"
+      "label": "19",
+      "seenMm": [
+        11.7,
+        10.2
+      ]
     },
     {
       "id": "port20",
@@ -1109,7 +1185,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "20"
+      "label": "20",
+      "seenMm": [
+        11.7,
+        9.8
+      ]
     },
     {
       "id": "port21",
@@ -1127,7 +1207,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "21"
+      "label": "21",
+      "seenMm": [
+        11.7,
+        10.2
+      ]
     },
     {
       "id": "port22",
@@ -1146,7 +1230,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "22"
+      "label": "22",
+      "seenMm": [
+        11.8,
+        9.8
+      ]
     },
     {
       "id": "port23",
@@ -1164,7 +1252,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "23"
+      "label": "23",
+      "seenMm": [
+        11.8,
+        10.2
+      ]
     },
     {
       "id": "port24",
@@ -1183,7 +1275,11 @@
       ],
       "src": "detected",
       "flip": true,
-      "label": "24"
+      "label": "24",
+      "seenMm": [
+        11.7,
+        9.8
+      ]
     },
     {
       "id": "port25",
@@ -1201,7 +1297,11 @@
         10.0
       ],
       "src": "detected",
-      "label": "25"
+      "label": "25",
+      "seenMm": [
+        11.7,
+        10.2
+      ]
     },
     {
       "id": "print1",
@@ -1390,7 +1490,11 @@
         9.0,
         5.0
       ],
-      "src": "detected"
+      "src": "detected",
+      "seenMm": [
+        11.5,
+        5.5
+      ]
     },
     {
       "id": "left-hole2",
@@ -1407,7 +1511,11 @@
         9.0,
         5.0
       ],
-      "src": "detected"
+      "src": "detected",
+      "seenMm": [
+        11.5,
+        5.5
+      ]
     },
     {
       "id": "right-ear",
@@ -1443,7 +1551,11 @@
         9.0,
         5.0
       ],
-      "src": "detected"
+      "src": "detected",
+      "seenMm": [
+        11.5,
+        5.5
+      ]
     },
     {
       "id": "right-hole2",
@@ -1460,7 +1572,11 @@
         9.0,
         5.0
       ],
-      "src": "detected"
+      "src": "detected",
+      "seenMm": [
+        11.5,
+        5.5
+      ]
     }
   ]
 }

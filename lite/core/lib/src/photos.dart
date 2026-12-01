@@ -382,12 +382,7 @@ Future<List<String>> updateProductPanels(String root, ProductStore products) asy
       final n = await Isolate.run(() {
         if (spec.existsSync()) return renderSpecFile(spec.path, '$dir/panel').features.length;
         final bytes = front.readAsBytesSync();
-        final im = img.decodeImage(bytes);
-        if (im == null) throw const FormatException('front.jpg is not an image');
-        final s = PanelSpec(
-            id: id, name: name, kind: kind, image: '../front.jpg',
-            wMm: rackWidthMm, hMm: units != null ? units * unitMm : rackWidthMm * im.height / im.width);
-        final panel = renderPanel(bytes, s);
+        final panel = renderAuto(bytes, {'id': id, 'name': name, 'kind': kind, 'image': '../front.jpg', if (units != null) 'u': units});
         writePanel(panel, '$dir/panel');
         return panel.features.length;
       });
@@ -427,19 +422,11 @@ Future<List<String>> updatePanelInbox(String root) async {
     try {
       final n = await Isolate.run(() {
         final bytes = pic.readAsBytesSync();
-        final im = img.decodeImage(bytes);
-        if (im == null) throw const FormatException('not an image');
         final j = side.existsSync() ? Map<String, Object?>.from(jsonDecode(side.readAsStringSync()) as Map) : <String, Object?>{};
         j['id'] ??= id;
         j['name'] ??= name;
         j['image'] = '../inbox/$file';
-        if (j['sizeMm'] == null && j['u'] == null) {
-          final w = (j['widthMm'] as num?)?.toDouble() ?? rackWidthMm;
-          final h = w * im.height / im.width;
-          final u = (h / unitMm).round();
-          j['sizeMm'] = [w, u >= 1 && (h - u * unitMm).abs() < 0.08 * u * unitMm ? u * unitMm : h];
-        }
-        final panel = renderPanel(bytes, PanelSpec.fromJson(j));
+        final panel = renderAuto(bytes, j);
         writePanel(panel, outDir);
         return panel.features.length;
       });
