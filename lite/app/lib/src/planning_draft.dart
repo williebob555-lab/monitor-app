@@ -126,10 +126,11 @@ class ProjectDraft {
     (highest, item) => (item.topUnit ?? 0) > highest ? item.topUnit! : highest,
   );
 
-  int get occupiedUnits => {
+  int occupiedUnits({String? face}) => {
     for (var unit = 1; unit <= (rackUnits ?? 0) && unit <= 60; unit++)
       if (equipment.any(
         (item) =>
+            (face == null || item.fullDepth || item.face == face) &&
             item.bottomUnit != null &&
             item.topUnit != null &&
             item.bottomUnit! <= unit &&

@@ -278,6 +278,7 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x Home status (unreleased)
 
 - Home shows UPS power source, charge, and reported runtime above the network summary. Tap once for details. Recent disk warnings appear below the UPS.
+- The Home battery outline fills to the reported charge. The power state and estimated runtime remain visible next to the gauge.
 - Unrecognized UPS power states appear as unavailable on Home.
 - Attached disks show available SMART status, temperature, and endurance used. Estimates and declared values retain their source labels.
 
@@ -321,3 +322,41 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x unusual readings (unreleased)
 
 - A reported unusual reading appears on the part it concerns. Open that part to read the device's explanation.
+
+- The rack is the main view of the project workbench. Front and rear elevations show their own capacity. The straight side view aligns equipment to the numbered U positions and hatches just the length beyond a mounting edge, with the amount labeled.
+
+## Monitor App 2.x folder checks (unreleased)
+
+- Setup can check this device's archive and report problems and the year-view read time.
+- Setup shows which devices may send settings requests under the Monitor folder's current policy.
+
+## Monitor App 2.x pattern history (unreleased)
+
+- Device pages can show archived pattern values over time. Pattern history shows recorded points, dates, and recent values, and leaves gaps where the collector did not record the selected pattern.
+- UPS pages show their reading source and the reason when load is unavailable. When the collector provides UPS patterns, the device page shows power cuts, usual load, and estimated runtime history.
+- UPS pages show the host's reported low-battery policy and USB identity. Detail rows identify the collection method when the report includes it. Docker containers can open their recorded pattern history.
+- Recorded conditional patterns show readable labels and units even when the current report omits the pattern.
+
+## Monitor App 2.x shared inventory (unreleased)
+
+- Inventory on Home can add, find, and edit items through the shared Monitor folder. Editing name, kind, or state preserves other stored fields.
+- The inventory editor shows saved properties with units and the source of each value.
+- Device pages can add observed equipment to owned inventory or review a suggested link to an existing item.
+- Inventory preserves changes to other fields that arrive while the editor is open. A competing edit to the same field leaves the newer record intact and keeps the user's input available in the editor.
+
+## Monitor App 2.x device activity (unreleased)
+
+- The activity button on a device page shows recorded events about or from that device for the last seven days, with local time and the observing device.
+- The map timeline marks recent recorded events. Open the event list and select one to move the map to its time.
+- The recorded map uses saved reachability, attachments, and container state. Choose a time in the archive or use the one-day slider.
+- Open the recorded workspace from the map to see inventory and projects as they were at that time.
+
+## Monitor App 2.x network details (unreleased)
+
+- Links shows reported Tailscale and Syncthing states. Older reports without Tailscale evidence say its state is unavailable.
+- Network shows the reported router, DNS, and internet checks with their timing when available.
+
+## Monitor App 2.x archive coverage (unreleased)
+
+- Part history shows archive coverage against elapsed time. Charts leave missing slots blank and identify hourly and daily averages. Reload archive picks up files that sync while a chart is open.
+- Gap checks for the last day or week show what the available records suggest. A separate message identifies periods with no detailed history to check.

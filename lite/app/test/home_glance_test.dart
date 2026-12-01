@@ -111,9 +111,17 @@ void main() {
           ),
         ),
       );
-      final ups = find.text('On battery, 64 %, 0 min left (estimated runtime)');
+      final ups = find.text('On battery');
       final disk = find.textContaining('Disk 1:');
       expect(ups, findsOneWidget);
+      expect(find.text('64%'), findsOneWidget);
+      expect(
+        tester
+            .widget<FractionallySizedBox>(find.byType(FractionallySizedBox))
+            .widthFactor,
+        0.64,
+      );
+      expect(find.text('0 min left (estimated)'), findsOneWidget);
       expect(tester.getTopLeft(ups).dy, lessThan(tester.getTopLeft(disk).dy));
       expect(find.textContaining('Old disk'), findsNothing);
       await tester.tap(ups);

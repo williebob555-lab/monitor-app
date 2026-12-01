@@ -5,14 +5,18 @@ import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'controls_view.dart';
+import 'device_activity.dart';
 import 'disk_health.dart';
 import 'dive.dart';
+import 'inventory_link.dart';
 import 'machine_views.dart';
 import 'parts.dart';
+import 'pattern_history_page.dart';
 import 'phone_location.dart';
 import 'services_panel.dart';
 import 'state.dart';
 import 'theme.dart';
+import 'ups_evidence.dart';
 import 'widgets.dart';
 
 /// One device, opened up: its status in words, then the device with its parts
@@ -35,11 +39,15 @@ class _DevicePageState extends State<DevicePage> {
 
   /// Worked out once per opening, off the UI thread: it reads up to a week
   /// of this device's history and a month of every device's summaries.
-  Future<List<Pattern>> _findPatterns(String id) {
+  Future<List<Pattern>> _findPatterns(Report report) {
     final st = widget.state;
     final names = st.names;
-    final dir = st.dirOf(id);
-    final others = {for (final other in st.reports.keys) if (other != id) other: st.folder.deviceDir(other)};
+    final dir = st.dirOf(report.id);
+    final others = <String, String>{
+      if (!report.isThing)
+        for (final id in st.reports.keys)
+          if (id != report.id) id: st.folder.deviceDir(id),
+    };
     return Isolate.run(() {
       final now = DateTime.now();
       final up = {for (final e in others.entries) e.key: hoursUp(readHourly(e.value, now))};
@@ -72,6 +80,21 @@ class _DevicePageState extends State<DevicePage> {
         }).toList();
         return Scaffold(
           appBar: AppBar(
+            actions: [
+              IconButton(
+                tooltip: 'Recorded activity',
+                icon: const Icon(Icons.history),
+                onPressed: () {
+                  final root = st.folder.root;
+                  final id = r.id;
+                  final now = DateTime.now();
+                  final events = Isolate.run(() => readDeviceActivity(root, id, now));
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => DeviceActivity(r.name, events, names),
+                  ));
+                },
+              ),
+            ],
             title: Row(children: [
               Icon(r.isThing ? thingIcon(r.node?.type) : kindIcon(r.kind, r.name), color: C.muted, size: 22),
               const SizedBox(width: 10),
@@ -90,6 +113,8 @@ class _DevicePageState extends State<DevicePage> {
             );
             final left = <Widget>[
               if (serviceInterface(r) case final uri?) ...[_open(uri), const SizedBox(height: 14)],
+                if (st.folder.exists)
+                  InventoryLink(st.folder.root, st.host.id, r.id, key: ValueKey((st.folder.root, r.id))),
               if (servicesUnavailable != null) ...[
                 ServicesUnavailable(servicesUnavailable),
                 const SizedBox(height: 14),
@@ -109,7 +134,8 @@ class _DevicePageState extends State<DevicePage> {
               if (otherThings.isNotEmpty) ...[_attached(otherThings, docker: otherThings.every((t) => t.report.node?.type == 'container')), const SizedBox(height: 14)],
               if (r.isThing) ...[_connections(r, names), const SizedBox(height: 14)],
               if (r.isThing && !const {'container', 'compose-project'}.contains(r.node?.type)) _params(r) else if (!r.isThing) _about(r, s),
-              if (!r.isThing) ...[const SizedBox(height: 14), _patterns(r.id)],
+              if (!r.isThing || const {'ups', 'container'}.contains(r.node?.type))
+                ...[const SizedBox(height: 14), _patterns(r)],
             ];
             final right = <Widget>[
                 if (!r.isThing && r.id == st.host.id && st.host.isAndroid) ...[
@@ -229,8 +255,8 @@ class _DevicePageState extends State<DevicePage> {
   }
 
   /// What its history shows, in words (core patterns.dart).
-  Widget _patterns(String id) {
-    patterns ??= _findPatterns(id);
+  Widget _patterns(Report report) {
+    patterns ??= _findPatterns(report);
     return FutureBuilder<List<Pattern>>(
       future: patterns,
       builder: (context, snap) {
@@ -260,7 +286,25 @@ class _DevicePageState extends State<DevicePage> {
             ],
           ]);
         }
-        return Section('Patterns', body);
+        return Section('Patterns', Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            body,
+            const SizedBox(height: 8),
+            TextButton.icon(
+              icon: const Icon(Icons.show_chart),
+              label: const Text('Pattern history'),
+              onPressed: () {
+                final dir = widget.state.dirOf(report.id);
+                final now = DateTime.now();
+                final history = Isolate.run(() => readPatternHistory(dir, now));
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => PatternHistoryPage(report.name, history, patterns: list ?? const []),
+                ));
+              },
+            ),
+          ],
+        ));
       },
     );
   }
@@ -326,6 +370,10 @@ class _DevicePageState extends State<DevicePage> {
           const SizedBox(height: 6),
           Text('Last update ${ago(s.age)} ago. Next one expected within ${ago(Duration(seconds: s.report.nextSeconds))}.',
               style: const TextStyle(color: C.muted, fontSize: 12)),
+          if (s.report.node?.type == 'ups') ...[
+            const SizedBox(height: 8),
+            UpsEvidence(s.report),
+          ],
         ]),
       );
 

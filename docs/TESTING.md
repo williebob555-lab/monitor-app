@@ -382,6 +382,15 @@ The Android core suite calls the production URI policy, one-time enrollment pars
 
 Do not leave multiple undocumented ways to run the same suite. Package and platform jobs may wrap these commands, but the root verification script is authoritative.
 
+## Monitor App 2.x pattern history
+
+From `lite/app`, run `flutter test test/pattern_history_test.dart`. The widget
+test writes and reads real archive files using `monitor_core` and checks
+the trend, archived zero and negative values, dates, units, the empty
+state, and archived UPS runtime estimates at phone width.
+
+Run `flutter test test/ups_evidence_test.dart` from `lite/app` to check the reported UPS policy, USB placement note, missing load, and the provenance of the runtime estimate.
+
 ## Desktop client tests
 
 `tests/MonitorApp.Client.Core.Tests` starts the real `LocalApiHost` over a file-backed SQLite store seeded through the production `PeerStore`, and drives the typed client and view models against it (round trip, cursor paging and page cap, unavailable values, validation, antiforgery, revoke confirmation, unreachable node, polling and push updates). `tests/MonitorApp.Client.Desktop.Tests` is an Avalonia.Headless suite: it binds every section to a real node and checks the shared shell at phone width (400x800: bottom bar, menu overlay, every section reachable) and desktop width (side navigation), plus resizing between them. `tests/MonitorApp.Client.Mobile.Tests` runs `InProcessPeerDataSource` against a real `MobilePeerRuntime` and a real desktop peer over loopback gRPC and SQLite (replicated state, history paging, as-of, catalog, push `StateChanged`, viewing interest reaching the desktop, alerts, typed-code and invitation pairing). The Dive has one scenario test in each suite. `DiveViewModelTests` (Core) covers tile order, wording, root cause, navigation, selection sync, actions, approvals and history. `DiveViewTests` (Desktop, headless) covers the responsive grid, real taps, Escape, the back chip, the recorded band, and that the zoom comes to rest. `ShellScreenshots` (Category=Manual, built with `-p:ManualShots=true`) renders Dive and outline PNGs for design review. None verifies visual appearance or Android; the Android head compiles only in the CI `android-build` job. Run `dotnet test` on each project (all are in `eng/verify.ps1`).
@@ -417,6 +426,7 @@ Run `flutter test test/summary_page_test.dart` from `lite/app`. It tests discove
 ## Monitor App 2.x Home status
 
 From `lite/app`, run `flutter test test/home_glance_test.dart`. The phone-width test uses the core glance projection and checks UPS placement, a recorded zero runtime, stale disk warnings, and direct navigation.
+It verifies that the battery outline fills in proportion to the reported charge.
 The suite also verifies that an unrecognized UPS state stays unavailable, a measured zero stays visible for disk wear, and disk wear with an unknown source stays hidden. Estimated endurance is labeled.
 
 ## Monitor App 2.x products
@@ -459,3 +469,33 @@ The same suite checks the explanation for reported container access problems and
 ## Monitor App 2.x unusual readings
 
 Run `flutter test test/unusual_readings_test.dart` from `lite/app`. The test checks that processor and sensor notes reach their related parts without raising the ordinary part severity.
+
+The same test compares measured and estimated depths on a shared scale, checks which edge front- and rear-mounted equipment extend beyond, opens the editor from the diagram, and verifies that capacity reflects the selected view.
+
+## Monitor App 2.x folder checks
+
+From `lite/app`, run `flutter test test/folder_checks_test.dart`. It runs the archive check against history written by the core writer and checks the active settings policy for the default, a set of named devices, and an empty allow list. Installed Android timing requires an actual tablet.
+
+## Monitor App 2.x inventory
+
+From `lite/app`, run `flutter test test/inventory_page_test.dart`. It uses the production ModelStore over a temporary folder. It checks that an edit from a second device ID survives when it affects a different field, that competing edits to the same field keep the editor open, and that submitting an unchanged form adds no revision.
+
+The editor displays the measured value and marks an unavailable property with an unknown source.
+The same suite writes two reports for a dual-boot machine and adds one linked inventory item through the real matching and save calls.
+
+## Monitor App 2.x device activity
+
+Run `flutter test test/device_activity_test.dart` from `lite/app`. The widget test uses the real core event writer and reader and verifies ordering, subject filtering, and observer labels.
+
+The timeline test writes real core event records, filters them to the last 24 hours, and selects a displayed event at phone width.
+
+From `lite/app`, run `flutter test test/recorded_topology_test.dart` to check recorded map data against a real archive. The test includes current metadata for a device with no record at the selected time.
+Run `flutter test test/past_moment_page_test.dart` to verify that the recorded workspace selects the saved versions that existed at the chosen time.
+
+## Monitor App 2.x network details
+
+From `lite/app`, run `flutter test test/network_parts_test.dart`. The tests check that older reports are interpreted without inventing a VPN state and that the Network part opens at phone width with the reported DNS results and timing.
+
+## Monitor App 2.x archive coverage
+
+From `lite/app`, run `flutter test test/history_coverage_test.dart`. It checks sparse data, valid zeros, and timestamps outside the selected window. The phone-width test uses the production history writer and reloads newly arrived archive data while the part screen stays open. The gap tests exercise the core evidence and the view's response when there is no detailed history to check.

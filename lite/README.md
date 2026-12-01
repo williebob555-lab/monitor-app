@@ -50,7 +50,7 @@ syncs like everything else.
 
 ## Screens
 
-* **UPS and disk health**: Home shows the UPS power source, battery charge,
+* **UPS and disk health**: Home shows the UPS power source, a battery charge gauge,
   and runtime where available, followed by recent disk warnings. Tap a row
   for details. Disk temperature and rated endurance appear on its host's page.
 
@@ -59,7 +59,14 @@ syncs like everything else.
   record its height and decide on a position later. Link a placement to
   inventory or a monitor report. **Save project** keeps a revision in the
   Monitor folder. **Copy plan** includes the layout, equipment, checklist,
-  and the units and sources of recorded quantities.
+  and the units and sources of recorded quantities. **Depth** is a straight
+  side view that marks the front and rear boundaries, the rack units, and
+  any equipment that extends beyond either edge.
+
+* **Inventory**: find and edit equipment, capture a proposed item by name,
+  or add reported equipment to owned inventory from its device page.
+  Properties show their units and source. If the same field changed elsewhere
+  while you were editing, your input stays in the editor so you can review it.
 
 * **Home**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
@@ -70,9 +77,19 @@ syncs like everything else.
   it publishes), each with its value and live line.
   Hosts that report Docker Compose projects show a **Services** section with
   each container's reported state, health check, and published web interface.
+
+  Under Patterns, open **Pattern history** to see daily recorded summaries
+  for that device, with dates and gaps where a pattern was unavailable.
+  UPS pages also show the reading source and their own power patterns when
+  the collector has recorded them.
 * **A part**: its live chart since the app opened, its history (24 h, 7 days,
   a year) with low, average and high, its details, and anything else on that
   device that needs a look.
+
+* **A part**: its live readings, details, and history over 24 hours, seven days,
+  or a year. The archive strip shows where samples exist. The seven-day and
+  year charts show hourly and daily averages. Reload archive reads newly
+  synced files, and Explain collection gaps checks the available detail.
 * **Notifications (phones and tablets)**: on another device's page, switch on
   "Notify me on this phone". The phone then tells you once if that device
   stops reporting for 30 minutes, or its Syncthing folder stays not up to date

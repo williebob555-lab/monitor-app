@@ -5,9 +5,12 @@ import 'package:monitor_core/monitor_core.dart';
 import 'planning_draft.dart';
 import 'planning_forms.dart';
 import 'project_needs_page.dart';
+import 'rack_depth_view.dart';
 import 'theme.dart';
 
 const _design = Color(0xFFBCA6FF);
+
+enum _RackView { front, rear, depth }
 
 class PlanningPage extends StatefulWidget {
   const PlanningPage(
@@ -143,7 +146,7 @@ class _ProjectPage extends StatefulWidget {
 class _ProjectPageState extends State<_ProjectPage> {
   ProjectDraft get draft => widget.draft;
   String? _saveError;
-  bool _rear = false;
+  _RackView _rackView = _RackView.front;
 
   void _change(VoidCallback change) => setState(() {
     change();
@@ -366,74 +369,310 @@ class _ProjectPageState extends State<_ProjectPage> {
   }
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-    length: 3,
-    child: Scaffold(
-      appBar: AppBar(
-        title: Text(draft.name),
-        actions: [
-          if (widget.store != null)
-            IconButton(
-              tooltip: 'Save project',
-              onPressed: draft.dirty ? _save : null,
-              icon: const Icon(Icons.save_outlined),
+  Widget build(BuildContext context) {
+    final compact = MediaQuery.sizeOf(context).width < 360;
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(draft.name),
+          actions: [
+            if (widget.store != null)
+              IconButton(
+                tooltip: 'Save project',
+                onPressed: draft.dirty ? _save : null,
+                icon: const Icon(Icons.save_outlined),
+              ),
+            if (compact)
+              PopupMenuButton<VoidCallback>(
+                tooltip: 'Project actions',
+                onSelected: (action) => action(),
+                itemBuilder: (context) => [
+                  PopupMenuItem(
+                    value: _copyPlan,
+                    child: const Text('Copy plan'),
+                  ),
+                  PopupMenuItem(
+                    value: _editProject,
+                    child: const Text('Edit project'),
+                  ),
+                ],
+              )
+            else ...[
+              IconButton(
+                tooltip: 'Copy plan',
+                onPressed: _copyPlan,
+                icon: const Icon(Icons.copy_outlined),
+              ),
+              IconButton(
+                tooltip: 'Edit project',
+                onPressed: _editProject,
+                icon: const Icon(Icons.edit_outlined),
+              ),
+            ],
+          ],
+          bottom: TabBar(
+            dividerColor: C.line,
+            isScrollable: compact,
+            tabAlignment: compact ? TabAlignment.start : TabAlignment.fill,
+            tabs: const [
+              Tab(text: 'Rack'),
+              Tab(text: 'Equipment'),
+              Tab(text: 'Tasks'),
+            ],
+          ),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  _saveError ??
+                      (widget.store == null
+                          ? 'Session draft'
+                          : draft.dirty
+                          ? 'Unsaved changes'
+                          : 'Saved to Monitor folder'),
+                  style: TextStyle(
+                    color: _saveError == null ? C.muted : C.warn,
+                  ),
+                ),
+              ),
             ),
-          IconButton(
-            tooltip: 'Copy plan',
-            onPressed: _copyPlan,
-            icon: const Icon(Icons.copy_outlined),
-          ),
-          IconButton(
-            tooltip: 'Edit project',
-            onPressed: _editProject,
-            icon: const Icon(Icons.edit_outlined),
-          ),
-        ],
-        bottom: const TabBar(
-          dividerColor: C.line,
-          tabs: [
-            Tab(text: 'Rack'),
-            Tab(text: 'Equipment'),
-            Tab(text: 'Tasks'),
+            if (_saveError != null && draft.source != null)
+              TextButton(
+                onPressed: _reopenSavedProject,
+                child: const Text('Back to saved projects'),
+              ),
+            Expanded(
+              child: TabBarView(children: [_rack(), _equipment(), _tasks()]),
+            ),
           ],
         ),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                _saveError ??
-                    (widget.store == null
-                        ? 'Session draft'
-                        : draft.dirty
-                        ? 'Unsaved changes'
-                        : 'Saved to Monitor folder'),
-                style: TextStyle(color: _saveError == null ? C.muted : C.warn),
-              ),
-            ),
+    );
+  }
+
+  Widget _rack() => _workspaceList(
+    [
+      if (draft.rackUnits == null)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: _editProject,
+            icon: const Icon(Icons.add),
+            label: const Text('Add a rack'),
           ),
-          if (_saveError != null && draft.source != null)
-            TextButton(
-              onPressed: _reopenSavedProject,
-              child: const Text('Back to saved projects'),
-            ),
-          Expanded(
-            child: TabBarView(children: [_rack(), _equipment(), _tasks()]),
-          ),
-        ],
-      ),
-    ),
+        )
+      else if (draft.rackUnits! < 1 || draft.rackUnits! > 60)
+        const Text('The rack view supports heights from 1 to 60U.')
+      else
+        _rackDiagram(draft.rackUnits!),
+      if (draft.rackUnits == null ||
+          draft.rackUnits! < 1 ||
+          draft.rackUnits! > 60)
+        _rackNotes(),
+    ],
+    page: 'rack',
+    maxWidth: 1120,
   );
 
-  Widget _rack() => _workspaceList([
-    if (draft.goal.isNotEmpty)
-      Text(draft.goal, style: const TextStyle(fontSize: 17)),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
+  Widget _rackDiagram(int units) {
+    final depth = draft.rackDepthMm;
+    final views = [
+      _RackView.front,
+      if (draft.equipment.any((item) => item.face == 'rear')) _RackView.rear,
+      if (depth != null &&
+          depth.isFinite &&
+          depth > 0 &&
+          const {
+            'measured',
+            'declared',
+            'estimated',
+          }.contains(draft.rackDepth?.src))
+        _RackView.depth,
+    ];
+    final view = views.contains(_rackView) ? _rackView : _RackView.front;
+    final rear = view == _RackView.rear;
+    final stage = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFF34444D)),
+        color: const Color(0xFF182126),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                if (views.length > 1)
+                  SegmentedButton<_RackView>(
+                    showSelectedIcon: false,
+                    style: ButtonStyle(
+                      side: const WidgetStatePropertyAll(
+                        BorderSide(color: Color(0xFF42545D)),
+                      ),
+                      backgroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.selected)
+                            ? const Color(0xFF294047)
+                            : null,
+                      ),
+                      foregroundColor: WidgetStateProperty.resolveWith(
+                        (states) => states.contains(WidgetState.selected)
+                            ? C.text
+                            : C.muted,
+                      ),
+                      textStyle: const WidgetStatePropertyAll(
+                        TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    segments: [
+                      for (final mode in views)
+                        ButtonSegment(
+                          value: mode,
+                          label: Text(switch (mode) {
+                            _RackView.front => 'Front',
+                            _RackView.rear => 'Rear',
+                            _RackView.depth => 'Depth',
+                          }),
+                        ),
+                    ],
+                    selected: {view},
+                    onSelectionChanged: (selected) =>
+                        setState(() => _rackView = selected.single),
+                  )
+                else
+                  const Text(
+                    'Front',
+                    style: TextStyle(
+                      color: C.muted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                Text(
+                  '${units}U',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (view == _RackView.depth)
+            RackDepthView(
+              units,
+              depth!,
+              draft.equipment,
+              rackDepthEstimated: draft.rackDepth?.src == 'estimated',
+              onOpen: (item) => _editEquipment(item: item),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 18),
+              child: _RackElevation(
+                units,
+                draft.equipment
+                    .where(
+                      (item) => item.fullDepth || (item.face == 'rear') == rear,
+                    )
+                    .toList(),
+                depthMm: depth,
+                onOpen: (item) => _editEquipment(item: item),
+                onEmpty: rear ? null : (unit) => _editEquipment(unit: unit),
+              ),
+            ),
+        ],
+      ),
+    );
+    final summary = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _rackCapacity(units, view),
+        const SizedBox(height: 20),
+        _rackNotes(),
+      ],
+    );
+    return LayoutBuilder(
+      builder: (context, box) => box.maxWidth >= 790
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: stage),
+                const SizedBox(width: 20),
+                SizedBox(width: 248, child: summary),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [stage, const SizedBox(height: 14), summary],
+            ),
+    );
+  }
+
+  Widget _rackCapacity(int units, _RackView view) {
+    final face = view == _RackView.depth ? null : view.name;
+    final occupied = draft.occupiedUnits(face: face);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: C.surface,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: C.line),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '${units - occupied}U free',
+              style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: LinearProgressIndicator(
+                value: occupied / units,
+                minHeight: 5,
+                color: const Color(0xFF83AEB7),
+                backgroundColor: C.line,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$occupied of ${units}U occupied${face == null ? ' across both faces' : ' on the $face'}',
+              style: const TextStyle(color: C.muted, fontSize: 12),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _quantityLabel('Depth', draft.rackDepth),
+              style: const TextStyle(color: C.muted, fontSize: 13),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _rackNotes() => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (draft.goal.isNotEmpty)
+        Text(draft.goal, style: const TextStyle(fontSize: 15)),
+      TextButton.icon(
         onPressed: () => Navigator.of(context).push<void>(
           MaterialPageRoute(
             builder: (_) => ProjectNeedsPage(draft.toProject(), widget.store),
@@ -442,47 +681,8 @@ class _ProjectPageState extends State<_ProjectPage> {
         icon: const Icon(Icons.checklist_outlined),
         label: const Text('Review what’s needed'),
       ),
-    ),
-    if (draft.rackUnits == null)
-      Align(
-        alignment: Alignment.centerLeft,
-        child: FilledButton.tonalIcon(
-          onPressed: _editProject,
-          icon: const Icon(Icons.add),
-          label: const Text('Add a rack'),
-        ),
-      )
-    else if (draft.rackUnits! < 1 || draft.rackUnits! > 60)
-      const Text('The rack view supports heights from 1 to 60U.')
-    else ...[
-      if (draft.equipment.any((e) => e.face == 'rear'))
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SegmentedButton<bool>(
-            segments: const [
-              ButtonSegment(value: false, label: Text('Front')),
-              ButtonSegment(value: true, label: Text('Rear')),
-            ],
-            selected: {_rear},
-            onSelectionChanged: (side) => setState(() => _rear = side.single),
-          ),
-        ),
-      Text(
-        '${draft.occupiedUnits} of ${draft.rackUnits}U occupied · '
-        '${_quantityLabel('Depth', draft.rackDepth)}',
-        style: const TextStyle(color: C.muted),
-      ),
-      _RackElevation(
-        draft.rackUnits!,
-        draft.equipment
-            .where((e) => e.fullDepth || (e.face == 'rear') == _rear)
-            .toList(),
-        depthMm: draft.rackDepthMm,
-        onOpen: (item) => _editEquipment(item: item),
-        onEmpty: _rear ? null : (unit) => _editEquipment(unit: unit),
-      ),
     ],
-  ], page: 'rack');
+  );
 
   Widget _equipment() => _workspaceList([
     Wrap(
@@ -654,7 +854,7 @@ class _RackElevation extends StatelessWidget {
     }
 
     return Align(
-      alignment: Alignment.topLeft,
+      alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: Row(
@@ -699,8 +899,15 @@ class _RackElevation extends StatelessWidget {
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
                   color: _frame,
-                  border: Border.all(color: C.line),
-                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: const Color(0xFF48565D)),
+                  borderRadius: BorderRadius.circular(7),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 18,
+                      offset: Offset(0, 7),
+                    ),
+                  ],
                 ),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -741,9 +948,17 @@ class _RackElevation extends StatelessWidget {
         child: InkWell(
           key: ValueKey('rack-empty:$unit'),
           onTap: onEmpty == null ? null : () => onEmpty!(unit),
-          child: onEmpty == null
-              ? null
-              : const Center(child: Icon(Icons.add, size: 16, color: C.muted)),
+          child: Ink(
+            decoration: const BoxDecoration(
+              color: Color(0xFF0E171B),
+              border: Border(bottom: BorderSide(color: Color(0xFF223038))),
+            ),
+            child: onEmpty == null
+                ? null
+                : const Center(
+                    child: Icon(Icons.add, size: 17, color: Color(0xFF6B8189)),
+                  ),
+          ),
         ),
       ),
     ),
@@ -762,10 +977,19 @@ class _RackElevation extends StatelessWidget {
         ),
         child: InkWell(
           onTap: () => onOpen(item),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
+          child: Ink(
+            decoration: const BoxDecoration(
+              color: Color(0xFF2D3E46),
+              border: Border(
+                top: BorderSide(color: Color(0xFF546772)),
+                bottom: BorderSide(color: Color(0xFF10191D)),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Row(
               children: [
+                const _MountScrews(),
+                const SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     item.name,
@@ -794,6 +1018,8 @@ class _RackElevation extends StatelessWidget {
                   '${item.heightUnits}U',
                   style: const TextStyle(color: C.muted, fontSize: 11),
                 ),
+                const SizedBox(width: 9),
+                const _MountScrews(),
               ],
             ),
           ),
@@ -801,6 +1027,35 @@ class _RackElevation extends StatelessWidget {
       ),
     );
   }
+}
+
+class _MountScrews extends StatelessWidget {
+  const _MountScrews();
+
+  @override
+  Widget build(BuildContext context) => const ExcludeSemantics(
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: [_MountScrew(), _MountScrew()],
+    ),
+  );
+}
+
+class _MountScrew extends StatelessWidget {
+  const _MountScrew();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 6,
+    height: 6,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: const Color(0xFF5E737D),
+      border: Border.all(color: const Color(0xFF899CA3), width: 0.5),
+    ),
+    alignment: Alignment.center,
+    child: Container(width: 3, height: 1, color: const Color(0xFF151F23)),
+  );
 }
 
 class _RackRail extends CustomPainter {
@@ -812,16 +1067,10 @@ class _RackRail extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final steel = Paint()..color = const Color(0xFF2C343D);
-    final alternate = Paint()..color = const Color(0xFF353E48);
-    for (var unit = 0; unit < units; unit++) {
-      canvas.drawRect(
-        Rect.fromLTWH(0, unit * unitHeight, size.width, unitHeight),
-        unit.isEven ? steel : alternate,
-      );
-    }
-    final groove = Paint()..color = const Color(0xFF39414B);
-    canvas.drawLine(const Offset(1, 0), Offset(1, size.height), groove);
+    final rail = Offset.zero & size;
+    canvas.drawRect(rail, Paint()..color = const Color(0xFF43545C));
+    final bevel = Paint()..color = const Color(0xFF718891);
+    canvas.drawLine(const Offset(2, 0), Offset(2, size.height), bevel);
     final hole = Paint()..color = const Color(0xFF101317);
     final x = size.width / 2;
     for (var unit = 0; unit < units; unit++) {
@@ -832,11 +1081,12 @@ class _RackRail extends CustomPainter {
           RRect.fromRectAndRadius(slot, const Radius.circular(0.7)),
           hole,
         );
+        canvas.drawLine(slot.bottomLeft, slot.bottomRight, bevel);
       }
     }
     final etched = Paint()
       ..color = unitMark
-      ..strokeWidth = 1.25;
+      ..strokeWidth = 0.8;
     for (var unit = 0; unit <= units; unit++) {
       final y = (unit * unitHeight).clamp(0.75, size.height - 0.75).toDouble();
       canvas.drawLine(Offset(1, y), Offset(size.width - 1, y), etched);
@@ -850,19 +1100,22 @@ class _RackRail extends CustomPainter {
       unitMark != oldDelegate.unitMark;
 }
 
-Widget _workspaceList(List<Widget> children, {String page = 'projects'}) =>
-    Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView.separated(
-          key: PageStorageKey(page),
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-          itemBuilder: (_, index) => children[index],
-          separatorBuilder: (_, _) => const SizedBox(height: 10),
-          itemCount: children.length,
-        ),
-      ),
-    );
+Widget _workspaceList(
+  List<Widget> children, {
+  String page = 'projects',
+  double maxWidth = 760,
+}) => Center(
+  child: ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: maxWidth),
+    child: ListView.separated(
+      key: PageStorageKey(page),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+      itemBuilder: (_, index) => children[index],
+      separatorBuilder: (_, _) => const SizedBox(height: 10),
+      itemCount: children.length,
+    ),
+  ),
+);
 
 String _number(double value) {
   final text = value.toString();
