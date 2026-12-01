@@ -50,6 +50,32 @@ img.Image audioFront() {
   return im;
 }
 
+/// A dark 1U server drawn at 4 px/mm: rack ears with two holes each, and a
+/// row of four drive bays, each a grey tray with a perforated grille and an
+/// orange latch.
+img.Image serverFront() {
+  const k = 4.0;
+  final im = img.Image(width: (rackWidthMm * k).round(), height: (unitMm * k).round())..clear(img.ColorRgb8(30, 32, 36));
+  void rect(double x, double y, double w, double h, img.Color c) =>
+      img.fillRect(im, x1: (x * k).round(), y1: (y * k).round(), x2: ((x + w) * k).round() - 1, y2: ((y + h) * k).round() - 1, color: c);
+  for (final x in [4.0, 482.6 - 13]) {
+    for (final y in [6.0, 33.0]) {
+      rect(x, y, 9, 5, img.ColorRgb8(5, 5, 5));
+    }
+  }
+  for (var b = 0; b < 4; b++) {
+    final x0 = 60 + b * 90.0;
+    rect(x0, 12, 84, 20, img.ColorRgb8(70, 72, 78));
+    img.fillCircle(im, x: ((x0 + 7) * k).round(), y: (22 * k).round(), radius: (4 * k).round(), color: img.ColorRgb8(240, 120, 30));
+    for (var row = 0; row < 4; row++) {
+      for (var col = 0; col < 14; col++) {
+        img.fillCircle(im, x: ((x0 + 22 + col * 4 + row % 2 * 2) * k).round(), y: ((15.5 + row * 4) * k).round(), radius: (1.2 * k).round(), color: img.ColorRgb8(10, 10, 12));
+      }
+    }
+  }
+  return im;
+}
+
 void main() {
   test('a photo becomes a 2 px/mm panel in the shared palette, with its ports and LED found', () {
     final p = renderPanel(img.encodePng(switchFront()), PanelSpec(id: 'sw', wMm: rackWidthMm, hMm: unitMm));
@@ -208,5 +234,25 @@ void main() {
     expect(j['sizePx'], [965, 89], reason: 'a 1U picture is a 1U panel');
     expect((j['features'] as List).map((f) => (f as Map)['kind']), containsAll(['knob', 'combo', 'screen']));
     expect(await updatePanelInbox(root.path), isEmpty, reason: 'drawn once until the picture changes');
+  });
+
+  test('a row of grilles at a steady pitch is a row of drive bays, latch colour and all', () {
+    final p = renderPanel(img.encodePng(serverFront()), PanelSpec(id: 'srv', wMm: rackWidthMm, hMm: unitMm));
+    final bays = p.features.where((f) => f.kind == 'bay').toList();
+    expect(bays, hasLength(4));
+    expect(bays.first.mm[0] + bays.first.mm[2] / 2, closeTo(102, 6));
+    expect('${bays.first.props['latch']}', startsWith('orange'));
+  });
+
+  test('the width comes from the picture: 19 in with ears, half-rack from parts at their real size', () {
+    final server = renderAuto(img.encodePng(serverFront()), {'id': 'srv'});
+    expect(server.spec.wMm, rackWidthMm, reason: 'ears with two holes at each end');
+    expect(server.spec.hMm, closeTo(unitMm, 0.01));
+    // The audio face cropped to half its width is a half-rack box: its
+    // jacks and combo measure right only at 222 mm.
+    final half = img.copyCrop(audioFront(), x: (60 * 4), y: 0, width: (222 * 4), height: (unitMm * 4).round());
+    final p = renderAuto(img.encodePng(half), {'id': 'half'});
+    expect(p.spec.wMm, 222);
+    expect(p.features.map((f) => f.kind), containsAll(['combo', 'trs', 'knob']));
   });
 }
