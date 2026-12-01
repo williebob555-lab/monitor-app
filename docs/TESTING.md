@@ -415,3 +415,9 @@ The suite also verifies that an unrecognized UPS state stays unavailable, a meas
 ## Monitor App 2.x products
 
 Run `flutter test test/products_page_test.dart` from `lite/app`. It creates an exact product at phone width and links it through the real product and item stores, then reads the link through a second device ID.
+
+## Monitor App 2.x physical machines
+
+From `lite/app`, run `flutter test test/physical_machines_test.dart`. The phone-width tests confirm a single Home entry for a dual-boot machine and separate, labeled history series in one view, using archive files created through the core writer.
+
+The Map regression switches the active OS while a machine's attached software is collapsed. It checks that the map still shows one machine, retains the collapse, and opens the newly active report.

@@ -114,6 +114,8 @@ ChatGPT's; nothing here is an order.
 2. **Dual-boot machines look like two machines.** wc-alpha/wc-desktop and
    laptop/laptop-f must be ONE row/box everywhere (lists, Dive, graphs), not
    only on the map: `assess().machines`, `systemsOf(id)` (table below).
+   [PR #112](https://github.com/williebob555-lab/monitor-app/pull/112) retains
+   the machine's map state when its active system changes.
 
 ### Data that is ready and not yet shown (or barely)
 
