@@ -231,6 +231,9 @@ says otherwise; tests alone are never enough.
 Rough total: 3 S, 23 M and 9 L items plus the recurring ones, on the
 order of 20 to 25 long working sessions, most of them in phases A to D.
 
+Archive coverage UI (row 4) is in [PR #88](https://github.com/williebob555-lab/monitor-app/pull/88).
+It shows archive coverage and explains gaps from available detail.
+
 ## 7. Keeping this file true
 
 * The status column is updated in the same PR that changes it.

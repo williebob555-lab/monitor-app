@@ -85,6 +85,11 @@ syncs like everything else.
 * **A part**: its live chart since the app opened, its history (24 h, 7 days,
   a year) with low, average and high, its details, and anything else on that
   device that needs a look.
+
+* **A part**: its live readings, details, and history over 24 hours, seven days,
+  or a year. The archive strip shows where samples exist. The seven-day and
+  year charts show hourly and daily averages. Reload archive reads newly
+  synced files, and Explain collection gaps checks the available detail.
 * **Notifications (phones and tablets)**: on another device's page, switch on
   "Notify me on this phone". The phone then tells you once if that device
   stops reporting for 30 minutes, or its Syncthing folder stays not up to date

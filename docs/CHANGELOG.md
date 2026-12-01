@@ -355,3 +355,8 @@ This file records completed user-visible, operational, architectural, packaging,
 
 - Links shows reported Tailscale and Syncthing states. Older reports without Tailscale evidence say its state is unavailable.
 - Network shows the reported router, DNS, and internet checks with their timing when available.
+
+## Monitor App 2.x archive coverage (unreleased)
+
+- Part history shows archive coverage against elapsed time. Charts leave missing slots blank and identify hourly and daily averages. Reload archive picks up files that sync while a chart is open.
+- Gap checks for the last day or week show what the available records suggest. A separate message identifies periods with no detailed history to check.

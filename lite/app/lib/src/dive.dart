@@ -1,9 +1,12 @@
+import 'dart:isolate';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'gap_diagnostics.dart';
+import 'history_coverage.dart';
 import 'machine_history.dart';
 import 'machine_views.dart';
 import 'parts.dart';
@@ -215,16 +218,22 @@ class PartTile extends StatelessWidget {
 
 /// A chart with its numbers: highest at the top, the time span underneath.
 class Chart extends StatelessWidget {
-  const Chart({super.key, required this.label, required this.values, required this.series, required this.span, this.height = 110});
+  const Chart({super.key, required this.label, required this.values, required this.series, required this.span,
+    this.height = 110, this.archivePlot, this.endLabel = 'now'});
   final String label;
   final List<double?> values;
   final Series series;
   final String span;
   final double height;
+  final List<double?>? archivePlot;
+  final String endLabel;
 
   @override
   Widget build(BuildContext context) {
     final v = values.whereType<double>().toList();
+    if (archivePlot != null && v.isEmpty) {
+      return Text('No archived readings for $label.', style: const TextStyle(color: C.muted, fontSize: 12));
+    }
     final last = v.isEmpty ? null : v.last;
     final top = series.max ?? (v.isEmpty ? 1.0 : math.max(v.reduce(math.max), 1.0));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -235,14 +244,14 @@ class Chart extends StatelessWidget {
       ]),
       const SizedBox(height: 6),
       Stack(children: [
-        Spark(values, max: top, height: height),
+        Spark(archivePlot ?? values, max: top, height: height, binned: archivePlot != null),
         Positioned(right: 0, top: 0, child: Text(series.fmt(top), style: const TextStyle(color: C.muted, fontSize: 10))),
       ]),
       const SizedBox(height: 3),
       Row(children: [
         Text(span, style: const TextStyle(color: C.muted, fontSize: 10.5)),
         const Spacer(),
-        const Text('now', style: TextStyle(color: C.muted, fontSize: 10.5)),
+        Text(endLabel, style: const TextStyle(color: C.muted, fontSize: 10.5)),
       ]),
       if (v.length >= 2) ...[
         const SizedBox(height: 4),
@@ -263,6 +272,14 @@ class PartPage extends StatefulWidget {
   @override
   State<PartPage> createState() => _PartPageState();
 }
+
+Future<List<Gap>?> _readCollectionGaps(
+  String root,
+  DateTime end,
+  int days,
+  Map<String, String> kinds,
+  String deviceId,
+) => Isolate.run(() => folderGaps(root, end, days: days, kinds: kinds)[deviceId]);
 
 class _PartPageState extends State<PartPage> {
   HistoryRange range = HistoryRange.day;
@@ -285,46 +302,73 @@ class _PartPageState extends State<PartPage> {
     }, range, now));
   }
 
-  Widget _archive(Part part, Map<String, Report> reports) => FutureBuilder(
+  Widget _archive(Part part, Report current, Map<String, Report> reports) => FutureBuilder(
     future: _history,
     builder: (context, snapshot) {
-      if (snapshot.hasError) return const Text('Could not open device history.');
+      if (snapshot.hasError) return const Text('Archive unavailable.', style: TextStyle(color: C.muted));
       if (snapshot.connectionState != ConnectionState.done) {
         return const LinearProgressIndicator();
       }
+      final end = _loadedAt ?? DateTime.now();
       final archives = snapshot.data ?? const <String, List<Map<String, Object?>>>{};
-      final recorded = archives.entries.where((entry) => entry.value.any(
-        (line) => part.series.any((series) => chartValue(line, series.historyKey) != null),
-      )).toList();
-      if (recorded.isEmpty) {
-        return const Text('No readings for this part in the selected time range.',
-          style: TextStyle(color: C.muted));
-      }
       final span = switch (range) {
         HistoryRange.day => '24 h ago',
         HistoryRange.week => '7 days ago',
         HistoryRange.year => 'a year ago',
       };
+      final endLabel = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(end.toLocal()));
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final entry in recorded) ...[
-            if (archives.length > 1)
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 6),
-                child: Text(
-                  reports[entry.key] == null ? entry.key : systemName(reports[entry.key]!),
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-              ),
-            for (final series in part.series)
-              Chart(
-                label: series.label,
-                values: [for (final line in entry.value) chartValue(line, series.historyKey)],
-                series: series,
-                span: span,
-              ),
-          ],
+          for (final entry in archives.entries)
+            if (entry.key == current.id ||
+                entry.value.any((line) => part.series.any((series) => chartValue(line, series.historyKey) != null)))
+              ...(() {
+                final archive = HistoryCoverage(range, end, entry.value);
+                final report = reports[entry.key];
+                return [
+                  if (archives.length > 1)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10, bottom: 6),
+                      child: Text(
+                        report == null ? entry.key : systemName(report),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  CoverageBand(archive),
+                  if (report != null && !report.isThing && range != HistoryRange.year)
+                    GapDiagnostics(
+                      key: ValueKey((entry.key, archive.end, range)),
+                      read: () => _readCollectionGaps(
+                        widget.state.folder.root,
+                        archive.end,
+                        range == HistoryRange.day ? 1 : 7,
+                        reports.map((id, report) => MapEntry(id, report.kind)),
+                        entry.key,
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  if (archive.records.isEmpty)
+                    const Text('No readings in this archive window.', style: TextStyle(color: C.muted)),
+                  if (archive.records.isNotEmpty && range != HistoryRange.day)
+                    Text(
+                      range == HistoryRange.week ? 'Charts show hourly averages.' : 'Charts show daily averages.',
+                      style: const TextStyle(color: C.muted, fontSize: 12),
+                    ),
+                  if (archive.records.isNotEmpty)
+                    for (final x in part.series) ...[
+                      Chart(
+                        label: x.label,
+                        values: archive.values(x.historyKey),
+                        archivePlot: archive.plot(x.historyKey),
+                        series: x,
+                        span: span,
+                        endLabel: endLabel,
+                      ),
+                      if (x != part.series.last) const SizedBox(height: 14),
+                    ],
+                ];
+              })(),
         ],
       );
     },
@@ -421,8 +465,15 @@ class _PartPageState extends State<PartPage> {
                     const SizedBox(height: 14),
                     Section(
                       'History',
-                      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SegmentedButton<HistoryRange>(
+                      trailing: IconButton(
+                        tooltip: 'Reload archive',
+                        onPressed: () => setState(() => _loadedRange = null),
+                        icon: const Icon(Icons.refresh, size: 20),
+                      ),
+                      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: SegmentedButton<HistoryRange>(
                         showSelectedIcon: false,
                         style: const ButtonStyle(visualDensity: VisualDensity.compact),
                         segments: const [
@@ -432,9 +483,10 @@ class _PartPageState extends State<PartPage> {
                         ],
                         selected: {range},
                         onSelectionChanged: (v) => setState(() => range = v.first),
+                          ),
                         ),
-                        const SizedBox(height: 8),
-                        _archive(p, widget.state.reports),
+                        const SizedBox(height: 12),
+                        _archive(p, r, widget.state.reports),
                       ]),
                     ),
                     const SizedBox(height: 14),

@@ -495,3 +495,7 @@ Run `flutter test test/past_moment_page_test.dart` to verify that the recorded w
 ## Monitor App 2.x network details
 
 From `lite/app`, run `flutter test test/network_parts_test.dart`. The tests check that older reports are interpreted without inventing a VPN state and that the Network part opens at phone width with the reported DNS results and timing.
+
+## Monitor App 2.x archive coverage
+
+From `lite/app`, run `flutter test test/history_coverage_test.dart`. It checks sparse data, valid zeros, and timestamps outside the selected window. The phone-width test uses the production history writer and reloads newly arrived archive data while the part screen stays open. The gap tests exercise the core evidence and the view's response when there is no detailed history to check.
