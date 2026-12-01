@@ -735,8 +735,9 @@ OpenSSH SHA256 fingerprints of `/etc/ssh/ssh_host_*_key.pub` (or
 `/host/etc/ssh` in Docker when mounted read-only), comma separated, read
 once an hour. Public keys only. `model/remote.json` (optional):
 `{"targets": ["wc-alpha", "wc-beta", "wc-desktop"]}` (the names sessions
-may open to; that list is the default) and later `"guacamole"` (its URL on
-beta's tailnet address). No keys, passwords, pins or session data are ever
+may open to; that list is the default), `"desktops": ["wc-desktop"]` (the
+ones with a desktop to open; the default) and `"guacamole"` (its URL;
+without it, `http://<wc-beta's ts.ip>:8085/guacamole/`; tailnet only). No keys, passwords, pins or session data are ever
 written to the shared folder: they stay in each install's own state folder.
 
 ## Shapes (`model/shapes/<id>/shape.json`)

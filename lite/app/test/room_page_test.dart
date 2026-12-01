@@ -153,6 +153,42 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(TextButton, 'Terminal'), findsOneWidget);
     expect(page(tester).remoteFor(mon).$1!.ip, '100.101.2.3');
+
+    // No Desktop for wc-alpha by default (only wc-desktop has one).
+    expect(find.widgetWithText(TextButton, 'Desktop'), findsNothing);
+    File('${st.folder.root}/model/remote.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('{"desktops": ["wc-alpha"]}');
+    final b = File('${st.folder.deviceDir('beta')}/now.json');
+    b.writeAsStringSync(jsonEncode({...jsonDecode(b.readAsStringSync()) as Map<String, Object?>, 'ts': {'ip': '100.101.2.9'}}));
+    st.reports = st.folder.readReports();
+    st.notifyListeners();
+    await tester.pump();
+    final probed = <Uri>[], launched = <Uri>[];
+    var answers = false;
+    page(tester).probeGuacamole = (u) async {
+      probed.add(u);
+      return answers;
+    };
+    page(tester).launch = (u) async {
+      launched.add(u);
+      return true;
+    };
+    // Guacamole not running yet: says so, opens nothing.
+    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.pump();
+    expect(probed.single.toString(), 'http://100.101.2.9:8085/guacamole/');
+    expect(find.textContaining('isn\'t set up yet'), findsOneWidget);
+    expect(launched, isEmpty);
+    // Running: asks first, then opens the browser at that computer's connection.
+    answers = true;
+    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open wc-alpha\'s desktop?'), findsOneWidget);
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(launched.single.toString(), startsWith('http://100.101.2.9:8085/guacamole/#/client/'));
+    expect(find.text('Opened in the browser.'), findsOneWidget);
   });
 
   testWidgets('editing: drag a thing on the floor plan and it is saved where it was dropped', (tester) async {

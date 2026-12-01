@@ -72,5 +72,29 @@ void main() {
   test('the authorized_keys line works only from the tailnet and names the device', () {
     expect(authorizedKeysLine(_pub, 'wc Tablet'), 'from="100.64.0.0/10,fd7a:115c:a1e0::/48" ssh-ed25519 ${_pub.split(' ')[1]} monitor-app:wc-tablet');
   });
-}
 
+  test('desktop: Guacamole on beta\'s tailnet address unless remote.json says otherwise', () {
+    expect(guacamoleBase(hostIp: '100.70.1.2').$1.toString(), 'http://100.70.1.2:8085/guacamole/');
+    expect(guacamoleBase(hostIp: 'fd7a:115c:a1e0::5').$1!.host, 'fd7a:115c:a1e0::5');
+    expect(guacamoleBase(hostIp: null).$2, contains('wc-beta has not published'));
+    expect(guacamoleBase(hostIp: '192.168.1.4').$2, contains('not on the tailnet'));
+    expect(guacamoleBase(setting: 'http://100.70.1.9:9000/g').$1.toString(), 'http://100.70.1.9:9000/g/');
+    expect(guacamoleBase(setting: 'https://guac.example.com/', hostIp: '100.70.1.2').$2, contains('not on the tailnet'));
+    expect(guacamoleBase(setting: 'not a url').$2, contains('not a web address'));
+  });
+
+  test('desktop: only the named desktops, and the client link Guacamole expects', () {
+    final d = Directory.systemTemp.createTempSync('rj');
+    addTearDown(() => d.deleteSync(recursive: true));
+    expect(desktopNames(d.path), ['wc-desktop']);
+    expect(whyNoDesktop('wc-alpha', ['wc-desktop']), contains('wc-alpha has the terminal'));
+    expect(whyNoDesktop('wc-desktop', ['wc-desktop']), isNull);
+    Directory('${d.path}/model').createSync();
+    File('${d.path}/model/remote.json').writeAsStringSync('{"desktops": ["wc-desktop", "wc-laptop-f"], "guacamole": "http://100.70.1.9:8085/guacamole/"}');
+    expect(desktopNames(d.path), ['wc-desktop', 'wc-laptop-f']);
+    expect(guacamoleSetting(d.path), 'http://100.70.1.9:8085/guacamole/');
+    final u = guacamoleClientUrl(Uri.parse('http://100.70.1.2:8085/guacamole/'), 'wc-desktop');
+    expect(u.toString(), startsWith('http://100.70.1.2:8085/guacamole/#/client/'));
+    expect(utf8.decode(base64.decode(u.fragment.substring('/client/'.length))), 'wc-desktop\u0000c\u0000default');
+  });
+}
