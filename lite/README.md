@@ -50,7 +50,7 @@ syncs like everything else.
 
 ## Screens
 
-* **UPS and disk health**: Home shows the UPS power source, battery charge,
+* **UPS and disk health**: Home shows the UPS power source, a battery charge gauge,
   and runtime where available, followed by recent disk warnings. Tap a row
   for details. Disk temperature and rated endurance appear on its host's page.
 
