@@ -83,4 +83,18 @@ void main() {
     back.u = (3, 4);
     expect(rack.check().problems, isEmpty);
   });
+
+  test('a limit crossed by an estimated value is an estimated failure (#81)', () {
+    Assembly rack(String src) => Assembly(id: 'r', name: 'rack', units: 4, maxPower: Qty(100, 'W'), depth: Qty(300, 'mm'), placements: [
+          Placement(id: 'a', name: 'Amp', u: (1, 1), power: Qty(120, 'W', src: src)),
+          Placement(id: 'b', name: 'Deep box', u: (2, 2), depth: Qty(400, 'mm')),
+          Placement(id: 'c', name: 'Shelf', u: (2, 2)),
+        ]);
+    final est = rack('estimated').check().issues;
+    expect(est.firstWhere((f) => f.topic == 'power').evidence, 'estimated');
+    expect(est.firstWhere((f) => f.text.contains('deep')).evidence, 'verified');
+    expect(est.firstWhere((f) => f.text.contains('overlap')).topic, 'fit');
+    expect(rack('declared').check().issues.firstWhere((f) => f.topic == 'power').evidence, 'verified');
+    expect(rack('estimated').check().problems.length, est.length);
+  });
 }

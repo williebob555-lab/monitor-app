@@ -1,3 +1,4 @@
+import 'constraints.dart';
 import 'model.dart';
 
 /// Projects and assemblies (row 6 of docs/ROADMAP.md, FORMAT.md "Projects"):
@@ -146,19 +147,27 @@ class Assembly {
   /// What is wrong with the layout, in words, plus totals with coverage.
   AssemblyCheck check() {
     final problems = <String>[];
+    // The same problems, typed: topic and how sure (#81 follow-up). A
+    // limit crossed with an estimated value is an estimated failure.
+    final issues = <Finding>[];
+    void add(String topic, String text, [Iterable<Qty?> from = const []]) {
+      problems.add(text);
+      issues.add(Finding(topic, 'fail', from.any((q) => q?.src == 'estimated') ? 'estimated' : 'verified', text));
+    }
+
     final placed = placements.where((p) => p.u != null).toList();
     for (final p in placed) {
       final (a, b) = p.u!;
       if (a < 1 || b < a) {
-        problems.add('${p.name}: U$a-U$b is not a valid range');
+        add('fit', '${p.name}: U$a-U$b is not a valid range');
       } else if (units != null && b > units!) {
-        problems.add('${p.name}: U$a-U$b is outside the ${units}U ${type}');
+        add('fit', '${p.name}: U$a-U$b is outside the ${units}U ${type}');
       } else if (p.height != null && b - a + 1 != p.height) {
-        problems.add('${p.name} is ${p.height}U but placed at U$a-U$b');
+        add('fit', '${p.name} is ${p.height}U but placed at U$a-U$b');
       }
       final pd = p.depth?.base('length'), rd = depth?.base('length');
       if (pd != null && rd != null && pd > rd) {
-        problems.add('${p.name}: ${_n(pd)} mm deep, the $type is ${_n(rd)} mm');
+        add('fit', '${p.name}: ${_n(pd)} mm deep, the $type is ${_n(rd)} mm', [p.depth, depth]);
       }
     }
     for (var i = 0; i < placed.length; i++) {
@@ -166,21 +175,23 @@ class Assembly {
         final x = placed[i], y = placed[j];
         final sameSide = x.fullDepth || y.fullDepth || x.face == y.face;
         if (sameSide && x.u!.$1 <= y.u!.$2 && y.u!.$1 <= x.u!.$2) {
-          problems.add('${x.name} and ${y.name} overlap at U${x.u!.$1 > y.u!.$1 ? x.u!.$1 : y.u!.$1}');
+          add('fit', '${x.name} and ${y.name} overlap at U${x.u!.$1 > y.u!.$1 ? x.u!.$1 : y.u!.$1}');
         }
       }
     }
     Total total(Qty? Function(Placement) f, String kind, Qty? limit) {
       var sum = 0.0, known = 0;
+      final used = <Qty?>[limit];
       for (final p in placements) {
         final v = f(p)?.base(kind);
         if (v == null) continue;
         sum += v;
         known++;
+        used.add(f(p));
       }
       final t = Total(sum, known, placements.length, limit?.base(kind));
       if (t.limit != null && t.sum > t.limit!) {
-        problems.add('${kind == 'mass' ? 'Weight' : 'Power'} ${_n(t.sum)} ${kind == 'mass' ? 'kg' : 'W'} is over the ${_n(t.limit!)} ${kind == 'mass' ? 'kg' : 'W'} limit${t.complete ? '' : ' (and ${t.count - t.known} parts have no value yet)'}');
+        add(kind == 'mass' ? 'weight' : 'power', '${kind == 'mass' ? 'Weight' : 'Power'} ${_n(t.sum)} ${kind == 'mass' ? 'kg' : 'W'} is over the ${_n(t.limit!)} ${kind == 'mass' ? 'kg' : 'W'} limit${t.complete ? '' : ' (and ${t.count - t.known} parts have no value yet)'}', used);
       }
       return t;
     }
@@ -192,7 +203,7 @@ class Assembly {
         if (p.u!.$1 >= 1 && p.u!.$2 >= p.u!.$1)
           for (var k = p.u!.$1; k <= p.u!.$2; k++) k
     };
-    return AssemblyCheck(problems, w, pw, units == null ? null : units! - used.where((k) => k <= units!).length);
+    return AssemblyCheck(problems, w, pw, units == null ? null : units! - used.where((k) => k <= units!).length, issues: issues);
   }
 }
 
@@ -209,8 +220,12 @@ class Total {
 }
 
 class AssemblyCheck {
-  AssemblyCheck(this.problems, this.weightKg, this.powerW, this.freeUnits);
+  AssemblyCheck(this.problems, this.weightKg, this.powerW, this.freeUnits, {this.issues = const []});
   final List<String> problems;
+
+  /// [problems] as findings: topic `fit` / `weight` / `power`, level
+  /// `fail`, evidence `estimated` when an estimated value crossed the line.
+  final List<Finding> issues;
   final Total weightKg, powerW;
 
   /// Unused rack units on either face, or null without a height.

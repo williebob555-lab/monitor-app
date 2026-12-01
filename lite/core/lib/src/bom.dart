@@ -141,7 +141,7 @@ ProjectNeeds projectNeeds(Project project, Map<String, Item> items, {Library? li
   final physical = [
     // Rack units, overlaps, weight and power totals (row 6), then row 25.
     for (final a in project.assemblies)
-      for (final t in a.check().problems) Finding(t.startsWith('Power') ? 'power' : (t.startsWith('Weight') ? 'weight' : 'fit'), 'fail', 'verified', t),
+      ...a.check().issues,
     for (final a in project.assemblies)
       for (final f in checkPhysical(a))
         if (f.level == 'fail' || f.level == 'unknown') f,
