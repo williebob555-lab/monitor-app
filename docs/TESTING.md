@@ -455,3 +455,7 @@ From `lite/app`, run `flutter test test/services_panel_test.dart`. The widget te
 
 The same test covers a responsive service row showing a reported HTTP 503 with its latency and a Pi-hole setup note.
 The same suite checks the explanation for reported container access problems and drops it once the host report is stale.
+
+## Monitor App 2.x unusual readings
+
+Run `flutter test test/unusual_readings_test.dart` from `lite/app`. The test checks that processor and sensor notes reach their related parts without raising the ordinary part severity.
