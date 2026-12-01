@@ -508,4 +508,6 @@ The same suite saves a room with explicitly linked artwork, opens the live map a
 
 Run `flutter test test/shapes_page_test.dart` from `lite/app` to check shape import and validation, catalog search and selection at phone width, and switching between a room and a project space.
 
+The decorating test in `room_page_test.dart` checks that selecting a swatch changes the preview without writing to the room. It also checks cancellation, saving a floor finish, and applying one finish to both walls.
+
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.

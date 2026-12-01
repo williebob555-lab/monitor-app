@@ -325,6 +325,9 @@ void main() {
   });
 
   testWidgets('decorating: tap a wall to change its finish, add from the tray, drop near a wall', (tester) async {
+    Finder previewOf(String finish) => find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == 'Finish preview: $finish',
+    );
     final st = fixture(tester);
     await open(tester, st);
     await tester.tap(find.byTooltip('Edit the room'));
@@ -336,6 +339,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Left wall'), findsOneWidget);
     await tester.tap(find.text('Brick'));
+    await tester.pump();
+    expect(previewOf('Brick'), findsOneWidget);
+    expect(s.room.wallLeft, 'paint-grey');
+    expect(RoomStore(st.folder.root, 'x').get('room'), isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(s.room.wallLeft, 'paint-grey');
+
+    await tester.tapAt(at(tester, (s.room.left * 0.6, 0, s.room.height * 0.8)));
+    await tester.pumpAndSettle();
+    expect(previewOf('Grey paint'), findsOneWidget);
+    await tester.tap(find.text('Brick'));
+    await tester.pump();
+    await tester.tap(find.text('Apply finish'));
     await tester.pumpAndSettle();
     expect(page(tester).room.wallLeft, 'brick');
     expect(page(tester).room.wallRight, 'paint-grey');
@@ -346,6 +363,8 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Grey tiles'));
+    await tester.pump();
+    await tester.tap(find.text('Apply finish'));
     await tester.pumpAndSettle();
     expect(page(tester).room.floor, 'tiles-grey');
     await tester.tapAt(at(tester, (0, s.room.right * 0.7, s.room.height * 0.8)));
@@ -354,6 +373,8 @@ void main() {
     await tester.tap(find.text('Both walls'));
     await tester.pump();
     await tester.tap(find.text('Acoustic foam'));
+    await tester.pump();
+    await tester.tap(find.text('Apply finish'));
     await tester.pumpAndSettle();
     expect([page(tester).room.wallLeft, page(tester).room.wallRight], ['acoustic-foam', 'acoustic-foam']);
 

@@ -79,18 +79,21 @@ Color _planks(int x, int y, int base) {
 Pattern wallPattern(String id) => switch (id) {
       'paint-warm' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('warm', 4) : px('warm', 5)),
       'paint-blue' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('blue', 1) : px('blue', 2)),
-      'brick' => (16, 8, 15, (x, y) {
-          if (y % 4 == 3) return px('grey', 7);
-          final off = (y ~/ 4).isOdd ? 4 : 0;
-          if ((x + off) % 8 == 7) return px('grey', 7);
-          return (x * 5 + y * 3) % 9 == 0 ? px('red', 0) : px('orange', 1);
+      'brick' => (24, 12, 12, (x, y) {
+          final course = y ~/ 6;
+          final along = (x + 6 * course) % 12;
+          final row = y % 6;
+          if (row == 5 || along == 11) return px('warm', 2);
+          if (row == 0 || along == 0) return px('orange', 2);
+          if (row == 4 || along == 10) return px('orange', 0);
+          return px('orange', 1);
         }),
       'wood-panels' => (16, 16, 30, (x, y) => x % 4 == 3 ? px('warm', 1) : ((x * 3 + y * 7) % 13 == 0 ? px('warm', 3) : px('warm', 2))),
       'acoustic-foam' => (8, 8, 30, (x, y) {
           // Wedges: each 4x4 cell lit on its top-left, dark bottom-right.
           final cx = x % 4, cy = y % 4, flip = ((x ~/ 4) + (y ~/ 4)).isOdd;
-          final lit = flip ? cx < cy : cy < cx;
-          return lit ? px('grey', 4) : px('grey', 2);
+          final slope = flip ? cy - cx : cx - cy;
+          return px('grey', slope > 0 ? 4 : slope == 0 ? 3 : 2);
         }),
       'stripes' => (8, 8, 30, (x, y) => x % 4 < 2 ? px('grey', 9) : px('green', 1)),
       _ => (23, 19, 10, (x, y) => (x * 13 + y * 7) % 83 == 4 ? px('grey', 5) : px('grey', 6)),

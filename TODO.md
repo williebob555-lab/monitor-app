@@ -121,5 +121,7 @@ This file contains active and near-term tasks only. Read it with the required do
 - [ ] Carry the pixel style through the remaining screens.
 - [x] Show explicitly linked faceplates on the live map and device pages. Keep recorded maps tied to the data captured at the selected time.
 - [x] Style the shapes browser, preview, and space switcher from the shared pixel palette.
+- [x] Style the wall and floor picker and preview finishes before saving them.
+- [ ] Add the terminal theme, touch keys, confirmation styling, and connection states once the remote-session backend exposes the UI contract.
 - [ ] Add the panel photo inbox and product-linked artwork after core exposes the required calls.
 - [ ] Verify room navigation and layout on an installed phone and tablet.

@@ -57,7 +57,8 @@ syncs like everything else.
   shows a first guess made from your devices (corner desk, a rack on each
   wall). In **Edit**, drag objects, add more from the tray, and tap an
   object to change its size, facing, linked device, or rack contents.
-  Tap a wall or the floor to choose its finish. Use the grid button to
+  Tap a wall or the floor to preview its finish and use **Apply finish** to
+  save it. On walls, you can apply one finish to both sides. Use the grid button to
   see the floor plan. The room is saved in `model/rooms/` and appears on
   other devices after sync. The toolbar opens the device overview and
   Setup.

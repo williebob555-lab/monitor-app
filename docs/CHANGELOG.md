@@ -368,3 +368,4 @@ This file records completed user-visible, operational, architectural, packaging,
 - The room has shaded walls, wood plank textures, and pixel icons. Room editing and Dive use the same panels and labels.
 - The live map and device details show a faceplate when the device is linked to artwork in a saved front rack slot. The map uses the pixel palette, compact percentage bars, and larger zoom controls.
 - The shape browser and project-space switcher use the room's pixel style. Shape previews group dimensions with their source, and a search with no matches explains the empty list.
+- The room editor previews wallpaper and flooring as you browse. Apply saves the chosen finish. You can apply one finish to both walls or cancel without saving.

@@ -8,6 +8,7 @@ import '../device_page.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'editor.dart';
+import 'finish_picker.dart';
 import 'panel_art.dart';
 import 'pixels.dart';
 import 'room_icon.dart';
@@ -505,16 +506,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     final floor = surface == 'floor';
     final current = floor ? room.floor : (surface == 'left-wall' ? room.wallLeft : room.wallRight);
     final picked = await pickFinish(context, floor: floor, current: current, title: floor ? 'Floor' : (surface == 'left-wall' ? 'Left wall' : 'Right wall'));
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (floor) {
-        room.floor = picked;
-      } else if (picked.startsWith('both:')) {
-        room.wallLeft = room.wallRight = picked.substring(5);
+        room.floor = picked.finish;
+      } else if (picked.bothWalls) {
+        room.wallLeft = room.wallRight = picked.finish;
       } else if (surface == 'left-wall') {
-        room.wallLeft = picked;
+        room.wallLeft = picked.finish;
       } else {
-        room.wallRight = picked;
+        room.wallRight = picked.finish;
       }
     });
     save();
@@ -805,7 +806,6 @@ class _InfoCard extends StatelessWidget {
       if (status != null) '${status.title}. ${status.detail}',
       if (object.kind == 'rack' && slot == null)
         '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
-      if (focus.screen) 'Remote screen (SSH / VNC) comes in a later step.',
       if (id == null && object.kind != 'rack') 'Not linked to a device. Link it under Edit.',
     ];
     return Container(

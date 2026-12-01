@@ -1,10 +1,7 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import '../theme.dart';
-import 'pixels.dart';
 
 String kindLabel(String kind) => switch (kind) {
   'corner-desk' => 'Corner desk',
@@ -263,80 +260,4 @@ class _ObjectFormState extends State<_ObjectForm> {
     }
     Navigator.pop(context, [o]);
   }
-}
-
-/// Swatches of every floor or wall finish. Returns the id picked; for a
-/// wall, `both:<id>` when it should go on both walls.
-Future<String?> pickFinish(BuildContext context, {required bool floor, required String current, required String title}) {
-  final options = floor ? floorFinishes : wallFinishes;
-  var both = false;
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => FutureBuilder<void>(
-      // The swatches appear as their patterns are made (a few ms).
-      future: Textures.loadAll(),
-      builder: (context, _) => StatefulBuilder(
-        builder: (context, set) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: pixelTitle),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final e in options.entries)
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context, !floor && both ? 'both:${e.key}' : e.key),
-                        child: SizedBox(
-                          width: 88,
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 88,
-                                height: 56,
-                                decoration: BoxDecoration(border: Border.all(color: e.key == current ? px('cyan', 3) : px('grey', 4), width: 2)),
-                                child: CustomPaint(painter: _Swatch(floor ? Textures.floor(e.key) : Textures.wall(e.key))),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(e.value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (!floor)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: both,
-                    onChanged: (v) => set(() => both = v ?? false),
-                    title: const Text('Both walls'),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Swatch extends CustomPainter {
-  _Swatch(this.image);
-  final ui.Image? image;
-  @override
-  void paint(Canvas c, Size size) {
-    if (image == null) return;
-    // 4 screen px per texel: big enough to see the pattern.
-    c.drawRect(Offset.zero & size, Textures.tiled(image!, 4));
-  }
-
-  @override
-  bool shouldRepaint(_Swatch old) => old.image != image;
 }
