@@ -125,8 +125,10 @@ class ShapePart {
   /// The shell's thickness when [open] (mm); 0 picks one from its size.
   final double wall;
 
-  /// How far the part is pulled out toward its own front (mm): a drawer
-  /// left open, a keyboard tray.
+  /// How far the part pulls out toward its own front (mm) when the thing
+  /// is open: a drawer, a keyboard tray. Closed in the room unless what the
+  /// thing stands for is busy (a file cabinet's service at work); open in
+  /// previews, so the inside can be seen.
   final double slide;
 
   static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low', 'taper', 'lean', 'radial', 'open', 'wall', 'slide'};
@@ -135,8 +137,9 @@ class ShapePart {
   double get shell => wall > 0 ? wall : math.max(2.0, math.min(25.0, math.min(size.$1, math.min(size.$2, size.$3)) * 0.08));
 
   /// This part and its [radial] copies, each turned about the shape's
-  /// centre, with [slide] applied.
-  List<ShapePart> copies() {
+  /// centre, pulled out by [slide] when [open].
+  List<ShapePart> copies({bool open = false}) {
+    final slide = open ? this.slide : 0.0;
     final n = math.max(1, radial);
     return [
       for (var i = 0; i < n; i++)
@@ -157,7 +160,7 @@ class ShapePart {
                   low: low,
                   taper: taper,
                   lean: lean,
-                  open: open,
+                  open: this.open,
                   wall: wall)
     ];
   }

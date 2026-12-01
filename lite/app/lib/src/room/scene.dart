@@ -98,6 +98,7 @@ class RoomPainter extends CustomPainter {
     this.dpr = 2,
     this.spin = 0,
     this.pixel = 0,
+    this.openAll = false,
   });
 
   final Room room;
@@ -127,6 +128,18 @@ class RoomPainter extends CustomPainter {
   /// Logical px per pixel of the art: the room is drawn this coarse and
   /// scaled up crisp. 0 (or one screen pixel) draws at full resolution.
   final double pixel;
+
+  /// Draws drawers and trays pulled out (previews), not only while busy.
+  final bool openAll;
+
+  /// Open (drawers out) while the service it stands for is at work.
+  bool _isOpen(RoomObject o) {
+    if (openAll) return true;
+    final id = o.observes;
+    if (id == null) return false;
+    final cpu = live.value(id, 'ct.cpu');
+    return live.level(id) == Level.ok && cpu is num && cpu >= 5;
+  }
 
   /// A good [pixel] for a [size] screen: about 320 art pixels across its
   /// short side in the room, finer when walked up to a rack or screen, whose
@@ -170,7 +183,7 @@ class RoomPainter extends CustomPainter {
     canvas.translate(size.width / 2, size.height / 2);
     _shell(canvas);
     _cables(canvas);
-    for (final b in sceneOrder(room, cam)) {
+    for (final b in sceneOrder(room, cam, open: _isOpen)) {
       _box(canvas, b);
     }
     _cables(canvas, over: true);

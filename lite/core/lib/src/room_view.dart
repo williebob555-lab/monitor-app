@@ -359,7 +359,7 @@ class SceneBox {
 
 /// The parts [o] is drawn as: its shape file ([RoomObject.shape], else the
 /// shape named like its kind, else a plain box), stretched to its size.
-List<SceneBox> boxesOf(Room room, RoomObject o) {
+List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
   final def = room.library.forObject(o.shape, o.kind);
   final k = _scaleOf(o, def);
   final z0 = room.baseOf(o);
@@ -387,7 +387,7 @@ List<SceneBox> boxesOf(Room room, RoomObject o) {
       );
   return [
     for (final part in def.parts)
-      for (final p in part.scaled(k).copies())
+      for (final p in part.scaled(k).copies(open: open))
         if (p.open == null) box(p, part) else ..._shell(box(p, part), p.open!, p.shell)
   ];
 }
@@ -469,7 +469,7 @@ List<SceneBox> _shell(SceneBox whole, String open, double t) {
 /// Every box in the room in drawing order: objects furthest first (by the
 /// centre of each object), anything standing on another object after it,
 /// and each object's own boxes furthest first.
-List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const {}}) {
+List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const {}, bool Function(RoomObject o)? open}) {
   final objs = [
     for (final o in room.objects)
       if (!hidden.contains(o.id) && !const {'door', 'window'}.contains(o.kind)) o
@@ -487,7 +487,7 @@ List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const
   objs.sort((x, y) => key(y).compareTo(key(x)));
   return [
     for (final o in objs)
-      ...partOrder(boxesOf(room, o), cam)
+      ...partOrder(boxesOf(room, o, open: open?.call(o) ?? false), cam)
   ];
 }
 
