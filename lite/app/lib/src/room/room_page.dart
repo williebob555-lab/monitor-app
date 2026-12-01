@@ -12,6 +12,7 @@ import 'panel_art.dart';
 import 'pixels.dart';
 import 'room_icon.dart';
 import 'scene.dart';
+import 'shapes.dart';
 
 /// Where the camera is: the whole room, one object, one rack slot, or a
 /// monitor's screen. Back steps out one level.
@@ -79,6 +80,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   Size _size = Size.zero;
   double _dpr = 2;
   final panels = <String, PanelArt>{};
+
+  /// Panel art on shape faces (`panel:<name>`), by name.
+  final faceArt = <String, PanelArt>{};
+
+  /// Every shape the tray offers; built-ins until the rest have loaded.
+  ShapeCatalog catalog = ShapeCatalog.builtin();
   // Room-view orbit: how far the person has turned the corner view.
   double _orbit = 0;
 
@@ -92,6 +99,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     st.addListener(_changed);
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
+    });
+    loadShapes(st.folder.exists ? st.folder.root : null, st.host.id).then((c) {
+      if (!mounted) return;
+      setState(() => catalog = c);
+      _loadPanels();
     });
   }
 
@@ -110,7 +122,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
 
   void _load() {
     store = st.folder.exists ? RoomStore(st.folder.root, st.host.id) : null;
-    final saved = widget.initial ?? store?.list().firstOrNull;
+    // The corner room first: it is the main room; project areas after.
+    final saved = widget.initial ?? (store?.list()?..sort((a, b) => (a.walled ? 0 : 1).compareTo(b.walled ? 0 : 1)))?.firstOrNull;
     if (saved != null) {
       room = saved;
       starter = false;
@@ -147,6 +160,19 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
           setState(() => panels[key] = a);
         });
       }
+    }
+    // Panel art a shape puts on a face.
+    final names = {
+      for (final o in room.objects)
+        for (final p in room.library.forObject(o.shape, o.kind).parts)
+          for (final d in p.faces.values)
+            if (d.startsWith('panel:')) d.substring(6)
+    };
+    for (final n in names) {
+      PanelArt.load('$root/panels/$n').then((a) {
+        if (!mounted || a == null || identical(faceArt[n], a)) return;
+        setState(() => faceArt[n] = a);
+      });
     }
   }
 
@@ -369,6 +395,111 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     save();
   }
 
+  /// Puts [def] in the middle of the floor at its own size, selected.
+  void addShape(ShapeDef def) {
+    final o = RoomObject(
+      id: roomObjectId(room, def.id),
+      kind: def.kind,
+      name: def.name,
+      a: room.left / 2,
+      b: room.right / 2,
+      w: def.size.$1,
+      d: def.size.$2,
+      h: def.size.$3,
+      shape: def.id == def.kind ? null : def.id,
+      units: def.kind == 'rack' ? ((def.size.$3 - 107) / rackUnitMm).floor().clamp(1, 60) : null,
+    );
+    setState(() {
+      room.objects.add(o);
+      selected = o.id;
+    });
+    _loadPanels();
+    save();
+  }
+
+  /// The full list of shapes (equipment sets, your own, make one).
+  Future<void> browseShapes() async {
+    final s = await pickShape(context, catalog, root: st.folder.exists ? st.folder.root : null, me: st.host.id);
+    if (s != null) addShape(s);
+  }
+
+  // ---- spaces ----
+
+  /// Every space in the folder: the corner room and project areas.
+  List<Room> spaces() => (store?.list() ?? [room])..sort((a, b) => (a.walled ? 0 : 1).compareTo(b.walled ? 0 : 1));
+
+  void switchTo(Room r) {
+    setState(() {
+      room = r;
+      starter = false;
+      selected = null;
+      stack.removeRange(1, stack.length);
+      _orbit = 0;
+    });
+    Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
+      if (mounted) setState(() {});
+    });
+    _loadPanels();
+    _retarget();
+  }
+
+  /// Makes a new space and goes there.
+  Future<void> newSpace({String name = 'Projects', String layout = 'open'}) async {
+    final s = store;
+    if (s == null) {
+      setState(() => saveError = 'No Monitor folder yet: set it up in Setup to keep your spaces.');
+      return;
+    }
+    final probe = Room(id: 'x', name: '');
+    final id = roomObjectId(probe, name).replaceAll('.', '-');
+    var unique = id;
+    for (var n = 2; s.get(unique) != null; n++) {
+      unique = '$id-$n';
+    }
+    final r = Room(id: unique, name: name, layout: layout, left: layout == 'open' ? 2400 : 3600, right: layout == 'open' ? 1800 : 3600, floor: layout == 'open' ? 'concrete' : 'planks-oak');
+    if (starter) save(); // keep the main room before leaving it
+    switchTo(s.put(r));
+  }
+
+  Future<void> chooseSpace() async {
+    final all = spaces();
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView(shrinkWrap: true, children: [
+          const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Spaces', style: pixelTitle)),
+          for (final r in all)
+            ListTile(
+              leading: Icon(r.walled ? Icons.meeting_room_outlined : Icons.space_dashboard_outlined),
+              title: Text(r.name),
+              subtitle: Text('${r.walled ? 'Room' : 'Open space'}, ${r.objects.length} thing${r.objects.length == 1 ? '' : 's'}'),
+              selected: r.id == room.id,
+              onTap: () => Navigator.of(context).pop(r),
+            ),
+          ListTile(leading: const Icon(Icons.add), title: const Text('New project space'), onTap: () => Navigator.of(context).pop('new')),
+        ]),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    if (picked is Room) {
+      if (picked.id != room.id) switchTo(picked);
+      return;
+    }
+    final name = TextEditingController(text: 'Projects');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('New project space'),
+        content: TextField(controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Name')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Make it')),
+        ],
+      ),
+    );
+    if (ok == true && name.text.trim().isNotEmpty) await newSpace(name: name.text.trim());
+  }
+
   /// The finish picker for 'floor', 'left-wall' or 'right-wall'.
   Future<void> chooseFinish(String surface) async {
     final floor = surface == 'floor';
@@ -417,7 +548,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
         backgroundColor: px('grey', 1),
         appBar: AppBar(
           backgroundColor: px('grey', 1),
-          title: Text(editing ? 'Edit ${room.name}' : (o?.name ?? room.name), overflow: TextOverflow.ellipsis),
+          title: o != null && !editing
+              ? Text(o.name, overflow: TextOverflow.ellipsis)
+              : InkWell(
+                  key: const ValueKey('space-switcher'),
+                  onTap: chooseSpace,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Flexible(child: Text(editing ? 'Edit ${room.name}' : room.name, overflow: TextOverflow.ellipsis)),
+                    const RoomIcon(RoomGlyph.down),
+                  ]),
+                ),
           leading: stack.length > 1 || editing
               ? IconButton(tooltip: 'Step back', onPressed: back, icon: const RoomIcon(RoomGlyph.back))
               : null,
@@ -497,6 +637,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             cam: cam!,
                             live: live,
                             panels: panels,
+                            faceArt: faceArt,
                             focus: editing ? null : f.object,
                             selected: selected,
                             editing: editing,
@@ -525,6 +666,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                   selected: selected == null ? null : room.object(selected!),
                   problems: problems,
                   onAdd: addObject,
+                  onMore: browseShapes,
                   onEdit: () => editObject(room.object(selected!)!),
                   onTurn: () {
                     final s = room.object(selected!)!;
@@ -577,11 +719,11 @@ class _StarterNote extends StatelessWidget {
 }
 
 class _EditBar extends StatelessWidget {
-  const _EditBar({required this.selected, required this.problems, required this.onAdd, required this.onEdit, required this.onTurn});
+  const _EditBar({required this.selected, required this.problems, required this.onAdd, required this.onMore, required this.onEdit, required this.onTurn});
   final RoomObject? selected;
   final List<String> problems;
   final ValueChanged<String> onAdd;
-  final VoidCallback onEdit, onTurn;
+  final VoidCallback onMore, onEdit, onTurn;
   @override
   Widget build(BuildContext context) {
     final s = selected;
@@ -595,6 +737,15 @@ class _EditBar extends StatelessWidget {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ActionChip(
+                  avatar: const Icon(Icons.search, size: 16),
+                  label: const Text('More things', style: pixelLabel),
+                  shape: const RoundedRectangleBorder(),
+                  onPressed: onMore,
+                ),
+              ),
               for (final k in roomKinds)
                 Padding(
                   padding: const EdgeInsets.only(right: 6),

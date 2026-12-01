@@ -105,7 +105,8 @@ the room engine from #124. The remaining screen updates and installed
 phone and tablet checks are recorded in `TODO.md`.
 
 #126 also shows explicitly linked faceplates on the live map and device
-pages. It uses the artwork attached to saved front rack slots.
+pages and styles the shapes browser, preview, and space switcher. The
+PR lists the core calls needed for the in-app panel photo inbox.
 
 This is where the whole UI is heading. It is Wilson's own goal, not a
 backend suggestion.
@@ -162,6 +163,24 @@ screen, and moving the rest of the app (device pages, Dive, Setup) into
 the pixel style and into this navigation (a device page is what you see
 after walking up to that device). Order: room file and starter room, room
 view, glides, live rack status, then monitors and remote sessions.
+
+**3. Things are data: shapes (Wilson 2026-12-01 18:5x-19:05Z).** "A
+standardized system of modelling ... primitives, colors, textures" that
+Claude or his local model can use to recreate real items, plus "object sets
+of a lot of popular equipment in bulk" from online information, and
+"separate spaces ... as my projects area". Built (docs/SHAPES.md, FORMAT
+"Shapes"): every object in the room view is drawn from a shape file
+(box / rounded box / cylinder / wedge / panel, palette colours, face
+decorations including `panel:<name>` for panel art, snap points, sources
+and `basis`), checked by a strict validator; the built-in furniture is
+shapes too; an equipment set made from spec sheets is bundled; a
+`shapes/inbox/` takes files in; the local model drafts shapes through the
+same validator; rooms have `layout` `corner` or `open` (project spaces).
+For the look (ChatGPT): the decorations are drawn in
+`lite/app/lib/src/room/scene.dart` `_decor`; restyle them there, and the
+plain tray/catalog/preview widgets in `lite/app/lib/src/room/shapes.dart`
+and `room_page.dart` are functional, not styled. The data side (format,
+validator, sets, inbox, AI) is Claude's.
 
 ### TOP PRIORITY: Wilson's own complaints (2026-11-27 evening)
 

@@ -125,7 +125,8 @@ class _ObjectFormState extends State<_ObjectForm> {
   @override
   Widget build(BuildContext context) {
     final rack = o.kind == 'rack';
-    final surfaces = widget.room.objects.where((x) => x.id != o.id && const {'desk', 'corner-desk', 'table', 'shelf', 'box'}.contains(x.kind)).toList();
+    // Anything whose shape has a surface to stand on.
+    final surfaces = widget.room.objects.where((x) => x.id != o.id && widget.room.library.forObject(x.shape, x.kind).surfaces.isNotEmpty).toList();
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),

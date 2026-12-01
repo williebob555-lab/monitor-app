@@ -14,6 +14,9 @@ This describes what 2.x (the `lite/` app) actually does. The 1.x model is in
 Monitor App listens on no network port on any device. The Docker collector
 uses host networking and publishes nothing.
 
+The shape preview opens a source link in the system browser only after a
+tap. It accepts HTTP and HTTPS source addresses with a hostname.
+
 ## What a reader accepts from the folder
 
 Each device writes only inside `devices/<its id>/`, the shared `model/`

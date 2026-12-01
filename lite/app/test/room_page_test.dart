@@ -130,6 +130,11 @@ void main() {
       RackSlot(u: (2, 2), observes: 'alpha', panel: 'laptop-fixture', face: 'rear'),
     ]);
     RoomStore(root, st.host.id).put(Room(id: 'room', name: 'My room', objects: [rack]));
+    final projectRack = rack.copy();
+    projectRack.slots
+      ..clear()
+      ..add(RackSlot(u: (1, 1), observes: 'alpha', panel: 'laptop-fixture'));
+    RoomStore(root, st.host.id).put(Room(id: 'a-project', name: 'Workbench', layout: 'open', objects: [projectRack]));
 
     await tester.binding.setSurfaceSize(const Size(390, 790));
     addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -62,6 +62,11 @@ syncs like everything else.
   other devices after sync. The toolbar opens the device overview and
   Setup.
 
+* **Things and spaces**: open **More things** in the room editor to browse
+  furniture, equipment drawn from makers' spec sheets, and your own shapes.
+  Preview a shape and see where its dimensions came from. Tap the room's
+  name to switch to a project space. [Shape file guide](../docs/SHAPES.md).
+
 * **UPS and disk health**: the room and the device overview show the UPS
   power source, charge and runtime when available. Tap the readout for
   details. Recent disk warnings appear in the device overview. Disk

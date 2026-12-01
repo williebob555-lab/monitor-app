@@ -13,7 +13,7 @@ Map<String, String> livePanelDirs(
   Assessment assessment,
 ) {
   if (!folder.exists) return const {};
-  final room = RoomStore(folder.root, myId).list().firstOrNull;
+  final room = RoomStore(folder.root, myId).list().where((room) => room.walled).firstOrNull;
   if (room == null) return const {};
   final byDevice = <String, Set<String>>{};
   for (final object in room.objects) {

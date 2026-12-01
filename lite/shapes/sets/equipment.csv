@@ -1,0 +1,18 @@
+# Popular equipment from published spec sheets (read 2026-12-01). Each line
+# resizes a template shape (lite/shapes/builtin.json) to the published size
+# and records the page it came from. Sizes are w (across the front),
+# d (front to back), h (height) in mm. Colours only where the page states one.
+# Regenerate the bundled set: cd lite/core && UPDATE_SHAPES=1 dart test test/shape_test.dart
+id,name,template,w,d,h,maker,model,kind,color,url,seen,basis,note
+synology-ds224plus,Synology DS224+,nas,108,232.2,165,Synology,DS224+,,,https://global.download.synology.com/download/Document/Hardware/ProductSpec/DiskStation/24-year/DS224+/enu/Product_Spec_DS224+_enu.pdf,2026-12-01,spec,
+synology-ds923plus,Synology DS923+,nas,199,223,166,Synology,DS923+,,,https://www.yugatech.com/spec/synology-ds923/,2026-12-01,spec,"Page lists 166 x 199 x 223 mm without axis names; read as height x width x depth, Synology's usual order"
+apple-mac-mini-m4,Apple Mac mini (M4),mini-pc,127,127,50,Apple,Mac mini (2024),,grey.10,https://support.apple.com/121555,2026-12-01,spec,
+lenovo-m70q-gen4,Lenovo ThinkCentre M70q Gen 4,mini-pc,179,182.9,36.5,Lenovo,ThinkCentre M70q Gen 4,,grey.1,https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q_Gen_4/ThinkCentre_M70q_Gen_4_Spec.html,2026-12-01,spec,
+tp-link-tl-sg108,TP-Link TL-SG108,switch,158,101,25,TP-Link,TL-SG108,,,https://www.tp-link.com/products/details/tl-sg108.html,2026-12-01,spec,
+unifi-ucg-ultra,UniFi Cloud Gateway Ultra,router,141.8,127.6,30,Ubiquiti,UCG-Ultra,,,https://techspecs.ui.com/unifi/cloud-gateways/ucg-ultra,2026-12-01,spec,"Page lists 141.8 x 127.6 x 30 mm without axis names; 30 mm is the height"
+dell-u2723qe,Dell UltraSharp U2723QE,monitor,611.4,185,385.2,Dell,U2723QE,,grey.10,https://www.delltechnologies.com/asset/sv-se/products/electronics-and-accessories/technical-support/dell-ultrasharp-27-and-32-usbc-hub-monitors-u2723qe-u3223qe-datasheet.pdf,2026-12-01,spec,"With stand at its lowest; the stand raises it 150 mm (to 535.2 mm)"
+yamaha-hs5,Yamaha HS5,studio-monitor,170,222,285,Yamaha,HS5,speaker,,https://ca.yamaha.com/en/products/contents/proaudio/musicianspa/products_studio_monitor.html,2026-12-01,spec,
+krk-rokit-5-g4,KRK Rokit 5 G4,studio-monitor,190,241,285,KRK,RP5 G4,speaker,grey.1,https://www.getinthemix.com/krk-rokit-rp5-g4-studio-monitor.htm,2026-12-01,spec,Retailer page
+motu-m2,MOTU M2,audio-interface,191,108,45,MOTU,M2,,,https://www.thomann.co.uk/motu_m2.htm,2026-12-01,spec,Retailer page
+focusrite-scarlett-2i2-g4,Focusrite Scarlett 2i2 (4th gen),audio-interface,180,117,47.5,Focusrite,Scarlett 2i2 4th Gen,,,https://focusrite.com/products/scarlett-2i2,2026-12-01,spec,
+logitech-mx-keys-s,Logitech MX Keys S,keyboard,430.2,131.6,20.5,Logitech,MX Keys S,,,https://logitech.com/en-us/products/keyboards/mx-keys-s-b.html,2026-12-01,spec,"Page calls front-to-back 'height' (131.63 mm) and thickness 'depth' (20.5 mm)"

@@ -1,0 +1,832 @@
+{
+  "set": "builtin",
+  "name": "Built-in shapes",
+  "shapes": [
+    {
+      "v": 1,
+      "id": "rack",
+      "name": "Rack",
+      "kind": "rack",
+      "size": [600, 600, 640],
+      "basis": "estimated",
+      "palette": {
+        "body": "grey.3"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [600, 600, 640],
+          "color": "body",
+          "faces": {
+            "front": "rack",
+            "back": "rack-rear"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "rails",
+          "kind": "rack",
+          "at": [0, 300, 60]
+        },
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 640],
+          "size": [600, 600]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "desk",
+      "name": "Desk",
+      "kind": "desk",
+      "size": [1400, 700, 740],
+      "basis": "estimated",
+      "palette": {
+        "top": "warm.3",
+        "legs": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "leg-left",
+          "shape": "box",
+          "at": [-680, 0, 0],
+          "size": [40, 680, 710],
+          "color": "legs"
+        },
+        {
+          "id": "leg-right",
+          "shape": "box",
+          "at": [680, 0, 0],
+          "size": [40, 680, 710],
+          "color": "legs"
+        },
+        {
+          "id": "top",
+          "shape": "box",
+          "at": [0, 0, 710],
+          "size": [1400, 700, 30],
+          "color": "top",
+          "faces": {
+            "top": "wood"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 740],
+          "size": [1400, 700]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "table",
+      "name": "Table",
+      "kind": "table",
+      "size": [1200, 600, 740],
+      "basis": "estimated",
+      "palette": {
+        "top": "warm.3",
+        "legs": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "leg-left",
+          "shape": "box",
+          "at": [-580, 0, 0],
+          "size": [40, 580, 710],
+          "color": "legs"
+        },
+        {
+          "id": "leg-right",
+          "shape": "box",
+          "at": [580, 0, 0],
+          "size": [40, 580, 710],
+          "color": "legs"
+        },
+        {
+          "id": "top",
+          "shape": "box",
+          "at": [0, 0, 710],
+          "size": [1200, 600, 30],
+          "color": "top",
+          "faces": {
+            "top": "wood"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 740],
+          "size": [1200, 600]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "corner-desk",
+      "name": "Corner desk",
+      "kind": "corner-desk",
+      "size": [1600, 1600, 740],
+      "basis": "estimated",
+      "palette": {
+        "top": "warm.3",
+        "legs": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "leg-left",
+          "shape": "box",
+          "at": [-770, -450, 0],
+          "size": [40, 680, 710],
+          "color": "legs"
+        },
+        {
+          "id": "leg-front",
+          "shape": "box",
+          "at": [450, 770, 0],
+          "size": [680, 40, 710],
+          "color": "legs"
+        },
+        {
+          "id": "leg-corner",
+          "shape": "box",
+          "at": [770, -770, 0],
+          "size": [40, 40, 710],
+          "color": "legs"
+        },
+        {
+          "id": "top",
+          "shape": "box",
+          "at": [0, -450, 710],
+          "size": [1600, 700, 30],
+          "color": "top",
+          "faces": {
+            "top": "wood"
+          }
+        },
+        {
+          "id": "arm",
+          "shape": "box",
+          "at": [450, 350, 710],
+          "size": [700, 900, 30],
+          "color": "top",
+          "faces": {
+            "top": "wood"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, -450, 740],
+          "size": [1600, 700]
+        },
+        {
+          "id": "arm",
+          "kind": "surface",
+          "at": [450, 350, 740],
+          "size": [700, 900]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "shelf",
+      "name": "Shelf",
+      "kind": "shelf",
+      "size": [800, 300, 1800],
+      "basis": "estimated",
+      "palette": {
+        "body": "warm.3"
+      },
+      "parts": [
+        {
+          "id": "side-left",
+          "shape": "box",
+          "at": [-390, 0, 0],
+          "size": [20, 300, 1800],
+          "color": "body"
+        },
+        {
+          "id": "side-right",
+          "shape": "box",
+          "at": [390, 0, 0],
+          "size": [20, 300, 1800],
+          "color": "body"
+        },
+        {
+          "id": "board-1",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [760, 300, 20],
+          "color": "body"
+        },
+        {
+          "id": "board-2",
+          "shape": "box",
+          "at": [0, 0, 445],
+          "size": [760, 300, 20],
+          "color": "body"
+        },
+        {
+          "id": "board-3",
+          "shape": "box",
+          "at": [0, 0, 890],
+          "size": [760, 300, 20],
+          "color": "body"
+        },
+        {
+          "id": "board-4",
+          "shape": "box",
+          "at": [0, 0, 1335],
+          "size": [760, 300, 20],
+          "color": "body"
+        },
+        {
+          "id": "board-5",
+          "shape": "box",
+          "at": [0, 0, 1780],
+          "size": [760, 300, 20],
+          "color": "body"
+        }
+      ],
+      "snaps": [
+        {
+          "id": "board-1",
+          "kind": "surface",
+          "at": [0, 0, 20],
+          "size": [760, 300]
+        },
+        {
+          "id": "board-2",
+          "kind": "surface",
+          "at": [0, 0, 465],
+          "size": [760, 300]
+        },
+        {
+          "id": "board-3",
+          "kind": "surface",
+          "at": [0, 0, 910],
+          "size": [760, 300]
+        },
+        {
+          "id": "board-4",
+          "kind": "surface",
+          "at": [0, 0, 1355],
+          "size": [760, 300]
+        },
+        {
+          "id": "board-5",
+          "kind": "surface",
+          "at": [0, 0, 1800],
+          "size": [760, 300]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "monitor",
+      "name": "Monitor",
+      "kind": "monitor",
+      "size": [610, 180, 420],
+      "basis": "estimated",
+      "palette": {
+        "body": "grey.3",
+        "screen": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "foot",
+          "shape": "box",
+          "at": [0, -50, 0],
+          "size": [214, 80, 10],
+          "color": "body"
+        },
+        {
+          "id": "neck",
+          "shape": "box",
+          "at": [0, -50, 0],
+          "size": [50, 25, 130],
+          "color": "body"
+        },
+        {
+          "id": "screen",
+          "shape": "box",
+          "at": [0, 75, 120],
+          "size": [610, 30, 300],
+          "color": "screen",
+          "faces": {
+            "front": "screen"
+          }
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "tower",
+      "name": "Computer",
+      "kind": "tower",
+      "size": [210, 450, 460],
+      "basis": "estimated",
+      "palette": {
+        "body": "grey.3"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [210, 450, 460],
+          "color": "body",
+          "faces": {
+            "front": "tower"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 460],
+          "size": [210, 450]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "laptop",
+      "name": "Laptop",
+      "kind": "laptop",
+      "size": [330, 230, 220],
+      "basis": "estimated",
+      "palette": {
+        "body": "grey.7",
+        "lid": "grey.6"
+      },
+      "parts": [
+        {
+          "id": "base",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [330, 230, 14],
+          "color": "body",
+          "faces": {
+            "top": "keys",
+            "front": "led"
+          }
+        },
+        {
+          "id": "screen",
+          "shape": "box",
+          "at": [0, -110, 14],
+          "size": [330, 8, 206],
+          "color": "lid",
+          "faces": {
+            "front": "glass"
+          }
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "phone",
+      "name": "Phone",
+      "kind": "phone",
+      "size": [80, 165, 10],
+      "basis": "estimated",
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [80, 165, 10],
+          "color": "body",
+          "faces": {
+            "top": "glass"
+          },
+          "r": 8
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "tablet",
+      "name": "Tablet",
+      "kind": "tablet",
+      "size": [250, 165, 8],
+      "basis": "estimated",
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [250, 165, 8],
+          "color": "body",
+          "faces": {
+            "top": "glass"
+          },
+          "r": 10
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "speaker",
+      "name": "Speaker",
+      "kind": "speaker",
+      "size": [180, 250, 300],
+      "basis": "estimated",
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [180, 250, 300],
+          "color": "body",
+          "faces": {
+            "front": "cone"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 300],
+          "size": [180, 250]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "box",
+      "name": "Box",
+      "kind": "box",
+      "size": [300, 300, 300],
+      "basis": "guess",
+      "palette": {
+        "body": "grey.6"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [300, 300, 300],
+          "color": "body"
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 300],
+          "size": [300, 300]
+        },
+        {
+          "id": "stack",
+          "kind": "stack",
+          "at": [0, 0, 300]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "nas",
+      "name": "NAS",
+      "kind": "nas",
+      "size": [170, 230, 200],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.1",
+        "front": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, -5, 0],
+          "size": [170, 220, 200],
+          "color": "body",
+          "r": 6
+        },
+        {
+          "id": "front",
+          "shape": "panel",
+          "at": [0, 110, 0],
+          "size": [170, 10, 200],
+          "color": "front",
+          "faces": {
+            "front": "bays"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, -5, 200],
+          "size": [170, 220]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "mini-pc",
+      "name": "Mini PC",
+      "kind": "mini-pc",
+      "size": [180, 180, 40],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [180, 180, 40],
+          "color": "body",
+          "faces": {
+            "front": "led",
+            "top": "vent"
+          },
+          "r": 10
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 40],
+          "size": [180, 180]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "switch",
+      "name": "Network switch",
+      "kind": "switch",
+      "size": [250, 120, 30],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [250, 120, 30],
+          "color": "body",
+          "faces": {
+            "front": "ports"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 30],
+          "size": [250, 120]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "router",
+      "name": "Router",
+      "kind": "router",
+      "size": [220, 150, 40],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.11"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [220, 150, 40],
+          "color": "body",
+          "faces": {
+            "front": "led",
+            "top": "vent"
+          },
+          "r": 12
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "ups",
+      "name": "UPS",
+      "kind": "ups",
+      "size": [100, 280, 160],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [100, 280, 160],
+          "color": "body",
+          "faces": {
+            "front": "knobs"
+          }
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "audio-interface",
+      "name": "Audio interface",
+      "kind": "audio-interface",
+      "size": [190, 110, 50],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [190, 110, 50],
+          "color": "body",
+          "faces": {
+            "front": "knobs"
+          }
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "keyboard",
+      "name": "Keyboard",
+      "kind": "keyboard",
+      "size": [440, 140, 30],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "wedge",
+          "at": [0, 0, 0],
+          "size": [440, 140, 30],
+          "color": "body",
+          "faces": {
+            "top": "keys"
+          },
+          "low": 0.6
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "studio-monitor",
+      "name": "Studio monitor",
+      "kind": "speaker",
+      "size": [170, 230, 285],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.1",
+        "baffle": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, -5, 0],
+          "size": [170, 220, 285],
+          "color": "body"
+        },
+        {
+          "id": "baffle",
+          "shape": "panel",
+          "at": [0, 110, 0],
+          "size": [170, 10, 285],
+          "color": "baffle",
+          "faces": {
+            "front": "cone"
+          }
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "single-board",
+      "name": "Single-board computer",
+      "kind": "sbc",
+      "size": [95, 65, 30],
+      "basis": "guess",
+      "tags": [
+        "template"
+      ],
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [95, 65, 30],
+          "color": "body",
+          "faces": {
+            "front": "ports",
+            "top": "vent"
+          },
+          "r": 4
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "lamp",
+      "name": "Lamp",
+      "kind": "lamp",
+      "size": [200, 200, 450],
+      "basis": "guess",
+      "palette": {
+        "body": "grey.3",
+        "shade": "warm.4"
+      },
+      "parts": [
+        {
+          "id": "base",
+          "shape": "cylinder",
+          "at": [0, 0, 0],
+          "size": [160, 160, 20],
+          "color": "body"
+        },
+        {
+          "id": "pole",
+          "shape": "cylinder",
+          "at": [0, 0, 20],
+          "size": [16, 16, 330],
+          "color": "body",
+          "sides": 6
+        },
+        {
+          "id": "shade",
+          "shape": "cylinder",
+          "at": [0, 0, 300],
+          "size": [200, 200, 150],
+          "color": "shade"
+        }
+      ]
+    }
+  ]
+}

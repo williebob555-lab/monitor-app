@@ -17,7 +17,9 @@ import 'package:monitor_lite/main.dart';
 import 'package:monitor_lite/src/host.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
+import 'package:monitor_lite/src/room/shapes.dart';
 import 'package:monitor_lite/src/state.dart';
+import 'package:monitor_lite/src/theme.dart';
 
 class _Host extends Fake implements LocalHost {
   _Host(this.folder);
@@ -151,6 +153,35 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Floor plan'));
     await shot('10-edit-plan');
+    // A project space with equipment from the bundled set, and the
+    // shape preview.
+    await tester.tap(find.byTooltip('Corner view'));
+    await tester.pumpAndSettle();
+    final cat = (await tester.runAsync(() => loadShapes(root.path, 'shots')))!;
+    await page().newSpace(name: 'Workbench');
+    await tester.pumpAndSettle();
+    final bench = cat.library['table']!;
+    page().addShape(bench);
+    final t = page().room.objects.last..a = 1200..b = 400;
+    var x = t.a - 520;
+    for (final id in ['synology-ds224plus', 'apple-mac-mini-m4', 'tp-link-tl-sg108', 'yamaha-hs5', 'motu-m2', 'logitech-mx-keys-s', 'dell-u2723qe', 'lamp']) {
+      final d = cat.library[id];
+      if (d == null) continue;
+      page().addShape(d);
+      final o = page().room.objects.last
+        ..on = t.id
+        ..a = x + d.size.$1 / 2
+        ..b = t.b + (id == 'dell-u2723qe' ? -120 : 60);
+      x += d.size.$1 + 20;
+      if (x > t.a + 560) x = t.a - 520;
+      o.guess = false;
+    }
+    page().save();
+    await tester.tap(find.byTooltip('Done'));
+    await tester.pumpAndSettle();
+    await shot('11-project-space');
+    await tester.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: ShapePage(shape: cat.library['yamaha-hs5'], root: root.path, me: 'shots'))));
+    await shot('12-shape-preview');
   }, skip: src == null);
 }
 
