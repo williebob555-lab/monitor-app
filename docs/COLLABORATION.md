@@ -164,23 +164,91 @@ the pixel style and into this navigation (a device page is what you see
 after walking up to that device). Order: room file and starter room, room
 view, glides, live rack status, then monitors and remote sessions.
 
-**3. Things are data: shapes (Wilson 2026-12-01 18:5x-19:05Z).** "A
-standardized system of modelling ... primitives, colors, textures" that
-Claude or his local model can use to recreate real items, plus "object sets
-of a lot of popular equipment in bulk" from online information, and
-"separate spaces ... as my projects area". Built (docs/SHAPES.md, FORMAT
-"Shapes"): every object in the room view is drawn from a shape file
-(box / rounded box / cylinder / wedge / panel, palette colours, face
-decorations including `panel:<name>` for panel art, snap points, sources
-and `basis`), checked by a strict validator; the built-in furniture is
-shapes too; an equipment set made from spec sheets is bundled; a
-`shapes/inbox/` takes files in; the local model drafts shapes through the
-same validator; rooms have `layout` `corner` or `open` (project spaces).
-For the look (ChatGPT): the decorations are drawn in
-`lite/app/lib/src/room/scene.dart` `_decor`; restyle them there, and the
-plain tray/catalog/preview widgets in `lite/app/lib/src/room/shapes.dart`
-and `room_page.dart` are functional, not styled. The data side (format,
-validator, sets, inbox, AI) is Claude's.
+**3. Things are data: shapes, spaces and project areas (Wilson
+2026-12-01 ~18:55Z, "yes").** "A standardized system of modelling in order
+to create new objects without explicit coding ... primitives, colors,
+textures ... that I can task you or even my smaller local model to use to
+faithfully recreate a real item", and "separate spaces in this 2.5D
+interface as my projects area" where things can be moved and rotated.
+Built (PR #127; docs/SHAPES.md, FORMAT.md "Shapes"):
+
+* **Schema** (`model/shapes/<id>/shape.json`): `id`, `name`, `kind`,
+  `size [w, d, h]` mm, `parts[]` (`box`, `rbox` + `r`, `cylinder` +
+  `sides`, `wedge` + `low`, `panel`; `at`, `size`, `rot`, `color`,
+  `faces`), `palette` (names to `ramp.step` or `#hex`, drawn as the nearest
+  palette colour), face decorations (`screen glass rack rack-rear tower
+  led keys grille mesh vent cone ports bays knobs wood label`,
+  `panel:<name>` for panel art), `snaps[]` (`surface`, `rack`, `wall`,
+  `stack`), `basis` (`measured`, `spec`, `estimated`, `guess`) and
+  `sources[]` (`url`, `what`, `seen`, `note`). A strict validator refuses
+  anything else, one sentence per problem.
+* **Placing:** a room object names its `shape` and is stretched to its
+  `size`; moving and turning are the editor's drag and Turn. The built-in
+  furniture is shapes too (`lite/shapes/builtin.json`).
+* **Spaces:** a room file has `layout` `corner` (two walls, the main room)
+  or `open` (a floor only: a project area). The room's name at the top
+  switches spaces; "New project space" makes one. Each space is its own
+  file in `model/rooms/`.
+* **Authoring without code:** a shape file by hand, the in-app "Make one"
+  page (checked as you type, turning preview), `shapes/inbox/` in the
+  Monitor folder, or the local model (AI request kind `shape`, answered on
+  alpha/beta through the same validator).
+
+**4. Bulk import from online specs (Wilson 2026-12-01 19:05Z).** "You can
+use online information to create object sets of a lot of popular equipment
+in bulk." Built: a spec list (CSV: `id,name,template,w,d,h,maker,model,
+kind,color,url,seen,basis,note`) resizes a template shape to each product's
+published size and records the page as its source. Sizes are read off the
+maker's (or a retailer's) page, never from memory; a product whose page
+doesn't print its size is left out. First set: 12 products in
+`lite/shapes/sets/equipment.csv`, bundled as
+`lite/app/assets/shapes/equipment.json` (a test keeps them equal). Wilson
+or Claude can drop more spec lists in `shapes/inbox/`.
+
+**5. The editor is a room-decorating game (Wilson 2026-12-01 18:46Z).**
+"Treat like ... a youtuber simulator, where I can drag and drop things and
+change wallpaper/flooring." Genre mechanics only, in the app's own pixel
+style (never another game's art or look). Built (PR #124, extended in
+#127): drag things in the corner view or on the floor plan (they back onto
+a wall when dropped near one), a tray of things plus "More things" (search
+every shape and equipment set), Turn, a short form per object, tap a wall
+or the floor for its finish (`finish` in the room file: 7 floors, 7 walls,
+"both walls"), and the room size.
+
+**6. Remote sessions from a monitor (Wilson 2026-12-01 18:45-19:32Z).**
+Design: docs/REMOTE-SCREEN.md; every question there is answered.
+
+* "A shell of a well-developed solution, prioritizing both terminal ssh and
+  the Fedora desktop": the app writes no protocol code. **Terminal:**
+  dartssh2 + xterm.dart on the monitor's glass. **Fedora desktop:** KDE's
+  KRdp on the desktop, reached through **Apache Guacamole on wc-beta**
+  (Wilson chose 19:32Z), shown on the glass.
+* **Over Tailscale/Headscale only** ("the primary networking
+  infrastructure for my servers"): sessions go only to the tailnet address
+  a computer published itself; anything else is refused. Host keys are
+  pinned (published fingerprints, or accepted once and remembered).
+* **Keys:** "I already have shared keys between the systems": on a
+  computer the app uses that key where it is, never copying it; a phone or
+  tablet makes its own key and shows the one `authorized_keys` line to add
+  (tailnet-only). No keys or passwords ever go into the shared folder.
+* **Targets: wc-alpha, wc-beta and wc-desktop only.** Laptops, phones and
+  the tablet are clients.
+* **Used while away, from the laptop and the tablet:** sessions cross the
+  internet inside the tailnet (often relayed), so the tablet gets a touch
+  key row (Esc, Tab, Ctrl, arrows) and a dropped connection reconnects on
+  its own and says so on the glass.
+* An in-app confirm before every session (no biometrics, PIN or screen
+  lock: Wilson has none); sessions close after 10 minutes idle and when
+  the app leaves the screen.
+
+**Who owns what (today's decisions).**
+
+| Decision | Claude | ChatGPT |
+|---|---|---|
+| Shapes, spaces, project areas | shape format, validator, built-in shapes and templates, `ShapeStore`, inbox, `boxesOf`/geometry, spaces in the room file, the AI `shape` request | how decorations look (`scene.dart` `_decor`), the tray, catalog, "Make one" page and space switcher's look (`room/shapes.dart`, `room_page.dart` are plain on purpose) |
+| Bulk import from online specs | the spec-list importer, templates, and the equipment sets themselves (reading sizes off the makers' pages) | showing where sizes came from (basis, sources) in the style kit |
+| Decorating editor | drag, snapping to walls, finishes in the room file, `Room.check()` | the editor's screens, finish swatches, textures and wallpaper/floor art |
+| Remote sessions | the connection and security path: tailnet rule, host-key pinning, keys, confirm, idle and background close, reconnect, Guacamole steps for wc-beta | the session's look on the glass (terminal theme and pixel font, the key row, the confirm dialog's styling) |
 
 ### TOP PRIORITY: Wilson's own complaints (2026-11-27 evening)
 
