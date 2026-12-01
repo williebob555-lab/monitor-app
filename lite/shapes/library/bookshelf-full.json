@@ -1,0 +1,237 @@
+{
+ "v": 1,
+ "id": "bookshelf-full",
+ "name": "Bookshelf with books",
+ "kind": "shelf",
+ "size": [
+  800,
+  300,
+  1800
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "wood": "warm.4",
+  "back": "warm.2"
+ },
+ "parts": [
+  {
+   "id": "back",
+   "shape": "panel",
+   "at": [
+    0,
+    -140,
+    0
+   ],
+   "size": [
+    800,
+    20,
+    1800
+   ],
+   "color": "back"
+  },
+  {
+   "id": "side-left",
+   "shape": "box",
+   "at": [
+    -385,
+    0,
+    0
+   ],
+   "size": [
+    30,
+    300,
+    1800
+   ],
+   "color": "wood",
+   "faces": {
+    "front": "wood"
+   }
+  },
+  {
+   "id": "side-right",
+   "shape": "box",
+   "at": [
+    385,
+    0,
+    0
+   ],
+   "size": [
+    30,
+    300,
+    1800
+   ],
+   "color": "wood",
+   "faces": {
+    "front": "wood"
+   }
+  },
+  {
+   "id": "board-0",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    740,
+    300,
+    25
+   ],
+   "color": "wood"
+  },
+  {
+   "id": "board-1",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    440
+   ],
+   "size": [
+    740,
+    300,
+    25
+   ],
+   "color": "wood"
+  },
+  {
+   "id": "board-2",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    880
+   ],
+   "size": [
+    740,
+    300,
+    25
+   ],
+   "color": "wood"
+  },
+  {
+   "id": "board-3",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    1320
+   ],
+   "size": [
+    740,
+    300,
+    25
+   ],
+   "color": "wood"
+  },
+  {
+   "id": "board-4",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    1775
+   ],
+   "size": [
+    740,
+    300,
+    25
+   ],
+   "color": "wood"
+  },
+  {
+   "id": "books-0",
+   "shape": "panel",
+   "at": [
+    0,
+    -10,
+    25
+   ],
+   "size": [
+    600,
+    240,
+    300
+   ],
+   "color": "wood",
+   "faces": {
+    "front": "books"
+   }
+  },
+  {
+   "id": "books-1",
+   "shape": "panel",
+   "at": [
+    -40,
+    -10,
+    465
+   ],
+   "size": [
+    600,
+    240,
+    330
+   ],
+   "color": "wood",
+   "faces": {
+    "front": "books"
+   }
+  },
+  {
+   "id": "books-2",
+   "shape": "panel",
+   "at": [
+    0,
+    -10,
+    905
+   ],
+   "size": [
+    600,
+    240,
+    360
+   ],
+   "color": "wood",
+   "faces": {
+    "front": "books"
+   }
+  },
+  {
+   "id": "books-3",
+   "shape": "panel",
+   "at": [
+    -40,
+    -10,
+    1345
+   ],
+   "size": [
+    600,
+    240,
+    300
+   ],
+   "color": "wood",
+   "faces": {
+    "front": "books"
+   }
+  }
+ ],
+ "snaps": [
+  {
+   "id": "top",
+   "kind": "surface",
+   "at": [
+    0,
+    0,
+    1800
+   ],
+   "size": [
+    800,
+    300
+   ]
+  }
+ ]
+}

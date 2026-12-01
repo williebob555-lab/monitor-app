@@ -58,7 +58,13 @@ const shapeDecor = {
   'wood': 'wood grain',
   'label': 'the shape name in pixel letters',
   'poster': 'a wall poster picturing the linked computer\'s containers as stacked shipping containers: lit running, dark stopped, red failing',
-  'drawers': 'filing cabinet drawers, one per folder of the shared folder; a drawer stands open when its folder changed lately',
+  'drawers': 'filing cabinet drawers: labels lit while the linked file service runs, the top drawer out while it is busy',
+  'rug': 'a woven rug: a border and a diamond pattern in the part\'s colour and its lighter steps',
+  'books': 'a row of book spines in mixed bright colours and heights',
+  'picture': 'a framed picture: a little pixel landscape (hills, sun, sky)',
+  'face': 'a friendly face: two eyes and a smile (plushies, mascots)',
+  'clock': 'a round clock face whose hands show the real time',
+  'stripes': 'stripes across the face in the part\'s colour and a lighter step (blankets, cushions)',
 };
 
 /// Snap kinds: `surface` (things stand here: at = centre, size = [w, d]),
@@ -72,7 +78,7 @@ typedef V3 = (double, double, double);
 typedef Ink3 = (String, int);
 
 class ShapePart {
-  ShapePart({required this.id, required this.shape, required this.at, required this.size, this.rot = 0, this.color = 'body', Map<String, String>? faces, this.r = 0, this.sides = 12, this.low = 0}) : faces = faces ?? {};
+  ShapePart({required this.id, required this.shape, required this.at, required this.size, this.rot = 0, this.color = 'body', Map<String, String>? faces, this.r = 0, this.sides = 12, this.low = 0, this.taper = 1}) : faces = faces ?? {};
   final String id;
 
   /// One of [shapePrims].
@@ -95,7 +101,12 @@ class ShapePart {
   final int sides;
   final double low;
 
-  static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low'};
+  /// Box, rbox or cylinder: the top's size as a fraction of the bottom's
+  /// (0.1 to 3; 1 is straight). A lamp shade, a pot, a monitor foot, a
+  /// chair's tapered leg.
+  final double taper;
+
+  static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low', 'taper'};
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -108,6 +119,7 @@ class ShapePart {
         if (shape == 'rbox') 'r': _n(r),
         if (shape == 'cylinder' && sides != 12) 'sides': sides,
         if (shape == 'wedge') 'low': low,
+        if (taper != 1) 'taper': _n(taper),
       };
 
   /// This part in an instance [k] = (x, y, z) times the shape's size.
@@ -124,7 +136,8 @@ class ShapePart {
         faces: faces,
         r: r * math.min(kw, kd),
         sides: sides,
-        low: low);
+        low: low,
+        taper: taper);
   }
 }
 
@@ -259,6 +272,7 @@ class ShapeDef implements Versioned {
             r: ((q['r'] as num?) ?? 0).toDouble(),
             sides: ((q['sides'] as num?) ?? 12).toInt(),
             low: ((q['low'] as num?) ?? 0).toDouble(),
+            taper: ((q['taper'] as num?) ?? 1).toDouble(),
           )
       ],
       snaps: [
@@ -487,6 +501,9 @@ List<String> validateShape(Object? j) {
       if (ps != null && prim == 'rbox' && q['r'] is num && (q['r'] as num) * 2 > math.min(ps.$1, ps.$2)) out.add('$where: r must be at most half its width and depth.');
       if (q['sides'] != null && (prim != 'cylinder' || q['sides'] is! int || (q['sides'] as int) < 6 || (q['sides'] as int) > 24)) out.add('$where: sides is for a cylinder, 6 to 24.');
       if (q['low'] != null && (prim != 'wedge' || q['low'] is! num || (q['low'] as num) < 0 || (q['low'] as num) > 1)) out.add('$where: low is for a wedge, 0 to 1.');
+      if (q['taper'] != null && (!const {'box', 'rbox', 'cylinder'}.contains(prim) || q['taper'] is! num || (q['taper'] as num) < 0.1 || (q['taper'] as num) > 3)) {
+        out.add('$where: taper is for a box, rbox or cylinder: the top\'s size as a fraction of the bottom\'s, 0.1 to 3.');
+      }
       // Inside the shape's own size (1 mm slack for rounding).
       if (size != null && at != null && ps != null) {
         final rot = ((q['rot'] as num?) ?? 0).toDouble() * math.pi / 180;
@@ -527,7 +544,7 @@ List<String> validateShape(Object? j) {
 
 // ---- built-in shapes: the furniture and everyday things ----
 
-Map<String, Object?> _part(String id, String shape, List<num> at, List<num> size, {String color = 'body', Map<String, String>? faces, num? r, num? rot, num? low, int? sides}) => {
+Map<String, Object?> _part(String id, String shape, List<num> at, List<num> size, {String color = 'body', Map<String, String>? faces, num? r, num? rot, num? low, int? sides, num? taper}) => {
       'id': id,
       'shape': shape,
       'at': at,
@@ -537,6 +554,7 @@ Map<String, Object?> _part(String id, String shape, List<num> at, List<num> size
       if (faces != null) 'faces': faces,
       if (r != null) 'r': r,
       if (low != null) 'low': low,
+      if (taper != null) 'taper': taper,
       if (sides != null) 'sides': sides,
     };
 
@@ -976,7 +994,7 @@ String shapePrompt(String description, {List<String> problems = const []}) {
 
 Frame: millimetres. x across the front (left to right as you face it), y from the back toward the front, z up from the bottom. "size" [w, d, h] is the box it fits in, centred on x and y, from z 0. Each part's "at" is the centre of the part's bottom.
 Fields: id (lowercase-with-dashes), name, kind (one word: speaker, nas, monitor, tower, switch ...), size, basis ("spec" if from a spec sheet with a url, "measured", "estimated" or "guess"), sources [{url, what, seen}], maker, model, palette {name: "ramp.step"}, parts, snaps.
-Part: id, shape (box | rbox | cylinder | wedge | panel), at [x, y, z], size [w, d, h], color (a palette name), optional rot (degrees about z), faces {front|back|left|right|top|bottom|side|all: decoration}, r (rbox corner radius), sides (cylinder, 6-24), low (wedge front height 0-1).
+Part: id, shape (box | rbox | cylinder | wedge | panel), at [x, y, z], size [w, d, h], color (a palette name), optional rot (degrees about z), faces {front|back|left|right|top|bottom|side|all: decoration}, r (rbox corner radius), sides (cylinder, 6-24), low (wedge front height 0-1), taper (box/rbox/cylinder: top size as a fraction of the bottom, 0.1-3; lamp shades, pots, stands, legs).
 Decorations: ${shapeDecor.keys.join(', ')}.
 Ramps: ${ramps.entries.map((e) => '${e.key} 0-${e.value.length - 1}').join(', ')} (0 darkest).
 Keep it to the few parts that make it recognisable (1-12). Every part must fit inside size. Use only sizes the description gives or you are sure of; say "estimated" otherwise.

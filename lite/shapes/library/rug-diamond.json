@@ -1,0 +1,56 @@
+{
+ "v": 1,
+ "id": "rug-diamond",
+ "name": "Rug",
+ "kind": "rug",
+ "size": [
+  1800,
+  1200,
+  10
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "rug": "red.2"
+ },
+ "parts": [
+  {
+   "id": "rug",
+   "shape": "panel",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    1800,
+    1200,
+    10
+   ],
+   "color": "rug",
+   "faces": {
+    "top": "rug"
+   }
+  }
+ ],
+ "snaps": [
+  {
+   "id": "top",
+   "kind": "surface",
+   "at": [
+    0,
+    0,
+    10
+   ],
+   "size": [
+    1800,
+    1200
+   ]
+  }
+ ]
+}

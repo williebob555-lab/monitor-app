@@ -38,7 +38,13 @@ Format reference: lite/FORMAT.md "Shapes". Code: `lite/core/lib/src/shape.dart`.
   `cylinder` (`sides` 6-24, an ellipse in w x d), `wedge` (top slopes down
   to the front; `low` is the front's height as a fraction of the back's),
   `panel` (a thin box, for fronts that carry a decoration). `rot` turns a
-  part about z.
+  part about z. `taper` (box, rbox, cylinder) sizes the top as a fraction
+  of the bottom: 0.3 makes a cone-ish lamp shade or tree, 1.25 a pot wider
+  at the top, 0.25 a pedestal foot. Taper, curves and many small parts
+  make things look like themselves instead of like boxes (Wilson
+  2026-12-01: "they are all just boxes"). The cozy set in
+  `lite/shapes/library/` shows how: chairs, rugs, a bed, plants, a lamp,
+  a clock, a plush.
 * **Colour** (`color`): a name from the shape's `palette`, or directly
   `ramp.step` from the style kit (lite/style/palette.json: grey 0-13, warm,
   blue, cyan, green, lime, amber, orange, red, violet, pink; 0 darkest), or
@@ -52,7 +58,10 @@ Format reference: lite/FORMAT.md "Shapes". Code: `lite/core/lib/src/shape.dart`.
   power light), `led` (status light of the linked device), `keys`,
   `grille`, `mesh`, `vent`, `cone` (woofer and tweeter), `ports` (network
   ports with link lights), `bays` (drive bays), `knobs` (knobs and a small
-  display), `wood`, `label` (its name), and `panel:<name>`: pixel-art
+  display), `wood`, `label` (its name), `rug`, `books` (a row of spines),
+  `picture` (a framed landscape), `face` (eyes and a smile), `clock` (the
+  real time), `stripes`, `poster` (a computer's containers as shipping
+  containers), `drawers` (a file service's cabinet), and `panel:<name>`: pixel-art
   panel from the panel pipeline (`panels/<name>/`), the faithful way to
   draw a real front.
 * **Snaps**: `surface` (things stand here: shelves, desk tops; `at` and

@@ -1,0 +1,220 @@
+{
+ "v": 1,
+ "id": "office-chair",
+ "name": "Office chair",
+ "kind": "chair",
+ "size": [
+  640,
+  640,
+  1050
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "base": "grey.2",
+  "seat": "orange.3",
+  "trim": "grey.1",
+  "wheel": "grey.0"
+ },
+ "parts": [
+  {
+   "id": "base",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    40
+   ],
+   "size": [
+    620,
+    620,
+    30
+   ],
+   "color": "base",
+   "sides": 10,
+   "taper": 0.25
+  },
+  {
+   "id": "wheel-0",
+   "shape": "cylinder",
+   "at": [
+    0,
+    270,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    40
+   ],
+   "color": "wheel",
+   "sides": 8
+  },
+  {
+   "id": "wheel-1",
+   "shape": "cylinder",
+   "at": [
+    257,
+    83,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    40
+   ],
+   "color": "wheel",
+   "sides": 8
+  },
+  {
+   "id": "wheel-2",
+   "shape": "cylinder",
+   "at": [
+    159,
+    -218,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    40
+   ],
+   "color": "wheel",
+   "sides": 8
+  },
+  {
+   "id": "wheel-3",
+   "shape": "cylinder",
+   "at": [
+    -159,
+    -218,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    40
+   ],
+   "color": "wheel",
+   "sides": 8
+  },
+  {
+   "id": "wheel-4",
+   "shape": "cylinder",
+   "at": [
+    -257,
+    83,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    40
+   ],
+   "color": "wheel",
+   "sides": 8
+  },
+  {
+   "id": "column",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    70
+   ],
+   "size": [
+    70,
+    70,
+    330
+   ],
+   "color": "trim",
+   "sides": 8
+  },
+  {
+   "id": "seat",
+   "shape": "rbox",
+   "at": [
+    0,
+    20,
+    400
+   ],
+   "size": [
+    500,
+    480,
+    90
+   ],
+   "color": "seat",
+   "r": 60
+  },
+  {
+   "id": "arm-left",
+   "shape": "box",
+   "at": [
+    -240,
+    40,
+    490
+   ],
+   "size": [
+    40,
+    300,
+    150
+   ],
+   "color": "trim"
+  },
+  {
+   "id": "arm-right",
+   "shape": "box",
+   "at": [
+    240,
+    40,
+    490
+   ],
+   "size": [
+    40,
+    300,
+    150
+   ],
+   "color": "trim"
+  },
+  {
+   "id": "back",
+   "shape": "rbox",
+   "at": [
+    0,
+    -250,
+    470
+   ],
+   "size": [
+    460,
+    90,
+    580
+   ],
+   "color": "seat",
+   "r": 40,
+   "taper": 0.9,
+   "faces": {
+    "front": "stripes"
+   }
+  }
+ ],
+ "snaps": [
+  {
+   "id": "seat",
+   "kind": "surface",
+   "at": [
+    0,
+    20,
+    490
+   ],
+   "size": [
+    500,
+    480
+   ]
+  }
+ ]
+}

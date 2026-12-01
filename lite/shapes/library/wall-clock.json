@@ -1,0 +1,52 @@
+{
+ "v": 1,
+ "id": "wall-clock",
+ "name": "Wall clock",
+ "kind": "clock",
+ "size": [
+  320,
+  40,
+  320
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "rim": "red.3"
+ },
+ "parts": [
+  {
+   "id": "face",
+   "shape": "panel",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    320,
+    40,
+    320
+   ],
+   "color": "rim",
+   "faces": {
+    "front": "clock"
+   }
+  }
+ ],
+ "snaps": [
+  {
+   "id": "wall",
+   "kind": "wall",
+   "at": [
+    0,
+    -20,
+    0
+   ]
+  }
+ ]
+}

@@ -1,0 +1,40 @@
+{
+ "v": 1,
+ "id": "bin",
+ "name": "Waste bin",
+ "kind": "bin",
+ "size": [
+  280,
+  280,
+  360
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "bin": "blue.3"
+ },
+ "parts": [
+  {
+   "id": "bin",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    240,
+    240,
+    360
+   ],
+   "color": "bin",
+   "sides": 12,
+   "taper": 1.15
+  }
+ ]
+}
