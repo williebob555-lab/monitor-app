@@ -270,3 +270,7 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x approximate location (unreleased)
 
 - The local Android phone can opt in to sharing its approximate last known location. Reports show their location and the source note with age and precision.
+
+## Monitor App 2.x local summaries (unreleased)
+
+- Home offers a weekly event summary when a computer reports a compatible local model. The user requests it explicitly and can choose their current computer's small model when available.

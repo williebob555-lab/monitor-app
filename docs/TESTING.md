@@ -402,3 +402,7 @@ From `lite/app`, run `flutter test test/connections_page_test.dart`. It selects 
 ## Monitor App 2.x approximate location
 
 Run `flutter test test/phone_location_test.dart` from `lite/app`. It checks the confirmation flow and the reported location format. Verify permission and sharing on an installed Android device separately.
+
+## Monitor App 2.x local summaries
+
+Run `flutter test test/summary_page_test.dart` from `lite/app`. It tests discovery and rendering from the real request and response stores with a controlled loopback-model response. An installed Ollama model remains a separate verification.
