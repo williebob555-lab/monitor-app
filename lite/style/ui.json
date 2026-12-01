@@ -1,0 +1,196 @@
+{
+  "panel": {
+    "px": [
+      4,
+      4,
+      16,
+      16
+    ],
+    "slice": 3,
+    "note": "cards, the device box"
+  },
+  "inset": {
+    "px": [
+      24,
+      4,
+      16,
+      16
+    ],
+    "slice": 3,
+    "note": "wells, lists, chart backgrounds"
+  },
+  "button": {
+    "px": [
+      44,
+      4,
+      16,
+      12
+    ],
+    "slice": 3
+  },
+  "buttonPressed": {
+    "px": [
+      64,
+      4,
+      16,
+      12
+    ],
+    "slice": 3
+  },
+  "buttonAccent": {
+    "px": [
+      84,
+      4,
+      16,
+      12
+    ],
+    "slice": 3
+  },
+  "buttonDanger": {
+    "px": [
+      104,
+      4,
+      16,
+      12
+    ],
+    "slice": 3
+  },
+  "screen": {
+    "px": [
+      124,
+      4,
+      16,
+      12
+    ],
+    "slice": 3,
+    "note": "readouts: numbers in font5x7, ink blue.4"
+  },
+  "led.green.off": {
+    "px": [
+      4,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.green.on": {
+    "px": [
+      10,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.amber.off": {
+    "px": [
+      16,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.amber.on": {
+    "px": [
+      22,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.orange.off": {
+    "px": [
+      28,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.orange.on": {
+    "px": [
+      34,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.red.off": {
+    "px": [
+      40,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.red.on": {
+    "px": [
+      46,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.blue.off": {
+    "px": [
+      52,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.blue.on": {
+    "px": [
+      58,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.cyan.off": {
+    "px": [
+      64,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.cyan.on": {
+    "px": [
+      70,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.white.off": {
+    "px": [
+      76,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.white.on": {
+    "px": [
+      82,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.violet.off": {
+    "px": [
+      88,
+      30,
+      4,
+      4
+    ]
+  },
+  "led.violet.on": {
+    "px": [
+      94,
+      30,
+      4,
+      4
+    ]
+  }
+}

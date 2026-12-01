@@ -4,7 +4,7 @@
   "u": 2,
   "features": [
     {"id": "grille", "kind": "vent", "src": [44, 62, 1218, 230], "pattern": "slots", "color": "grey.4"},
-    {"id": "logo", "kind": "logo", "src": [149, 145, 140, 50], "text": "APC", "color": "grey.12", "clear": false},
+    {"id": "logo", "kind": "logo", "src": [149, 145, 140, 50], "color": "grey.12"},
     {"id": "controls", "kind": "recess", "src": [1350, 50, 252, 255], "color": "grey.1"},
     {"id": "power", "kind": "button", "src": [1365, 66, 222, 24], "text": "⏻", "color": "grey.2", "action": "power"},
     {"id": "led-online", "kind": "led", "src": [1390, 99, 16, 6], "color": "green", "state": "on", "bind": "ups.status"},

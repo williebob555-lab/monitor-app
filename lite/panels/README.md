@@ -1,7 +1,7 @@
 # Panel art examples
 
 Worked examples of the pixel-art faceplate pipeline (lite/FORMAT.md
-"Panel art"). Each folder holds the source image (`front.*`, CC0 1.0, from
+"Panel art"). Each folder holds the source image (`front.*`, CC0 1.0 where present, from
 the NetBox device-type library's elevation images), the hand-written
 `spec.json`, and the output: `panel.png` (1 px per mm), `preview.png` (4x)
 and `panel.json`.
