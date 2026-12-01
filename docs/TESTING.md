@@ -462,3 +462,7 @@ The same suite checks the explanation for reported container access problems and
 Run `flutter test test/unusual_readings_test.dart` from `lite/app`. The test checks that processor and sensor notes reach their related parts without raising the ordinary part severity.
 
 The same test compares measured and estimated depths on a shared scale, checks which edge front- and rear-mounted equipment extend beyond, opens the editor from the diagram, and verifies that capacity reflects the selected view.
+
+## Monitor App 2.x folder checks
+
+From `lite/app`, run `flutter test test/folder_checks_test.dart`. It runs the archive check against history written by the core writer and checks the active settings policy for the default, a set of named devices, and an empty allow list. Installed Android timing requires an actual tablet.

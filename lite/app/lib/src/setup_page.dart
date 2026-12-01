@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import 'connections_page.dart';
+import 'controls_view.dart';
 import 'fleet_updates.dart';
+import 'folder_checks.dart';
 import 'products_page.dart';
 import 'request_activity.dart';
 import 'rules_page.dart';
@@ -195,6 +197,8 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                             )),
                           ),
                         )),
+                        const SizedBox(height: 14),
+                        ControlsAccess(st.folder.root, st.names, key: ValueKey(st.folder.root)),
                       ],
                       const SizedBox(height: 14),
                       Section(
@@ -589,6 +593,8 @@ class _HistorySettingsState extends State<_HistorySettings> {
                 style: const TextStyle(color: C.muted, fontSize: 12.5),
               ),
             ),
+          if (widget.st.folder.exists)
+            ArchiveCheck(widget.st.folder.root, widget.st.host.id, key: ValueKey(widget.st.folder.root)),
         ],
       ),
     );
