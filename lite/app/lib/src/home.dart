@@ -14,6 +14,7 @@ import 'map_view.dart';
 import 'parts.dart';
 import 'past_moment_page.dart';
 import 'planning_page.dart';
+import 'room/room_page.dart';
 import 'setup_page.dart';
 import 'state.dart';
 import 'summary_page.dart';
@@ -51,6 +52,11 @@ class HomePage extends StatelessWidget {
                 tooltip: state.showMap ? 'Show as cards' : 'Show as a map',
                 onPressed: () => state.setShowMap(!state.showMap),
                 icon: Icon(state.showMap ? Icons.grid_view_rounded : Icons.hub_outlined),
+              ),
+              IconButton(
+                tooltip: 'Room',
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(state))),
+                icon: const Icon(Icons.view_in_ar_outlined),
               ),
               IconButton(
                 tooltip: 'Projects',
