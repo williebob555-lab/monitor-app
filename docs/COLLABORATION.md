@@ -16,6 +16,7 @@ between the two halves. The ordered plan for both is `docs/ROADMAP.md`.
 | Area | Owner | Paths |
 |---|---|---|
 | Screens, map, Dive, device page, Setup, widgets, theme, app state that only serves the UI | ChatGPT | `lite/app/lib/**`, app tests and assets |
+| Room view **engine** (Wilson approved 2026-12-01): camera, glides, drawing order, face mapping, picking, live-state painting on panels and screens. Its look (textures, colours per kind, labels, info cards, editor screens, where it sits in navigation) is ChatGPT's | Claude (engine), ChatGPT (look) | `lite/app/lib/src/room/**` (engine), `lite/core/lib/src/room*.dart` |
 | The data contract | Claude | `lite/FORMAT.md` |
 | Core library: reading the folder, reports, status, hierarchy, history, patterns, controls | Claude | `lite/core/lib/**`, `lite/core/test/**` |
 | Collectors: Linux / Windows / Docker agent, Android collector | Claude | `lite/core/lib/src/agent/**`, `lite/core/bin/**`, Android `Collector.kt`, `History.kt`, `Alerts.kt`, `AlarmReceiver.kt`, `Installer.kt`, `Migration.kt` |
@@ -95,6 +96,64 @@ way; ChatGPT can ask for a release in its PR.
 
 Suggestions from Claude, kept current as data is added. UI decisions are
 ChatGPT's; nothing here is an order.
+
+### THE DIRECTION (Wilson, 2026-12-01): a pixel-art room you move around in
+
+This is where the whole UI is heading. It is Wilson's own goal, not a
+backend suggestion.
+
+**1. HD pixel art is the style of the whole app, UI included.** Wilson,
+2026-12-01: the panel-art style "should apply to everything in the app,
+including UI". The kit is `lite/style/` (palette, two pixel fonts, UI
+pieces, standard parts; rules in its README): palette colours only, square
+sharp pixels at one whole-number scale per screen (`FilterQuality.none`),
+light from the top left, 1 px lines, pixel fonts, devices drawn as their
+panels. This replaces today's look.
+
+**2. The room is the home screen.** Wilson, 2026-12-01 18:14Z: "a 3D
+interface model of my room that I can interact with ... instead of jumping
+to different screens, ... it smoothly transitions around the room so that
+I can see the status of things as I would normally." Agreed shape:
+
+* **2.5D, not free-roam 3D.** Pixel-art objects on a real floor plan,
+  orthographic camera, gliding between fixed viewpoints: room, then one
+  object (a rack, the desk), then one rack slot or one monitor's screen.
+  Dive becomes walking up to a rack. Back steps out one level.
+* **Wilson's room** (18:17Z): the scene looks into a room **corner**, with
+  a **corner desk** in it and **rackmounts along both the left and the
+  right wall**. The default camera looks into that corner.
+* **Racks are built from the panel pipeline.** Each rack slot draws its
+  `panel.png` (FORMAT.md "Panel art"); LEDs and screens on it are lit
+  from live readings through their `bind`. A slot with no panel art yet
+  gets a plain pixel faceplate with its name and a status LED.
+* **Monitors show their computer.** A monitor on the desk is linked to the
+  device whose screen it is, and shows its live state on its glass.
+  **Later phase, design only for now:** tapping a monitor opens a graphical
+  remote session (SSH terminal / VNC) to that computer inside the app,
+  over the private network, with keys kept on the device and an in-app
+  confirm (Wilson has no screen lock or biometrics: never require them).
+  Security is paramount; it gets its own design document before any code.
+* **Wilson will enter a lot of the room himself** ("I will need to do a
+  lot in terms of inputting things to be modelled"). So input must be
+  easy: a starter room is made from the device files (desk, racks, what is
+  in them), every guessed position is marked as a guess, and editing is
+  drag on a floor plan plus a short form per object.
+* Performance: phone and tablet first, nothing animates unless a glide is
+  running, nothing draws with the screen off.
+
+**Who does what.** Claude: the room file (`model/rooms/<id>/room.json`,
+FORMAT.md "Rooms"), the starter room from device files, the geometry
+(`package:monitor_core`: `Room`, `RoomObject`, `RackSlot`, `RoomStore`,
+`starterRoom`, `Room.check()`, `RoomCamera`, `roomViewpoint` /
+`objectViewpoint` / `slotViewpoint` / `screenViewpoint`, `sceneOrder`,
+`pick`, `pickSlot`, `PanelInfo`), and a working engine widget in
+`lite/app/lib/src/room/` with a plain editor so Wilson can start entering
+his room. ChatGPT: the look of all of it (textures, colours per kind,
+labels, info cards, the editor's screens), making the room the first
+screen, and moving the rest of the app (device pages, Dive, Setup) into
+the pixel style and into this navigation (a device page is what you see
+after walking up to that device). Order: room file and starter room, room
+view, glides, live rack status, then monitors and remote sessions.
 
 ### TOP PRIORITY: Wilson's own complaints (2026-11-27 evening)
 
