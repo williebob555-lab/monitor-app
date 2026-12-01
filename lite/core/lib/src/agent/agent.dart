@@ -186,6 +186,7 @@ class Agent {
   final _smart = Smart();
   DateTime? _fetchAt;
   bool _fetching = false;
+  bool _drawing = false;
   bool _discovering = false;
   DateTime? _aiAt;
   List<String> _aiModels = const [];
@@ -711,6 +712,19 @@ class Agent {
         }).catchError((Object e) {
           f.log(id, 'ERROR offers: $e');
         }).whenComplete(() => _fetching = false));
+      }
+      // Panel inbox: pictures dropped in panels/inbox are drawn as pixel-art
+      // panels, on the same computer, in the background.
+      if (!_drawing && fetcherDevice(cfg.folder) == cfg.id && Directory('${cfg.folder}/panels/inbox').existsSync()) {
+        _drawing = true;
+        final f = folder, id = cfg.id;
+        unawaited(updatePanelInbox(cfg.folder).then((lines) {
+          for (final l in lines) {
+            f.log(id, l);
+          }
+        }).catchError((Object e) {
+          f.log(id, 'ERROR panels: $e');
+        }).whenComplete(() => _drawing = false));
       }
       // "Find me one" (row 33): searches asked for in discover/requests,
       // on the same computer, in the background.

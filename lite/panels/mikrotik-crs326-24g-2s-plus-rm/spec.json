@@ -1,10 +1,63 @@
 {
-  "id": "mikrotik-crs326-24g-2s-plus-rm", "name": "MikroTik CRS326-24G-2S+RM", "kind": "switch",
-  "image": "front.jpg", "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images",
-  "u": 1,
-  "features": [
-    {"id": "logo", "kind": "label", "src": [90, 24, 140, 36], "text": "MIKROTIK"},
-    {"id": "title", "kind": "logo", "src": [1440, 24, 375, 38], "text": "CLOUD ROUTER SWITCH", "small": true},
-    {"id": "model", "kind": "label", "src": [1640, 60, 175, 24], "text": "CRS326"}
-  ]
+ "id": "mikrotik-crs326-24g-2s-plus-rm",
+ "name": "MikroTik CRS326-24G-2S+RM",
+ "kind": "switch",
+ "image": "front.jpg",
+ "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images",
+ "u": 1,
+ "features": [
+  {
+   "id": "logo",
+   "kind": "logo",
+   "src": [
+    96,
+    24,
+    124,
+    32
+   ]
+  },
+  {
+   "id": "title",
+   "kind": "logo",
+   "src": [
+    1470,
+    24,
+    362,
+    38
+   ]
+  },
+  {
+   "id": "model",
+   "kind": "label",
+   "src": [
+    1640,
+    60,
+    190,
+    24
+   ],
+   "text": "CRS326-24G-2S+RM"
+  },
+  {
+   "id": "sfp1",
+   "kind": "sfp",
+   "src": [
+    996,
+    99,
+    57,
+    41
+   ],
+   "label": "SFP+ 1"
+  },
+  {
+   "id": "sfp2",
+   "kind": "sfp",
+   "src": [
+    1081,
+    99,
+    57,
+    41
+   ],
+   "label": "SFP+ 2"
+  }
+ ]
 }

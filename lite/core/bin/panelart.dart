@@ -1,16 +1,24 @@
 import 'dart:io';
 
 import 'package:image/image.dart' as img;
+import 'package:monitor_core/src/panelart/kit.dart';
 import 'package:monitor_core/src/panelart/panelart.dart';
 
 /// Rack panel pixel art from the command line.
 ///
 ///   dart run bin/panelart.dart <spec.panel.json> [out-dir] [--compare sheet.png]
+///   dart run bin/panelart.dart kit ../style
 ///   dart run bin/panelart.dart <image> --u 2 [--width-mm 482.6] [out-dir] [--compare sheet.png]
 ///
 /// With an image and a size only, parts are found automatically; write a
 /// spec (lite/FORMAT.md "Panel art") to name, add or correct them.
 void main(List<String> args) {
+  if (args.isNotEmpty && args[0] == 'kit') {
+    // The app-wide style kit: palette, fonts, parts, UI pieces.
+    writeStyleKit(args.length > 1 ? args[1] : '../style');
+    stdout.writeln('style kit written');
+    return;
+  }
   String? compare, out;
   double? u, widthMm, heightMm;
   final rest = <String>[];

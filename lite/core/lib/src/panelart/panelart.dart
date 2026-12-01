@@ -37,6 +37,18 @@ class PanelSpec {
   final int colours;
   final bool detect, bevel;
 
+  /// `rebuild` (default): the chassis is redrawn from parts (body, ears,
+  /// plates, recesses) in colours sampled from the image; `trace`: the
+  /// flattened photo is the chassis.
+  final String mode;
+
+  /// Rack ears with mounting holes: null finds them (19 in panels only).
+  final bool? ears;
+
+  /// Width of each rack ear in mm (16 by default; some gear has narrow
+  /// ears with its logo beside the holes).
+  final double earMm;
+
   /// Source pixels of the panel's four corners (top-left, top-right,
   /// bottom-right, bottom-left), for a photo taken at an angle; or null for
   /// the whole image (or [crop]).
@@ -53,10 +65,13 @@ class PanelSpec {
     this.license,
     required this.wMm,
     required this.hMm,
-    this.scale = 1,
+    this.scale = 2,
     this.colours = 10,
     this.detect = true,
     this.bevel = true,
+    this.mode = 'rebuild',
+    this.ears,
+    this.earMm = 16,
     this.corners,
     this.crop,
     this.features = const [],
@@ -77,7 +92,9 @@ class PanelSpec {
     if (h == null) throw const FormatException('panel spec needs sizeMm [w, h] or u');
     List<List<double>>? corners;
     if (j['corners'] is List) {
-      corners = [for (final p in j['corners'] as List) [(p as List)[0] as num, p[1] as num].map((e) => e.toDouble()).toList()];
+      corners = [
+        for (final p in j['corners'] as List) [(p as List)[0] as num, p[1] as num].map((e) => e.toDouble()).toList()
+      ];
       if (corners.length != 4) throw const FormatException('corners needs 4 points: top-left, top-right, bottom-right, bottom-left');
     }
     return PanelSpec(
@@ -88,10 +105,13 @@ class PanelSpec {
       license: j['license'] as String?,
       wMm: w,
       hMm: h,
-      scale: d(j['scale']) ?? 1,
+      scale: d(j['scale']) ?? 2,
       colours: (j['colours'] as num?)?.toInt() ?? 10,
       detect: j['detect'] != false,
       bevel: j['bevel'] != false,
+      mode: j['mode'] == 'trace' ? 'trace' : 'rebuild',
+      ears: j['ears'] is bool ? j['ears'] as bool : null,
+      earMm: d(j['earMm']) ?? 16,
       corners: corners,
       crop: j['crop'] is List ? [for (final v in j['crop'] as List) (v as num).toDouble()] : null,
       features: [for (final f in (j['features'] as List? ?? const [])) Map<String, Object?>.from(f as Map)],
@@ -105,7 +125,7 @@ class Feature {
   final String id, kind, src;
   final List<double> mm; // x, y, w, h in millimetres from the top-left
   final Map<String, Object?> props;
-  Feature(this.id, this.kind, this.mm, this.src, [this.props = const {}]);
+  Feature(this.id, this.kind, this.mm, this.src, [Map<String, Object?>? props]) : props = {...?props};
 
   List<int> px(double scale) {
     final x = (mm[0] * scale).round(), y = (mm[1] * scale).round();
@@ -113,7 +133,13 @@ class Feature {
   }
 
   Map<String, Object?> toJson(double scale) {
-    final out = <String, Object?>{'id': id, 'kind': kind, 'px': px(scale), 'mm': [for (final v in mm) double.parse(v.toStringAsFixed(1))], 'src': src};
+    final out = <String, Object?>{
+      'id': id,
+      'kind': kind,
+      'px': px(scale),
+      'mm': [for (final v in mm) double.parse(v.toStringAsFixed(1))],
+      'src': src
+    };
     for (final e in props.entries) {
       if (!const {'id', 'kind', 'mm', 'src', 'px'}.contains(e.key)) out[e.key] = e.value;
     }
@@ -167,7 +193,12 @@ class _Homography {
 
   factory _Homography.fromCorners(List<List<double>> c) {
     // Solve for h such that (u,v) in {(0,0),(1,0),(1,1),(0,1)} -> c[i].
-    const uv = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    const uv = [
+      [0.0, 0.0],
+      [1.0, 0.0],
+      [1.0, 1.0],
+      [0.0, 1.0]
+    ];
     final a = List.generate(8, (_) => List<double>.filled(9, 0));
     for (var i = 0; i < 4; i++) {
       final u = uv[i][0], v = uv[i][1], x = c[i][0], y = c[i][1];
@@ -304,7 +335,10 @@ int _rgb(double r, double g, double b) => (r.round().clamp(0, 255) << 16) | (g.r
     }
   }
   // k-means, seeded at lightness quantiles so a render is repeatable.
-  final pts = [for (var i = 0; i < n; i++) if (opaque[i]) labs[i]];
+  final pts = [
+    for (var i = 0; i < n; i++)
+      if (opaque[i]) labs[i]
+  ];
   final kk = math.min(spec.colours, math.max(1, pts.length));
   final sorted = [...pts]..sort((p, q) => p[0].compareTo(q[0]));
   var centres = [for (var c = 0; c < kk; c++) List<double>.from(sorted[((c + 0.5) * sorted.length / kk).floor()])];
@@ -331,7 +365,9 @@ int _rgb(double r, double g, double b) => (r.round().clamp(0, 255) << 16) | (g.r
         sum[best][t] += p[t];
       }
     }
-    centres = [for (var c = 0; c < kk; c++) cnt[c] == 0 ? centres[c] : [for (var t = 0; t < 3; t++) sum[c][t] / cnt[c]]];
+    centres = [
+      for (var c = 0; c < kk; c++) cnt[c] == 0 ? centres[c] : [for (var t = 0; t < 3; t++) sum[c][t] / cnt[c]]
+    ];
   }
   final snapped = [for (final c in centres) nearestLab(c)];
   final cv = Canvas(wPx, hPx);
@@ -459,7 +495,11 @@ List<Feature> _findVents(Int32List raw, int wPx, int hPx, PanelSpec spec, List<L
       hs += hor[i];
       vs += ver[i];
     }
-    final pattern = vs > hs * 1.6 ? 'slots' : hs > vs * 1.6 ? 'vslots' : 'dots';
+    final pattern = vs > hs * 1.6
+        ? 'slots'
+        : hs > vs * 1.6
+            ? 'vslots'
+            : 'dots';
     // Body colour: the lighter of the two commonest colours inside.
     final m = <int, int>{};
     for (final i in c.pixels) {
@@ -535,7 +575,7 @@ List<Feature> _detectParts(_Work wk, PanelSpec spec) {
                             : hDeg < 255
                                 ? 'blue'
                                 : 'violet';
-    final size = math.max(2.0, math.max(wMm, hMm).roundToDouble().clamp(2.0, 4.0)) / spec.scale;
+    final size = math.max(wMm, hMm).roundToDouble().clamp(2.0, 4.0);
     final cx = (c.x + c.w / 2) / perMm, cy = (c.y + c.h / 2) / perMm;
     out.add(Feature('led${++nLed}', 'led', [cx - size / 2, cy - size / 2, size, size], 'detected', {'color': colour, 'state': 'on'}));
   }
@@ -593,6 +633,21 @@ List<Feature> _detectParts(_Work wk, PanelSpec spec) {
       for (final p in col) {
         no++;
         renamed.add(Feature('port$no', 'rj45', p.mm, 'detected', {...p.props, 'label': '$no'}));
+      }
+    }
+    // Ports in one row face the same way: the row's majority wins.
+    final rows = <int, List<Feature>>{};
+    for (final p in renamed) {
+      rows.putIfAbsent((p.mm[1] / 4).round(), () => []).add(p);
+    }
+    for (final row in rows.values) {
+      final flipped = row.where((p) => p.props['flip'] == true).length * 2 > row.length;
+      for (final p in row) {
+        if (flipped) {
+          p.props['flip'] = true;
+        } else {
+          p.props.remove('flip');
+        }
       }
     }
     out.removeWhere((f) => f.kind == 'rj45');
@@ -691,6 +746,11 @@ Panel renderPanel(List<int> imageBytes, PanelSpec spec) {
   const k = 3;
   final wk = _sample(src, hm, spec.wPx, spec.hPx, k);
   final found = spec.detect ? _detectParts(wk, spec) : <Feature>[];
+  final photo = _Work(wk.w, wk.h, k);
+  photo.r.setAll(0, wk.r);
+  photo.g.setAll(0, wk.g);
+  photo.b.setAll(0, wk.b);
+  photo.a.setAll(0, wk.a);
   _median(wk);
   _median(wk);
   final (cv, raw) = _stylize(wk, spec);
@@ -729,16 +789,70 @@ Panel renderPanel(List<int> imageBytes, PanelSpec spec) {
       if (!declared.any((f) => !_backgrounds.contains(f.kind) && _overlap(f.mm, d.mm) > 0.3)) d,
   ];
   if (spec.detect) {
+    final more = _findComponents(wk, spec, features);
+    // Coloured lettering on a button or screen is not a row of LEDs.
+    features.removeWhere((f) => f.src == 'detected' && f.kind == 'led' && more.any((m) => m.kind != 'logo' && _overlap(m.mm, f.mm) > 0.6));
+    features.addAll(more);
     final vents = _findVents(raw, cv.w, cv.h, spec, [for (final f in features) f.mm]);
-    features.addAll([for (final v in vents) if (!declared.any((f) => f.kind == 'vent' && _overlap(f.mm, v.mm) > 0.3)) v]);
+    features.addAll([
+      for (final v in vents)
+        if (!declared.any((f) => f.kind == 'vent' && _overlap(f.mm, v.mm) > 0.3)) v
+    ]);
+  }
+  var base = cv;
+  if (spec.mode == 'rebuild') {
+    // The chassis from parts: body colour, then the big flat areas the
+    // photo shows (bezels, port blocks, module blanks) as plates and
+    // recesses, then ears with their holes.
+    final body = cv.dominant(0, 0, cv.w, cv.h);
+    base = Canvas(cv.w, cv.h);
+    for (var i = 0; i < cv.px.length; i++) {
+      if (cv.px[i] >= 0) base.px[i] = body;
+    }
+    if (spec.bevel) {
+      for (var x = 0; x < base.w; x++) {
+        base.shade(x, 0, 1);
+        base.shade(x, base.h - 1, -1);
+      }
+    }
+    final structure = _structure(cv, body, spec);
+    // An area that is really a part (a port's opening, a grille, a screen)
+    // is that part, not a plate.
+    features.addAll([
+      for (final f in structure)
+        if (!features.any((d) => (_backgrounds.contains(d.kind) ? _overlap(d.mm, f.mm) > 0.6 : _overlap(d.mm, f.mm) > 0.25))) f
+    ]);
+  }
+  if (spec.ears ?? (spec.detect && (spec.wMm - rackWidthMm).abs() < 1)) {
+    features.addAll([
+      for (final e in _ears(cv, spec, forced: spec.ears == true))
+        if (!declared.any((d) => !_backgrounds.contains(d.kind) && _overlap(d.mm, e.mm) > 0.2)) e
+    ]);
+  }
+  // Every port, hole and connector of a kind is the same sprite at the
+  // same size: what was found or declared gives its centre and its kind.
+  for (var i = 0; i < features.length; i++) {
+    features[i] = _standardise(features[i], spec.scale);
+  }
+  // Logos are taken from the image itself (their real lettering), in two
+  // colours; `font: true` letters them in the pixel font instead.
+  for (final f in features) {
+    if (f.kind == 'logo' && f.props['font'] != true) f.props['mask'] = _logoMask(photo, f, spec);
+    if (f.kind == 'screen' && f.props['trace'] == true) f.props['mask'] = _traceColour(photo, f, spec);
   }
   // Big things first so small ones (LEDs on a bay) draw on top.
-  final order = [...features]..sort((a, b) => (b.mm[2] * b.mm[3]).compareTo(a.mm[2] * a.mm[3]));
+  final cvOut = base;
+  // Backgrounds (ears, plates, recesses) under everything else.
+  int layer(Feature f) => const {'ear', 'plate', 'recess'}.contains(f.kind) ? 0 : 1;
+  final order = [...features]..sort((a, b) => layer(a) != layer(b) ? layer(a) - layer(b) : (b.mm[2] * b.mm[3]).compareTo(a.mm[2] * a.mm[3]));
   for (final f in order) {
     final p = f.px(spec.scale);
-    drawPart(cv, Part(f.kind, p[0], p[1], p[2], p[3], f.props));
+    drawPart(cvOut, Part(f.kind, p[0], p[1], p[2], p[3], f.props));
   }
-  return Panel(spec, cv, features);
+  for (final f in features) {
+    f.props.remove('mask');
+  }
+  return Panel(spec, cvOut, features);
 }
 
 /// PNG of a canvas, transparent where nothing was drawn.
@@ -781,4 +895,541 @@ Panel renderSpecFile(String specPath, String outDir) {
   final p = renderPanel(imgFile.readAsBytesSync(), spec);
   writePanel(p, outDir);
   return p;
+}
+
+/// Standard sizes in millimetres (landscape), so every RJ45 or VGA port is
+/// the same sprite on every panel. Parts not listed keep their box.
+const standardMm = <String, (double, double)>{
+  'rj45': (12, 10),
+  'sfp': (14, 9),
+  'usb-a': (13, 5),
+  'usb-c': (9, 3),
+  'vga': (17, 8),
+  'serial': (17, 8),
+  'hdmi': (15, 5),
+  'hole': (9, 5),
+  'screw': (5, 5),
+  'trs': (9, 9),
+  'xlr': (22, 22),
+  'combo': (24, 24),
+  'bnc': (10, 10),
+  'rca': (9, 9),
+  'din5': (16, 16),
+  'toslink': (9, 9),
+  'dc': (10, 11),
+  'iec': (25, 18),
+};
+
+Feature _standardise(Feature f, double scale) {
+  final size = standardMm[f.kind];
+  if (size == null || f.props['keepSize'] == true) return f;
+  final upright = f.props['upright'] == true || f.mm[3] > f.mm[2] * 1.3;
+  var (w, h) = size;
+  if (upright) (w, h) = (h, w);
+  // Snap the centre to the pixel grid so equal parts are pixel-identical.
+  final cx = ((f.mm[0] + f.mm[2] / 2) * scale - w * scale / 2).roundToDouble() / scale;
+  final cy = ((f.mm[1] + f.mm[3] / 2) * scale - h * scale / 2).roundToDouble() / scale;
+  return Feature(f.id, f.kind, [cx, cy, w, h], f.src, {...f.props, if (upright) 'upright': true});
+}
+
+/// Big flat areas of one colour that are roughly rectangular become
+/// plates (lighter than the body) or recesses (darker). Small detail is
+/// left to the parts.
+List<Feature> _structure(Canvas cv, int body, PanelSpec spec) {
+  final n = cv.w * cv.h;
+  final seen = List<bool>.filled(n, false);
+  final out = <Feature>[];
+  final minArea = 50 * spec.scale * spec.scale;
+  for (var s0 = 0; s0 < n; s0++) {
+    final c = cv.px[s0];
+    if (seen[s0] || c < 0) continue;
+    final stack = [s0];
+    seen[s0] = true;
+    var x0 = cv.w, y0 = cv.h, x1 = -1, y1 = -1, count = 0;
+    while (stack.isNotEmpty) {
+      final i = stack.removeLast();
+      final x = i % cv.w, y = i ~/ cv.w;
+      count++;
+      x0 = math.min(x0, x);
+      y0 = math.min(y0, y);
+      x1 = math.max(x1, x);
+      y1 = math.max(y1, y);
+      for (final j in [if (x > 0) i - 1, if (x < cv.w - 1) i + 1, if (y > 0) i - cv.w, if (y < cv.h - 1) i + cv.w]) {
+        if (!seen[j] && cv.px[j] == c) {
+          seen[j] = true;
+          stack.add(j);
+        }
+      }
+    }
+    if (c == body) continue;
+    final bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+    if (count < minArea || bw < 4 || bh < 3 || bw * bh > 0.9 * n) continue;
+    if (count < 0.55 * bw * bh) continue;
+    final kind = luma(c) < luma(body) ? 'recess' : 'plate';
+    out.add(Feature('area${out.length + 1}', kind, [x0 / spec.scale, y0 / spec.scale, bw / spec.scale, bh / spec.scale], 'detected', {'color': colourName(c)}));
+  }
+  return out;
+}
+
+/// Rack ears: a plate at each end and the mounting holes seen in them,
+/// each drawn as the standard hole.
+List<Feature> _ears(Canvas cv, PanelSpec spec, {bool forced = false}) {
+  final earPx = (spec.earMm * spec.scale).round();
+  final out = <Feature>[];
+  for (final left in [true, false]) {
+    final x0 = left ? 0 : cv.w - earPx;
+    final ear = cv.dominant(x0, 0, earPx, cv.h);
+    final mask = List<bool>.generate(earPx * cv.h, (i) {
+      final c = cv.px[(i ~/ earPx) * cv.w + x0 + i % earPx];
+      return c < 0 || (luma(c) - luma(ear)).abs() > 0.12;
+    });
+    final holes = <Feature>[];
+    for (final c in _components(mask, earPx, cv.h)) {
+      final wMm = c.w / spec.scale, hMm = c.h / spec.scale;
+      if (wMm < 3 || hMm < 2 || wMm > 14 || hMm > 10) continue;
+      final cx = (x0 + c.x + c.w / 2) / spec.scale, cy = (c.y + c.h / 2) / spec.scale;
+      // Rack holes sit 6.35 mm from each unit's edge: never in the middle
+      // third of a unit, where a logo on a narrow ear would be.
+      final inUnit = (cy % unitMm) / unitMm;
+      if (inUnit > 0.33 && inUnit < 0.67) continue;
+      const kind = 'hole'; // one standard mounting hole everywhere
+      holes.add(Feature('${left ? 'left' : 'right'}-hole${holes.length + 1}', kind, [cx - wMm / 2, cy - hMm / 2, wMm, hMm], 'detected'));
+    }
+    if (holes.isEmpty && !forced) continue;
+    out.add(Feature('${left ? 'left' : 'right'}-ear', 'ear', [x0 / spec.scale, 0, earPx / spec.scale, spec.hMm], 'detected', {'color': colourName(ear), 'side': left ? 'left' : 'right'}));
+    out.addAll(holes);
+  }
+  return out;
+}
+
+/// The logo's own shape from the photo, in two colours: each pixel of the
+/// box is ink or not (whichever of two lightness groups is further from
+/// what surrounds the box). Returns a flat list, -1 where not ink.
+List<int> _logoMask(_Work photo, Feature f, PanelSpec spec) {
+  final p = f.px(spec.scale);
+  final k = photo.k;
+  final lums = <double>[];
+  final cols = <List<double>>[];
+  for (var y = p[1]; y < p[1] + p[3]; y++) {
+    for (var x = p[0]; x < p[0] + p[2]; x++) {
+      var r = 0.0, g = 0.0, b = 0.0, a = 0.0;
+      for (var j = 0; j < k; j++) {
+        for (var i = 0; i < k; i++) {
+          final xx = (x * k + i).clamp(0, photo.w - 1), yy = (y * k + j).clamp(0, photo.h - 1);
+          final o = yy * photo.w + xx;
+          r += photo.r[o];
+          g += photo.g[o];
+          b += photo.b[o];
+          a += photo.a[o];
+        }
+      }
+      final q = (k * k).toDouble();
+      cols.add([r / q, g / q, b / q, a / q]);
+      lums.add(0.2126 * r / q + 0.7152 * g / q + 0.0722 * b / q);
+    }
+  }
+  // Surroundings: the ring just outside the box.
+  var ring = 0.0, rn = 0;
+  for (var x = p[0] - 1; x <= p[0] + p[2]; x++) {
+    for (final y in [p[1] - 1, p[1] + p[3]]) {
+      final xx = (x * k).clamp(0, photo.w - 1), yy = (y * k).clamp(0, photo.h - 1);
+      final o = yy * photo.w + xx;
+      ring += 0.2126 * photo.r[o] + 0.7152 * photo.g[o] + 0.0722 * photo.b[o];
+      rn++;
+    }
+  }
+  ring /= math.max(1, rn);
+  // Two lightness groups (1-D k-means).
+  var lo = lums.reduce(math.min), hi = lums.reduce(math.max);
+  for (var it = 0; it < 10; it++) {
+    final mid = (lo + hi) / 2;
+    final a = lums.where((v) => v < mid), b = lums.where((v) => v >= mid);
+    if (a.isEmpty || b.isEmpty) break;
+    lo = a.reduce((x, y) => x + y) / a.length;
+    hi = b.reduce((x, y) => x + y) / b.length;
+  }
+  final mid = (lo + hi) / 2;
+  final inkIsLight = (hi - ring).abs() > (lo - ring).abs();
+  bool ink(int i) => cols[i][3] >= 128 && (inkIsLight ? lums[i] >= mid : lums[i] < mid);
+  var r = 0.0, g = 0.0, b = 0.0, nInk = 0;
+  for (var i = 0; i < lums.length; i++) {
+    if (ink(i)) {
+      r += cols[i][0];
+      g += cols[i][1];
+      b += cols[i][2];
+      nInk++;
+    }
+  }
+  final colour = parseColour(f.props['color']) ?? (nInk == 0 ? 0xc3c9cf : nearest(_rgb(r / nInk, g / nInk, b / nInk)));
+  final out = [for (var i = 0; i < lums.length; i++) ink(i) ? colour : -1];
+  // Lone pixels are noise, not lettering.
+  final w = p[2], h = p[3];
+  final copy = [...out];
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      if (copy[y * w + x] < 0) continue;
+      var nb = 0;
+      for (final (dx, dy) in [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, 1), (-1, 1), (1, -1)]) {
+        final xx = x + dx, yy = y + dy;
+        if (xx >= 0 && yy >= 0 && xx < w && yy < h && copy[yy * w + xx] >= 0) nb++;
+      }
+      if (nb == 0) out[y * w + x] = -1;
+    }
+  }
+  return out;
+}
+
+/// A screen's picture taken from the image: each pixel the nearest palette
+/// colour of the photo's average there.
+List<int> _traceColour(_Work photo, Feature f, PanelSpec spec) {
+  final p = f.px(spec.scale);
+  final k = photo.k;
+  final out = <int>[];
+  for (var y = p[1]; y < p[1] + p[3]; y++) {
+    for (var x = p[0]; x < p[0] + p[2]; x++) {
+      var r = 0.0, g = 0.0, b = 0.0;
+      for (var j = 0; j < k; j++) {
+        for (var i = 0; i < k; i++) {
+          final o = (y * k + j).clamp(0, photo.h - 1) * photo.w + (x * k + i).clamp(0, photo.w - 1);
+          r += photo.r[o];
+          g += photo.g[o];
+          b += photo.b[o];
+        }
+      }
+      final q = (k * k).toDouble();
+      out.add(nearest(_rgb(r / q, g / q, b / q)));
+    }
+  }
+  return out;
+}
+
+/// Finds components on any chassis, light or dark, by what they look like
+/// against the body: round metal caps are knobs, round dark sockets are
+/// 1/4 in or combo jacks, small raised rectangles are buttons, big colourful
+/// rectangles are screens, and the printed lettering left over is traced as
+/// it is. Nothing here needs a spec; a spec only corrects it.
+List<Feature> _findComponents(_Work wk, PanelSpec spec, List<Feature> taken) {
+  final perMm = spec.scale * wk.k;
+  final w = wk.w, h = wk.h, n = w * h;
+  final lum = Float32List(n), sat = Float32List(n), val = Float32List(n);
+  final lums = <double>[], sats = <double>[];
+  for (var i = 0; i < n; i++) {
+    final r = wk.r[i] / 255, g = wk.g[i] / 255, b = wk.b[i] / 255;
+    final mx = math.max(r, math.max(g, b)), mn = math.min(r, math.min(g, b));
+    val[i] = mx;
+    sat[i] = mx < 0.05 ? 0 : (mx - mn) / mx;
+    lum[i] = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    if (wk.a[i] >= 128 && i % 5 == 0) {
+      lums.add(lum[i]);
+      sats.add(sat[i]);
+    }
+  }
+  if (lums.isEmpty) return const [];
+  lums.sort();
+  sats.sort();
+  final bodyLum = lums[lums.length ~/ 2], bodySat = sats[sats.length ~/ 2];
+  final rack = (spec.wMm - rackWidthMm).abs() < 1;
+  final fg = List<bool>.generate(n, (i) {
+    if (wk.a[i] < 128) return false;
+    return (lum[i] - bodyLum).abs() > 0.09 || (sat[i] - bodySat > 0.3 && val[i] > 0.2);
+  });
+  // Morphology on summed-area tables: a box filter says how much of a
+  // window is set.
+  Int32List table(List<bool> m) {
+    final t = Int32List((w + 1) * (h + 1));
+    for (var y = 0; y < h; y++) {
+      var row = 0;
+      for (var x = 0; x < w; x++) {
+        if (m[y * w + x]) row++;
+        t[(y + 1) * (w + 1) + x + 1] = t[y * (w + 1) + x + 1] + row;
+      }
+    }
+    return t;
+  }
+
+  int count(Int32List t, int x, int y, int r) {
+    final x0 = math.max(0, x - r), y0 = math.max(0, y - r), x1 = math.min(w, x + r + 1), y1 = math.min(h, y + r + 1);
+    return t[y1 * (w + 1) + x1] - t[y0 * (w + 1) + x1] - t[y1 * (w + 1) + x0] + t[y0 * (w + 1) + x0];
+  }
+
+  List<bool> dilate(List<bool> m, int r) {
+    final t = table(m);
+    return List<bool>.generate(n, (i) => count(t, i % w, i ~/ w, r) > 0);
+  }
+
+  List<bool> erode(List<bool> m, int r) {
+    final t = table(m);
+    return List<bool>.generate(n, (i) {
+      final x = i % w, y = i ~/ w;
+      if (x < r || y < r || x >= w - r || y >= h - r) return false;
+      return count(t, x, y, r) == (2 * r + 1) * (2 * r + 1);
+    });
+  }
+
+  // Outlines: a raised part's lit top edge can match the body's lightness,
+  // but its edge still shows as a change in lightness.
+  for (var y = 1; y < h - 1; y++) {
+    for (var x = 1; x < w - 1; x++) {
+      final i = y * w + x;
+      if ((lum[i + 1] - lum[i - 1]).abs() + (lum[i + w] - lum[i - w]).abs() > 0.1) fg[i] = true;
+    }
+  }
+  // Closing: nicks in a rim and seams inside a part (the lines of an XLR
+  // insert) are bridged.
+  final rc = math.max(1, (0.35 * perMm).round());
+  final solid = erode(dilate(fg, rc), rc);
+  for (var i = 0; i < n; i++) {
+    if (fg[i]) solid[i] = true;
+  }
+  // Closed outlines are solid parts: a button's rim, a socket's ring, a
+  // screen's bezel. Holes up to a part's size are filled in.
+  for (final c in _components(List<bool>.generate(n, (i) => !solid[i] && wk.a[i] >= 128), w, h)) {
+    if (c.x == 0 || c.y == 0 || c.x1 == w - 1 || c.y1 == h - 1) continue;
+    if (c.w > 0.3 * w || c.h > 0.85 * h) continue;
+    for (final i in c.pixels) {
+      solid[i] = true;
+    }
+  }
+  // Opening: strokes thinner than about 1.6 mm (print, edges) go, solid
+  // shapes stay; each survivor is grown back by the same amount.
+  final re = math.max(1, (0.8 * perMm).round());
+  final core = erode(solid, re);
+  // Distance to the nearest non-part pixel (chamfer 3-4), for the biggest
+  // circle that fits in a part.
+  final dist = Int32List(n);
+  for (var i = 0; i < n; i++) {
+    dist[i] = solid[i] ? 1 << 20 : 0;
+  }
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = y * w + x;
+      if (dist[i] == 0) continue;
+      var d = dist[i];
+      d = math.min(d, x > 0 ? dist[i - 1] + 3 : 3);
+      d = math.min(d, y > 0 ? dist[i - w] + 3 : 3);
+      d = math.min(d, x > 0 && y > 0 ? dist[i - w - 1] + 4 : 4);
+      d = math.min(d, x < w - 1 && y > 0 ? dist[i - w + 1] + 4 : 4);
+      dist[i] = d;
+    }
+  }
+  for (var y = h - 1; y >= 0; y--) {
+    for (var x = w - 1; x >= 0; x--) {
+      final i = y * w + x;
+      if (dist[i] == 0) continue;
+      var d = dist[i];
+      d = math.min(d, x < w - 1 ? dist[i + 1] + 3 : 3);
+      d = math.min(d, y < h - 1 ? dist[i + w] + 3 : 3);
+      d = math.min(d, x < w - 1 && y < h - 1 ? dist[i + w + 1] + 4 : 4);
+      d = math.min(d, x > 0 && y < h - 1 ? dist[i + w - 1] + 4 : 4);
+      dist[i] = d;
+    }
+  }
+  final out = <Feature>[];
+  final counts = <String, int>{};
+  String id(String kind) => '$kind${counts[kind] = (counts[kind] ?? 0) + 1}';
+  int rgbAt(Iterable<int> idx) {
+    var r = 0.0, g = 0.0, b = 0.0, c = 0;
+    for (final i in idx) {
+      r += wk.r[i];
+      g += wk.g[i];
+      b += wk.b[i];
+      c++;
+    }
+    return c == 0 ? 0 : _rgb(r / c, g / c, b / c);
+  }
+
+  for (final c in _components(core, w, h)) {
+    final x0 = math.max(0, c.x - re), y0 = math.max(0, c.y - re);
+    final x1 = math.min(w, c.x1 + re + 1), y1 = math.min(h, c.y1 + re + 1);
+    final bw = x1 - x0, bh = y1 - y0;
+    final wMm = bw / perMm, hMm = bh / perMm;
+    if (wMm < 3 || hMm < 3 || hMm > spec.hMm * 0.9) continue;
+    final box = [x0 / perMm, y0 / perMm, wMm, hMm];
+    if (taken.any((t) => !_backgrounds.contains(t.kind) && t.kind != 'led' && _overlap(t.mm, box) > 0.3)) continue;
+    // How much of the box is part, how much is colourful, and the middle.
+    var all = 0, colourful = 0;
+    final inside = <int>[];
+    final cx = x0 + bw / 2, cy = y0 + bh / 2;
+    for (var y = y0; y < y1; y++) {
+      for (var x = x0; x < x1; x++) {
+        final i = y * w + x;
+        final dx = (x + 0.5 - cx) / (bw / 2), dy = (y + 0.5 - cy) / (bh / 2);
+        if (solid[i]) all++;
+        if (sat[i] > 0.35 && val[i] > 0.35) colourful++;
+        if (dx * dx + dy * dy <= 0.36) inside.add(i);
+      }
+    }
+    final xMm = box[0];
+    if (rack && (xMm < spec.earMm || xMm + wMm > spec.wMm - spec.earMm) && wMm < 14 && hMm < 10) continue; // a mounting hole
+    final fill = all / (bw * bh);
+    final meanLum = inside.isEmpty ? 0.0 : inside.map((i) => lum[i]).reduce((a, b) => a + b) / inside.length;
+    // Round: one circle is most of the part (a socket keeps its latch tab
+    // and number badge outside the circle).
+    var best = c.pixels.first;
+    for (final i in c.pixels) {
+      if (dist[i] > dist[best]) best = i;
+    }
+    final rad = dist[best] / 3;
+    final ratio = math.pi * rad * rad / math.max(1, all);
+    // A square's corners stick out past its inscribed circle; a socket's
+    // ring does not.
+    var ring = 0, ringN = 0;
+    {
+      final bx = best % w, by = best ~/ w, r2 = rad * 1.3;
+      for (var y = (by - r2).floor(); y <= (by + r2).ceil(); y++) {
+        for (var x = (bx - r2).floor(); x <= (bx + r2).ceil(); x++) {
+          final d2 = ((x - bx) * (x - bx) + (y - by) * (y - by)).toDouble();
+          if (d2 < rad * rad * 1.1 * 1.1 || d2 > r2 * r2) continue;
+          ringN++;
+          if (x >= 0 && y >= 0 && x < w && y < h && solid[y * w + x]) ring++;
+        }
+      }
+    }
+    final round = ratio > 0.6 && rad >= 2 && ring < 0.3 * ringN;
+    if (round) {
+      final bx = best % w, by = best ~/ w;
+      box
+        ..[0] = (bx + 0.5 - rad) / perMm
+        ..[1] = (by + 0.5 - rad) / perMm
+        ..[2] = 2 * rad / perMm
+        ..[3] = 2 * rad / perMm;
+    }
+    if (round) {
+      final d = box[2];
+      if (d < 5.5) continue; // LEDs and screws are found elsewhere
+      // What the middle of the circle looks like: metal cap or socket.
+      final bx = best % w, by = best ~/ w;
+      final mid = <int>[
+        for (var y = (by - rad * 0.6).round(); y <= (by + rad * 0.6).round(); y++)
+          for (var x = (bx - rad * 0.6).round(); x <= (bx + rad * 0.6).round(); x++)
+            if (x >= 0 && y >= 0 && x < w && y < h && (x - bx) * (x - bx) + (y - by) * (y - by) <= 0.36 * rad * rad) y * w + x
+      ];
+      final midLum = mid.isEmpty ? meanLum : mid.map((i) => lum[i]).reduce((a, b) => a + b) / mid.length;
+      // The very centre: a socket's hole is dark even inside a metal ring.
+      final pin = [
+        for (final i in mid)
+          if (((i % w) - bx) * ((i % w) - bx) + ((i ~/ w) - by) * ((i ~/ w) - by) <= 0.06 * rad * rad) i
+      ];
+      final pinLum = pin.isEmpty ? midLum : pin.map((i) => lum[i]).reduce((a, b) => a + b) / pin.length;
+      // The ring between centre and rim: gold for RCA.
+      final rim = [
+        for (var y = (by - rad).round(); y <= (by + rad).round(); y++)
+          for (var x = (bx - rad).round(); x <= (bx + rad).round(); x++)
+            if (x >= 0 && y >= 0 && x < w && y < h)
+              if (((x - bx) * (x - bx) + (y - by) * (y - by)) case final d2 when d2 >= 0.5 * rad * rad && d2 <= 0.85 * rad * rad) y * w + x
+      ];
+      final rimRgb = rgbAt(rim);
+      final rimSat = rim.isEmpty ? 0.0 : rim.map((i) => sat[i]).reduce((a, b) => a + b) / rim.length;
+      final rimHue = colourName(nearest(rimRgb));
+      final light = midLum > bodyLum + 0.2;
+      final socket = pinLum < bodyLum * 0.6 && pinLum < midLum - 0.15;
+      final darkBits = mid.where((i) => lum[i] < bodyLum).length / math.max(1, mid.length);
+      final gold = rimSat > 0.3 && (rimHue.startsWith('amber') || rimHue.startsWith('orange') || rimHue.startsWith('warm'));
+      final kind = gold && d <= 14
+          ? 'rca'
+          : (socket || (midLum > bodyLum + 0.1 && midLum < bodyLum + 0.4 && darkBits > 0.05)) && d <= 15
+              ? 'bnc'
+              : light || d > 34
+                  ? 'knob'
+                  : d <= 15
+                      ? 'trs'
+                      : 'combo';
+      final props = <String, Object?>{};
+      if (kind == 'knob') props['color'] = colourName(nearest(rgbAt(mid)));
+      final s = kind == 'knob' ? d : 0.0;
+      out.add(Feature(id(kind), kind, kind == 'knob' ? [box[0] + (box[2] - s) / 2, box[1] + (box[3] - s) / 2, s, s] : box, 'detected', props));
+      continue;
+    }
+    // A mains inlet: a dark recess about 25 x 18 mm (either way up).
+    final big = math.max(wMm, hMm), small = math.min(wMm, hMm);
+    if (big >= 20 && big <= 36 && small >= 14 && small <= 30 && meanLum < bodyLum - 0.04 && !round && fill > 0.4) {
+      out.add(Feature(id('iec'), 'iec', box, 'detected', {if (hMm > wMm) 'upright': true}));
+      continue;
+    }
+    if (fill < 0.8) continue;
+    if (wMm >= 35 && hMm >= 12) {
+      if (colourful > 0.08 * bw * bh) out.add(Feature(id('screen'), 'screen', box, 'detected', {'trace': true}));
+      continue;
+    }
+    if (wMm >= 6 && wMm <= 26 && hMm >= 4.5 && hMm <= 15) {
+      // The face is the commonest colour inside; the lettering on it is
+      // traced from the photo on top.
+      final m = <int, int>{};
+      for (var y = y0 + re; y < y1 - re; y++) {
+        for (var x = x0 + re; x < x1 - re; x++) {
+          final c = nearest(_rgb(wk.r[y * w + x], wk.g[y * w + x], wk.b[y * w + x]));
+          m[c] = (m[c] ?? 0) + 1;
+        }
+      }
+      if (m.isEmpty) continue;
+      // A button has a whole outline; a word closed into a blob does not.
+      var edge = 0, edgeN = 0;
+      final ix0 = x0 + re ~/ 2, iy0 = y0 + re ~/ 2, ix1 = x1 - 1 - re ~/ 2, iy1 = y1 - 1 - re ~/ 2;
+      for (var x = ix0; x <= ix1; x++) {
+        for (final y in [iy0, iy1]) {
+          edgeN++;
+          if (solid[y * w + x]) edge++;
+        }
+      }
+      for (var y = iy0; y <= iy1; y++) {
+        for (final x in [ix0, ix1]) {
+          edgeN++;
+          if (solid[y * w + x]) edge++;
+        }
+      }
+      if (edge < 0.9 * edgeN) continue;
+      final face = m.entries.reduce((a, b) => a.value >= b.value ? a : b).key;
+      final b = Feature(id('button'), 'button', box, 'detected', {'color': colourName(face)});
+      out.add(b);
+      final pad = 1.0;
+      out.add(Feature('${b.id}-text', 'logo', [box[0] + pad, box[1] + pad, wMm - 2 * pad, hMm - 2 * pad], 'detected', {'on': b.id}));
+    }
+  }
+
+  // Printed lettering and marks: what is left, grouped into words, traced.
+  final busy = [...taken.where((t) => !_backgrounds.contains(t.kind)), ...out];
+  final free = List<bool>.from(fg);
+  for (final t in busy) {
+    final m = 0.6;
+    for (var y = math.max(0, ((t.mm[1] - m) * perMm).floor()); y < math.min(h, ((t.mm[1] + t.mm[3] + m) * perMm).ceil()); y++) {
+      for (var x = math.max(0, ((t.mm[0] - m) * perMm).floor()); x < math.min(w, ((t.mm[0] + t.mm[2] + m) * perMm).ceil()); x++) {
+        free[y * w + x] = false;
+      }
+    }
+  }
+  final bits = <List<double>>[];
+  for (final c in _components(free, w, h)) {
+    final wMm = c.w / perMm, hMm = c.h / perMm;
+    if (hMm < 1.2 || hMm > 14 || wMm > 60 || c.count < 0.8 * perMm * perMm) continue;
+    bits.add([c.x / perMm, c.y / perMm, wMm, hMm]);
+  }
+  bits.sort((a, b) => a[0].compareTo(b[0]));
+  final words = <List<double>>[];
+  for (final b in bits) {
+    List<double>? into;
+    for (final g in words) {
+      final top = math.max(g[1], b[1]), bottom = math.min(g[1] + g[3], b[1] + b[3]);
+      final gap = b[0] - (g[0] + g[2]);
+      if (bottom - top > 0.5 * math.min(g[3], b[3]) && gap < 0.8 * math.max(g[3], b[3])) {
+        into = g;
+        break;
+      }
+    }
+    if (into == null) {
+      words.add([...b]);
+    } else {
+      final xa = math.min(into[0], b[0]), ya = math.min(into[1], b[1]);
+      final xb = math.max(into[0] + into[2], b[0] + b[2]), yb = math.max(into[1] + into[3], b[1] + b[3]);
+      into
+        ..[0] = xa
+        ..[1] = ya
+        ..[2] = xb - xa
+        ..[3] = yb - ya;
+    }
+  }
+  for (final g in words) {
+    if (g[2] < 1.5 && g[3] < 1.5) continue;
+    out.add(Feature(id('print'), 'logo', [g[0] - 0.5, g[1] - 0.5, g[2] + 1, g[3] + 1], 'detected'));
+  }
+  return out;
 }

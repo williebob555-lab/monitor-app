@@ -398,3 +398,55 @@ Future<List<String>> updateProductPanels(String root, ProductStore products) asy
   }
   return log;
 }
+
+/// Panel inbox: any picture dropped in `<root>/panels/inbox/` (by the app,
+/// a file manager or Syncthing) is drawn, with no spec and no hand work, to
+/// `<root>/panels/<name>/` (panel.png, preview.png, panel.json). The size
+/// is a 19 in rack panel whose height comes from the picture, snapped to
+/// whole rack units when close. An optional `<name>.json` beside the
+/// picture is a spec (FORMAT.md "Panel art") that corrects size or parts.
+/// A picture is drawn again only when it or its spec is newer than its
+/// panel.json.
+Future<List<String>> updatePanelInbox(String root) async {
+  final inbox = Directory('$root/panels/inbox');
+  if (!inbox.existsSync()) return const [];
+  final log = <String>[];
+  final pics = inbox.listSync().whereType<File>().where((f) => RegExp(r'\.(jpe?g|png|webp|gif|bmp)$', caseSensitive: false).hasMatch(f.path)).toList()..sort((a, b) => a.path.compareTo(b.path));
+  for (final pic in pics) {
+    final file = pic.uri.pathSegments.last;
+    final name = file.substring(0, file.lastIndexOf('.'));
+    // Syncthing temp files and conflict copies are not new panels.
+    if (name.startsWith('.') || name.contains('.sync-conflict-')) continue;
+    final id = name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
+    if (id.isEmpty) continue;
+    final side = File('${inbox.path}/$name.json'), outDir = '$root/panels/$id', out = File('$outDir/panel.json');
+    final newest = [pic, if (side.existsSync()) side].map((f) => f.lastModifiedSync()).reduce((a, b) => a.isAfter(b) ? a : b);
+    if (out.existsSync() && !out.lastModifiedSync().isBefore(newest)) continue;
+    // A file still being written (copy or sync in progress) waits a cycle.
+    if (DateTime.now().difference(pic.lastModifiedSync()) < const Duration(seconds: 10)) continue;
+    try {
+      final n = await Isolate.run(() {
+        final bytes = pic.readAsBytesSync();
+        final im = img.decodeImage(bytes);
+        if (im == null) throw const FormatException('not an image');
+        final j = side.existsSync() ? Map<String, Object?>.from(jsonDecode(side.readAsStringSync()) as Map) : <String, Object?>{};
+        j['id'] ??= id;
+        j['name'] ??= name;
+        j['image'] = '../inbox/$file';
+        if (j['sizeMm'] == null && j['u'] == null) {
+          final w = (j['widthMm'] as num?)?.toDouble() ?? rackWidthMm;
+          final h = w * im.height / im.width;
+          final u = (h / unitMm).round();
+          j['sizeMm'] = [w, u >= 1 && (h - u * unitMm).abs() < 0.08 * u * unitMm ? u * unitMm : h];
+        }
+        final panel = renderPanel(bytes, PanelSpec.fromJson(j));
+        writePanel(panel, outDir);
+        return panel.features.length;
+      });
+      log.add('panel: $name: drawn, $n parts');
+    } catch (e) {
+      log.add('panel: $name: not drawn ($e)');
+    }
+  }
+  return log;
+}

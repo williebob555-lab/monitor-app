@@ -1,0 +1,148 @@
+{
+  "name": "monitor-panel-1",
+  "ramps": {
+    "grey": [
+      "#0b0c0e",
+      "#14161a",
+      "#1c1f24",
+      "#262a30",
+      "#31363d",
+      "#3d434b",
+      "#4b525b",
+      "#5c646e",
+      "#707983",
+      "#87909a",
+      "#a3abb4",
+      "#c3c9cf",
+      "#e2e6ea",
+      "#f7f8f9"
+    ],
+    "warm": [
+      "#2b2620",
+      "#4a4238",
+      "#6e6455",
+      "#9a8f7c",
+      "#c8bea8",
+      "#ece4d0"
+    ],
+    "blue": [
+      "#0e2240",
+      "#17386a",
+      "#2357a0",
+      "#3a7bd5",
+      "#74a8ef",
+      "#b9d6fb"
+    ],
+    "cyan": [
+      "#0c3a40",
+      "#12666e",
+      "#1fa3ad",
+      "#6fd6dc",
+      "#c2f1f3"
+    ],
+    "green": [
+      "#0f3a1c",
+      "#18652f",
+      "#22a04a",
+      "#5fd67d",
+      "#b4f5c3"
+    ],
+    "lime": [
+      "#2d3a0c",
+      "#55701a",
+      "#8cbf2a",
+      "#c8ef6a"
+    ],
+    "amber": [
+      "#4a3208",
+      "#8a5c0c",
+      "#d18f12",
+      "#f5c542",
+      "#fbe7a1"
+    ],
+    "orange": [
+      "#4a1d08",
+      "#8a3610",
+      "#d0551a",
+      "#f28a45",
+      "#fac39a"
+    ],
+    "red": [
+      "#4a0e10",
+      "#8f1a1e",
+      "#d42f35",
+      "#f47b7f",
+      "#fbc4c6"
+    ],
+    "violet": [
+      "#231842",
+      "#3f2b78",
+      "#6a4fc0",
+      "#9a82e6",
+      "#d2c6f7"
+    ],
+    "pink": [
+      "#4a1036",
+      "#8c2468",
+      "#d1479e",
+      "#f28cc8"
+    ]
+  },
+  "led": {
+    "green": {
+      "off": "#18652f",
+      "on": "#5fd67d",
+      "glow": "#b4f5c3"
+    },
+    "amber": {
+      "off": "#8a5c0c",
+      "on": "#f5c542",
+      "glow": "#fbe7a1"
+    },
+    "orange": {
+      "off": "#8a3610",
+      "on": "#f28a45",
+      "glow": "#fac39a"
+    },
+    "red": {
+      "off": "#8f1a1e",
+      "on": "#f47b7f",
+      "glow": "#fbc4c6"
+    },
+    "blue": {
+      "off": "#17386a",
+      "on": "#74a8ef",
+      "glow": "#b9d6fb"
+    },
+    "cyan": {
+      "off": "#12666e",
+      "on": "#6fd6dc",
+      "glow": "#c2f1f3"
+    },
+    "white": {
+      "off": "#3d434b",
+      "on": "#e2e6ea",
+      "glow": "#f7f8f9"
+    },
+    "violet": {
+      "off": "#3f2b78",
+      "on": "#9a82e6",
+      "glow": "#d2c6f7"
+    }
+  },
+  "roles": {
+    "background": "grey.1",
+    "surface": "grey.3",
+    "surfaceRaised": "grey.4",
+    "outline": "grey.0",
+    "text": "grey.11",
+    "textQuiet": "grey.8",
+    "ok": "green.3",
+    "warn": "amber.3",
+    "fault": "red.3",
+    "transfer": "cyan.3",
+    "planned": "violet.3",
+    "inactive": "grey.6",
+    "accent": "blue.3"
+  }
+}

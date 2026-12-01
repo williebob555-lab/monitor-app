@@ -711,40 +711,64 @@ Kept until the product's maker, model or revision changes.
 
 ### Panel art (`model/products/<id>/panel/`, pixel-art faceplates)
 
-Every device front is drawn in one shared pixel-art style, so a rack of
-different makes reads as one picture. Made from a photo, a product image or
-a schematic: the chassis is traced from the image and flattened to a few
-colours of the shared palette; ports, LEDs, screens, buttons, bays, vents
-and labels are redrawn as standard parts at their real positions.
+Every device front (or rear) is drawn in one shared pixel-art style, so a
+rack of different makes reads as one picture. Made from a photo, a product
+image or a schematic, by rebuilding it from its parts, not by filtering the
+image: the chassis is redrawn flat in its own sampled colours (body, the big
+plates and recesses, rack ears); every port, hole, jack, LED, button, knob,
+bay and vent is a standard sprite of a standard size placed at its real
+position; logos and screen pictures are cut from the image itself so the
+lettering stays the maker's own.
 
-On the fetching computer, each product with a `confirmed` front photo gets
-a `panel/` folder next to `front.jpg` (redrawn when the photo or the spec
-changes). By hand: `dart run bin/panelart.dart <spec.json> <out-dir>` in
-`lite/core`, or `<image> --u 2` for a quick automatic one. Worked examples
-with their source images: `lite/panels/`.
+It runs inside Monitor App, on its own, with no spec and no hand work. The
+parts are found by what they look like against the chassis, light or dark:
+round metal caps are knobs; round sockets are 1/4 in, combo/XLR, BNC or
+(gold) RCA jacks; a dark 25 x 18 mm recess is a mains inlet; a raised
+rectangle with a whole outline is a button (its lettering traced on top); a
+big colourful rectangle is a screen (its picture traced); dark openings on a
+light chassis are RJ45, SFP and USB; lit dots are LEDs; ear holes are the
+standard hole; the printed lettering left over is traced as it is.
+
+Two ways in, both run by the agent on the fetching computer (the one named
+in `model/fetch.json`), in the background:
+
+- **Panel inbox.** Put any picture (jpg, png, webp) in `<root>/panels/inbox/`:
+  from the app, a file manager or Syncthing. It is drawn to
+  `<root>/panels/<name>/` (`name` from the file name, lower case, dashes),
+  as a 19 in rack panel whose height comes from the picture, snapped to
+  whole rack units when within 8%. An optional `<name>.json` beside the
+  picture is a spec (below) that corrects the size (`sizeMm`, `u`,
+  `widthMm`, e.g. half-rack gear) or parts. Redrawn when the picture or its
+  spec changes; a file younger than 10 s waits (still copying).
+- **Products.** Each product with a `confirmed` front photo gets a `panel/`
+  folder next to `front.jpg` (redrawn when the photo or the spec changes).
+
+For developers: `dart run bin/panelart.dart <image> --u 1 [out-dir]` in
+`lite/core` runs the same code. Worked examples with their source images:
+`lite/panels/`.
 
 Files in `panel/`:
 
 | File | What |
 |---|---|
-| `panel.png` | The panel at 1x: `scale` pixels per millimetre (1, so 19 in x 1U = 483 x 44 px). Transparent outside the chassis. Draw it with nearest-neighbour scaling at a whole multiple (2x, 3x, 4x), never smoothed |
+| `panel.png` | The panel at 1x: `scale` pixels per millimetre (2, so 19 in x 1U = 965 x 89 px). Transparent outside the chassis. Draw it with nearest-neighbour scaling at a whole multiple (1x, 2x, 3x), never smoothed |
 | `preview.png` | The same at 4x, for people |
 | `panel.json` | Size, scale and every part, below |
-| `spec.json` | Optional, hand-written: corrections and additions (below). When present it is used instead of automatic finding |
+| `spec.json` | Optional corrections and additions (below). Declared parts replace what was found in their place; everything else is still found automatically |
 
 `panel.json`:
 
 ```json
 {"v": 1, "id": "apc-smt1500rmi2uc", "name": "APC Smart-UPS 1500", "kind": "ups",
- "scale": 1.0, "sizeMm": [482.6, 88.9], "sizePx": [483, 89],
+ "scale": 2.0, "sizeMm": [482.6, 88.9], "sizePx": [965, 178],
  "images": {"panel": "panel.png", "preview": "preview.png", "previewScale": 4},
  "source": {"image": "front.png", "license": "..."}, "palette": "monitor-panel-1",
  "features": [
-   {"id": "lcd", "kind": "screen", "px": [389, 39, 60, 13], "mm": [389.3, 39.1, 60.3, 14.2],
+   {"id": "lcd", "kind": "screen", "px": [778, 78, 121, 28], "mm": [389.3, 39.1, 60.3, 14.2],
     "src": "declared", "text": "SMART-UPS 1500", "color": "grey.1", "ink": "blue.4", "bind": "ups.charge"},
-   {"id": "led-battery", "kind": "led", "px": [410, 26, 5, 2], "mm": [...], "src": "declared",
+   {"id": "led-battery", "kind": "led", "px": [820, 53, 9, 3], "mm": [...], "src": "declared",
     "color": "amber", "state": "off", "off": "#8a5c0c", "on": "#f5c542", "bind": "ups.onBattery"},
-   {"id": "port1", "kind": "rj45", "px": [207, 12, 12, 9], "mm": [...], "src": "detected", "flip": true, "label": "1"}
+   {"id": "port1", "kind": "rj45", "px": [414, 22, 24, 20], "mm": [207, 11, 12, 10], "src": "detected", "flip": true, "label": "1"}
  ]}
 ```
 
@@ -753,11 +777,20 @@ Files in `panel/`:
   scale to place overlays (a lit LED, a highlight on a port with a fault).
 - `src`: `detected` (found automatically: a guess, may be wrong or
   missing) or `declared` (written in a spec).
-- `kind`: `rj45`, `sfp`, `usb-a`, `usb-c`, `vga`, `hdmi`, `serial`,
-  `iec`, `xlr`, `trs`, `opening` (ports); `led`; `screen`; `button`,
-  `power`, `knob`, `handle`; `bay` (drive bay); `vent`; `label`, `logo`;
-  `plate`, `recess` (flat areas behind other parts). Unknown kinds may be
-  added; draw them as nothing special.
+- `kind`: ports `rj45`, `sfp`, `usb-a`, `usb-c`, `vga`, `hdmi`, `serial`,
+  `iec`, `dc`, `opening`; audio `combo` (XLR + 1/4 in), `xlr` (`gender`
+  `male` / female), `trs` (1/4 in), `rca`, `bnc`, `din5` (MIDI),
+  `toslink` (optical); `led`; `screen`; `button`, `power`, `knob`,
+  `handle`; `bay` (drive bay); `vent`; `label`, `logo`; `ear`, `hole`
+  (rack ears and their mounting holes); `plate`, `recess` (flat areas
+  behind other parts). Unknown kinds may be added; draw them as nothing
+  special.
+- Standard sizes (mm, lying down; `upright: true` turns them a quarter):
+  rj45 12x10, sfp 14x9, usb-a 13x5, usb-c 9x3, vga/serial 17x8, hdmi 15x5,
+  iec 25x18, dc 10x11, hole 9x5, trs 9, rca 9, bnc 10, toslink 9x9,
+  din5 16, xlr 22, combo 24. A part of these kinds is always that size,
+  centred where it was found or declared (`keepSize: true` opts out), so
+  equal parts are pixel-identical on every panel.
 - `led`: `color` is a name (`green`, `amber`, `orange`, `red`, `blue`,
   `cyan`, `white`, `violet`), `state` (`on` / `off`) is how `panel.png`
   shows it, `on` / `off` are the exact colours to paint its `px` box for
@@ -784,8 +817,15 @@ Files in `panel/`:
  ]}
 ```
 
-- Size: `u` (rack units, 19 in wide unless `widthMm`), or `sizeMm: [w, h]`
+- `scale`: pixels per mm (2). Size: `u` (rack units, 19 in wide unless `widthMm`), or `sizeMm: [w, h]`
   for anything else (a desktop switch, a pedal, a Eurorack module).
+- `mode`: `rebuild` (default: chassis redrawn from parts) or `trace`
+  (the flattened photo is the chassis). `ears`: true / false (default:
+  found on 19 in panels); `earMm`: ear width (16).
+- `logo` parts are cut from the image in two colours (`color` sets the
+  ink); `font: true` letters `text` in the pixel font instead. A
+  `screen` with `trace: true` shows its picture from the image in palette
+  colours (meters, menus); otherwise its `text` in the pixel font.
 - `corners`: the panel's four corners in the image (top-left, top-right,
   bottom-right, bottom-left) for a photo taken at an angle; it is
   straightened. Or `crop: [x, y, w, h]`. Neither: the whole image.
@@ -802,8 +842,13 @@ Files in `panel/`:
   finding off.
 
 What finding does today: lit LEDs anywhere; RJ45, SFP and USB-A openings
-on light chassis (dark gear needs its ports declared); grilles. Screens,
-buttons and labels are always declared.
+on light chassis (dark gear needs its ports declared); grilles; rack ears
+and their holes; the chassis's flat areas. Screens, buttons, knobs, jacks,
+logos and labels are declared.
+
+The same look for the whole app: `lite/style/` (palette, pixel fonts, every
+standard part, UI pieces), made by `dart run bin/panelart.dart kit
+../style`; see its README.
 
 ### Find me one (`discover/`, 2.7.3, roadmap row 33)
 
