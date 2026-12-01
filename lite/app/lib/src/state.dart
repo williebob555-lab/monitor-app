@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import 'host.dart';
+import 'planning_draft.dart';
 
 /// Budget for the app itself while it is open.
 /// Android counts the screen's graphics buffers in the app's memory, and a
@@ -19,7 +20,11 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   AppState(this.host) : folder = SyncFolder(host.folder);
 
   final LocalHost host;
+  final summaryRequests = <String, (String, DateTime)>{};
   SyncFolder folder;
+
+  /// Work in progress for this app session.
+  final projectDrafts = <String, List<ProjectDraft>>{};
   /// Reports shown (hidden ones removed).
   Map<String, Report> reports = {};
 
@@ -91,9 +96,13 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     final r = asked.values.where((r) => r.target == target && r.key == key).fold<ControlRequest?>(
         null, (a, b) => a == null || b.time.isAfter(a.time) ? b : a);
     if (r == null) return null;
+    return (r, answerFor(r));
+  }
+
+  ControlResult? answerFor(ControlRequest r) {
     final a = _answers[r.id] ?? folder.resultOf(r.host, r.id);
     if (a != null) _answers[r.id] = a;
-    return (r, a);
+    return a;
   }
 
   /// Picks up answers that arrived; true when one did.
@@ -146,6 +155,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   UpdateInfo? update;
+  String? latestUpdateVersion;
   String? updateMessage;
   bool checking = false;
   double? downloadProgress;
@@ -337,8 +347,16 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
       notifyListeners();
     }
     try {
-      update = await checkForUpdate(host.kind, linuxPackage: host.kind == 'linux' ? host.linuxPackage : 'rpm', current: host.version);
-      updateMessage = update == null ? 'You have the newest version (${host.version}).' : null;
+      final offered = await checkForUpdate(
+        host.kind,
+        linuxPackage: host.kind == 'linux' ? host.linuxPackage : 'rpm',
+        current: 'dev',
+      );
+      latestUpdateVersion = offered?.version;
+      update = offered != null && compareVersions(offered.version, host.version) > 0
+          ? offered
+          : null;
+      updateMessage = update == null ? 'No newer update offered for this device.' : null;
       _lastUpdateCheck = DateTime.now();
     } catch (e) {
       updateMessage = quiet ? null : 'Could not check for updates: $e';

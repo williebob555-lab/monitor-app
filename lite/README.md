@@ -50,6 +50,17 @@ syncs like everything else.
 
 ## Screens
 
+* **UPS and disk health**: Home shows the UPS power source, battery charge,
+  and runtime where available, followed by recent disk warnings. Tap a row
+  for details. Disk temperature and rated endurance appear on its host's page.
+
+* **Projects**: start a draft with a name, then add a rack, equipment, and
+  tasks as details become available. Tap a rack unit to place equipment or
+  record its height and decide on a position later. Link a placement to
+  inventory or a monitor report. **Save project** keeps a revision in the
+  Monitor folder. **Copy plan** includes the layout, equipment, checklist,
+  and the units and sources of recorded quantities.
+
 * **Home**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
   whether each pair reaches the other. Tap a line to read what each side sees.
@@ -57,6 +68,8 @@ syncs like everything else.
 * **A device, opened up**: the device in the middle and its parts around it
   (battery, processor, memory, storage, network, links, and any extra readings
   it publishes), each with its value and live line.
+  Hosts that report Docker Compose projects show a **Services** section with
+  each container's reported state, health check, and published web interface.
 * **A part**: its live chart since the app opened, its history (24 h, 7 days,
   a year) with low, average and high, its details, and anything else on that
   device that needs a look.
@@ -102,6 +115,15 @@ syncs like everything else.
   your machines.
 
 ## Updates
+
+Open **Settings requests** from Setup and updates to see which requests from
+this device are waiting, answered, failed, or expired. The host's response
+tells you what it actually did.
+
+Setup shows the last reported version and any update reply for each device.
+A fresh report confirms the installed version. If a device stops reporting,
+Setup shows its last known version and connection status. Batch updates are
+available from devices allowed to send settings requests.
 
 Setup and updates > Install. The app downloads the release file, checks it
 against the release's SHA256SUMS and hands it to the system installer.

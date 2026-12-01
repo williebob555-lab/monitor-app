@@ -257,3 +257,67 @@ This file records completed user-visible, operational, architectural, packaging,
 - Update eligibility now fails closed for invalid signatures, untrusted keys, downgrade/reinstall, incompatible versions, wrong targets, and size/hash mismatch; signing and Android-keystore files are excluded from source control.
 - Android enrollment retains the private P-256 key inside Android Keystore and never persists the one-time enrollment secret or proof challenge.
 - Short pairing codes are one-time, 10-minute, never transmitted (PBKDF2-derived lookup id; the desktop reply carries an HMAC proof keyed by the code), globally rate-limited, and refuse unknown/expired/used/limited attempts identically; see `docs/SECURITY.md` Phone pairing.
+
+## Monitor App 2.x rules (unreleased)
+
+- Setup opens the rule list, creates a disabled monitoring rule, and lets the user enable or pause saved rules. The rule detail shows the evaluator's recorded reason, subject, time, and device.
+- Edit existing rule conditions, scope, notification settings, history notes, and cooldown. Saving changes to an active rule asks for confirmation.
+
+## Monitor App 2.x connections (unreleased)
+
+- Setup opens a searchable connector library and a connection check for selected ports, cables, and adapters. The check shows physical fit, protocols, electrical compatibility, and audio level separately, with the evidence and reasons for each.
+
+## Monitor App 2.x approximate location (unreleased)
+
+- The local Android phone can opt in to sharing its approximate last known location. Reports show their location and the source note with age and precision.
+
+## Monitor App 2.x local summaries (unreleased)
+
+- Home offers a weekly event summary when a computer reports a compatible local model. The user requests it explicitly and can choose their current computer's small model when available.
+
+## Monitor App 2.x Home status (unreleased)
+
+- Home shows UPS power source, charge, and reported runtime above the network summary. Tap once for details. Recent disk warnings appear below the UPS.
+- Unrecognized UPS power states appear as unavailable on Home.
+- Attached disks show available SMART status, temperature, and endurance used. Estimates and declared values retain their source labels.
+
+## Monitor App 2.x products (unreleased)
+
+- Products can be added and edited with manufacturer, exact model, and manual links. Link a product to an inventory item to keep the model separate from the item you own.
+
+## Monitor App 2.x physical machines (unreleased)
+
+- Home and Map show one entry per physical machine. The running system leads and alternate boot systems remain visible on the same machine.
+- Open either system’s report when needed. The history screen shows both archives with system labels, leaving their measurements distinct.
+- The map keeps the machine's position and expanded or collapsed details when the running system changes. Long attachment labels fit at phone width.
+
+## Monitor App 2.x project planning (unreleased)
+
+- Projects on Home opens a session draft with a numbered rack elevation, editable equipment dimensions and positions, and a task checklist. The draft rejects overlapping or out-of-range positions and shows depth, weight, and power only where values were entered.
+- Start a project with just a name and add rack details later. Equipment can link back to its existing Monitor report while plan changes remain in the draft.
+- Copy plan puts a plain-text copy of the draft rack layout, equipment, and checklist on the clipboard.
+- The rack front uses a numbered ruler, mounting rails, faceplates sized in rack units, and a depth warning beside the affected faceplate.
+- Save project goals, rack layouts, equipment, and tasks to the Monitor folder and reopen them later. Saved rack layouts with rear equipment have a separate rear view.
+- Record an equipment height while the equipment is still unplaced.
+- Review a project's missing materials, purchases, owned equipment, physical findings, connection problems, and open tasks.
+- Add equipment from inventory so a rack placement keeps its link to the actual item.
+- Both mounting rails mark every rack-unit boundary, aligned with the numbered ruler.
+- Rack and equipment views show the original units and whether quantities were measured, declared, or estimated. Totals flag estimates and unknown sources. Copy plan preserves each quantity's units and source.
+
+## Monitor App 2.x settings requests (unreleased)
+
+- Setup and updates now lists the settings and update requests sent from this device. See what is still waiting, what expired, and exactly how each host responded.
+
+## Monitor App 2.x fleet updates (unreleased)
+
+- Setup separates update requests, host replies, and fresh reports of the installed version. The fleet count excludes inactive systems and old installs. Batch requests recheck who can send and which devices are eligible when the user confirms.
+
+## Monitor App 2.x services (unreleased)
+
+- A host page groups containers under their Compose project and shows the reported state and container health. Use the link icon to open a service's published interface, or tap its name for Monitor details.
+- When the collector checks a web interface, the service row shows its HTTP status and response time or reports that it did not answer. The Pi-hole app-password requirement appears as setup information.
+- The host page explains when its collector says containers are unavailable.
+
+## Monitor App 2.x unusual readings (unreleased)
+
+- A reported unusual reading appears on the part it concerns. Open that part to read the device's explanation.

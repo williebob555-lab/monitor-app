@@ -104,10 +104,18 @@ ChatGPT's; nothing here is an order.
    detail. Data: `glance(folder.readThings())` -> `GlanceLine` (`label`
    "UPS", `text` "On mains, 100 %, 70.5 min" / "On battery, 64 %, 22 min
    left", `level`, `thingId` to open). It also lists disks with warnings.
-   Order: power source, charge, runtime.
+   Order: power source, charge, runtime. From 2.8.0 only `mains` and `battery`
+   / `battery, low` name a source; any other state, or none while charge or
+   runtime still read, gives "Power source unknown, 80 %, ..." (level
+   inactive) instead of "On mains".
+
+   Order: power source, charge, runtime. [PR #111](https://github.com/williebob555-lab/monitor-app/pull/111)
+   adds the Home panel and keeps an unrecognized power source unavailable.
 2. **Dual-boot machines look like two machines.** wc-alpha/wc-desktop and
    laptop/laptop-f must be ONE row/box everywhere (lists, Dive, graphs), not
    only on the map: `assess().machines`, `systemsOf(id)` (table below).
+   [PR #112](https://github.com/williebob555-lab/monitor-app/pull/112) retains
+   the machine's map state when its active system changes.
 
 ### Data that is ready and not yet shown (or barely)
 
@@ -124,15 +132,15 @@ ChatGPT's; nothing here is an order.
 | UPS patterns (2.6.7) | the UPS thing's `patterns.json` (`readPatternHistory(thingDir, now)` for months) | "On battery 2 times, 17 min in all", usual load, runtime when full (estimated); the runtime line over months shows the battery ageing |
 | One-way reachability | `assess()` title "Can't be reached" | A device that reaches others but blocks incoming connections (the Pixel today) is a warning with its own wording, not "offline" |
 | Shared model (2.6.7, row 5) | `ModelStore(root, myId)`: `list()`, `get`, `put`, `retire`, `history`, `asOf`; FORMAT.md "Model" | Real storage for #81's planning workbench and an "Add a thing" / "This is mine" action. Items survive restarts and appear on every device. Show `src` on every prop. Conflicts resolve on their own; `health().conflicts` lists them until then |
-| Projects and racks (2.6.7, row 6, answers #81) | `ProjectStore(root, myId)`, `Project`, `Assembly`, `Placement` (`item`, `thing`, `u: (bottom, top)`, `face`), `Qty`; `assembly.check()` gives problems as sentences, weight/power `Total`s with coverage, free units; FORMAT.md "Projects" | Swap #81's in-memory draft for `put`/`get`; the checks it does in the UI can come from `check()` so every device agrees |
+| Projects and racks (2.6.7, row 6, answers #81) | `ProjectStore(root, myId)`, `Project`, `Assembly`, `Placement` (`item`, `thing`, `u: (bottom, top)`, `face`), `Qty`; `assembly.check()` gives problems as sentences, weight/power `Total`s with coverage, free units; FORMAT.md "Projects" | [PR #81](https://github.com/williebob555-lab/monitor-app/pull/81) saves rack projects and shows stored units, sources and coverage in the workbench. Device-to-device sync remains open. |
 | Events (2.6.7, row 7) | `readEvents(root, from, to)`; FORMAT.md "Events" | A quiet list per device ("Power cut 21:04, back 21:31"); markers on history charts |
 | History gaps (2.6.7, row 4) | `findGaps(times, restSecondsFor(kind), from:, to:)`, `explainGaps(...)`, `Gap.why` (off, asleep, collector, unknown) | A quiet band on history charts where a device wrote nothing; only `collector` is a problem worth colour |
-| Automatic updates (2.6.7) | `settings.json` `update.auto` (default true), each device's log `update:` lines | One switch in Setup ("Install updates on their own"); "Update all" can show each device's version catching up |
+| Automatic updates (2.6.7) | `settings.json` `update.auto` (default true), each device's `app` report, update replies, and `update:` log lines | [PR #87](https://github.com/williebob555-lab/monitor-app/pull/87) adds fleet progress to Setup and checks `controlsAllowed` before sending batch requests. |
 | Service health (2.6.8, row 10, answers #89) | container `ct.http` (status or `no answer`), `ct.httpMs`; Pi-hole `ph.*` on the Pi-hole container; FORMAT.md container row | #89's health dot beside Docker health: `ct.http` level is the colour. `ph.api` = `needs its password` is a setup note, not a fault |
 | Unplaced rack height (2.6.8, answers #81) | `Placement.height` (int U), `Placement.units` | Save the 2U of an amplifier with no position yet; `check()` says when a placed range disagrees |
 | Android parity (2.6.8, row 9) | phone `st.state`, `ts.state`, `drive.*` | Syncthing peer/folder counts on phones need a place to paste Syncthing-Fork's API key (Settings > GUI in that app). Proposal: a field on the phone's own page that saves to the app's private settings, never to the shared folder |
 | Network layers (2.6.8, row 11) | `net.gateway`, `net.dns`, `net.dnsDirect`, `net.internet`, `net.ifaces`, `net.pihole`; `assess().network` titles | Home's network line already shows `assess().network.title`, which now says which layer failed. A device's Network part can show the four checks as a row of four dots (router, DNS, public DNS, internet) |
-| Who may change settings (2.6.8, row 14) | `controlsAllowed(folder)` (null = everyone), `settings.json` `controls.allow` | An "Allowed to change settings" list in Setup; save it into settings.json without touching other keys |
+| Who may change settings (2.6.8, row 14; writer 2.8.0, #96) | `controlsAllowed(folder)` (null = everyone), `settings.json` `controls.allow`; write with `setControlsAllowed(folder, ids)` (`null` = default, `{}` = none) -> `(ControlsSave.saved / unknownDevice (+ the ids) / unreadable / failed, ids)`; keeps every other setting, one atomic rename | An "Allowed to change settings" list in Setup; save it into settings.json without touching other keys |
 | History health (2.6.8, row 13) | `checkHistory(deviceDir, now, Retention.load(folder))` -> `.problems`, `.readMs` | Setup's storage line can say "all green" or the first problem; please time `readHistoryRange` for a year on the tablet and show it there |
 | Unusual for this device (2.6.9, row 16) | readings group Unusual, keys `unusual.*`, value is the sentence | A quiet note on the part it concerns (key after `unusual.` is the reading key); never a red alarm |
 | Topology over time (row 17) | `topologyAt(root, t)` -> `Moment` (`devices[id].up`, `.reach`, `.things`, `.containers`, `fromHourly`) | The timeline drag on the map: rebuild the map at the dragged time; say "hourly" when `fromHourly` |

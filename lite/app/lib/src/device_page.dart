@@ -5,8 +5,12 @@ import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'controls_view.dart';
+import 'disk_health.dart';
 import 'dive.dart';
+import 'machine_views.dart';
 import 'parts.dart';
+import 'phone_location.dart';
+import 'services_panel.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -14,9 +18,10 @@ import 'widgets.dart';
 /// One device, opened up: its status in words, then the device with its parts
 /// around it (tap a part to dive into it), then what it is and its log.
 class DevicePage extends StatefulWidget {
-  const DevicePage(this.state, this.id, {super.key});
+  const DevicePage(this.state, this.id, {super.key, this.specificSystem = false});
   final AppState state;
   final String id;
+  final bool specificSystem;
   @override
   State<DevicePage> createState() => _DevicePageState();
 }
@@ -26,14 +31,15 @@ class _DevicePageState extends State<DevicePage> {
   bool showFields = false;
   String filter = '';
   Future<List<Pattern>>? patterns;
+  String? _openedSystem;
 
   /// Worked out once per opening, off the UI thread: it reads up to a week
   /// of this device's history and a month of every device's summaries.
-  Future<List<Pattern>> _findPatterns() {
+  Future<List<Pattern>> _findPatterns(String id) {
     final st = widget.state;
     final names = st.names;
-    final dir = st.dirOf(widget.id);
-    final others = {for (final id in st.reports.keys) if (id != widget.id) id: st.folder.deviceDir(id)};
+    final dir = st.dirOf(id);
+    final others = {for (final other in st.reports.keys) if (other != id) other: st.folder.deviceDir(other)};
     return Isolate.run(() {
       final now = DateTime.now();
       final up = {for (final e in others.entries) e.key: hoursUp(readHourly(e.value, now))};
@@ -47,13 +53,23 @@ class _DevicePageState extends State<DevicePage> {
       listenable: widget.state,
       builder: (context, _) {
         final st = widget.state;
-        final s = st.statusOf(widget.id);
+        final machine = machineFor(st.assessment, widget.id);
+        // Keep controls and logs on the report the user opened if the machine
+        // changes OS while this screen is visible.
+        final selected = _openedSystem ??= widget.specificSystem ? widget.id : machine?.id ?? widget.id;
+        final s = st.statusOf(selected);
         if (s == null) {
           return Scaffold(appBar: AppBar(), body: const Center(child: Text('This device has no readings yet.')));
         }
         final r = s.report;
         final names = st.names;
         final attached = st.thingsOf(r.id);
+        final projects = attached.where((thing) => thing.report.node?.type == 'compose-project').toList();
+        final servicesUnavailable = serviceVisibility(s);
+        final otherThings = attached.where((thing) {
+          final type = thing.report.node?.type;
+          return type != 'compose-project' && (type != 'container' || servicesUnavailable == null);
+        }).toList();
         return Scaffold(
           appBar: AppBar(
             title: Row(children: [
@@ -73,13 +89,33 @@ class _DevicePageState extends State<DevicePage> {
               onOpen: (p) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartPage(widget.state, r.id, p.id))),
             );
             final left = <Widget>[
-              if (_url(r) != null) ...[_open(_url(r)!), const SizedBox(height: 14)],
-              if (attached.isNotEmpty) ...[_attached(attached, docker: attached.every((t) => t.report.node?.type == 'container')), const SizedBox(height: 14)],
+              if (serviceInterface(r) case final uri?) ...[_open(uri), const SizedBox(height: 14)],
+              if (servicesUnavailable != null) ...[
+                ServicesUnavailable(servicesUnavailable),
+                const SizedBox(height: 14),
+              ] else if (projects.isNotEmpty) ...[
+                ServicesPanel(
+                  projects: [for (final thing in projects) st.statusOf(thing.id)!],
+                  containers: [
+                    for (final project in projects)
+                      for (final child in st.thingsOf(project.id))
+                        if (child.report.node?.type == 'container') st.statusOf(child.id)!,
+                  ],
+                  onInspect: (id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DevicePage(st, id))),
+                  onInterface: (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (otherThings.isNotEmpty) ...[_attached(otherThings, docker: otherThings.every((t) => t.report.node?.type == 'container')), const SizedBox(height: 14)],
               if (r.isThing) ...[_connections(r, names), const SizedBox(height: 14)],
               if (r.isThing && !const {'container', 'compose-project'}.contains(r.node?.type)) _params(r) else if (!r.isThing) _about(r, s),
-              if (!r.isThing) ...[const SizedBox(height: 14), _patterns()],
+              if (!r.isThing) ...[const SizedBox(height: 14), _patterns(r.id)],
             ];
             final right = <Widget>[
+                if (!r.isThing && r.id == st.host.id && st.host.isAndroid) ...[
+                  PhoneLocation(st.host),
+                  const SizedBox(height: 14),
+                ],
               if (r.controls.isNotEmpty) ...[ControlsSection(widget.state, r), const SizedBox(height: 14)],
               _fields(r),
               const SizedBox(height: 14),
@@ -110,6 +146,14 @@ class _DevicePageState extends State<DevicePage> {
             ];
             return ListView(padding: EdgeInsets.fromLTRB(pad, 4, pad, 28), children: [
               _statusCard(s),
+              if (machine != null && machine.others.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                MachineSystems(machine, selected, onOpen: (id) =>
+                  Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+                    builder: (_) => DevicePage(st, id, specificSystem: true),
+                  )),
+                ),
+              ],
               const SizedBox(height: 16),
               hub,
               const SizedBox(height: 8),
@@ -155,7 +199,10 @@ class _DevicePageState extends State<DevicePage> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(t.report.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-              Text('${s.title}${vias.isEmpty ? '' : '  ·  $vias'}', style: TextStyle(color: s.level == Level.ok ? C.muted : C.of(s.level), fontSize: 12)),
+              if (t.report.node?.type == 'disk')
+                DiskHealth(s)
+              else
+                Text('${s.title}${vias.isEmpty ? '' : '  ·  $vias'}', style: TextStyle(color: s.level == Level.ok ? C.muted : C.of(s.level), fontSize: 12)),
             ]),
           ),
           const Icon(Icons.chevron_right, color: C.muted, size: 18),
@@ -182,8 +229,8 @@ class _DevicePageState extends State<DevicePage> {
   }
 
   /// What its history shows, in words (core patterns.dart).
-  Widget _patterns() {
-    patterns ??= _findPatterns();
+  Widget _patterns(String id) {
+    patterns ??= _findPatterns(id);
     return FutureBuilder<List<Pattern>>(
       future: patterns,
       builder: (context, snap) {
@@ -231,19 +278,14 @@ class _DevicePageState extends State<DevicePage> {
     );
   }
 
-  static String? _url(Report r) {
-    final v = r.readings.where((x) => x.key == 'ct.url').firstOrNull?.value;
-    return v is String && v.startsWith(RegExp('https?://')) ? v : null;
-  }
-
   /// A container's web interface, found by the collector (a port that
   /// answers, or its monitor.url label).
-  Widget _open(String url) => Align(
+  Widget _open(Uri url) => Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.tonalIcon(
-          onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+          onPressed: () => launchUrl(url, mode: LaunchMode.externalApplication),
           icon: const Icon(Icons.open_in_new, size: 18),
-          label: Text('Open ${Uri.parse(url).host}:${Uri.parse(url).port}'),
+          label: Text('Open ${url.host}${url.hasPort ? ':${url.port}' : ''}'),
         ),
       );
 

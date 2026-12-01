@@ -5,12 +5,16 @@ import 'package:monitor_core/monitor_core.dart';
 
 import 'device_page.dart';
 import 'dive.dart';
+import 'home_glance.dart';
+import 'machine_views.dart';
 import 'map_view.dart';
 import 'parts.dart';
-import 'timeline.dart';
+import 'planning_page.dart';
 import 'setup_page.dart';
 import 'state.dart';
+import 'summary_page.dart';
 import 'theme.dart';
+import 'timeline.dart';
 import 'widgets.dart';
 
 class HomePage extends StatelessWidget {
@@ -44,6 +48,25 @@ class HomePage extends StatelessWidget {
                 icon: Icon(state.showMap ? Icons.grid_view_rounded : Icons.hub_outlined),
               ),
               IconButton(
+                tooltip: 'Projects',
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => PlanningPage(
+                    state.projectDrafts.putIfAbsent(state.folder.root, () => []),
+                    store: state.folder.exists ? ProjectStore(state.folder.root, state.host.id) : null,
+                    monitoredEquipment: () => {
+                      for (final report in state.reports.values) report.id: report.name,
+                      for (final thing in state.things.values)
+                        if (const {'ups', 'audio-interface'}.contains(thing.report.node?.type))
+                          thing.id: thing.report.name,
+                    },
+                    openMonitorReport: (context, id) => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => DevicePage(state, id)),
+                    ),
+                  )),
+                ),
+                icon: const Icon(Icons.architecture_outlined),
+              ),
+              IconButton(
                 tooltip: 'Setup and updates',
                 onPressed: () => _openSetup(context),
                 icon: Badge(isLabelVisible: setupNeeded, smallSize: 8, child: const Icon(Icons.tune)),
@@ -60,6 +83,16 @@ class HomePage extends StatelessWidget {
               final pad = box.maxWidth > 700 ? 24.0 : 14.0;
               return CustomScrollView(slivers: [
                 SliverPadding(
+                  padding: EdgeInsets.symmetric(horizontal: pad),
+                  sliver: SliverToBoxAdapter(
+                    child: HomeGlance(state.things, onOpen: (id) {
+                      Navigator.of(context).push(MaterialPageRoute<void>(
+                        builder: (_) => DevicePage(state, id),
+                      ));
+                    }),
+                  ),
+                ),
+                SliverPadding(
                   padding: EdgeInsets.fromLTRB(pad, 4, pad, 14),
                   sliver: SliverToBoxAdapter(
                     child: _Banner(a.network, setupNeeded: setupNeeded, onSetup: () => _openSetup(context), attention: _attention(a), onOpen: (d, p) {
@@ -67,6 +100,22 @@ class HomePage extends StatelessWidget {
                     }),
                   ),
                 ),
+                if (state.folder.exists && canSummarize(state.reports.values, DateTime.now()))
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(pad, 0, pad, 12),
+                    sliver: SliverToBoxAdapter(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: OutlinedButton.icon(
+                          onPressed: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(builder: (_) => SummaryPage(state)),
+                          ),
+                          icon: const Icon(Icons.summarize_outlined),
+                          label: const Text('Summarize my week'),
+                        ),
+                      ),
+                    ),
+                  ),
                 if (state.showMap)
                   // The map takes the whole width and the rest of the screen
                   // below the banner (at least enough to read on a phone).
@@ -83,17 +132,25 @@ class HomePage extends StatelessWidget {
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(pad, 0, pad, 24),
                   sliver: SliverGrid(
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                       maxCrossAxisExtent: 420,
-                      mainAxisExtent: 262,
+                      mainAxisExtent: a.machines.any((machine) => machine.others.isNotEmpty) ? 286 : 262,
                       mainAxisSpacing: 14,
                       crossAxisSpacing: 14,
                     ),
                     delegate: SliverChildBuilderDelegate(
-                      (context, i) => DeviceCard(a.devices[i], isMe: a.devices[i].report.id == state.host.id, onTap: () {
-                        Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DevicePage(state, a.devices[i].report.id)));
-                      }),
-                      childCount: a.devices.length,
+                      (context, i) {
+                        final machine = a.machines[i];
+                        return DeviceCard(
+                          machine.current,
+                          otherSystems: machine.others,
+                          isMe: machine.systems.any((system) => system.report.id == state.host.id),
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => DevicePage(state, machine.id),
+                          )),
+                        );
+                      },
+                      childCount: a.machines.length,
                     ),
                   ),
                 ),
@@ -131,7 +188,8 @@ class HomePage extends StatelessWidget {
     final names = {for (final d in a.devices) d.report.id: d.report.name};
     final away = {for (final d in a.devices) if (d.level == Level.inactive) d.report.id};
     final out = <(String, Part, Report)>[];
-    for (final d in a.devices) {
+    for (final machine in a.machines) {
+      final d = machine.current;
       if (!d.fresh) continue;
       for (final p in partsOf(d.report, names, away: away)) {
         if (p.level == Level.warn || p.level == Level.fault) out.add((d.report.id, p, d.report));
@@ -155,13 +213,15 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = C.of(n.level);
+    final borderColor = n.level == Level.warn || n.level == Level.fault
+        ? C.of(n.level).withValues(alpha: 0.55)
+        : C.line;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       decoration: BoxDecoration(
         color: C.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border(left: BorderSide(color: color, width: 4), top: const BorderSide(color: C.line), right: const BorderSide(color: C.line), bottom: const BorderSide(color: C.line)),
+        border: Border.all(color: borderColor),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.only(top: 6), child: StatusDot(n.level, size: 12)),
@@ -206,10 +266,11 @@ class _Banner extends StatelessWidget {
 }
 
 class DeviceCard extends StatelessWidget {
-  const DeviceCard(this.s, {super.key, required this.isMe, required this.onTap});
+  const DeviceCard(this.s, {super.key, required this.isMe, required this.onTap, this.otherSystems = const []});
   final DeviceStatus s;
   final bool isMe;
   final VoidCallback onTap;
+  final List<DeviceStatus> otherSystems;
 
   @override
   Widget build(BuildContext context) {
@@ -235,6 +296,15 @@ class DeviceCard extends StatelessWidget {
             StatusChip(s.level, s.title),
             const SizedBox(height: 8),
             Text(s.detail, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 12.5, height: 1.3)),
+            if (otherSystems.isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Text(
+                'Also boots ${otherSystems.map((system) => systemName(system.report)).join(', ')}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: C.muted, fontSize: 12),
+              ),
+            ],
             const Spacer(),
             Opacity(
               opacity: dim ? 0.55 : 1,

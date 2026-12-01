@@ -386,6 +386,76 @@ Do not leave multiple undocumented ways to run the same suite. Package and platf
 
 `tests/MonitorApp.Client.Core.Tests` starts the real `LocalApiHost` over a file-backed SQLite store seeded through the production `PeerStore`, and drives the typed client and view models against it (round trip, cursor paging and page cap, unavailable values, validation, antiforgery, revoke confirmation, unreachable node, polling and push updates). `tests/MonitorApp.Client.Desktop.Tests` is an Avalonia.Headless suite: it binds every section to a real node and checks the shared shell at phone width (400x800: bottom bar, menu overlay, every section reachable) and desktop width (side navigation), plus resizing between them. `tests/MonitorApp.Client.Mobile.Tests` runs `InProcessPeerDataSource` against a real `MobilePeerRuntime` and a real desktop peer over loopback gRPC and SQLite (replicated state, history paging, as-of, catalog, push `StateChanged`, viewing interest reaching the desktop, alerts, typed-code and invitation pairing). The Dive has one scenario test in each suite. `DiveViewModelTests` (Core) covers tile order, wording, root cause, navigation, selection sync, actions, approvals and history. `DiveViewTests` (Desktop, headless) covers the responsive grid, real taps, Escape, the back chip, the recorded band, and that the zoom comes to rest. `ShellScreenshots` (Category=Manual, built with `-p:ManualShots=true`) renders Dive and outline PNGs for design review. None verifies visual appearance or Android; the Android head compiles only in the CI `android-build` job. Run `dotnet test` on each project (all are in `eng/verify.ps1`).
 
+## Monitor App 2.x settings requests
+
+From `lite/app`, run `flutter test test/request_activity_test.dart`. The
+widget test reads actual request and response files through `monitor_core`
+and checks local request scope, waiting, expiration, failure, and the host
+response at phone width.
+
 ## Completion evidence
 
 A handoff must report the literal commands run, whether each succeeded, the environment used, and any suite not run. “Tests added” is not evidence that tests passed.
+
+## Monitor App 2.x rules
+
+From `lite/app`, run `flutter test test/rules_page_test.dart`. The Flutter tests save a rule through `RuleSet` at phone width and open the activity view for a real firing produced by `RuleEngine` in a temporary folder. Device notifications require a separate installed-device check.
+The same suite edits a saved rule and verifies that both destinations, scope, exact timing, and additional metadata are preserved.
+
+## Monitor App 2.x connections
+
+From `lite/app`, run `flutter test test/connections_page_test.dart`. It selects two connectors from the production library at phone width and checks the verdict and reason from the core compatibility engine.
+
+## Monitor App 2.x approximate location
+
+Run `flutter test test/phone_location_test.dart` from `lite/app`. It checks the confirmation flow and the reported location format. Verify permission and sharing on an installed Android device separately.
+
+## Monitor App 2.x local summaries
+
+Run `flutter test test/summary_page_test.dart` from `lite/app`. It tests discovery and rendering from the real request and response stores with a controlled loopback-model response. An installed Ollama model remains a separate verification.
+
+## Monitor App 2.x Home status
+
+From `lite/app`, run `flutter test test/home_glance_test.dart`. The phone-width test uses the core glance projection and checks UPS placement, a recorded zero runtime, stale disk warnings, and direct navigation.
+The suite also verifies that an unrecognized UPS state stays unavailable, a measured zero stays visible for disk wear, and disk wear with an unknown source stays hidden. Estimated endurance is labeled.
+
+## Monitor App 2.x products
+
+Run `flutter test test/products_page_test.dart` from `lite/app`. It creates an exact product at phone width and links it through the real product and item stores, then reads the link through a second device ID.
+
+## Monitor App 2.x physical machines
+
+From `lite/app`, run `flutter test test/physical_machines_test.dart`. The phone-width tests confirm a single Home entry for a dual-boot machine and separate, labeled history series in one view, using archive files created through the core writer.
+
+The Map regression switches the active OS while a machine's attached software is collapsed. It checks that the map still shows one machine, retains the collapse, and opens the newly active report.
+
+## Monitor App 2.x project planning
+
+From `lite/app`, run `flutter test test/planning_page_test.dart`. The widget
+tests create and reopen session drafts at phone width, copy a checklist,
+capture equipment without measurements, place and move rack equipment,
+reject an overlap, and exercise entered and missing measurements. A
+desktop-width test verifies that editing a draft name preserves the link
+to its original monitoring report. Verify physical touch and keyboard
+behavior on the installed app separately.
+
+The same suite saves a rack and checklist through the real `ProjectStore`, reopens them through a new page with a second device ID, and checks unplaced equipment height, preservation of measured quantities, repeat saves, and rejection of stale revisions. Installed-device Syncthing transfer is a separate check.
+The same suite opens the project needs view and classifies a persisted owned item separately from an unpurchased equipment entry.
+The same suite adds rack equipment from inventory and verifies the placement retains the item identity after saving.
+The rack test checks that an accessible U label aligns with the centre of its mount group.
+The saved-project evidence test opens a real `ProjectStore` record, checks sources and aggregate coverage on screen, and verifies the text passed to the clipboard.
+
+## Monitor App 2.x fleet updates
+
+From `lite/app`, run `flutter test test/fleet_updates_test.dart`. The phone-width Setup tests use real core request, result, and settings files. They cover version confirmation, stale reports, duplicate installs, and a change in request permissions while the confirmation dialog is open.
+
+## Monitor App 2.x services
+
+From `lite/app`, run `flutter test test/services_panel_test.dart`. The widget test uses real core thing status to verify grouping by reported parent, health text, separate navigation and web link actions, and safe handling of a URL containing credentials.
+
+The same test covers a responsive service row showing a reported HTTP 503 with its latency and a Pi-hole setup note.
+The same suite checks the explanation for reported container access problems and drops it once the host report is stale.
+
+## Monitor App 2.x unusual readings
+
+Run `flutter test test/unusual_readings_test.dart` from `lite/app`. The test checks that processor and sensor notes reach their related parts without raising the ordinary part severity.

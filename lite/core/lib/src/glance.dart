@@ -38,17 +38,22 @@ List<GlanceLine> glance(Map<String, Thing> things, {DateTime? now}) {
     final r = u.report;
     final stale = t.difference(r.time) > freshLimit(r) + const Duration(minutes: 2);
     final status = _v(r, 'ups.status'), charge = _v(r, 'ups.charge'), runtime = _v(r, 'ups.runtime');
-    if (stale || status == null) {
+    if (stale || (status == null && charge == null && runtime == null)) {
       out.add(GlanceLine(u.id, Level.inactive, 'UPS', 'not reported${stale ? ' since ${r.time.toLocal().toString().substring(11, 16)}' : ''}'));
       continue;
     }
-    final onBattery = status.startsWith('battery');
+    // Only the documented states (FORMAT.md: mains / battery / battery,
+    // low) say where power comes from; anything else, or no state while
+    // charge and runtime still read, is "power source unknown".
+    final onBattery = status != null && (status == 'battery' || status.startsWith('battery,'));
+    final onMains = status == 'mains';
+    final low = onBattery && status.contains('low');
     final parts = [
-      onBattery ? 'On battery${status.contains('low') ? ' (low)' : ''}' : 'On mains',
+      onBattery ? 'On battery${low ? ' (low)' : ''}' : (onMains ? 'On mains' : 'Power source unknown'),
       if (charge != null) '$charge %',
       if (runtime != null) '$runtime min${onBattery ? ' left' : ''}',
     ];
-    final level = status.contains('low') ? Level.fault : (onBattery ? Level.warn : _lv(r, 'ups.status'));
+    final level = low ? Level.fault : (onBattery ? Level.warn : (onMains ? _lv(r, 'ups.status') : Level.inactive));
     out.add(GlanceLine(u.id, level, ups.length > 1 ? 'UPS ${r.name}' : 'UPS', parts.join(', ')));
   }
   for (final d in things.values.where((x) => x.report.node?.type == 'disk')) {
