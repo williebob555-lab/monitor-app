@@ -104,7 +104,10 @@ ChatGPT's; nothing here is an order.
    detail. Data: `glance(folder.readThings())` -> `GlanceLine` (`label`
    "UPS", `text` "On mains, 100 %, 70.5 min" / "On battery, 64 %, 22 min
    left", `level`, `thingId` to open). It also lists disks with warnings.
-   Order: power source, charge, runtime.
+   Order: power source, charge, runtime. From 2.8.0 only `mains` and `battery`
+   / `battery, low` name a source; any other state, or none while charge or
+   runtime still read, gives "Power source unknown, 80 %, ..." (level
+   inactive) instead of "On mains".
 2. **Dual-boot machines look like two machines.** wc-alpha/wc-desktop and
    laptop/laptop-f must be ONE row/box everywhere (lists, Dive, graphs), not
    only on the map: `assess().machines`, `systemsOf(id)` (table below).
@@ -132,7 +135,7 @@ ChatGPT's; nothing here is an order.
 | Unplaced rack height (2.6.8, answers #81) | `Placement.height` (int U), `Placement.units` | Save the 2U of an amplifier with no position yet; `check()` says when a placed range disagrees |
 | Android parity (2.6.8, row 9) | phone `st.state`, `ts.state`, `drive.*` | Syncthing peer/folder counts on phones need a place to paste Syncthing-Fork's API key (Settings > GUI in that app). Proposal: a field on the phone's own page that saves to the app's private settings, never to the shared folder |
 | Network layers (2.6.8, row 11) | `net.gateway`, `net.dns`, `net.dnsDirect`, `net.internet`, `net.ifaces`, `net.pihole`; `assess().network` titles | Home's network line already shows `assess().network.title`, which now says which layer failed. A device's Network part can show the four checks as a row of four dots (router, DNS, public DNS, internet) |
-| Who may change settings (2.6.8, row 14) | `controlsAllowed(folder)` (null = everyone), `settings.json` `controls.allow` | An "Allowed to change settings" list in Setup; save it into settings.json without touching other keys |
+| Who may change settings (2.6.8, row 14; writer 2.8.0, #96) | `controlsAllowed(folder)` (null = everyone), `settings.json` `controls.allow`; write with `setControlsAllowed(folder, ids)` (`null` = default, `{}` = none) -> `(ControlsSave.saved / unknownDevice (+ the ids) / unreadable / failed, ids)`; keeps every other setting, one atomic rename | An "Allowed to change settings" list in Setup; save it into settings.json without touching other keys |
 | History health (2.6.8, row 13) | `checkHistory(deviceDir, now, Retention.load(folder))` -> `.problems`, `.readMs` | Setup's storage line can say "all green" or the first problem; please time `readHistoryRange` for a year on the tablet and show it there |
 | Unusual for this device (2.6.9, row 16) | readings group Unusual, keys `unusual.*`, value is the sentence | A quiet note on the part it concerns (key after `unusual.` is the reading key); never a red alarm |
 | Topology over time (row 17) | `topologyAt(root, t)` -> `Moment` (`devices[id].up`, `.reach`, `.things`, `.containers`, `fromHourly`) | The timeline drag on the map: rebuild the map at the dragged time; say "hourly" when `fromHourly` |

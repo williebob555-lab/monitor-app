@@ -228,3 +228,66 @@ Set<String>? controlsAllowed(String folder) {
     return null;
   }
 }
+
+/// What [setControlsAllowed] did, so the UI can say it in words.
+enum ControlsSave {
+  /// settings.json now holds the new policy.
+  saved,
+
+  /// A chosen id is not a device in this folder; nothing was written.
+  unknownDevice,
+
+  /// settings.json exists but is not readable JSON (a half-synced or
+  /// hand-edited file); nothing was written, so no other setting is lost.
+  unreadable,
+
+  /// The write itself failed (read-only folder, disk full).
+  failed,
+}
+
+/// Sets settings.json "controls.allow" (row 14, issue #96): `null` restores
+/// the default (every device in this folder), an empty set allows no
+/// device, otherwise exactly [ids]. Each id must be a device folder under
+/// `devices/`. Every other setting is kept; the file is replaced in one
+/// rename. Returns the outcome and, for [ControlsSave.unknownDevice], the
+/// ids that are not devices here.
+(ControlsSave, List<String>) setControlsAllowed(String folder, Set<String>? ids) {
+  final sep = Platform.pathSeparator;
+  if (ids != null) {
+    final unknown = [
+      for (final id in ids)
+        if (!ControlRequest.validId.hasMatch(id) || !Directory('$folder${sep}devices$sep$id').existsSync()) id
+    ]..sort();
+    if (unknown.isNotEmpty) return (ControlsSave.unknownDevice, unknown);
+  }
+  final f = File('$folder${sep}settings.json');
+  Map<String, Object?> all = {};
+  if (f.existsSync()) {
+    try {
+      final j = jsonDecode(f.readAsStringSync());
+      if (j is! Map<String, Object?>) return (ControlsSave.unreadable, const []);
+      all = j;
+    } catch (_) {
+      return (ControlsSave.unreadable, const []);
+    }
+  }
+  final controls = all['controls'] is Map ? Map<String, Object?>.from(all['controls'] as Map) : <String, Object?>{};
+  if (ids == null) {
+    controls.remove('allow');
+  } else {
+    controls['allow'] = ids.toList()..sort();
+  }
+  if (controls.isEmpty) {
+    all.remove('controls');
+  } else {
+    all['controls'] = controls;
+  }
+  try {
+    final tmp = File('$folder$sep.syncthing.settings.json.tmp');
+    tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(all), flush: true);
+    tmp.renameSync(f.path);
+    return (ControlsSave.saved, const []);
+  } catch (_) {
+    return (ControlsSave.failed, const []);
+  }
+}
