@@ -63,7 +63,7 @@ syncs like everything else.
   other devices after sync. The toolbar opens the device overview and
   Setup.
 
-* **Terminal**: at a linked monitor, choose **Terminal** and confirm the
+* **Terminal**: at a linked monitor, tap the glass or choose **Terminal**, then confirm the
   SSH session to an eligible computer on the tailnet. The touch key strip
   has Esc, Tab, Ctrl and arrow keys. Swipe it sideways for punctuation.
   Back or the room toolbar's close button ends the session.

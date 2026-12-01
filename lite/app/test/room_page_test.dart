@@ -18,7 +18,7 @@ import 'package:monitor_lite/src/state.dart';
 import 'package:monitor_lite/src/theme.dart';
 
 class _Host extends Fake implements LocalHost {
-  _Host(this.folder);
+  _Host(this.folder, {this.isAndroid = false});
   @override
   final String folder;
   @override
@@ -26,7 +26,11 @@ class _Host extends Fake implements LocalHost {
   @override
   String get name => 'Laptop';
   @override
-  bool get isAndroid => false;
+  final bool isAndroid;
+  @override
+  String get kind => isAndroid ? 'android' : 'windows';
+  @override
+  String get stateDir => '$folder/test-host';
   @override
   String get version => '2.8.1';
   @override
@@ -35,7 +39,7 @@ class _Host extends Fake implements LocalHost {
 
 /// A desktop with a UPS, a server and a phone, written as real device files
 /// in a temporary Monitor folder and read back the way the app reads them.
-AppState fixture(WidgetTester tester) {
+AppState fixture(WidgetTester tester, {bool android = false}) {
   final root = Directory.systemTemp.createTempSync('room-page');
   addTearDown(() => root.deleteSync(recursive: true));
   final now = DateTime.now().toUtc();
@@ -64,7 +68,7 @@ AppState fixture(WidgetTester tester) {
       {'key': 'ups.charge', 'value': 100, 'unit': '%', 'src': 'measured'},
     ],
   }));
-  final st = AppState(_Host(root.path));
+  final st = AppState(_Host(root.path, isAndroid: android));
   addTearDown(st.dispose);
   st.reports = f.readReports();
   st.things = f.readThings();
@@ -261,7 +265,7 @@ void main() {
   });
 
   testWidgets('a monitor shows its computer, and tapping it again goes to the screen', (tester) async {
-    final st = fixture(tester);
+    final st = fixture(tester, android: true);
     await open(tester, st);
     final s = page(tester);
     final mon = s.room.objects.firstWhere((o) => o.kind == 'monitor');
@@ -285,6 +289,16 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(TextButton, 'Terminal'), findsOneWidget);
     expect(page(tester).remoteFor(mon).$1!.ip, '100.101.2.3');
+
+    final sceneOrigin = tester.getTopLeft(find.byKey(RoomPage.sceneKey));
+    await tester.tapAt(sceneOrigin + s.glassRect(mon)!.center);
+    await tester.pumpAndSettle();
+    expect(find.text('Open a terminal on wc-alpha?'), findsOneWidget);
+    expect(s.terminal, isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(s.focus.screen, isTrue);
+    expect(s.terminal, isNull);
   });
 
   testWidgets('editing: drag a thing on the floor plan and it is saved where it was dropped', (tester) async {

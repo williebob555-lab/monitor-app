@@ -317,6 +317,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     }
     final f = focus;
     final cur = f.object == null ? null : room.object(f.object!);
+    if (f.screen && cur != null && (glassRect(cur)?.contains(p) ?? false)) {
+      if (terminal == null) openTerminal(cur);
+      return;
+    }
     if (cur != null && cur.kind == 'rack' && !f.screen) {
       final s = pickSlot(room, cur, c, x, y);
       if (s != null) {

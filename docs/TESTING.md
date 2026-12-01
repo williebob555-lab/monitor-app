@@ -512,4 +512,6 @@ The decorating test in `room_page_test.dart` checks that selecting a swatch chan
 
 Run `flutter test --concurrency=1 test/remote_session_test.dart test/remote_terminal_test.dart` from `lite/app` with `REMOTE_SSH_TEST` pointing to the local fixture described in `test/remote_session_test.dart`. The phone-width terminal test sends a touch key through the live shell, checks one-shot Ctrl and the touch target size, and verifies that leaving the app closes the session. Set `REMOTE_TERMINAL_SHOT` to capture the live fixture. Tailnet and installed-device checks are separate.
 
+`room_page_test.dart` also checks that tapping an eligible monitor's glass opens its confirmation and that cancelling leaves the session closed.
+
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.
