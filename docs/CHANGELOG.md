@@ -270,4 +270,4 @@ This file records completed user-visible, operational, architectural, packaging,
 - Add equipment from inventory so a rack placement keeps its link to the actual item.
 - Both mounting rails mark every rack-unit boundary, aligned with the numbered ruler.
 - Rack and equipment views show the original units and whether quantities were measured, declared, or estimated. Totals flag estimates and unknown sources. Copy plan preserves each quantity's units and source.
-- The rack depth view places mounted equipment against the front and rear boundaries on the same scale. Estimated depths carry an approximation mark, and equipment extending beyond the frame is highlighted.
+- The rack is the main view of the project workbench. Front and rear elevations show their own capacity. The straight side view aligns equipment to the numbered U positions and hatches just the length beyond a mounting edge, with the amount labeled.

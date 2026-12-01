@@ -55,8 +55,9 @@ syncs like everything else.
   record its height and decide on a position later. Link a placement to
   inventory or a monitor report. **Save project** keeps a revision in the
   Monitor folder. **Copy plan** includes the layout, equipment, checklist,
-  and the units and sources of recorded quantities. **Depth** shows how far
-  mounted equipment extends from its mounting face relative to the rack.
+  and the units and sources of recorded quantities. **Depth** is a straight
+  side view that marks the front and rear boundaries, the rack units, and
+  any equipment that extends beyond either edge.
 
 * **Home**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by

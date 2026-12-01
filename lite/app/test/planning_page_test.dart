@@ -352,7 +352,7 @@ void main() {
             Assembly(
               id: 'rack',
               name: 'Rack',
-              units: 4,
+              units: 5,
               depth: Qty(450, 'mm'),
               placements: [
                 Placement(
@@ -368,6 +368,19 @@ void main() {
                   name: 'Drawer',
                   u: (4, 4),
                   depth: Qty(500, 'mm', src: 'estimated'),
+                ),
+                Placement(
+                  id: 'panel',
+                  name: 'Patch panel',
+                  u: (3, 3),
+                  depth: Qty(250, 'mm'),
+                ),
+                Placement(
+                  id: 'rear-tray',
+                  name: 'Rear tray',
+                  u: (5, 5),
+                  face: 'rear',
+                  depth: Qty(490, 'mm'),
                 ),
               ],
             ),
@@ -389,21 +402,33 @@ void main() {
       await openWorkspace(tester, [], store: store);
       await tap(tester, 'Studio rack');
       expect(find.textContaining('Depth 450 mm (declared)'), findsOneWidget);
+      expect(find.text('1U free'), findsOneWidget);
       await tap(tester, 'Depth');
+      expect(find.text('0U free'), findsOneWidget);
       final amp = find.byKey(const ValueKey('rack-depth:amp'));
       final drawer = find.byKey(const ValueKey('rack-depth:drawer'));
+      final panel = find.byKey(const ValueKey('rack-depth:panel'));
+      final rear = find.byKey(const ValueKey('rack-depth:rear-tray'));
       expect(tester.widget<Tooltip>(amp).message, contains('in, measured'));
       expect(
         tester.widget<Tooltip>(drawer).message,
         contains('estimated, extends beyond rack'),
       );
       expect(
+        tester.widget<Tooltip>(rear).message,
+        contains('40 mm past front'),
+      );
+      expect(tester.getTopLeft(rear).dx, lessThan(tester.getTopLeft(amp).dx));
+      expect(
         tester.getTopLeft(amp).dx,
         closeTo(tester.getTopLeft(drawer).dx, 0.1),
       );
+      final ampWidth = tester.getSize(amp).width;
+      final panelWidth = tester.getSize(panel).width;
+      final drawerWidth = tester.getSize(drawer).width;
       expect(
-        tester.getSize(amp).width / tester.getSize(drawer).width,
-        closeTo(14 * 25.4 / 500, 0.001),
+        (ampWidth - panelWidth) / (drawerWidth - panelWidth),
+        closeTo((14 * 25.4 - 250) / (500 - 250), 0.001),
       );
       await tester.tap(drawer);
       await tester.pumpAndSettle();
