@@ -8,6 +8,7 @@ import '../device_page.dart';
 import '../state.dart';
 import '../theme.dart';
 import 'editor.dart';
+import 'panel_art.dart';
 import 'pixels.dart';
 import 'room_icon.dart';
 import 'scene.dart';
@@ -36,29 +37,10 @@ RoomLive liveFrom(AppState st) => RoomLive(
       root: st.folder.exists ? st.folder.root : null,
       level: (id) => st.statusOf(id)?.level,
       name: (id) => st.names[id]?.replaceFirst(RegExp(r'^wc-'), ''),
-      value: (id, key) => readValue(st.reports[id] ?? st.things[id]?.report, key),
+      value: (id, key) => st.statusOf(id)?.fresh == true
+          ? readValue(st.reports[id] ?? st.things[id]?.report, key)
+          : null,
     );
-
-/// A reading by key, or a field by path, with the percentages the room
-/// view shows worked out (mem.pct, disk.pct, ups.onBattery).
-Object? readValue(Report? r, String key) {
-  if (r == null) return null;
-  switch (key) {
-    case 'mem.pct':
-      return r.memUsed != null && (r.memTotal ?? 0) > 0 ? r.memUsed! * 100 / r.memTotal! : null;
-    case 'disk.pct':
-      return r.diskUsed != null && (r.diskTotal ?? 0) > 0 ? r.diskUsed! * 100 / r.diskTotal! : null;
-    case 'cpu.pct':
-      return r.cpuPct;
-    case 'ups.onBattery':
-      final s = readValue(r, 'ups.status');
-      return s is String ? s.startsWith('battery') : null;
-  }
-  for (final x in r.readings) {
-    if (x.key == key) return x.value;
-  }
-  return r.field(key);
-}
 
 class RoomPage extends StatefulWidget {
   const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts});

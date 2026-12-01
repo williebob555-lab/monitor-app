@@ -7,6 +7,7 @@ import 'package:monitor_core/monitor_core.dart';
 
 import 'device_page.dart';
 import 'dive.dart';
+import 'hardware_panel.dart';
 import 'home_glance.dart';
 import 'inventory_page.dart';
 import 'machine_views.dart';
@@ -514,6 +515,7 @@ class _MapPanelState extends State<_MapPanel> {
         state.assessment.devices,
         key: const ValueKey('live topology'),
         myId: state.host.id,
+        panelDirs: livePanelDirs(state.folder, state.host.id, state.assessment),
         things: [for (final t in state.things.values) state.statusOf(t.id)!],
         onOpen: (id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DevicePage(state, id))),
       );

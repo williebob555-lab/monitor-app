@@ -85,6 +85,8 @@ syncs like everything else.
   **map** (the button next to Setup): devices as nodes, lines coloured by
   whether each pair reaches the other. Tap a line to read what each side sees.
   Drag the timeline under the map back up to 24 hours to see the network then.
+  The live map and device details show artwork from a device's linked front
+  rack slot when the saved room has it.
 * **A device, opened up**: the device in the middle and its parts around it
   (battery, processor, memory, storage, network, links, and any extra readings
   it publishes), each with its value and live line.

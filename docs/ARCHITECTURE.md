@@ -269,6 +269,8 @@ SQLite WAL remains the personal-scale starting point. Schema migrations, backup,
 
 Monitor App 2.x opens the saved or suggested room when its Monitor folder is available. The Flutter shell uses the existing room engine for the scene and opens the device overview and Setup from the room toolbar. The overview still contains the map, projects, inventory, and history. When the Monitor folder is unavailable, the shell opens the overview so Setup remains reachable.
 
+The live map and Device Dive look up the same saved room's front rack slots through `RoomStore` and `panelDirFor`. They share the room's faceplate renderer and use their displayed system's live readings for the bindings. A recorded map uses its recorded topology without applying today's room links.
+
 In Monitor App 2.x, Projects in `lite/app` keeps editable working copies and saves project revisions through `monitor_core.ProjectStore` in the selected Monitor folder. The rack elevation and equipment list show the first rack in the same project. Equipment may reference an existing monitor report by ID so the UI can open it through the usual device route. Projects describe design state. The production data interface is documented in `lite/FORMAT.md`.
 
 The local experience renders the same domain model available to replication and query. The living schematic summarizes relationships and state. Domain lenses expose power, audio, storage, network infrastructure, thermal, security, and other coherent subsets. Search reaches exact signals. The final scene remains a projection of the domain model, never the source of truth.

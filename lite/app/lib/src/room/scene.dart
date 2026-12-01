@@ -1,10 +1,9 @@
-import 'dart:io';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'panel_art.dart';
 import 'pixels.dart';
 
 /// What the scene shows live, looked up by telemetry id. The page builds it
@@ -37,41 +36,6 @@ class RoomLive {
   /// The id among [ids] that is running now, else the first.
   String? running(Iterable<String> ids) =>
       ids.where((i) => level(i) != null && level(i) != Level.inactive).firstOrNull ?? ids.firstOrNull;
-}
-
-/// Panel art loaded for drawing: its info and its picture.
-class PanelArt {
-  PanelArt(this.info, this.image);
-  final PanelInfo info;
-  final ui.Image image;
-
-  static final _cache = <String, (DateTime, Future<PanelArt?>)>{};
-
-  /// Loads (once per change of panel.json) the panel in [dir].
-  static Future<PanelArt?> load(String dir) {
-    final f = File('$dir/panel.json');
-    DateTime m;
-    try {
-      m = f.lastModifiedSync();
-    } catch (_) {
-      return Future.value(null);
-    }
-    final c = _cache[dir];
-    if (c != null && c.$1 == m) return c.$2;
-    final fut = () async {
-      final info = PanelInfo.read(dir);
-      if (info == null) return null;
-      try {
-        final codec = await ui.instantiateImageCodec(await File(info.image).readAsBytes());
-        final frame = await codec.getNextFrame();
-        return PanelArt(info, frame.image);
-      } catch (_) {
-        return null;
-      }
-    }();
-    _cache[dir] = (m, fut);
-    return fut;
-  }
 }
 
 /// Paints a room as [cam] sees it. Everything is drawn in the room's own
@@ -340,44 +304,10 @@ class RoomPainter extends CustomPainter {
       final r = Rect.fromLTRB(x0, top, x0 + pw, bottom);
       final art = panels[slotKey(rack, s)];
       if (art != null) {
-        _panelArt(c, art, r, s);
+        final id = s.observes;
+        art.paint(c, r, level: id == null ? null : live.level(id), read: id == null ? null : (key) => live.value(id, key));
       } else {
         _plainPanel(c, r, s);
-      }
-    }
-  }
-
-  /// A slot with panel art: the picture, unsmoothed, with its bound LEDs
-  /// and screens painted from live readings.
-  void _panelArt(Canvas c, PanelArt art, Rect r, RackSlot s) {
-    final img = art.image;
-    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), r, Paint()..filterQuality = FilterQuality.none..isAntiAlias = false);
-    final id = s.observes;
-    if (id == null) return;
-    final sx = r.width / art.info.widthPx, sy = r.height / art.info.heightPx;
-    final lvl = live.level(id);
-    // Off, unplugged or not reporting: every light out, screens dark.
-    final dark = lvl == null || lvl == Level.inactive;
-    for (final p in art.info.parts) {
-      final box = Rect.fromLTWH(r.left + p.px.$1 * sx, r.top + p.px.$2 * sy, p.px.$3 * sx, p.px.$4 * sy);
-      if (dark) {
-        if (p.kind == 'led') c.drawRect(box, fill(p.off == null ? px('grey', 2) : rgb(p.off!)));
-        if (p.kind == 'screen') c.drawRect(box, fill(px('grey', 0)));
-        continue;
-      }
-      if (p.kind == 'led') {
-        final bound = p.bind == null ? null : _truthy(live.value(id, p.bind!));
-        final on = bound ?? (p.bind == null && p.id.contains('status') ? lvl == Level.ok : null);
-        if (on == null) continue;
-        final colour = on ? p.on : p.off;
-        if (colour != null) c.drawRect(box, fill(rgb(colour)));
-      } else if (p.kind == 'screen' && p.bind != null) {
-        final v = live.value(id, p.bind!);
-        if (v == null) continue;
-        c.drawRect(box, fill(rgb(p.glass ?? 0x0c3a40)));
-        final text = _short(v, p.bind!);
-        final dot = math.min(box.height / 9, box.width / (font5x7.widthOf(text) + 2));
-        pixelText(c, text, box.left + dot, box.top + (box.height - 7 * dot) / 2, dot, rgb(p.ink ?? 0x6fd6dc));
       }
     }
   }
@@ -504,19 +434,6 @@ class RoomPainter extends CustomPainter {
       if (w == null || l.index > w.index) w = l;
     }
     return w;
-  }
-
-  static bool? _truthy(Object? v) => switch (v) {
-        bool b => b,
-        num n => n != 0,
-        String s => s == 'true' || s == 'on' || s.startsWith('battery'),
-        _ => null,
-      };
-
-  static String _short(Object v, String key) {
-    if (v is num) return key.endsWith('charge') || key.endsWith('pct') || key.endsWith('load') ? '${v.round()}%' : '${v.round()}';
-    final s = v.toString().toUpperCase();
-    return s.length > 8 ? s.substring(0, 8) : s;
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import 'gap_diagnostics.dart';
+import 'hardware_panel.dart';
 import 'history_coverage.dart';
 import 'machine_history.dart';
 import 'machine_views.dart';
@@ -18,11 +19,12 @@ import 'widgets.dart';
 /// joined by lines. Each part shows its value and a live line; tap one to
 /// dive into it.
 class DeviceHub extends StatelessWidget {
-  const DeviceHub({super.key, required this.status, required this.parts, required this.live, required this.onOpen});
+  const DeviceHub({super.key, required this.status, required this.parts, required this.live, required this.onOpen, this.panelDir});
   final DeviceStatus status;
   final List<Part> parts;
   final List<Report> live;
   final void Function(Part) onOpen;
+  final String? panelDir;
 
   static const tileH = 104.0, gap = 12.0;
 
@@ -38,12 +40,16 @@ class DeviceHub extends StatelessWidget {
 
   Widget _center({double? width}) {
     final r = status.report;
+    final icon = Icon(r.isThing ? thingIcon(r.node?.type) : kindIcon(r.kind, r.name), size: 40, color: C.flow);
     return Container(
       width: width,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Icon(kindIcon(r.kind, r.name), size: 40, color: C.flow),
+        if (panelDir case final dir?)
+          SizedBox(width: double.infinity, height: 60, child: HardwarePanel(dir, status, fallback: icon))
+        else
+          icon,
         const SizedBox(height: 8),
         Text(r.name, textAlign: TextAlign.center, style: pixelTitle),
         const SizedBox(height: 2),

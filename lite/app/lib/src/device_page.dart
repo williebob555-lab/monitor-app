@@ -8,6 +8,7 @@ import 'controls_view.dart';
 import 'device_activity.dart';
 import 'disk_health.dart';
 import 'dive.dart';
+import 'hardware_panel.dart';
 import 'inventory_link.dart';
 import 'machine_views.dart';
 import 'parts.dart';
@@ -70,6 +71,7 @@ class _DevicePageState extends State<DevicePage> {
           return Scaffold(appBar: AppBar(), body: const Center(child: Text('This device has no readings yet.')));
         }
         final r = s.report;
+        final panelDir = livePanelDirs(st.folder, st.host.id, st.assessment)[r.id];
         final names = st.names;
         final attached = st.thingsOf(r.id);
         final projects = attached.where((thing) => thing.report.node?.type == 'compose-project').toList();
@@ -107,6 +109,7 @@ class _DevicePageState extends State<DevicePage> {
             final parts = partsOf(r, names, away: widget.state.away);
             final hub = DeviceHub(
               status: s,
+              panelDir: panelDir,
               parts: parts,
               live: widget.state.live[r.id] ?? const [],
               onOpen: (p) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartPage(widget.state, r.id, p.id))),

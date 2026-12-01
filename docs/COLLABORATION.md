@@ -104,6 +104,9 @@ adds the room home and shared pixel UI on `chatgpt/room-pixel-ui`, using
 the room engine from #124. The remaining screen updates and installed
 phone and tablet checks are recorded in `TODO.md`.
 
+#126 also shows explicitly linked faceplates on the live map and device
+pages. It uses the artwork attached to saved front rack slots.
+
 This is where the whole UI is heading. It is Wilson's own goal, not a
 backend suggestion.
 

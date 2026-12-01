@@ -763,4 +763,6 @@ The Flutter UI can hold disposable session drafts while the shared planning cont
 
 The app bundles fonts generated from `lite/style/fonts.json` so standard Flutter labels keep text scaling, focus and accessibility. Use the 5x7 glyphs for titles and the 3x5 glyphs for compact labels. At the initial scale, each glyph pixel is two logical pixels. Body text and editable values use Inter in the first pass, with Inter also providing glyphs outside the kit. Readable muted text uses the palette's `grey.10` on panel surfaces.
 
+The live map and Device Dive use an explicit front-slot artwork assignment from the saved room. Both systems of a dual-boot machine share the same artwork. If several different panels are assigned, the device retains its generic icon. Live bindings follow the displayed report, and an absent binding clears the sample reading or light from the artwork.
+
 With the shared planning contract available, an explicit save writes a project revision through `ProjectStore`. If a newer revision is already present, the UI keeps the working copy open for review or export. Known equipment height and planned rack position are saved independently through the typed placement contract.

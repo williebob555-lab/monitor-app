@@ -118,5 +118,7 @@ This file contains active and near-term tasks only. Read it with the required do
 
 - [x] Make the live room the launch view and keep the UPS, network map, and Setup within reach.
 - [x] Apply the shared panel-art style to room navigation and editing, main controls, status, and Dive readouts.
-- [ ] Carry the pixel style through the remaining screens and replace device icons with linked panel art where available.
+- [ ] Carry the pixel style through the remaining screens.
+- [x] Show explicitly linked faceplates on the live map and device pages. Keep recorded maps tied to the data captured at the selected time.
+- [ ] Add the panel photo inbox and product-linked artwork after core exposes the required calls.
 - [ ] Verify room navigation and layout on an installed phone and tablet.

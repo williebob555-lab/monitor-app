@@ -504,4 +504,6 @@ From `lite/app`, run `flutter test test/history_coverage_test.dart`. It checks s
 
 From `lite/app`, run `flutter test test/room_page_test.dart`. At phone widths, the tests use reports loaded by `SyncFolder` and check launch into the room, direct navigation from the UPS reading, access to the device overview and Setup, and the fallback when the folder is missing. The suite also covers glides, editing, saved rooms, and monitor readings.
 
+The same suite saves a room with explicitly linked artwork, opens the live map and Device Dive at phone width, and checks the rendered LED for active, unavailable, and inactive inputs.
+
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.

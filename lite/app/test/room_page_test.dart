@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +8,10 @@ import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/main.dart';
 import 'package:monitor_lite/src/device_page.dart';
 import 'package:monitor_lite/src/home.dart';
+import 'package:monitor_lite/src/hardware_panel.dart';
 import 'package:monitor_lite/src/host.dart';
+import 'package:monitor_lite/src/map_view.dart' show NetworkMap;
+import 'package:monitor_lite/src/room/panel_art.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
 import 'package:monitor_lite/src/setup_page.dart';
 import 'package:monitor_lite/src/state.dart';
@@ -87,6 +91,72 @@ Offset at(WidgetTester tester, P3 p) {
 }
 
 void main() {
+  testWidgets('a linked front faceplate appears on the live map and in device details', (tester) async {
+    final st = fixture(tester);
+    final root = st.folder.root;
+    final dir = [root, 'panels', 'laptop-fixture'].join(Platform.pathSeparator);
+    Directory(dir).createSync(recursive: true);
+    File('$dir/panel.json').writeAsStringSync(jsonEncode({
+      'sizePx': [24, 12], 'sizeMm': [12, 6],
+      'features': [
+        {'id': 'power', 'kind': 'led', 'px': [2, 2, 3, 3], 'bind': 'cpu.pct', 'on': '#5fd67d', 'off': '#18652f'},
+      ],
+    }));
+    final art = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawColor(const Color(0xFF262A30), BlendMode.src);
+      final image = await recorder.endRecording().toImage(24, 12);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$dir/panel.png').writeAsBytesSync(png!.buffer.asUint8List());
+      image.dispose();
+      return PanelArt.load(dir);
+    });
+    expect(art, isNotNull);
+    await tester.runAsync(() async {
+      Future<int> led(Level level, Object? value) async {
+        final recorder = ui.PictureRecorder();
+        art!.paint(Canvas(recorder), const Rect.fromLTWH(0, 0, 24, 12), level: level, read: (_) => value);
+        final image = await recorder.endRecording().toImage(24, 12);
+        final pixels = (await image.toByteData())!;
+        image.dispose();
+        return pixels.getUint32((3 * 24 + 3) * 4);
+      }
+      expect(await led(Level.ok, 40), 0x5fd67dff);
+      expect(await led(Level.ok, null), 0x1c1f24ff);
+      expect(await led(Level.inactive, 40), 0x18652fff);
+    });
+    final rack = RoomObject(id: 'rack', kind: 'rack', name: 'Rack', a: 500, b: 500, w: 480, d: 560, h: 400, units: 8, slots: [
+      RackSlot(u: (1, 1), observes: 'laptop', panel: 'laptop-fixture'),
+      RackSlot(u: (2, 2), observes: 'alpha', panel: 'laptop-fixture', face: 'rear'),
+    ]);
+    RoomStore(root, st.host.id).put(Room(id: 'room', name: 'My room', objects: [rack]));
+
+    await tester.binding.setSurfaceSize(const Size(390, 790));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    st.showMap = true;
+    await tester.pumpWidget(MonitorApp(st));
+    await tester.tap(find.byTooltip('Devices and network map'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(tester.widget<NetworkMap>(find.byType(NetworkMap)).panelDirs, {'laptop': dir});
+    Future<void> finishLoadingPanel() async {
+      expect(find.byType(HardwarePanel), findsOneWidget);
+      final panel = tester.widget<FutureBuilder<PanelArt?>>(find.byType(FutureBuilder<PanelArt?>));
+      await tester.runAsync(() async {
+        expect(await panel.future!.timeout(const Duration(seconds: 5)), isNotNull);
+      });
+      await tester.pump();
+    }
+    await finishLoadingPanel();
+    expect(find.byKey(const ValueKey('faceplate:laptop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('faceplate:alpha')), findsNothing);
+
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: DevicePage(st, 'laptop')));
+    await finishLoadingPanel();
+    expect(find.byKey(const ValueKey('faceplate:laptop')), findsOneWidget);
+    expect(find.text('Processor'), findsWidgets);
+  });
+
   testWidgets('launch opens the room with UPS status and a way back from the device list', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
