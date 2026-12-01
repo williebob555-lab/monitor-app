@@ -50,18 +50,20 @@ syncs like everything else.
 
 ## Screens
 
-* **Room** (the cube button on Home): your room in pixel art, looking into
-  its corner. Tap a rack to walk up to it, tap a unit to see it closer
+* **Room**: the app opens here when the Monitor folder is available. Tap a
+  rack to walk up to it, then tap a unit to see it closer
   (Details opens its page), tap a monitor and then its screen to see that
   computer's state. Back steps out one level. With no room saved yet it
   shows a first guess made from your devices (corner desk, a rack on each
   wall); **Edit** shows the floor plan: drag things, tap one to change its
-  size, which way it faces, what it shows and what is in a rack. Saved in
-  `model/rooms/`, so every device sees the same room.
+  size, which way it faces, what it shows and what is in a rack. The room
+  is saved in `model/rooms/` and appears on other devices after sync.
+  The toolbar opens the device overview and Setup.
 
-* **UPS and disk health**: Home shows the UPS power source, a battery charge gauge,
-  and runtime where available, followed by recent disk warnings. Tap a row
-  for details. Disk temperature and rated endurance appear on its host's page.
+* **UPS and disk health**: the room and the device overview show the UPS
+  power source, charge and runtime when available. Tap the readout for
+  details. Recent disk warnings appear in the device overview. Disk
+  temperature and rated endurance appear on its host's page.
 
 * **Projects**: start a draft with a name, then add a rack, equipment, and
   tasks as details become available. Tap a rack unit to place equipment or
@@ -77,7 +79,7 @@ syncs like everything else.
   Properties show their units and source. If the same field changed elsewhere
   while you were editing, your input stays in the editor so you can review it.
 
-* **Home**: the network in one line, then every device as a card, or as a
+* **Device overview**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
   whether each pair reaches the other. Tap a line to read what each side sees.
   Drag the timeline under the map back up to 24 hours to see the network then.

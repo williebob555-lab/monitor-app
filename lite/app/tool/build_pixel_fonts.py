@@ -1,4 +1,4 @@
-"""Convert the style kit's glyphs to Flutter fonts using FontTools."""
+"""Convert the kit's glyphs to Flutter fonts with Python and FontTools 4.61.1."""
 
 import json
 from pathlib import Path

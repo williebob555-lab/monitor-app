@@ -152,9 +152,23 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(390, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
+    Future<void> loadArchive(Future<void> Function() action) async {
+      // The production chart reads on a background isolate. Pump the action
+      // and wait for that read inside the real async zone.
+      await tester.runAsync(() async {
+        await action();
+        await tester.pump();
+        final archive = tester.widget<FutureBuilder<Map<String, List<Map<String, Object?>>>>>(
+          find.byWidgetPredicate((widget) => widget is FutureBuilder<Map<String, List<Map<String, Object?>>>>),
+        );
+        await archive.future;
+      });
+      await tester.pumpAndSettle();
+    }
+
+    await loadArchive(() => tester.pumpWidget(
       MaterialApp(theme: buildTheme(), home: PartPage(state, 'alpha', 'cpu')),
-    );
+    ));
     expect(find.text('Archive coverage'), findsOneWidget);
     expect(find.text('2 of 288 slots'), findsOneWidget);
     expect(
@@ -164,12 +178,10 @@ void main() {
     final synced = now.subtract(const Duration(hours: 3));
     writer.add({'t': synced.millisecondsSinceEpoch ~/ 1000, 'cpu': 0}, synced);
     writer.flush(now);
-    await tester.tap(find.byTooltip('Reload archive'));
-    await tester.pumpAndSettle();
+    await loadArchive(() => tester.tap(find.byTooltip('Reload archive')));
     expect(find.text('3 of 288 slots'), findsOneWidget);
 
-    await tester.tap(find.text('7 days'));
-    await tester.pumpAndSettle();
+    await loadArchive(() => tester.tap(find.text('7 days')));
     expect(
       find.text('hourly slots · dark sections have no archived sample'),
       findsOneWidget,

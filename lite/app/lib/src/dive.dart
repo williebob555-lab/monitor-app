@@ -38,20 +38,14 @@ class DeviceHub extends StatelessWidget {
 
   Widget _center({double? width}) {
     final r = status.report;
-    final color = C.of(status.level);
     return Container(
       width: width,
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: C.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.7), width: 1.5),
-        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.12), blurRadius: 20)],
-      ),
+      decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         Icon(kindIcon(r.kind, r.name), size: 40, color: C.flow),
         const SizedBox(height: 8),
-        Text(r.name, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        Text(r.name, textAlign: TextAlign.center, style: pixelTitle),
         const SizedBox(height: 2),
         Text(r.os ?? r.kind, textAlign: TextAlign.center, maxLines: 2, style: const TextStyle(color: C.muted, fontSize: 11.5)),
         const SizedBox(height: 8),
@@ -176,11 +170,10 @@ class PartTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = p.series.isEmpty ? null : p.series.first;
     final values = s == null ? const <double?>[] : [for (final r in live) s.live(r)];
-    final border = p.level == Level.ok || p.level == Level.inactive ? C.line : C.of(p.level).withValues(alpha: 0.6);
     return Material(
       color: C.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: border)),
-      clipBehavior: Clip.antiAlias,
+      shape: panelBorder,
+      clipBehavior: Clip.hardEdge,
       child: InkWell(
         onTap: onTap,
         child: Padding(
@@ -190,7 +183,7 @@ class PartTile extends StatelessWidget {
               Icon(p.icon, size: 16, color: C.flow),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                child: Text(p.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: pixelLabel),
               ),
               if (p.level == Level.warn || p.level == Level.fault) StatusDot(p.level, size: 8),
             ]),
@@ -198,17 +191,13 @@ class PartTile extends StatelessWidget {
             Text(p.value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: p.level == Level.inactive ? C.muted : C.text,
-                    fontFeatures: const [FontFeature.tabularFigures()])),
+                style: pixelTitle.copyWith(color: p.level == Level.inactive ? C.muted : C.text)),
             if (showUnusual && p.unusual.isNotEmpty)
               const Text('Unusual reading', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.muted, fontSize: 11))
             else if (p.sub != null)
               Text(p.sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.muted, fontSize: 11)),
             const Spacer(),
-            if (values.whereType<double>().length >= 2) Spark(values, max: s!.max, height: 18, color: C.of(p.level == Level.ok ? Level.ok : p.level).withValues(alpha: 0.9)),
+            if (values.whereType<double>().length >= 2) Spark(values, max: s!.max, height: 18, color: C.of(p.level)),
           ]),
         ),
       ),

@@ -130,7 +130,7 @@ class RoomPainter extends CustomPainter {
     final (floor, lw, rw) = roomShell(room);
     final t = textures;
     _face(c, floor, (c, w, h) {
-      c.drawRect(Rect.fromLTWH(0, 0, w, h), t == null ? fill(px('warm', 2)) : Textures.tiled(t.floor, 25));
+      c.drawRect(Rect.fromLTWH(0, 0, w, h), t == null ? fill(px('warm', 2)) : Textures.tiled(t.floor, 16));
       if (editing) {
         // A 500 mm grid on the plan, for placing things.
         final g = stroke(px('warm', 1), onePx * 2 / _scaleOf(floor));
@@ -151,7 +151,9 @@ class RoomPainter extends CustomPainter {
       }
       if (!wall.visibleFor(cam)) continue;
       _face(c, wall, (c, w, h) {
-        c.drawRect(Rect.fromLTWH(0, 0, w, h), t == null ? fill(px('grey', 6)) : Textures.tiled(t.wall, 30));
+        final left = wall.side == 'left-wall';
+        final wallPaint = t == null ? fill(px('grey', left ? 6 : 5)) : Textures.tiled(left ? t.wall : t.wallShade, 10);
+        c.drawRect(Rect.fromLTWH(0, 0, w, h), wallPaint);
         // Baseboard and a top edge.
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 90), fill(px('warm', 1)));
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 12), fill(px('warm', 2)));

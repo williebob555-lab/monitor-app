@@ -4,8 +4,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/main.dart';
+import 'package:monitor_lite/src/device_page.dart';
+import 'package:monitor_lite/src/home.dart';
 import 'package:monitor_lite/src/host.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
+import 'package:monitor_lite/src/setup_page.dart';
 import 'package:monitor_lite/src/state.dart';
 import 'package:monitor_lite/src/theme.dart';
 
@@ -15,6 +19,14 @@ class _Host extends Fake implements LocalHost {
   final String folder;
   @override
   String get id => 'laptop';
+  @override
+  String get name => 'Laptop';
+  @override
+  bool get isAndroid => false;
+  @override
+  String get version => '2.8.1';
+  @override
+  Future<Map<String, Object?>> androidPermissions() async => const {};
 }
 
 /// A desktop with a UPS, a server and a phone, written as real device files
@@ -75,6 +87,51 @@ Offset at(WidgetTester tester, P3 p) {
 }
 
 void main() {
+  testWidgets('launch opens the room with UPS status and a way back from the device list', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final st = fixture(tester);
+    await tester.pumpWidget(MonitorApp(st));
+    await tester.pump();
+
+    expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+    expect(find.byTooltip('Setup and updates'), findsOneWidget);
+    expect(find.text('On mains'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+
+    await tester.tap(find.text('On mains'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<DevicePage>(find.byType(DevicePage)).id, 'usb-0764-0601-port15');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Devices and network map'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byTooltip('Show as a map'), findsOneWidget);
+    expect(find.byTooltip('Projects'), findsOneWidget);
+    expect(find.byTooltip('Inventory'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Setup and updates'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SetupPage), findsOneWidget);
+  });
+
+  testWidgets('a missing Monitor folder leaves setup accessible', (tester) async {
+    final root = Directory.systemTemp.createTempSync('missing-monitor-folder');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final st = AppState(_Host('${root.path}/monitor'));
+    addTearDown(st.dispose);
+    await tester.pumpWidget(MonitorApp(st));
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(RoomPage), findsNothing);
+    expect(find.byTooltip('Setup and updates'), findsOneWidget);
+  });
+
   testWidgets('with no room saved, a starter room is made from the device files', (tester) async {
     final st = fixture(tester);
     await open(tester, st);

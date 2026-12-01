@@ -13,11 +13,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/main.dart';
 import 'package:monitor_lite/src/host.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
 import 'package:monitor_lite/src/state.dart';
-import 'package:monitor_lite/src/theme.dart';
 
 class _Host extends Fake implements LocalHost {
   _Host(this.folder);
@@ -34,11 +34,20 @@ void main() {
   final dpr = double.parse(Platform.environment['ROOM_SHOTS_DPR'] ?? '2.625');
 
   testWidgets('room view screenshots', (tester) async {
-    final loader = FontLoader('Inter');
-    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
-      loader.addFont(rootBundle.load('assets/fonts/Inter-$w.ttf'));
-    }
-    await tester.runAsync(loader.load);
+    await tester.runAsync(() async {
+      final inter = FontLoader('Inter');
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        inter.addFont(rootBundle.load('assets/fonts/Inter-$weight.ttf'));
+      }
+      await inter.load();
+      for (final (family, asset) in const [
+        ('MonitorPixel3x5', 'assets/fonts/MonitorPixel3x5.ttf'),
+        ('MonitorPixel5x7', 'assets/fonts/MonitorPixel5x7.ttf'),
+        ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+      ]) {
+        await (FontLoader(family)..addFont(rootBundle.load(asset))).load();
+      }
+    });
     tester.view.physicalSize = Size(sz[0] * dpr, sz[1] * dpr);
     tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
@@ -46,10 +55,7 @@ void main() {
     // Work on a copy so nothing is written into the real folder.
     final root = Directory.systemTemp.createTempSync('room-shots');
     addTearDown(() => root.deleteSync(recursive: true));
-    await tester.runAsync(() async {
-      final r = await Process.run('cp', ['-r', '$src/.', root.path]);
-      if (r.exitCode != 0) throw StateError('copy failed: ${r.stderr}');
-    });
+    _copyRoomInputs(Directory(src!), root);
     final st = AppState(_Host(root.path));
     addTearDown(st.dispose);
     final f = SyncFolder(root.path);
@@ -60,7 +66,7 @@ void main() {
     await tester.runAsync(Textures.load);
 
     final key = GlobalKey();
-    await tester.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: RoomPage(st))));
+    await tester.pumpWidget(RepaintBoundary(key: key, child: MonitorApp(st)));
     await tester.pump();
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
@@ -127,4 +133,19 @@ void main() {
     await tester.tap(find.byTooltip('Edit the room'));
     await shot('7-edit-plan');
   }, skip: src == null);
+}
+
+// Input for viewing the room is JSON and panel PNGs. Ignore telemetry spools,
+// history, and temporary files that may disappear while Syncthing writes.
+void _copyRoomInputs(Directory source, Directory target) {
+  target.createSync(recursive: true);
+  for (final entry in source.listSync(followLinks: false)) {
+    final name = entry.uri.pathSegments.where((part) => part.isNotEmpty).last;
+    final to = '${target.path}/$name';
+    if (entry is Directory && !const {'history', 'watch', 'requests', 'results'}.contains(name)) {
+      _copyRoomInputs(entry, Directory(to));
+    } else if (entry is File && (name.endsWith('.json') || name.endsWith('.png'))) {
+      entry.copySync(to);
+    }
+  }
 }

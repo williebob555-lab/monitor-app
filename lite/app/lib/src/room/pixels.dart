@@ -56,8 +56,8 @@ Float64List faceMatrix(Face f, RoomCamera cam) {
 
 /// Small repeating pixel textures, made once.
 class Textures {
-  Textures._(this.floor, this.wall, this.wood);
-  final ui.Image floor, wall, wood;
+  Textures._(this.floor, this.wall, this.wallShade, this.wood);
+  final ui.Image floor, wall, wallShade, wood;
 
   static Textures? _done;
   static Future<Textures>? _making;
@@ -66,18 +66,23 @@ class Textures {
 
   static Future<Textures> load() => _making ??= () async {
         final t = Textures._(
-          await _make(16, 16, (x, y) {
-            // Floor planks: 4 rows of boards, staggered joints.
-            final row = y ~/ 4;
-            if (y % 4 == 3) return px('warm', 1);
-            if ((x + row * 6) % 16 == 0) return px('warm', 1);
-            return (x * 7 + row * 3) % 11 == 0 ? px('warm', 3) : px('warm', 2);
+          await _make(48, 24, (x, y) {
+            final row = y ~/ 6;
+            final along = (x + row * 17) % 48;
+            if (y % 6 == 5 || along == 0) return px('warm', 1);
+            if (y % 6 == 1 && (along + row * 11) % 25 < 8) return px('warm', 3);
+            return px('warm', 2);
           }),
-          await _make(8, 8, (x, y) => (x + y * 3) % 7 == 0 ? px('grey', 5) : px('grey', 6)),
-          await _make(8, 4, (x, y) => (x * 5 + y * 3) % 9 == 0 ? px('warm', 2) : px('warm', 3)),
+          await _wall(6),
+          await _wall(5),
+          await _make(24, 8, (x, y) => (x + 7 * y) % 23 < 3 ? px('warm', 2) : px('warm', 3)),
         );
         return _done = t;
       }();
+
+  static Future<ui.Image> _wall(int step) => _make(
+        23, 19, (x, y) => px('grey', (x * 13 + y * 7) % 83 == 4 ? step - 1 : step),
+      );
 
   static Future<ui.Image> _make(int w, int h, Color Function(int x, int y) at) async {
     final rec = ui.PictureRecorder();

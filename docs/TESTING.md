@@ -499,3 +499,9 @@ From `lite/app`, run `flutter test test/network_parts_test.dart`. The tests chec
 ## Monitor App 2.x archive coverage
 
 From `lite/app`, run `flutter test test/history_coverage_test.dart`. It checks sparse data, valid zeros, and timestamps outside the selected window. The phone-width test uses the production history writer and reloads newly arrived archive data while the part screen stays open. The gap tests exercise the core evidence and the view's response when there is no detailed history to check.
+
+## Monitor App 2.x room home
+
+From `lite/app`, run `flutter test test/room_page_test.dart`. At phone widths, the tests use reports loaded by `SyncFolder` and check launch into the room, direct navigation from the UPS reading, access to the device overview and Setup, and the fallback when the folder is missing. The suite also covers glides, editing, saved rooms, and monitor readings.
+
+Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.

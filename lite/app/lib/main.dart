@@ -21,6 +21,6 @@ class MonitorApp extends StatelessWidget {
         title: 'Monitor App',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
-        home: HomePage(state),
+        home: RoomHome(state),
       );
 }

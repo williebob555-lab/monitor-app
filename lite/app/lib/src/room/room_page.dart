@@ -6,8 +6,10 @@ import 'package:monitor_core/monitor_core.dart';
 
 import '../device_page.dart';
 import '../state.dart';
+import '../theme.dart';
 import 'editor.dart';
 import 'pixels.dart';
+import 'room_icon.dart';
 import 'scene.dart';
 
 /// Where the camera is: the whole room, one object, one rack slot, or a
@@ -59,11 +61,13 @@ Object? readValue(Report? r, String key) {
 }
 
 class RoomPage extends StatefulWidget {
-  const RoomPage(this.state, {super.key, this.initial});
+  const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts});
   final AppState state;
 
   /// A room to show instead of the saved one (tests, previews).
   final Room? initial;
+  final List<Widget> roomActions;
+  final Widget? roomReadouts;
 
   /// The scene's paint widget, for tests and screenshots.
   static const sceneKey = ValueKey('room-scene');
@@ -402,12 +406,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
         backgroundColor: px('grey', 1),
         appBar: AppBar(
           backgroundColor: px('grey', 1),
-          title: Text(editing ? 'Edit ${room.name}' : (o?.name ?? room.name)),
+          title: Text(editing ? 'Edit ${room.name}' : (o?.name ?? room.name), overflow: TextOverflow.ellipsis),
+          leading: stack.length > 1 || editing
+              ? IconButton(tooltip: 'Step back', onPressed: back, icon: const RoomIcon(RoomGlyph.back))
+              : null,
           actions: [
+            if (!editing && stack.length == 1) ...widget.roomActions,
             if (!editing)
               IconButton(
                 tooltip: 'Edit the room',
-                icon: const Icon(Icons.edit_outlined),
+                icon: const RoomIcon(RoomGlyph.edit),
                 onPressed: () {
                   setState(() {
                     editing = true;
@@ -417,15 +425,35 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                 },
               ),
             if (editing) ...[
-              IconButton(tooltip: 'Room size', icon: const Icon(Icons.straighten), onPressed: editRoomSize),
-              IconButton(tooltip: 'Done', icon: const Icon(Icons.check), onPressed: back),
+              IconButton(tooltip: 'Room size', icon: const RoomIcon(RoomGlyph.ruler), onPressed: editRoomSize),
+              IconButton(tooltip: 'Done', icon: const RoomIcon(RoomGlyph.done), onPressed: back),
             ],
           ],
         ),
         floatingActionButton: editing
-            ? FloatingActionButton.extended(onPressed: addObject, icon: const Icon(Icons.add), label: const Text('Add'))
+            ? FloatingActionButton.extended(onPressed: addObject, icon: const RoomIcon(RoomGlyph.add), label: const Text('Add'))
             : null,
-        body: LayoutBuilder(builder: (context, box) {
+        body: SafeArea(
+          top: false,
+          child: Column(children: [
+            if (widget.roomReadouts case final readouts?)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * .18).clamp(0.0, 144.0)),
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: readouts,
+                ),
+              ),
+            Expanded(child: ClipRect(child: _scene(o, f, problems))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _scene(RoomObject? o, RoomFocus f, List<String> problems) =>
+      LayoutBuilder(builder: (context, box) {
           final size = Size(box.maxWidth, box.maxHeight);
           _dpr = MediaQuery.devicePixelRatioOf(context);
           if (size != _size) {
@@ -463,13 +491,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                 ),
               ),
             ),
-            if (starter && !editing && stack.length == 1)
-              Positioned(left: 12, right: 12, top: 8, child: _StarterNote(onKeep: save, onEdit: () {
-                setState(() => editing = true);
-                _retarget();
-              })),
-            if (saveError != null)
-              Positioned(left: 12, right: 12, top: starter && stack.length == 1 && !editing ? 96 : 8, child: _Note(saveError!, px('red', 3))),
+            if ((starter && !editing && stack.length == 1) || saveError != null)
+              Positioned(left: 12, right: 12, top: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (starter && !editing && stack.length == 1)
+                  _StarterNote(onKeep: save, onEdit: () {
+                    setState(() => editing = true);
+                    _retarget();
+                  }),
+                if (saveError case final error?)
+                  Padding(padding: const EdgeInsets.only(top: 4), child: _Note(error, C.fault)),
+              ])),
             if (editing)
               Positioned(
                 left: 12,
@@ -492,10 +523,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
             if (!editing && o != null)
               Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
           ]);
-        }),
-      ),
-    );
-  }
+        });
 }
 
 class _Note extends StatelessWidget {
@@ -516,14 +544,17 @@ class _StarterNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-        decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: px('amber', 2))),
+        decoration: const BoxDecoration(color: C.surface, border: panelBorder),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('A first guess at your room, made from your devices. Sizes and places are guesses until you move them.',
-              style: TextStyle(color: px('grey', 11), fontSize: 13)),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            TextButton(onPressed: onEdit, child: const Text('Edit')),
-            TextButton(onPressed: onKeep, child: const Text('Keep this room')),
-          ]),
+          const Text('A first guess at your room. Edit to correct sizes and positions.',
+              style: TextStyle(color: C.text, fontSize: 13)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 8, children: [
+              TextButton(onPressed: onEdit, child: const Text('Edit')),
+              TextButton(onPressed: onKeep, child: const Text('Keep this room')),
+            ]),
+          ),
         ]),
       );
 }
@@ -539,7 +570,7 @@ class _EditBar extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       margin: const EdgeInsets.only(right: 96),
-      decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: px('grey', 4))),
+      decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         if (s == null)
           Text('Drag things to move them. Tap one to change it.', style: TextStyle(color: px('grey', 10), fontSize: 13))
@@ -591,9 +622,15 @@ class _InfoCard extends StatelessWidget {
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-      decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: status == null ? px('grey', 4) : _edge(status.level))),
+      decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, style: TextStyle(color: px('grey', 12), fontWeight: FontWeight.w600)),
+        Row(children: [
+          if (status != null) ...[
+            SizedBox.square(dimension: 8, child: ColoredBox(color: C.of(status.level))),
+            const SizedBox(width: 8),
+          ],
+          Expanded(child: Text(title, style: pixelTitle)),
+        ]),
         for (final l in lines) Text(l, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 10), fontSize: 13)),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           TextButton(onPressed: page.back, child: const Text('Back')),
@@ -604,9 +641,4 @@ class _InfoCard extends StatelessWidget {
     );
   }
 
-  Color _edge(Level l) => switch (l) {
-        Level.warn => px('amber', 3),
-        Level.fault => px('red', 3),
-        _ => px('grey', 4),
-      };
 }

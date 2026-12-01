@@ -1,14 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
-/// Plain forms for entering the room. Functional on purpose: the look is
-/// ChatGPT's (docs/COLLABORATION.md).
+import '../theme.dart';
+
 
 Future<String?> pickKind(BuildContext context) => showModalBottomSheet<String>(
       context: context,
       builder: (context) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
-          const ListTile(title: Text('Add to the room')),
+          const ListTile(title: Text('Add to the room', style: pixelTitle)),
           for (final k in roomKinds) ListTile(title: Text(_label(k)), onTap: () => Navigator.pop(context, k)),
         ]),
       ),
@@ -128,6 +128,8 @@ class _ObjectFormState extends State<_ObjectForm> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_label(o.kind), style: pixelTitle),
+          const SizedBox(height: 12),
           TextField(controller: name, decoration: const InputDecoration(labelText: 'Name')),
           Row(children: [
             Expanded(child: _mm(w, 'Width')),
@@ -137,10 +139,10 @@ class _ObjectFormState extends State<_ObjectForm> {
             Expanded(child: rack ? TextField(controller: units, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Units', suffixText: 'U')) : _mm(h, 'Height')),
           ]),
           const SizedBox(height: 12),
-          const Text('Front faces'),
+          const Text('Front faces', style: pixelLabel),
           Wrap(spacing: 6, children: [
             for (final (deg, label) in const [(0.0, 'Out from left wall'), (90.0, 'Out from right wall'), (45.0, 'Out of the corner'), (180.0, 'Toward left wall'), (270.0, 'Toward right wall')])
-              ChoiceChip(label: Text(label), selected: o.rot == deg, onSelected: (_) => setState(() => o.rot = deg)),
+              ChoiceChip(label: Text(label), shape: const RoundedRectangleBorder(), selected: o.rot == deg, onSelected: (_) => setState(() => o.rot = deg)),
           ]),
           if (!rack && o.kind != 'monitor') _device('Shows the status of', o.observes, (v) => setState(() => o.observes = v)),
           if (o.kind == 'monitor') _device('Screen of', o.shows, (v) => setState(() => o.shows = v)),
@@ -156,7 +158,7 @@ class _ObjectFormState extends State<_ObjectForm> {
             ),
           if (rack) ...[
             const SizedBox(height: 12),
-            Text('In the rack (U1 is the bottom)', style: Theme.of(context).textTheme.titleSmall),
+            const Text('In the rack (U1 is the bottom)', style: pixelLabel),
             for (final s in o.slots) _slotRow(s),
             TextButton.icon(
               onPressed: () => setState(() {
@@ -171,7 +173,7 @@ class _ObjectFormState extends State<_ObjectForm> {
           Row(children: [
             TextButton(
               onPressed: () => Navigator.pop(context, <RoomObject>[]),
-              style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+              style: TextButton.styleFrom(foregroundColor: C.fault),
               child: const Text('Remove'),
             ),
             const Spacer(),

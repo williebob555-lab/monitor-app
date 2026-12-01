@@ -4,11 +4,12 @@ import 'package:monitor_core/monitor_core.dart';
 import 'theme.dart';
 
 class HomeGlance extends StatelessWidget {
-  const HomeGlance(this.things, {super.key, required this.onOpen, this.now});
+  const HomeGlance(this.things, {super.key, required this.onOpen, this.now, this.includeDisks = true});
 
   final Map<String, Thing> things;
   final ValueChanged<String> onOpen;
   final DateTime? now;
+  final bool includeDisks;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +17,7 @@ class HomeGlance extends StatelessWidget {
     final rows = glance({
       for (final entry in things.entries)
         if (entry.value.report.node?.type != 'disk' ||
-            thingStatus(entry.value, now: at).fresh)
+            (includeDisks && thingStatus(entry.value, now: at).fresh))
           entry.key: entry.value,
     }, now: at);
     if (rows.isEmpty) return const SizedBox.shrink();

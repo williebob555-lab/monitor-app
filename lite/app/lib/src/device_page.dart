@@ -358,11 +358,7 @@ class _DevicePageState extends State<DevicePage> {
 
   Widget _statusCard(DeviceStatus s) => Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: C.of(s.level).withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: C.of(s.level).withValues(alpha: 0.35)),
-        ),
+        decoration: const BoxDecoration(color: C.surface, border: panelBorder),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           StatusChip(s.level, s.title),
           const SizedBox(height: 10),

@@ -364,3 +364,5 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x pixel-art UI (unreleased)
 
 - Navigation titles, buttons, and section labels use the panel kit's pixel lettering. Cards, dialogs, inputs, status lights, and battery gauges use square edges and the panel palette.
+- The live room opens first when the Monitor folder is available. UPS power, charge, and runtime stay visible above the room. The room toolbar opens the device overview and Setup. Tap equipment to move closer, and use the back arrow to step out.
+- The room has shaded walls, wood plank textures, and pixel icons. Room editing and Dive use the same panels and labels.
