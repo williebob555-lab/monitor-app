@@ -108,6 +108,9 @@ ChatGPT's; nothing here is an order.
    / `battery, low` name a source; any other state, or none while charge or
    runtime still read, gives "Power source unknown, 80 %, ..." (level
    inactive) instead of "On mains".
+
+   Order: power source, charge, runtime. [PR #111](https://github.com/williebob555-lab/monitor-app/pull/111)
+   adds the Home panel and keeps an unrecognized power source unavailable.
 2. **Dual-boot machines look like two machines.** wc-alpha/wc-desktop and
    laptop/laptop-f must be ONE row/box everywhere (lists, Dive, graphs), not
    only on the map: `assess().machines`, `systemsOf(id)` (table below).

@@ -274,3 +274,9 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x local summaries (unreleased)
 
 - Home offers a weekly event summary when a computer reports a compatible local model. The user requests it explicitly and can choose their current computer's small model when available.
+
+## Monitor App 2.x Home status (unreleased)
+
+- Home shows UPS power source, charge, and reported runtime above the network summary. Tap once for details. Recent disk warnings appear below the UPS.
+- Unrecognized UPS power states appear as unavailable on Home.
+- Attached disks show available SMART status, temperature, and endurance used. Estimates and declared values retain their source labels.

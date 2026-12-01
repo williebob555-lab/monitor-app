@@ -406,3 +406,8 @@ Run `flutter test test/phone_location_test.dart` from `lite/app`. It checks the 
 ## Monitor App 2.x local summaries
 
 Run `flutter test test/summary_page_test.dart` from `lite/app`. It tests discovery and rendering from the real request and response stores with a controlled loopback-model response. An installed Ollama model remains a separate verification.
+
+## Monitor App 2.x Home status
+
+From `lite/app`, run `flutter test test/home_glance_test.dart`. The phone-width test uses the core glance projection and checks UPS placement, a recorded zero runtime, stale disk warnings, and direct navigation.
+The suite also verifies that an unrecognized UPS state stays unavailable, a measured zero stays visible for disk wear, and disk wear with an unknown source stays hidden. Estimated endurance is labeled.

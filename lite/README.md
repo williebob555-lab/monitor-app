@@ -50,6 +50,10 @@ syncs like everything else.
 
 ## Screens
 
+* **UPS and disk health**: Home shows the UPS power source, battery charge,
+  and runtime where available, followed by recent disk warnings. Tap a row
+  for details. Disk temperature and rated endurance appear on its host's page.
+
 * **Home**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
   whether each pair reaches the other. Tap a line to read what each side sees.
