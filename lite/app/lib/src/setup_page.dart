@@ -184,8 +184,6 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                             MaterialPageRoute(builder: (_) => ConnectionsPage(st.folder.root)),
                           ),
                         )),
-                          ),
-                        )),
                         const SizedBox(height: 14),
                         Card(child: ListTile(
                           title: const Text('Products'),
