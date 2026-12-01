@@ -41,3 +41,7 @@ export 'src/ai.dart';
 export 'src/discover.dart';
 export 'src/photos.dart';
 export 'src/panelart/panelart.dart' show PanelSpec, Panel, Feature, renderPanel, renderAuto, panelWidthsMm, renderSpecFile, writePanel, rackWidthMm, unitMm, ramps, ledColours, partKinds;
+export 'src/room.dart';
+export 'src/room_view.dart';
+export 'src/panelart/font.dart' show PixelFont, font3x5, font5x7;
+export 'src/panelart/palette.dart' show ramps, ledColours;

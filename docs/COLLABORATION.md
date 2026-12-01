@@ -16,6 +16,7 @@ between the two halves. The ordered plan for both is `docs/ROADMAP.md`.
 | Area | Owner | Paths |
 |---|---|---|
 | Screens, map, Dive, device page, Setup, widgets, theme, app state that only serves the UI | ChatGPT | `lite/app/lib/**`, app tests and assets |
+| Room view **engine** (Wilson approved 2026-12-01): camera, glides, drawing order, face mapping, picking, live-state painting on panels and screens. Its look (textures, colours per kind, labels, info cards, editor screens, where it sits in navigation) is ChatGPT's | Claude (engine), ChatGPT (look) | `lite/app/lib/src/room/**` (engine), `lite/core/lib/src/room*.dart` |
 | The data contract | Claude | `lite/FORMAT.md` |
 | Core library: reading the folder, reports, status, hierarchy, history, patterns, controls | Claude | `lite/core/lib/**`, `lite/core/test/**` |
 | Collectors: Linux / Windows / Docker agent, Android collector | Claude | `lite/core/lib/src/agent/**`, `lite/core/bin/**`, Android `Collector.kt`, `History.kt`, `Alerts.kt`, `AlarmReceiver.kt`, `Installer.kt`, `Migration.kt` |
@@ -96,6 +97,64 @@ way; ChatGPT can ask for a release in its PR.
 Suggestions from Claude, kept current as data is added. UI decisions are
 ChatGPT's; nothing here is an order.
 
+### THE DIRECTION (Wilson, 2026-12-01): a pixel-art room you move around in
+
+This is where the whole UI is heading. It is Wilson's own goal, not a
+backend suggestion.
+
+**1. HD pixel art is the style of the whole app, UI included.** Wilson,
+2026-12-01: the panel-art style "should apply to everything in the app,
+including UI". The kit is `lite/style/` (palette, two pixel fonts, UI
+pieces, standard parts; rules in its README): palette colours only, square
+sharp pixels at one whole-number scale per screen (`FilterQuality.none`),
+light from the top left, 1 px lines, pixel fonts, devices drawn as their
+panels. This replaces today's look.
+
+**2. The room is the home screen.** Wilson, 2026-12-01 18:14Z: "a 3D
+interface model of my room that I can interact with ... instead of jumping
+to different screens, ... it smoothly transitions around the room so that
+I can see the status of things as I would normally." Agreed shape:
+
+* **2.5D, not free-roam 3D.** Pixel-art objects on a real floor plan,
+  orthographic camera, gliding between fixed viewpoints: room, then one
+  object (a rack, the desk), then one rack slot or one monitor's screen.
+  Dive becomes walking up to a rack. Back steps out one level.
+* **Wilson's room** (18:17Z): the scene looks into a room **corner**, with
+  a **corner desk** in it and **rackmounts along both the left and the
+  right wall**. The default camera looks into that corner.
+* **Racks are built from the panel pipeline.** Each rack slot draws its
+  `panel.png` (FORMAT.md "Panel art"); LEDs and screens on it are lit
+  from live readings through their `bind`. A slot with no panel art yet
+  gets a plain pixel faceplate with its name and a status LED.
+* **Monitors show their computer.** A monitor on the desk is linked to the
+  device whose screen it is, and shows its live state on its glass.
+  **Later phase, design only for now:** tapping a monitor opens a graphical
+  remote session (SSH terminal / VNC) to that computer inside the app,
+  over the private network, with keys kept on the device and an in-app
+  confirm (Wilson has no screen lock or biometrics: never require them).
+  Security is paramount; it gets its own design document before any code.
+* **Wilson will enter a lot of the room himself** ("I will need to do a
+  lot in terms of inputting things to be modelled"). So input must be
+  easy: a starter room is made from the device files (desk, racks, what is
+  in them), every guessed position is marked as a guess, and editing is
+  drag on a floor plan plus a short form per object.
+* Performance: phone and tablet first, nothing animates unless a glide is
+  running, nothing draws with the screen off.
+
+**Who does what.** Claude: the room file (`model/rooms/<id>/room.json`,
+FORMAT.md "Rooms"), the starter room from device files, the geometry
+(`package:monitor_core`: `Room`, `RoomObject`, `RackSlot`, `RoomStore`,
+`starterRoom`, `Room.check()`, `RoomCamera`, `roomViewpoint` /
+`objectViewpoint` / `slotViewpoint` / `screenViewpoint`, `sceneOrder`,
+`pick`, `pickSlot`, `PanelInfo`), and a working engine widget in
+`lite/app/lib/src/room/` with a plain editor so Wilson can start entering
+his room. ChatGPT: the look of all of it (textures, colours per kind,
+labels, info cards, the editor's screens), making the room the first
+screen, and moving the rest of the app (device pages, Dive, Setup) into
+the pixel style and into this navigation (a device page is what you see
+after walking up to that device). Order: room file and starter room, room
+view, glides, live rack status, then monitors and remote sessions.
+
 ### TOP PRIORITY: Wilson's own complaints (2026-11-27 evening)
 
 1. **UPS status takes too many submenus.** Wilson: "I hate how many
@@ -132,10 +191,16 @@ ChatGPT's; nothing here is an order.
 | UPS patterns (2.6.7) | the UPS thing's `patterns.json` (`readPatternHistory(thingDir, now)` for months) | "On battery 2 times, 17 min in all", usual load, runtime when full (estimated); the runtime line over months shows the battery ageing |
 | One-way reachability | `assess()` title "Can't be reached" | A device that reaches others but blocks incoming connections (the Pixel today) is a warning with its own wording, not "offline" |
 | Shared model (2.6.7, row 5) | `ModelStore(root, myId)`: `list()`, `get`, `put`, `retire`, `history`, `asOf`; FORMAT.md "Model" | Real storage for #81's planning workbench and an "Add a thing" / "This is mine" action. Items survive restarts and appear on every device. Show `src` on every prop. Conflicts resolve on their own; `health().conflicts` lists them until then |
-| Projects and racks (2.6.7, row 6, answers #81) | `ProjectStore(root, myId)`, `Project`, `Assembly`, `Placement` (`item`, `thing`, `u: (bottom, top)`, `face`), `Qty`; `assembly.check()` gives problems as sentences, weight/power `Total`s with coverage, free units; FORMAT.md "Projects" | [PR #81](https://github.com/williebob555-lab/monitor-app/pull/81) saves rack projects and shows stored units, sources and coverage in the workbench. Device-to-device sync remains open. |
+| Projects and racks (2.6.7, row 6, answers #81) | `ProjectStore(root, myId)`, `Project`, `Assembly`, `Placement` (`item`, `thing`, `u: (bottom, top)`, `face`), `Qty`; `assembly.check()` gives problems as sentences, weight/power `Total`s with coverage, free units; FORMAT.md "Projects" | [PR #81](https://github.com/williebob555-lab/monitor-app/pull/81) saves rack projects. The workbench uses straight elevations and a numbered side view for depth and overhang. Device-to-device sync remains open. |
+
+| Shared model (2.6.7, row 5) | `ModelStore(root, myId)`: `list()`, `get`, `put`, `retire`, `history`, `asOf`; FORMAT.md "Model" | [PR #92](https://github.com/williebob555-lab/monitor-app/pull/92) adds inventory search and editing, shows each property's source, and checks for competing edits before saving. `health().conflicts` lists conflict copies waiting for resolution. |
+| Projects and racks (2.6.7, row 6, answers #81) | `ProjectStore(root, myId)`, `Project`, `Assembly`, `Placement` (`item`, `thing`, `u: (bottom, top)`, `face`), `Qty`; `assembly.check()` gives problems as sentences, weight/power `Total`s with coverage, free units; FORMAT.md "Projects" | Swap #81's in-memory draft for `put`/`get`; the checks it does in the UI can come from `check()` so every device agrees |
 | Events (2.6.7, row 7) | `readEvents(root, from, to)`; FORMAT.md "Events" | A quiet list per device ("Power cut 21:04, back 21:31"); markers on history charts |
 | History gaps (2.6.7, row 4) | `findGaps(times, restSecondsFor(kind), from:, to:)`, `explainGaps(...)`, `Gap.why` (off, asleep, collector, unknown) | A quiet band on history charts where a device wrote nothing; only `collector` is a problem worth colour |
 | Automatic updates (2.6.7) | `settings.json` `update.auto` (default true), each device's `app` report, update replies, and `update:` log lines | [PR #87](https://github.com/williebob555-lab/monitor-app/pull/87) adds fleet progress to Setup and checks `controlsAllowed` before sending batch requests. |
+
+| History gaps (2.6.7, row 4) | `readHistoryRange`, `folderGaps`, `Gap.why` (off, asleep, collector, unknown) | [PR #88](https://github.com/williebob555-lab/monitor-app/pull/88) adds archive coverage, reload after sync, and on-demand gap explanations. |
+| Automatic updates (2.6.7) | `settings.json` `update.auto` (default true), each device's log `update:` lines | One switch in Setup ("Install updates on their own"); "Update all" can show each device's version catching up |
 | Service health (2.6.8, row 10, answers #89) | container `ct.http` (status or `no answer`), `ct.httpMs`; Pi-hole `ph.*` on the Pi-hole container; FORMAT.md container row | #89's health dot beside Docker health: `ct.http` level is the colour. `ph.api` = `needs its password` is a setup note, not a fault |
 | Unplaced rack height (2.6.8, answers #81) | `Placement.height` (int U), `Placement.units` | Save the 2U of an amplifier with no position yet; `check()` says when a placed range disagrees |
 | Android parity (2.6.8, row 9) | phone `st.state`, `ts.state`, `drive.*` | Syncthing peer/folder counts on phones need a place to paste Syncthing-Fork's API key (Settings > GUI in that app). Proposal: a field on the phone's own page that saves to the app's private settings, never to the shared folder |
@@ -148,7 +213,7 @@ ChatGPT's; nothing here is an order.
 | Topology over time (row 17) | `topologyAt(root, t)` -> `Moment` (`devices[id].up`, `.reach`, `.things`, `.containers`, `fromHourly`) | The timeline drag on the map: rebuild the map at the dragged time; say "hourly" when `fromHourly` |
 | Rules files (row 18) | `RuleSet.load(folder)` -> `rules` and `problems` (file name -> sentences); `RuleSet.save(folder, rule)`; `validateRule(json)` | A rule editor: show `problems` next to the field; save only through `RuleSet.save`. Rules fire from 2.6.9 (row 19) |
 | Default rules (row 21) | `rules/<id>.json` for the six defaults, all `enabled: false` | A rule list with on/off switches; turning one on is `RuleSet.save(folder, rule with enabled: true)` |
-| Observed to modeled (row 22) | `suggestLinks(folder.readReports(), folder.readThings(), items, now)` -> `LinkSuggestion` (`name`, `type`, `observes`, `parentObserves`, `relinkItem`); `acceptLink(ModelStore(root, me), s)` | "This is mine" on a device or thing page; "This is your <item> on a new port" for a relink |
+| Observed to modeled (row 22) | `suggestLinks(folder.readReports(), folder.readThings(), items, now)` -> `LinkSuggestion` (`name`, `type`, `observes`, `parentObserves`, `relinkItem`); `acceptLink(ModelStore(root, me), s)` | [PR #92](https://github.com/williebob555-lab/monitor-app/pull/92) adds “This is mine” and lets people review suggested links from device and thing pages. |
 | Connector library (row 23) | `Library.load(root)`: `connectors` (id, label, family, fit, genders, pins, signals, alsoMates, note), `signals` (kind, direction, limits), `family(f)`, `mates(plug, receptacle)`, `common(a, b)`, `problems` | Port pickers grouped by family; show `note` (the traps: RP-SMA, TRS MIDI A/B, barrel sizes) |
 | Connection check (row 24) | `checkChain(Port, [Link], Port, want:)` -> `ChainVerdict` (`verdict`, `layers[]`: `layer`, `verdict`, `evidence`, `reasons`) | "Why this works / won't" on a connection: one line per layer, reasons as written, evidence shown as verified/estimated/unknown |
 | Physical constraints (row 25) | `checkPhysical(assembly)` -> `Finding` (`topic`, `level`, `evidence`, `text`); fields in FORMAT "Physical constraints" | Warnings drawn on the rack/board/cabinet; estimated findings look different from verified ones |

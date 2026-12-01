@@ -1,0 +1,751 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'model.dart';
+import 'report.dart';
+import 'topology.dart';
+
+/// Rooms (FORMAT.md "Rooms"): `model/rooms/<id>/room.json`, versioned like
+/// items. A room is the floor plan the room view draws: two walls meeting
+/// at the corner the camera looks into, and the things standing in it
+/// (racks, desks, monitors, computers), each linked to the device or thing
+/// whose telemetry it shows.
+///
+/// Coordinates are millimetres, measured from that corner as seen in the
+/// room view: `a` along the left wall, `b` along the right wall, `z` up from
+/// the floor. The room's other two sides are open (cut away), so nothing
+/// ever hides behind a wall.
+const roomStates = ['active', 'archived'];
+
+/// Kinds the room view draws as something specific. Any other kind is kept
+/// and drawn as a plain box.
+const roomKinds = [
+  'rack', 'desk', 'corner-desk', 'shelf', 'table', 'monitor', 'tower', 'laptop',
+  'phone', 'tablet', 'speaker', 'box', 'door', 'window',
+];
+
+/// Finishes for the floor and the two walls: id -> name. The room view
+/// draws each as its own small pixel pattern. Unknown ids are kept and
+/// drawn as the default.
+const floorFinishes = {
+  'planks-oak': 'Oak planks',
+  'planks-dark': 'Dark planks',
+  'tiles-grey': 'Grey tiles',
+  'checker': 'Checkerboard',
+  'carpet-blue': 'Blue carpet',
+  'carpet-grey': 'Grey carpet',
+  'concrete': 'Concrete',
+};
+const wallFinishes = {
+  'paint-grey': 'Grey paint',
+  'paint-warm': 'Warm white paint',
+  'paint-blue': 'Blue paint',
+  'brick': 'Brick',
+  'wood-panels': 'Wood panels',
+  'acoustic-foam': 'Acoustic foam',
+  'stripes': 'Striped wallpaper',
+};
+
+/// Kinds that hold rack slots.
+const rackKinds = {'rack'};
+
+/// Height of one rack unit in mm (EIA-310).
+const rackUnitMm = 44.45;
+
+/// One rack slot: what sits in units [u] (bottom, top; U1 is the bottom).
+class RackSlot {
+  RackSlot({required this.u, this.name, this.observes, this.panel, this.product, this.face = 'front', Map<String, Object?>? extra}) : extra = extra ?? {};
+
+  /// Rack units it occupies, bottom first: (1, 2) is U1-U2.
+  (int, int) u;
+  String? name;
+
+  /// The device or thing id in devices/ whose telemetry this is.
+  String? observes;
+
+  /// Panel art to draw: a name under `<root>/panels/` ([panel]) or a
+  /// product id whose `model/products/<id>/panel/` to use ([product]).
+  String? panel, product;
+  String face;
+  final Map<String, Object?> extra;
+
+  int get units => u.$2 - u.$1 + 1;
+
+  static const _known = {'u', 'name', 'observes', 'panel', 'product', 'face'};
+
+  static RackSlot? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final u = j['u'];
+    if (u is! List || u.length != 2 || u[0] is! int || u[1] is! int) return null;
+    final lo = u[0] as int, hi = u[1] as int;
+    if (lo < 1 || hi < lo) return null;
+    String? s(String k) => j[k] is String && (j[k] as String).isNotEmpty ? j[k] as String : null;
+    return RackSlot(
+      u: (lo, hi),
+      name: s('name'),
+      observes: s('observes'),
+      panel: s('panel'),
+      product: s('product'),
+      face: j['face'] == 'rear' ? 'rear' : 'front',
+      extra: {for (final e in j.entries) if (e.key is String && !_known.contains(e.key)) e.key as String: e.value},
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        ...extra,
+        'u': [u.$1, u.$2],
+        if (name != null) 'name': name,
+        if (observes != null) 'observes': observes,
+        if (panel != null) 'panel': panel,
+        if (product != null) 'product': product,
+        if (face != 'front') 'face': face,
+      };
+}
+
+/// One thing standing in the room.
+class RoomObject {
+  RoomObject({
+    required this.id,
+    required this.kind,
+    required this.name,
+    required this.a,
+    required this.b,
+    this.z = 0,
+    required this.w,
+    required this.d,
+    required this.h,
+    this.rot = 0,
+    this.on,
+    this.observes,
+    List<String>? alsoObserves,
+    this.shows,
+    this.item,
+    this.units,
+    List<RackSlot>? slots,
+    this.guess = false,
+    Map<String, Object?>? extra,
+  })  : alsoObserves = alsoObserves ?? [],
+        slots = slots ?? [],
+        extra = extra ?? {};
+
+  final String id;
+  String kind, name;
+
+  /// Centre of its footprint on the floor (mm from the corner).
+  double a, b;
+
+  /// Bottom above the floor, or above the top of [on] when set.
+  double z;
+
+  /// Width (across its front), depth (front to back) and height, mm.
+  double w, d, h;
+
+  /// Which way its front faces, degrees: 0 = away from the left wall (its
+  /// back against it), 90 = away from the right wall, 180 and 270 toward
+  /// them. Anything in between is allowed (a corner desk at 45).
+  double rot;
+
+  /// The object it stands on (a monitor on a desk). Its bottom is then that
+  /// object's top plus [z].
+  String? on;
+
+  /// The device or thing id whose telemetry it is; [alsoObserves] the other
+  /// systems of a dual-boot machine.
+  String? observes;
+  final List<String> alsoObserves;
+
+  /// A monitor's picture: the device whose screen it shows.
+  String? shows;
+
+  /// The model item it is (model/items/), if any.
+  String? item;
+
+  /// A rack's height in units, and what is in it.
+  int? units;
+  final List<RackSlot> slots;
+
+  /// Placed by [starterRoom] from device files, not measured: the app
+  /// asks the person to check it. Cleared when they move or size it.
+  bool guess;
+  final Map<String, Object?> extra;
+
+  static const _known = {'id', 'kind', 'name', 'at', 'size', 'rot', 'on', 'observes', 'alsoObserves', 'shows', 'item', 'units', 'slots', 'guess'};
+
+  static RoomObject? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = j['id'], kind = j['kind'], at = j['at'], size = j['size'];
+    if (id is! String || !validModelId(id) || kind is! String || kind.isEmpty) return null;
+    List<double>? nums(Object? l, int n) => l is List && l.length >= n && l.take(n).every((x) => x is num && x.isFinite)
+        ? [for (final x in l.take(n)) (x as num).toDouble()]
+        : null;
+    final p = nums(at, 2), s = nums(size, 3);
+    if (p == null || s == null || s.any((x) => x <= 0)) return null;
+    final z = at is List && at.length > 2 && at[2] is num ? (at[2] as num).toDouble() : 0.0;
+    String? str(String k) => j[k] is String && (j[k] as String).isNotEmpty ? j[k] as String : null;
+    return RoomObject(
+      id: id,
+      kind: kind,
+      name: str('name') ?? id,
+      a: p[0],
+      b: p[1],
+      z: z,
+      w: s[0],
+      d: s[1],
+      h: s[2],
+      rot: j['rot'] is num ? (j['rot'] as num).toDouble() % 360 : 0,
+      on: str('on'),
+      observes: str('observes'),
+      alsoObserves: [if (j['alsoObserves'] is List) for (final x in j['alsoObserves'] as List) if (x is String) x],
+      shows: str('shows'),
+      item: str('item'),
+      units: j['units'] is int && (j['units'] as int) > 0 ? j['units'] as int : null,
+      slots: [if (j['slots'] is List) ...(j['slots'] as List).map(RackSlot.fromJson).whereType<RackSlot>()],
+      guess: j['guess'] == true,
+      extra: {for (final e in j.entries) if (e.key is String && !_known.contains(e.key)) e.key as String: e.value},
+    );
+  }
+
+  Map<String, Object?> toJson() => {
+        ...extra,
+        'id': id,
+        'kind': kind,
+        'name': name,
+        'at': [_r(a), _r(b), if (z != 0) _r(z)],
+        'size': [_r(w), _r(d), _r(h)],
+        if (rot != 0) 'rot': _r(rot),
+        if (on != null) 'on': on,
+        if (observes != null) 'observes': observes,
+        if (alsoObserves.isNotEmpty) 'alsoObserves': alsoObserves,
+        if (shows != null) 'shows': shows,
+        if (item != null) 'item': item,
+        if (units != null) 'units': units,
+        if (slots.isNotEmpty) 'slots': [for (final s in slots) s.toJson()],
+        if (guess) 'guess': true,
+      };
+
+  /// Every telemetry id this object stands for.
+  Iterable<String> get ids => [if (observes != null) observes!, ...alsoObserves];
+
+  /// Unit vector its front faces, in (a, b).
+  (double, double) get front {
+    final r = rot * math.pi / 180;
+    return (math.sin(r), math.cos(r));
+  }
+
+  /// Unit vector across its front, left to right as you face it.
+  (double, double) get across {
+    // Standing in front of it and looking at it: for rot 0 that is toward -a.
+    final (fa, fb) = front;
+    return (-fb, fa);
+  }
+
+  /// The four floor corners of its footprint, (a, b).
+  List<(double, double)> footprint() {
+    final (fa, fb) = front;
+    final (xa, xb) = across;
+    final hw = w / 2, hd = d / 2;
+    return [
+      for (final (sx, sy) in const [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)])
+        (a + xa * hw * sx + fa * hd * sy, b + xb * hw * sx + fb * hd * sy),
+    ];
+  }
+
+  RoomObject copy() => RoomObject.fromJson(jsonDecode(jsonEncode(toJson())))!;
+}
+
+/// Rounds to 0.1 mm for the file.
+num _r(double v) {
+  final x = (v * 10).roundToDouble() / 10;
+  return x == x.roundToDouble() ? x.round() : x;
+}
+
+/// A room: its size and everything in it.
+class Room implements Versioned {
+  Room({
+    required this.id,
+    required this.name,
+    this.state = 'active',
+    this.left = 3600,
+    this.right = 3600,
+    this.height = 2500,
+    List<RoomObject>? objects,
+    this.floor = 'planks-oak',
+    this.wallLeft = 'paint-grey',
+    this.wallRight = 'paint-grey',
+    this.rev = 0,
+    this.by,
+    this.time,
+    Map<String, Object?>? extra,
+  })  : objects = objects ?? [],
+        extra = extra ?? {};
+
+  @override
+  final String id;
+  String name;
+  @override
+  String state;
+
+  /// Length of the left wall, the right wall, and the ceiling height (mm).
+  double left, right, height;
+  final List<RoomObject> objects;
+
+  /// Finishes (`finish` in the file): the floor and each wall, ids from
+  /// [floorFinishes] and [wallFinishes].
+  String floor, wallLeft, wallRight;
+
+  @override
+  int rev;
+  @override
+  String? by;
+  @override
+  DateTime? time;
+  final Map<String, Object?> extra;
+
+  static const _known = {'v', 'id', 'name', 'state', 'size', 'objects', 'finish', 'rev', 'by', 't'};
+
+  RoomObject? object(String id) => objects.where((o) => o.id == id).firstOrNull;
+
+  /// The object standing for telemetry id [id] (directly, or as the other
+  /// system of a dual-boot machine), or the rack holding it.
+  RoomObject? objectFor(String id) =>
+      objects.where((o) => o.ids.contains(id)).firstOrNull ??
+      objects.where((o) => o.slots.any((s) => s.observes == id)).firstOrNull;
+
+  /// Bottom of [o] above the floor, following what it stands on.
+  double baseOf(RoomObject o) {
+    var z = o.z;
+    var cur = o;
+    final seen = <String>{o.id};
+    while (cur.on != null) {
+      final under = object(cur.on!);
+      if (under == null || !seen.add(under.id)) break;
+      z += under.z + topOf(under);
+      cur = under;
+    }
+    return z;
+  }
+
+  /// The height of the surface something stands on, relative to its bottom:
+  /// a desk's top, a shelf's top.
+  double topOf(RoomObject o) => o.h;
+
+  static Room? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final id = j['id'], name = j['name'];
+    if (id is! String || !validModelId(id)) return null;
+    final size = j['size'];
+    final s = size is List && size.length >= 3 && size.take(3).every((x) => x is num && x > 0) ? [for (final x in size.take(3)) (x as num).toDouble()] : null;
+    final t = j['t'];
+    final fin = j['finish'] is Map ? j['finish'] as Map : const {};
+    String fs(String k, String d) => fin[k] is String && (fin[k] as String).isNotEmpty ? fin[k] as String : d;
+    return Room(
+      floor: fs('floor', 'planks-oak'),
+      wallLeft: fs('left', 'paint-grey'),
+      wallRight: fs('right', 'paint-grey'),
+      id: id,
+      name: name is String && name.isNotEmpty ? name : id,
+      state: roomStates.contains(j['state']) ? j['state'] as String : 'active',
+      left: s?[0] ?? 3600,
+      right: s?[1] ?? 3600,
+      height: s?[2] ?? 2500,
+      objects: [if (j['objects'] is List) ...(j['objects'] as List).map(RoomObject.fromJson).whereType<RoomObject>()],
+      rev: (j['rev'] as num?)?.toInt() ?? 0,
+      by: j['by'] is String ? j['by'] as String : null,
+      time: t is num ? DateTime.fromMillisecondsSinceEpoch((t * 1000).round(), isUtc: true) : null,
+      extra: {for (final e in j.entries) if (e.key is String && !_known.contains(e.key)) e.key as String: e.value},
+    );
+  }
+
+  @override
+  Map<String, Object?> toJson() => {
+        ...extra,
+        'v': 1,
+        'id': id,
+        'name': name,
+        'state': state,
+        'size': [_r(left), _r(right), _r(height)],
+        'finish': {'floor': floor, 'left': wallLeft, 'right': wallRight},
+        'objects': [for (final o in objects) o.toJson()],
+        'rev': rev,
+        if (by != null) 'by': by,
+        if (time != null) 't': time!.millisecondsSinceEpoch / 1000,
+      };
+
+  Room copy() => Room.fromJson(jsonDecode(jsonEncode(toJson())))!;
+
+  /// What doesn't add up, as plain sentences: duplicate ids, things outside
+  /// the room or through a wall, standing on something missing, overlapping
+  /// on the floor, rack slots that overlap or don't fit.
+  List<String> check() {
+    final out = <String>[];
+    final seen = <String>{};
+    for (final o in objects) {
+      if (!seen.add(o.id)) out.add('Two things are called ${o.id}.');
+    }
+    for (final o in objects) {
+      if (o.on != null) {
+        final under = object(o.on!);
+        if (under == null) {
+          out.add('${o.name} stands on ${o.on}, which is not in the room.');
+        }
+        continue;
+      }
+      if (const {'door', 'window'}.contains(o.kind)) continue;
+      for (final (pa, pb) in o.footprint()) {
+        if (pa < -1 || pb < -1 || pa > left + 1 || pb > right + 1) {
+          out.add('${o.name} reaches outside the room.');
+          break;
+        }
+      }
+      if (baseOf(o) + o.h > height + 1) out.add('${o.name} is taller than the room.');
+    }
+    final floor = objects.where((o) => o.on == null && !const {'door', 'window'}.contains(o.kind)).toList();
+    for (var i = 0; i < floor.length; i++) {
+      for (var j = i + 1; j < floor.length; j++) {
+        final x = floor[i], y = floor[j];
+        // Things go under desks and tables.
+        if (_under.contains(x.kind) || _under.contains(y.kind)) continue;
+        // Things at different heights (a shelf over a desk) don't collide.
+        final xz = baseOf(x), yz = baseOf(y);
+        if (xz + x.h <= yz + 1 || yz + y.h <= xz + 1) continue;
+        if (_overlap(x.footprint(), y.footprint())) out.add('${x.name} and ${y.name} overlap.');
+      }
+    }
+    for (final o in objects) {
+      if (!rackKinds.contains(o.kind)) continue;
+      final n = o.units;
+      final used = <int, String>{};
+      for (final s in o.slots) {
+        final label = s.name ?? s.observes ?? 'U${s.u.$1}';
+        if (n != null && s.u.$2 > n) out.add('$label is above the top of ${o.name} (U$n).');
+        for (var u = s.u.$1; u <= s.u.$2; u++) {
+          final k = s.face == 'rear' ? -u : u;
+          if (used[k] case final other?) {
+            out.add('$label and $other both use U$u of ${o.name}.');
+            break;
+          }
+          used[k] = label;
+        }
+      }
+    }
+    return out;
+  }
+}
+
+const _under = {'desk', 'corner-desk', 'table'};
+
+/// True when two convex polygons overlap with some area (separating axis).
+bool _overlap(List<(double, double)> p, List<(double, double)> q) {
+  for (final poly in [p, q]) {
+    for (var i = 0; i < poly.length; i++) {
+      final (x1, y1) = poly[i];
+      final (x2, y2) = poly[(i + 1) % poly.length];
+      final nx = y2 - y1, ny = x1 - x2;
+      double minP = double.infinity, maxP = -double.infinity, minQ = double.infinity, maxQ = -double.infinity;
+      for (final (x, y) in p) {
+        final v = x * nx + y * ny;
+        minP = math.min(minP, v);
+        maxP = math.max(maxP, v);
+      }
+      for (final (x, y) in q) {
+        final v = x * nx + y * ny;
+        minQ = math.min(minQ, v);
+        maxQ = math.max(maxQ, v);
+      }
+      final len = math.sqrt(nx * nx + ny * ny);
+      if (maxP <= minQ + len || maxQ <= minP + len) return false; // touching within 1 mm is fine
+    }
+  }
+  return true;
+}
+
+/// Puts [o] back against a wall when it was dropped within [reach] mm of
+/// one (its back flush, facing out), else in the corner when near both,
+/// and keeps its footprint inside the room. Things standing on something
+/// and doors/windows are left alone. Positions snap to 10 mm.
+void settle(Room room, RoomObject o, {double reach = 150}) {
+  double snap(double v) => (v / 10).roundToDouble() * 10;
+  if (o.on != null) {
+    o.a = snap(o.a);
+    o.b = snap(o.b);
+    return;
+  }
+  bool facing(double rot) => ((o.rot - rot) % 360).abs() < 1 || ((o.rot - rot) % 360 - 360).abs() < 1;
+  // Half its size along a and b, as it stands now.
+  double halfA() => o.footprint().map((p) => (p.$1 - o.a).abs()).reduce(math.max);
+  double halfB() => o.footprint().map((p) => (p.$2 - o.b).abs()).reduce(math.max);
+  final nearLeft = o.b - halfB() < reach, nearRight = o.a - halfA() < reach;
+  if (o.kind != 'corner-desk') {
+    // Back to the nearer wall it is close to, turned to face out of it.
+    if (nearLeft && (!nearRight || o.b - halfB() <= o.a - halfA())) {
+      if (!facing(0) && !facing(45)) o.rot = 0;
+      o.b = halfB();
+    } else if (nearRight) {
+      if (!facing(90) && !facing(45)) o.rot = 90;
+      o.a = halfA();
+    }
+  } else if (nearLeft && nearRight) {
+    o.rot = 0;
+    o.a = halfA();
+    o.b = halfB();
+  }
+  o.a = snap(o.a.clamp(halfA(), math.max(halfA(), room.left - halfA())));
+  o.b = snap(o.b.clamp(halfB(), math.max(halfB(), room.right - halfB())));
+}
+
+/// Rooms: `model/rooms/<id>/room.json`.
+class RoomStore extends VersionedStore<Room> {
+  RoomStore(String root, String deviceId)
+      : super(root, deviceId, collection: 'rooms', fileBase: 'room', parse: Room.fromJson, validate: (r) {
+          if (!roomStates.contains(r.state)) throw ArgumentError('invalid state ${r.state}');
+          final ids = <String>{};
+          for (final o in r.objects) {
+            if (!ids.add(o.id)) throw ArgumentError('duplicate object id ${o.id}');
+          }
+        });
+
+  @override
+  List<Room> list({bool withRetired = false}) => [
+        for (final r in super.list(withRetired: true))
+          if (withRetired || r.state != 'archived') r
+      ];
+
+  /// Rooms are archived, never deleted.
+  Room? archive(String id, {DateTime? now}) {
+    final r = get(id);
+    if (r == null) return null;
+    return put(r..state = 'archived', now: now);
+  }
+}
+
+/// A unique object id in [room] made from [base].
+String roomObjectId(Room room, String base) {
+  var s = base.toLowerCase().replaceAll(RegExp(r'[^a-z0-9_-]+'), '-').replaceAll(RegExp(r'-+'), '-');
+  s = s.replaceAll(RegExp(r'^-|-$'), '');
+  if (s.isEmpty) s = 'thing';
+  if (s.length > 56) s = s.substring(0, 56);
+  var id = s;
+  for (var n = 2; room.object(id) != null; n++) {
+    id = '$s-$n';
+  }
+  return id;
+}
+
+/// Standard sizes (w, d, h in mm) the editor and [starterRoom] start from.
+const defaultSizes = <String, (double, double, double)>{
+  'rack': (600, 600, 640), // 12U open frame with top and feet
+  'desk': (1400, 700, 740),
+  'corner-desk': (1600, 1600, 740),
+  'shelf': (800, 300, 1800),
+  'table': (1200, 600, 740),
+  'monitor': (610, 180, 420),
+  'tower': (210, 450, 460),
+  'laptop': (330, 230, 20),
+  'phone': (80, 165, 10),
+  'tablet': (250, 165, 8),
+  'speaker': (180, 250, 300),
+  'box': (300, 300, 300),
+  'door': (850, 40, 2050),
+  'window': (1200, 40, 1200),
+};
+
+/// Height of a rack with [units] units: the units plus top and feet.
+double rackHeightMm(int units) => units * rackUnitMm + 107;
+
+/// A first room made from the device files, laid out the way Wilson's room
+/// is: a corner desk in the corner, racks along the left and the right
+/// wall. Every object is marked [RoomObject.guess] so the app asks the
+/// person to check it.
+///
+/// - One object per physical machine (dual-boot systems share one).
+/// - The machine a UPS is plugged into is the main computer: a tower beside
+///   the desk with two monitors on the desk showing it.
+/// - Other Linux machines without a screen are servers, in the right rack.
+/// - UPS units and the main computer's audio interfaces go in the left rack.
+/// - Laptops, phones and tablets lie on the desk.
+///
+/// [panels] are the names of drawn panels (`<root>/panels/<name>/`): a rack
+/// slot whose name matches one ("MOTU 828" and `motu-828`) gets it.
+Room starterRoom(Map<String, Report> reports, Map<String, Thing> things, {String id = 'room', String name = 'My room', Iterable<String> panels = const []}) {
+  final room = Room(id: id, name: name);
+  // Group by physical machine; the newest report names it.
+  final machines = <String, List<Report>>{};
+  for (final r in reports.values) {
+    if (r.kind == 'thing') continue;
+    machines.putIfAbsent(r.machine ?? r.id, () => []).add(r);
+  }
+  for (final l in machines.values) {
+    l.sort((x, y) => y.time.compareTo(x.time));
+  }
+  String hostMachine(Thing t) => reports[t.report.node?.parent ?? t.host]?.machine ?? t.host;
+  final ups = things.values.where((t) => t.report.node?.type == 'ups').toList()..sort((x, y) => x.id.compareTo(y.id));
+  final mainKeys = {for (final t in ups) hostMachine(t)};
+  // The same thing seen from both systems of a machine is one thing.
+  List<Thing> unique(Iterable<Thing> ts) {
+    final out = <String, Thing>{};
+    for (final t in ts) {
+      final k = t.id;
+      if (!out.containsKey(k) || t.report.time.isAfter(out[k]!.report.time)) out[k] = t;
+    }
+    return out.values.toList()..sort((x, y) => x.id.compareTo(y.id));
+  }
+
+  // Corner desk in the corner.
+  final (cw, cd, ch) = defaultSizes['corner-desk']!;
+  final desk = RoomObject(id: 'desk', kind: 'corner-desk', name: 'Desk', a: cw / 2, b: cd / 2, w: cw, d: cd, h: ch, guess: true, extra: {'arm': 700});
+  room.objects.add(desk);
+  const rackUnits = 12;
+  final rh = rackHeightMm(rackUnits);
+  final leftRack = RoomObject(id: 'rack-left', kind: 'rack', name: 'Left rack', a: cw + 450, b: 320, w: 600, d: 600, h: rh, units: rackUnits, guess: true);
+  final rightRack = RoomObject(id: 'rack-right', kind: 'rack', name: 'Right rack', a: 320, b: cd + 450, rot: 90, w: 600, d: 600, h: rh, units: rackUnits, guess: true);
+  room.objects.addAll([leftRack, rightRack]);
+
+  void stack(RoomObject rack, String name, String observes, int units) {
+    final top = rack.slots.fold<int>(0, (m, s) => math.max(m, s.u.$2));
+    if (top + units > (rack.units ?? 0)) return;
+    rack.slots.add(RackSlot(u: (top + 1, top + units), name: name, observes: observes, panel: panelFor(name, panels)));
+  }
+
+  for (final t in unique(ups)) {
+    stack(leftRack, t.report.name, t.id, 1);
+  }
+  var deskSpot = 0;
+  // Spots along the desk's two arms, from the corner out.
+  (double, double, double) spot() {
+    const spots = [(1250.0, 350.0, 0.0), (350.0, 1250.0, 90.0), (950.0, 300.0, 0.0), (300.0, 950.0, 90.0), (1450.0, 420.0, 0.0), (420.0, 1450.0, 90.0)];
+    return spots[deskSpot++ % spots.length];
+  }
+
+  final keys = machines.keys.toList()..sort();
+  for (final key in keys) {
+    final reps = machines[key]!;
+    final r = reps.first;
+    final also = [for (final x in reps.skip(1)) x.id];
+    final display = r.name.replaceFirst(RegExp(r'^wc-'), '');
+    final docker = (r.os ?? '').contains('in Docker');
+    if (mainKeys.contains(key)) {
+      // The main computer: a tower under the desk, two monitors on it.
+      final (w, d, h) = defaultSizes['tower']!;
+      room.objects.add(RoomObject(
+          id: roomObjectId(room, display), kind: 'tower', name: display, a: 1300, b: 300, w: w, d: d, h: h, rot: 0, observes: r.id, alsoObserves: also, guess: true));
+      final (mw, md, mh) = defaultSizes['monitor']!;
+      room.objects.add(RoomObject(
+          id: roomObjectId(room, '$display-screen-1'), kind: 'monitor', name: '$display screen', a: 650, b: 260, w: mw, d: md, h: mh, rot: 20, on: 'desk', shows: r.id, guess: true));
+      room.objects.add(RoomObject(
+          id: roomObjectId(room, '$display-screen-2'), kind: 'monitor', name: '$display screen 2', a: 260, b: 650, w: mw, d: md, h: mh, rot: 70, on: 'desk', shows: r.id, guess: true));
+      // Its audio interfaces go in the left rack.
+      for (final t in unique(things.values.where((t) => t.report.node?.type == 'audio-interface' && hostMachine(t) == key))) {
+        stack(leftRack, t.report.name, t.id, 1);
+      }
+    } else if (r.kind == 'android') {
+      final tablet = RegExp(r'tab|SM-X|SM-T|tablet', caseSensitive: false).hasMatch('${r.name} ${r.os}');
+      final kind = tablet ? 'tablet' : 'phone';
+      final (w, d, h) = defaultSizes[kind]!;
+      final (sa, sb, rot) = spot();
+      room.objects.add(RoomObject(
+          id: roomObjectId(room, display), kind: kind, name: display, a: sa, b: sb, w: w, d: d, h: h, rot: rot, on: 'desk', observes: r.id, alsoObserves: also, guess: true));
+    } else if (docker || (r.kind == 'linux' && r.battery == null && reps.every((x) => x.kind != 'windows'))) {
+      stack(rightRack, display, r.id, 2);
+    } else {
+      final (w, d, h) = defaultSizes['laptop']!;
+      final (sa, sb, rot) = spot();
+      room.objects.add(RoomObject(
+          id: roomObjectId(room, display), kind: 'laptop', name: display, a: sa, b: sb, w: w, d: d, h: h, rot: rot, on: 'desk', observes: r.id, alsoObserves: also, guess: true));
+    }
+  }
+  return room;
+}
+
+/// The drawn panel among [panels] whose name matches [name]: the same
+/// words, or one inside the other ("CPS UPS OR500" and `cyberpower-or500`
+/// share "or500"). Null when none or more than one match.
+String? panelFor(String name, Iterable<String> panels) {
+  final words = name.toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((w) => w.length >= 3).toSet();
+  final slug = words.join('-');
+  final hits = <String>[];
+  for (final p in panels) {
+    if (p == slug) return p;
+    final pw = p.split('-').where((w) => w.length >= 3).toSet();
+    // A model number in common (has a digit) is enough; plain words need two.
+    final common = words.intersection(pw);
+    if (common.any((w) => w.contains(RegExp(r'[0-9]'))) || common.length >= 2) hits.add(p);
+  }
+  return hits.length == 1 ? hits.single : null;
+}
+
+/// What the room view needs from a panel's `panel.json` (FORMAT.md "Panel
+/// art"): its size and the parts it can light up.
+class PanelInfo {
+  PanelInfo({required this.dir, required this.scale, required this.widthPx, required this.heightPx, required this.sizeMm, required this.parts});
+  final String dir;
+  final double scale;
+  final int widthPx, heightPx;
+  final (double, double) sizeMm;
+  final List<PanelPart> parts;
+
+  String get image => '$dir${Platform.pathSeparator}panel.png';
+
+  static PanelInfo? read(String dir) {
+    try {
+      final j = jsonDecode(File('$dir${Platform.pathSeparator}panel.json').readAsStringSync());
+      if (j is! Map) return null;
+      final px = j['sizePx'], mm = j['sizeMm'];
+      if (px is! List || px.length < 2 || mm is! List || mm.length < 2) return null;
+      return PanelInfo(
+        dir: dir,
+        scale: (j['scale'] as num?)?.toDouble() ?? 2,
+        widthPx: (px[0] as num).toInt(),
+        heightPx: (px[1] as num).toInt(),
+        sizeMm: ((mm[0] as num).toDouble(), (mm[1] as num).toDouble()),
+        parts: [if (j['features'] is List) ...(j['features'] as List).map(PanelPart.fromJson).whereType<PanelPart>()],
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// A panel part the room view paints live: LEDs and screens with a
+/// `bind`, plus every LED (status lights follow the device's state).
+class PanelPart {
+  PanelPart({required this.id, required this.kind, required this.px, this.bind, this.on, this.off, this.text, this.ink, this.glass});
+  final String id, kind;
+  final (int, int, int, int) px;
+  final String? bind, text;
+  final int? on, off, ink, glass;
+
+  static PanelPart? fromJson(Object? j) {
+    if (j is! Map || j['kind'] is! String || j['px'] is! List) return null;
+    final kind = j['kind'] as String;
+    if (kind != 'led' && kind != 'screen') return null;
+    final p = j['px'] as List;
+    if (p.length < 4 || p.any((x) => x is! num)) return null;
+    return PanelPart(
+      id: (j['id'] as String?) ?? kind,
+      kind: kind,
+      px: ((p[0] as num).toInt(), (p[1] as num).toInt(), (p[2] as num).toInt(), (p[3] as num).toInt()),
+      bind: j['bind'] as String?,
+      on: _hex(j['on']),
+      off: _hex(j['off']),
+      text: j['text'] as String?,
+      ink: _hex(j['ink']),
+      glass: _hex(j['color']),
+    );
+  }
+}
+
+int? _hex(Object? v) {
+  if (v is! String || !RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(v)) return null;
+  return int.parse(v.substring(1), radix: 16);
+}
+
+/// The folder holding the panel art for [slot], if it has been drawn:
+/// `panels/<panel>/` or `model/products/<product>/panel/`.
+String? panelDirFor(String root, RackSlot slot) {
+  final sep = Platform.pathSeparator;
+  String? check(String? id, String path) =>
+      id != null && validModelId(id) && File('$path${sep}panel.json').existsSync() ? path : null;
+  return check(slot.panel, '$root${sep}panels$sep${slot.panel}') ??
+      check(slot.product, '$root$sep$modelDirName${sep}products$sep${slot.product}${sep}panel');
+}
