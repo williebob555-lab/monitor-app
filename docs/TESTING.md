@@ -491,3 +491,7 @@ The timeline test writes real core event records, filters them to the last 24 ho
 
 From `lite/app`, run `flutter test test/recorded_topology_test.dart` to check recorded map data against a real archive. The test includes current metadata for a device with no record at the selected time.
 Run `flutter test test/past_moment_page_test.dart` to verify that the recorded workspace selects the saved versions that existed at the chosen time.
+
+## Monitor App 2.x network details
+
+From `lite/app`, run `flutter test test/network_parts_test.dart`. The tests check that older reports are interpreted without inventing a VPN state and that the Network part opens at phone width with the reported DNS results and timing.

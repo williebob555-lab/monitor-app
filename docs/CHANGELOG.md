@@ -350,3 +350,8 @@ This file records completed user-visible, operational, architectural, packaging,
 - The map timeline marks recent recorded events. Open the event list and select one to move the map to its time.
 - The recorded map uses saved reachability, attachments, and container state. Choose a time in the archive or use the one-day slider.
 - Open the recorded workspace from the map to see inventory and projects as they were at that time.
+
+## Monitor App 2.x network details (unreleased)
+
+- Links shows reported Tailscale and Syncthing states. Older reports without Tailscale evidence say its state is unavailable.
+- Network shows the reported router, DNS, and internet checks with their timing when available.
