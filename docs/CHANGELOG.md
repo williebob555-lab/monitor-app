@@ -262,3 +262,4 @@ This file records completed user-visible, operational, architectural, packaging,
 
 - Home and Map show one entry per physical machine. The running system leads and alternate boot systems remain visible on the same machine.
 - Open either system’s report when needed. The history screen shows both archives with system labels, leaving their measurements distinct.
+- The map keeps the machine's position and expanded or collapsed details when the running system changes. Long attachment labels fit at phone width.

@@ -194,6 +194,7 @@ class _NetworkMapState extends State<NetworkMap> with TickerProviderStateMixin {
   // ---- model --------------------------------------------------------------
 
   void _rebuild() {
+    final previous = _machines;
     _machines = machinesOf(widget.devices);
     final devices = _machines.map((machine) => machine.current).toList();
     final byFamily = <String, List<DeviceStatus>>{};
@@ -224,6 +225,7 @@ class _NetworkMapState extends State<NetworkMap> with TickerProviderStateMixin {
       out.add(_Node('family:$f', DeviceStatus(rep, worst, bad == 0 ? 'All ${m.length} well' : '$bad of ${m.length} need a look', '', fresh: true, age: Duration.zero), f,
           members: m));
     }
+    _preserveMachineState(previous, owner);
 
     // Cables, folded families merged into one cable per pair of nodes.
     final merged = <String, List<Link>>{};
@@ -339,6 +341,27 @@ class _NetworkMapState extends State<NetworkMap> with TickerProviderStateMixin {
     _layout();
     if (focus != null && !ids.contains(focus)) focus = null;
     if (changed) _wake();
+  }
+
+  void _preserveMachineState(List<Machine> previous, Map<String, String> owner) {
+    final previousOwners = {
+      for (final machine in previous)
+        for (final system in machine.systems) system.report.id: machine.id,
+    };
+    for (final machine in _machines) {
+      final id = machine.id;
+      final old = previousOwners[id];
+      if (old == null || old == id || owner.containsKey(old)) continue;
+
+      if (toggled.remove(old)) toggled.add(id);
+      if (_lastPos.remove(old) case final position?) _lastPos[id] = position;
+      if (owner[id] == id) {
+        if (bodies.remove(old) case final body?) bodies[id] = body;
+        if (focus == old) focus = id;
+        if (selDev == old) selDev = id;
+      }
+      if (selected?.a == old || selected?.b == old) selected = null;
+    }
   }
 
   /// Where folded members last were, so unfolding starts from there.
@@ -1892,7 +1915,8 @@ class _AttachTag extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: problem ? C.of(level) : const Color(0xFF4FA36B))),
             const SizedBox(width: 6),
-            Text(text, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: problem ? C.of(level) : C.muted)),
+            Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: problem ? C.of(level) : C.muted))),
             if (open != null) Icon(open! ? Icons.expand_less : Icons.expand_more, size: 13, color: C.muted) else const SizedBox(width: 2),
           ]),
         ),

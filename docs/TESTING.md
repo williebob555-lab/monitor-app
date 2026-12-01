@@ -393,3 +393,5 @@ A handoff must report the literal commands run, whether each succeeded, the envi
 ## Monitor App 2.x physical machines
 
 From `lite/app`, run `flutter test test/physical_machines_test.dart`. The phone-width tests confirm a single Home entry for a dual-boot machine and separate, labeled history series in one view, using archive files created through the core writer.
+
+The Map regression switches the active OS while a machine's attached software is collapsed. It checks that the map still shows one machine, retains the collapse, and opens the newly active report.

@@ -18,6 +18,63 @@ import java.io.File
 object Installer {
     private const val ACTION = "app.monitor.lite.INSTALL_STATUS"
     const val EXTRA_AUTO = "app.monitor.lite.AUTO"
+    const val EXTRA_FILE = "app.monitor.lite.FILE"
+    private const val PREFS = "installer"
+
+    /** Android's confirmation screen for an update nobody has tapped yet,
+     *  while this process lives. */
+    @Volatile var pendingConfirm: Intent? = null
+
+    /**
+     * An update that waits for one tap (notifications off, or nobody saw
+     * the notification): remembered so the background job does not install
+     * it again every 3 hours (the Pixel did, 2026-11-28/29, ten times), and
+     * so it opens the next time Monitor App is opened.
+     */
+    fun markWaiting(ctx: Context, file: String) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString("waiting", file).apply()
+    }
+
+    fun waitingFile(ctx: Context): File? {
+        val path = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("waiting", null) ?: return null
+        val f = File(path)
+        // Gone, or already installed (monitor-app-2.7.4.apk while 2.7.4 runs).
+        val v = f.name.removePrefix("monitor-app-").removeSuffix(".apk")
+        if (!f.exists() || Updater.compare(v, BuildConfig.VERSION_NAME) <= 0) {
+            clearWaiting(ctx)
+            return null
+        }
+        return f
+    }
+
+    fun clearWaiting(ctx: Context) {
+        pendingConfirm = null
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove("waiting").apply()
+    }
+
+    /** Called when the app's screen shows: opens a waiting confirmation, or
+     *  starts the waiting install again now that a foreground screen can
+     *  show Android's prompt. */
+    fun resumeWaiting(act: MainActivity) {
+        val confirm = pendingConfirm
+        if (confirm != null) {
+            pendingConfirm = null
+            runCatching { act.startActivity(confirm) }
+                .onSuccess { Collector.logToFolder(act, "install confirmation opened (it was waiting for the app to open)"); return }
+                .onFailure { Collector.logToFolder(act, "install confirmation could not be reopened ($it); starting the install again") }
+        }
+        val f = waitingFile(act) ?: return
+        // Asked at most every 6 hours, so a "Cancel" is not met with the
+        // same prompt each time the app comes to the front.
+        val prefs = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        if (now - prefs.getLong("askedAt", 0L) < 6 * 3600_000L) return
+        prefs.edit().putLong("askedAt", now).apply()
+        Thread {
+            val r = runCatching { install(act.applicationContext, f) }.getOrElse { "ERROR $it" }
+            Collector.logToFolder(act, "update: waiting ${f.name} started again with the app open: $r")
+        }.start()
+    }
 
     /** "permission": Install unknown apps is off for this app and its
      *  settings page was opened. "started": Android has the update. */
@@ -44,6 +101,7 @@ object Installer {
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
             val intent = Intent(ctx, InstallReceiver::class.java).setAction(ACTION).setPackage(ctx.packageName)
                 .putExtra(EXTRA_AUTO, auto)
+                .putExtra(EXTRA_FILE, f.absolutePath)
             s.commit(PendingIntent.getBroadcast(ctx, id, intent, flags).intentSender)
         }
         Collector.logToFolder(ctx, "install handed to Android (${f.length() / 1024} KB)")
@@ -78,11 +136,22 @@ class InstallReceiver : BroadcastReceiver() {
                             }
                     }
                 } else {
+                    // Kept for the next time the app's screen shows, and
+                    // offered as a notification meanwhile.
+                    Installer.pendingConfirm = confirm
+                    intent.getStringExtra(Installer.EXTRA_FILE)?.let { Installer.markWaiting(ctx, it) }
                     notifyConfirm(ctx, confirm)
+                    Collector.logToFolder(ctx, "install will open the next time Monitor App is opened")
                 }
             }
-            PackageInstaller.STATUS_SUCCESS -> Collector.logToFolder(ctx, "install succeeded")
-            else -> Collector.logToFolder(ctx, "ERROR install failed: status=$status ${msg ?: ""}")
+            PackageInstaller.STATUS_SUCCESS -> {
+                Installer.clearWaiting(ctx)
+                Collector.logToFolder(ctx, "install succeeded")
+            }
+            else -> {
+                Installer.clearWaiting(ctx)
+                Collector.logToFolder(ctx, "ERROR install failed: status=$status ${msg ?: ""}")
+            }
         }
     }
 

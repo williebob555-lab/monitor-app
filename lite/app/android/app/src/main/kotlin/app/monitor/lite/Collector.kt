@@ -380,10 +380,13 @@ object Collector {
             val dns = cm.getLinkProperties(cm.activeNetwork)?.dnsServers?.filterIsInstance<Inet4Address>()?.mapNotNull { it.hostAddress }.orEmpty().take(3)
             val pool = Executors.newFixedThreadPool(4)
             try {
-                val g = gw?.let { h -> pool.submit<Long?> { listOf(53, 80, 443).firstNotNullOfOrNull { reachMs(h, it) } } }
-                val d = pool.submit<Pair<String, Long>?> { dns.firstNotNullOfOrNull { s -> dnsMs(s)?.let { s to it } } }
-                val p = pool.submit<Pair<String, Long>?> { listOf("1.1.1.1", "9.9.9.9").firstNotNullOfOrNull { s -> dnsMs(s)?.let { s to it } } }
-                val i = pool.submit<Long?> { listOf("1.1.1.1", "9.9.9.9").firstNotNullOfOrNull { h -> reachMs(h, 443, openOnly = true) } }
+                // Every candidate at once, list order decides: a silent one
+                // costs one 2 s timeout, not one each (the tablet's router
+                // ignores 53, 80 and 443: 6 s a run, 2026-11-30).
+                val g = gw?.let { h -> pool.submit<Long?> { firstAnswer(listOf(53, 80, 443)) { reachMs(h, it) } } }
+                val d = pool.submit<Pair<String, Long>?> { firstAnswer(dns) { s -> dnsMs(s)?.let { s to it } } }
+                val p = pool.submit<Pair<String, Long>?> { firstAnswer(listOf("1.1.1.1", "9.9.9.9")) { s -> dnsMs(s)?.let { s to it } } }
+                val i = pool.submit<Long?> { firstAnswer(listOf("1.1.1.1", "9.9.9.9")) { h -> reachMs(h, 443, openOnly = true) } }
                 if (gw != null) { val r = g!!.get(); add("net.gateway", "Router", if (r == null) "no answer" else "answers", "Network",
                     level = if (r == null) "warn" else null, note = if (r == null) gw else "$gw, $r ms") }
                 d.get().let { add("net.dns", "DNS (this network's)", if (it == null) "no answer" else "answers", "Network",
@@ -454,6 +457,16 @@ object Collector {
         (found.firstOrNull { it.first.startsWith("tun") || it.first.contains("tailscale", true) }
             ?: found.firstOrNull { !cell.containsMatchIn(it.first) })?.second
     }.getOrNull()
+
+    /** [f] on every item at once; the first non-null in list order. */
+    fun <T, R> firstAnswer(items: List<T>, f: (T) -> R?): R? {
+        if (items.size <= 1) return items.firstOrNull()?.let(f)
+        val pool = Executors.newFixedThreadPool(items.size)
+        try {
+            val running = items.map { x -> pool.submit<R?> { runCatching { f(x) }.getOrNull() } }
+            return running.firstNotNullOfOrNull { runCatching { it.get(5, TimeUnit.SECONDS) }.getOrNull() }
+        } finally { pool.shutdownNow() }
+    }
 
     /** ms to reach [host]:[port], counting a refusal as reached unless
      *  [openOnly]; null when nothing answers within 2 s. */

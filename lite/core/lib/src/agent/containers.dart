@@ -12,9 +12,14 @@ import '../topology.dart';
 /// meant to be a socket proxy that allows only GET on /containers (see
 /// packaging/docker/compose.yaml), or else /var/run/docker.sock if this
 /// program was given it. It only lists, inspects nothing it can't read, and
-/// asks each running container for one stats sample.
+/// asks each running container for one stats sample. The sample is
+/// one-shot (no 1-2 s wait for Docker's second reading); CPU is the change
+/// since this collector's previous sample of the same container.
 class Containers {
   List<Report> _last = const [];
+
+  /// Previous (container CPU, system CPU) totals, by container id.
+  final _cpuPrev = <String, (num, num)>{};
   DateTime? _at;
 
   /// Web addresses containers served while running, by container id, so a
@@ -31,6 +36,8 @@ class Containers {
     final list = await dockerGet('/containers/json?all=1');
     if (list is! List) return _last = const [];
     final byProject = <String, List<Report>>{};
+    final ids = {for (final c in list.whereType<Map>()) '${c['Id']}'};
+    _cpuPrev.removeWhere((k, _) => !ids.contains(k));
     await Future.wait(list.whereType<Map>().map((c) async {
       final labels = (c['Labels'] as Map?)?.cast<String, Object?>() ?? const {};
       final project = '${labels['com.docker.compose.project'] ?? 'standalone'}';
@@ -41,7 +48,16 @@ class Containers {
       final pid = _projectId(hostId, project);
       final id = 'ctr-${_slug(hostId)}-${_slug(name)}';
       Map? stats;
-      if (state == 'running') stats = await dockerGet('/containers/${c['Id']}/stats?stream=false') as Map?;
+      if (state == 'running') stats = await dockerGet('/containers/${c['Id']}/stats?stream=false&one-shot=true') as Map?;
+      final cid = '${c['Id']}';
+      final prev = _cpuPrev[cid];
+      final cpu = cpuPercent(stats, prev);
+      final tot = cpuTotals(stats);
+      if (tot != null) {
+        _cpuPrev[cid] = tot;
+      } else {
+        _cpuPrev.remove(cid);
+      }
       final url = await _url(labels, c['Ports'] as List?, hostIp);
       // Service health: one request to its page, timed. Any HTTP answer
       // below 500 (a login redirect is fine) counts as up.
@@ -69,8 +85,8 @@ class Containers {
           Reading(key: 'ct.status', label: 'Docker says', value: status, group: 'Container', src: 'measured'),
           if (health != null)
             Reading(key: 'ct.health', label: 'Health check', value: health, group: 'Container', src: 'measured', level: health == 'unhealthy' ? 'fault' : null),
-          Reading(key: 'ct.cpu', label: 'CPU', value: _cpu(stats), unit: '%', group: 'Container', src: _cpu(stats) == null ? 'unknown' : 'measured',
-              note: _cpu(stats) == null ? (state == 'running' ? 'Docker gave no sample' : 'not running') : null),
+          Reading(key: 'ct.cpu', label: 'CPU', value: cpu, unit: '%', group: 'Container', src: cpu == null ? 'unknown' : 'measured',
+              note: cpu == null ? (state != 'running' ? 'not running' : tot != null && prev == null ? 'first sample; shown from the next scan' : 'Docker gave no sample') : null),
           Reading(key: 'ct.mem', label: 'Memory', value: _mem(stats), unit: 'MB', group: 'Container', src: _mem(stats) == null ? 'unknown' : 'measured',
               note: _mem(stats) == null ? (state == 'running' ? 'Docker gave no sample' : 'not running') : null),
           Reading(key: 'ct.image', label: 'Image', value: '${c['Image'] ?? '?'}', group: 'Container', src: 'declared'),
@@ -123,13 +139,28 @@ class Containers {
 
   static Report _retime(Report r, DateTime now, int next) => Report.tryParse({...r.toJson(), 't': now.millisecondsSinceEpoch ~/ 1000, 'next': next}) ?? r;
 
-  static double? _cpu(Map? s) {
+  /// (container CPU, system CPU) totals from one stats sample.
+  static (num, num)? cpuTotals(Map? s) {
     try {
-      final cpu = s!['cpu_stats'] as Map, pre = s['precpu_stats'] as Map;
-      final d = (cpu['cpu_usage']['total_usage'] as num) - (pre['cpu_usage']['total_usage'] as num);
-      final sys = (cpu['system_cpu_usage'] as num) - (pre['system_cpu_usage'] as num);
-      final n = (cpu['online_cpus'] as num?) ?? 1;
-      if (sys <= 0) return null;
+      final cpu = s!['cpu_stats'] as Map;
+      final t = cpu['cpu_usage']['total_usage'] as num, sys = cpu['system_cpu_usage'] as num;
+      return sys > 0 ? (t, sys) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// CPU % from a sample: against Docker's own previous reading when it
+  /// gave one (older daemons ignore one-shot), else against [prev].
+  static double? cpuPercent(Map? s, (num, num)? prev) {
+    try {
+      final now = cpuTotals(s);
+      if (now == null) return null;
+      final before = cpuTotals({'cpu_stats': s!['precpu_stats']}) ?? prev;
+      if (before == null) return null;
+      final d = now.$1 - before.$1, sys = now.$2 - before.$2;
+      final n = ((s['cpu_stats'] as Map)['online_cpus'] as num?) ?? 1;
+      if (sys <= 0 || d < 0) return null;
       return double.parse((d / sys * n * 100).toStringAsFixed(1));
     } catch (_) {
       return null;

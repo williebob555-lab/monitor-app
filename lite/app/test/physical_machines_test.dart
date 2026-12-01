@@ -85,6 +85,74 @@ void main() {
     expect(find.text('Laptop Fedora'), findsNothing);
   });
 
+  testWidgets(
+    'Map keeps a machine’s collapsed details when the active OS changes',
+    (tester) async {
+      final now = DateTime.now();
+      final earlier = now.subtract(const Duration(hours: 1));
+      List<DeviceStatus> systems(bool windowsActive) => assess({
+        'win': Report(
+          id: 'win',
+          name: 'Laptop Windows',
+          os: 'Windows',
+          kind: 'windows',
+          machine: 'laptop',
+          time: windowsActive ? now : earlier,
+        ),
+        'fedora': Report(
+          id: 'fedora',
+          name: 'Laptop Fedora',
+          os: 'Fedora',
+          kind: 'linux',
+          machine: 'laptop',
+          time: windowsActive ? earlier : now,
+        ),
+      }, now: now).devices;
+      final software = Thing(
+        Report(
+          id: 'file-service',
+          name: 'File service',
+          kind: 'thing',
+          time: now,
+          node: NodeDecl(id: 'file-service', type: 'service', parent: 'win'),
+        ),
+        'win',
+      );
+
+      await tester.binding.setSurfaceSize(const Size(390, 840));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      String? opened;
+      Future<void> show(bool windowsActive) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: buildTheme(),
+            home: Scaffold(
+              body: NetworkMap(
+                systems(windowsActive),
+                myId: 'local',
+                things: [thingStatus(software, now: now)],
+                onOpen: (id) => opened = id,
+              ),
+            ),
+          ),
+        );
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+
+      await show(true);
+      expect(find.text('File service'), findsOneWidget);
+      await tester.tap(find.textContaining('Also boots Fedora'));
+      await tester.pump();
+      expect(find.text('File service'), findsNothing);
+
+      await show(false);
+      expect(find.text('1 device'), findsOneWidget);
+      expect(find.text('File service'), findsNothing);
+      await tester.tap(find.text('Laptop Fedora'));
+      expect(opened, 'fedora');
+    },
+  );
+
   testWidgets('one history view shows recorded readings from both systems', (
     tester,
   ) async {

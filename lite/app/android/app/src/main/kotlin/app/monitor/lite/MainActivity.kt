@@ -27,6 +27,8 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         resumed = java.lang.ref.WeakReference(this)
+        // An update that waited for a tap opens now (row 1).
+        Installer.resumeWaiting(this)
     }
 
     override fun onPause() {
