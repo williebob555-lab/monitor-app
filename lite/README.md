@@ -63,6 +63,11 @@ syncs like everything else.
   side view that marks the front and rear boundaries, the rack units, and
   any equipment that extends beyond either edge.
 
+* **Inventory**: find and edit equipment, capture a proposed item by name,
+  or add reported equipment to owned inventory from its device page.
+  Properties show their units and source. If the same field changed elsewhere
+  while you were editing, your input stays in the editor so you can review it.
+
 * **Home**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
   whether each pair reaches the other. Tap a line to read what each side sees.

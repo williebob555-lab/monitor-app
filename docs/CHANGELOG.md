@@ -336,3 +336,10 @@ This file records completed user-visible, operational, architectural, packaging,
 - UPS pages show their reading source and the reason when load is unavailable. When the collector provides UPS patterns, the device page shows power cuts, usual load, and estimated runtime history.
 - UPS pages show the host's reported low-battery policy and USB identity. Detail rows identify the collection method when the report includes it. Docker containers can open their recorded pattern history.
 - Recorded conditional patterns show readable labels and units even when the current report omits the pattern.
+
+## Monitor App 2.x shared inventory (unreleased)
+
+- Inventory on Home can add, find, and edit items through the shared Monitor folder. Editing name, kind, or state preserves other stored fields.
+- The inventory editor shows saved properties with units and the source of each value.
+- Device pages can add observed equipment to owned inventory or review a suggested link to an existing item.
+- Inventory preserves changes to other fields that arrive while the editor is open. A competing edit to the same field leaves the newer record intact and keeps the user's input available in the editor.

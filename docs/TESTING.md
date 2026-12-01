@@ -475,3 +475,10 @@ The same test compares measured and estimated depths on a shared scale, checks w
 ## Monitor App 2.x folder checks
 
 From `lite/app`, run `flutter test test/folder_checks_test.dart`. It runs the archive check against history written by the core writer and checks the active settings policy for the default, a set of named devices, and an empty allow list. Installed Android timing requires an actual tablet.
+
+## Monitor App 2.x inventory
+
+From `lite/app`, run `flutter test test/inventory_page_test.dart`. It uses the production ModelStore over a temporary folder. It checks that an edit from a second device ID survives when it affects a different field, that competing edits to the same field keep the editor open, and that submitting an unchanged form adds no revision.
+
+The editor displays the measured value and marks an unavailable property with an unknown source.
+The same suite writes two reports for a dual-boot machine and adds one linked inventory item through the real matching and save calls.

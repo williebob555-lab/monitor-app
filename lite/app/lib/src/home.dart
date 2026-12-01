@@ -6,6 +6,7 @@ import 'package:monitor_core/monitor_core.dart';
 import 'device_page.dart';
 import 'dive.dart';
 import 'home_glance.dart';
+import 'inventory_page.dart';
 import 'machine_views.dart';
 import 'map_view.dart';
 import 'parts.dart';
@@ -65,6 +66,13 @@ class HomePage extends StatelessWidget {
                   )),
                 ),
                 icon: const Icon(Icons.architecture_outlined),
+              ),
+              IconButton(
+                tooltip: 'Inventory',
+                icon: const Icon(Icons.inventory_2_outlined),
+                onPressed: !state.folder.exists ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => InventoryPage(ModelStore(state.folder.root, state.host.id)),
+                )),
               ),
               IconButton(
                 tooltip: 'Setup and updates',

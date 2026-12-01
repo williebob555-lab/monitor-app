@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'controls_view.dart';
 import 'disk_health.dart';
 import 'dive.dart';
+import 'inventory_link.dart';
 import 'machine_views.dart';
 import 'parts.dart';
 import 'pattern_history_page.dart';
@@ -96,6 +97,8 @@ class _DevicePageState extends State<DevicePage> {
             );
             final left = <Widget>[
               if (serviceInterface(r) case final uri?) ...[_open(uri), const SizedBox(height: 14)],
+                if (st.folder.exists)
+                  InventoryLink(st.folder.root, st.host.id, r.id, key: ValueKey((st.folder.root, r.id))),
               if (servicesUnavailable != null) ...[
                 ServicesUnavailable(servicesUnavailable),
                 const SizedBox(height: 14),
