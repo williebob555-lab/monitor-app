@@ -107,23 +107,34 @@ class NetCheck {
     return c.future;
   }
 
-  static Future<(String, int)?> firstReach(List<(String, int)> targets) async {
-    for (final (h, p) in targets) {
-      final sw = Stopwatch()..start();
-      try {
-        final s = await Socket.connect(h, p, timeout: const Duration(seconds: 2));
-        s.destroy();
-        return (h, sw.elapsedMilliseconds);
-      } catch (_) {}
-    }
-    return null;
-  }
+  /// All [targets] at once, the first in list order that answers wins:
+  /// an unreachable one costs one timeout in total, not one each (the
+  /// servers' `extras` step took 2 s per silent target, 2026-11-30).
+  static Future<(String, int)?> firstReach(List<(String, int)> targets) => inOrder([
+        for (final (h, p) in targets)
+          () async {
+            final sw = Stopwatch()..start();
+            try {
+              final s = await Socket.connect(h, p, timeout: const Duration(seconds: 2));
+              s.destroy();
+              return (h, sw.elapsedMilliseconds);
+            } catch (_) {
+              return null;
+            }
+          }(),
+      ]);
 
-  /// The first server of [servers] that answers a DNS query: (status, ms, server).
-  static Future<(String, int, String)?> firstAnswer(List<String> servers, {int port = 53}) async {
-    for (final s in servers) {
-      final ms = await dnsQuery(s, port: port);
-      if (ms != null) return ('answers', ms, s);
+  /// The first server of [servers] that answers a DNS query: (status, ms,
+  /// server). All are asked at once; list order decides.
+  static Future<(String, int, String)?> firstAnswer(List<String> servers, {int port = 53}) => inOrder([
+        for (final s in servers) dnsQuery(s, port: port).then((ms) => ms == null ? null : ('answers', ms, s), onError: (_) => null),
+      ]);
+
+  /// The first non-null result in list order, of futures already running.
+  static Future<T?> inOrder<T>(List<Future<T?>> running) async {
+    for (final f in running) {
+      final r = await f;
+      if (r != null) return r;
     }
     return null;
   }

@@ -34,7 +34,7 @@ It has no server, no database, no pairing and no networking code of its own:
 
 | Piece | Where | When | Budget (self-measured, logged) |
 |---|---|---|---|
-| `monitor-agent` | Windows, Linux, Docker | starts at sign-in (Docker: with the server), one cycle a minute, sleeps in between | under 40 MB, under 300 ms CPU per cycle |
+| `monitor-agent` | Windows, Linux, Docker | starts at sign-in (Docker: with the server), one cycle a minute, sleeps in between | under 40 MB, under 300 ms CPU per cycle (it restarts itself once at start with a small young-object space, `DART_VM_OPTIONS`; `MONITOR_VM_OPTIONS=off` skips that) |
 | Alarm collector | Android | system alarm every 60 s (screen on) or 5 min (screen off; Android stretches this to about 9 min when the phone is idle), then exits | under 5 s and 500 ms CPU per run |
 | The app | everywhere | only while open; reads the folder every 10 s, nothing in the background | under 150 MB (Android 250 MB: it counts the screen's graphics buffers) |
 
@@ -49,6 +49,13 @@ Breaking a budget writes `OVER BUDGET` into that device's `log.txt`, which
 syncs like everything else.
 
 ## Screens
+
+* **Projects**: start a draft with a name, then add a rack, equipment, and
+  tasks as details become available. Tap a rack unit to place equipment or
+  record its height and decide on a position later. Link a placement to
+  inventory or a monitor report. **Save project** keeps a revision in the
+  Monitor folder. **Copy plan** includes the layout, equipment, checklist,
+  and the units and sources of recorded quantities.
 
 * **Home**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
@@ -86,14 +93,20 @@ syncs like everything else.
   the phone adds its rough position (about 1 km) from what Android already
   knows. Every device in the folder can read it.
 
-* **Projects**: open Projects from Home to start a draft with just a name.
-  Add a rack, equipment, and tasks as details become available. Tap a rack
-  unit to place equipment or leave the position blank to plan it later. Enter
-  any known depth, weight, and power values. **Add from Monitor** links back
-  to a device, UPS, or audio-interface report from the draft.
-  Use **Save project** to keep a revision in the Monitor folder. You can
-  record an equipment height and decide on its rack position later.
-  **Copy plan** puts the layout, equipment, and checklist on the clipboard.
+## Optional extras (each off until you set it up)
+
+* **Disk health (SMART, 2.7.1)**: a small read-only timer on a Linux host
+  shares each disk's health with the collector
+  (`packaging/linux/smart-export.sh`; steps in packaging/docker/README.md).
+* **Shops (2.7.1-2.7.3)**: one computer named in `model/fetch.json` fetches
+  offers once a day through official shop APIs (eBay needs a developer key
+  in that computer's own `keys.json`). It keeps price history, writes
+  `price.below` / `price.instock` events for rules, answers "find me one"
+  for a project's missing cables, and finds exact-model front photos on the
+  maker's site (robots.txt obeyed). FORMAT.md has the files.
+* **Local AI (2.7.2)**: with Ollama on a computer, the app can ask for a
+  plain-words week summary or an explanation of a finding. Nothing leaves
+  your machines.
 
 ## Updates
 

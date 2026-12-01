@@ -30,6 +30,9 @@ import '../rules.dart';
 import '../rule_eval.dart';
 import '../notify.dart';
 import '../fetch.dart';
+import '../ai.dart';
+import '../discover.dart';
+import '../photos.dart';
 import 'desktop_notify.dart';
 import '../project.dart';
 import '../products.dart';
@@ -167,7 +170,7 @@ class Agent {
   }
 
   String _stepsText() => _steps.entries.map((e) => '${e.key}=${e.value.$1}ms/+${e.value.$2.toStringAsFixed(1)}MB').join(' ');
-  double _maxRss = 0;
+  double _maxRss = 0, _minRss = 0;
 
   static const fast = Duration(seconds: watchIntervalSeconds);
   DateTime? _lastCycle;
@@ -183,6 +186,10 @@ class Agent {
   final _smart = Smart();
   DateTime? _fetchAt;
   bool _fetching = false;
+  bool _discovering = false;
+  DateTime? _aiAt;
+  List<String> _aiModels = const [];
+  bool _aiBusy = false;
   DateTime? _lastThingHistory;
 
   /// Runs forever. Resting rate is one cycle a minute. While someone has the
@@ -448,6 +455,16 @@ class Agent {
       } catch (_) {
         extra = const [];
       }
+      // A local Ollama (row 37), asked every 10 minutes; nothing when absent.
+      if (_aiAt == null || now.difference(_aiAt!) >= const Duration(minutes: 10)) {
+        _aiAt = now;
+        final had = _aiModels.isNotEmpty;
+        _aiModels = await localModels() ?? const [];
+        if (_aiModels.isNotEmpty != had) folder.log(cfg.id, _aiModels.isEmpty ? 'ai: local models gone' : 'ai: local models ${_aiModels.join(', ')}');
+      }
+      if (_aiModels.isNotEmpty) {
+        extra = [...extra, Reading(key: 'ai.models', label: 'Local AI models', value: _aiModels.join(', '), group: 'AI', src: 'measured')];
+      }
       final ctWhy = extra.where((r) => r.key == 'ct.access').firstOrNull?.note;
       if (ctWhy != _ctWhyLogged) {
         if (ctWhy != null) folder.log(cfg.id, 'containers: $ctWhy');
@@ -606,6 +623,19 @@ class Agent {
           folder.log(cfg.id, 'ERROR rules: $e');
         }
         _step('rules');
+        // Optional AI (row 37): answer requests meant for this computer, off
+        // the cycle.
+        if (_aiModels.isNotEmpty && !_aiBusy) {
+          _aiBusy = true;
+          final f = folder, id = cfg.id;
+          unawaited(answerAiRequests(cfg.folder, cfg.id, {...others, cfg.id: r}, _aiModels, now).then((lines) {
+            for (final l in lines) {
+              f.log(id, l);
+            }
+          }).catchError((Object e) {
+            f.log(id, 'ERROR ai: $e');
+          }).whenComplete(() => _aiBusy = false));
+        }
       }
       // Notifications from rules, wherever they fired (row 20). Shown off
       // the cycle; a burst shows three and a count.
@@ -622,8 +652,12 @@ class Agent {
       } catch (e) {
         folder.log(cfg.id, 'ERROR notifications: $e');
       }
+      _step('notify');
       if (over.isNotEmpty) folder.log(cfg.id, 'OVER BUDGET: ${over.join('; ')}');
       _cycles++;
+      // Lowest memory seen this hour: near maxRss means a resident heap, far
+      // below means short peaks (row 2).
+      _minRss = _minRss == 0 || rss < _minRss ? rss : _minRss;
       _maxCycleMs = sw.elapsedMilliseconds > _maxCycleMs ? sw.elapsedMilliseconds : _maxCycleMs;
       _maxRss = rss > _maxRss ? rss : _maxRss;
       if (_lastSummary == null || now.difference(_lastSummary!) > const Duration(hours: 1)) {
@@ -632,12 +666,13 @@ class Agent {
                 '${now.difference(o.time).inSeconds > freshLimit(o).inSeconds ? 'stale' : 'fresh'}')
             .join(' ');
         folder.log(cfg.id,
-            'ok cycles=$_cycles maxCycle=${_maxCycleMs}ms maxRss=${_maxRss.toStringAsFixed(1)}MB ts=${ip ?? 'none'} st=$stLocal peers[$seen] steps[${_stepsText()}]${Extras.tailscaleProblem == null ? '' : ' ts-problem="${Extras.tailscaleProblem}"'}${host.pingProblem == null ? '' : ' ping-problem="${host.pingProblem}"'}');
+            'ok cycles=$_cycles maxCycle=${_maxCycleMs}ms maxRss=${_maxRss.toStringAsFixed(1)}MB minRss=${_minRss.toStringAsFixed(1)}MB ts=${ip ?? 'none'} st=$stLocal peers[$seen] steps[${_stepsText()}]${Extras.tailscaleProblem == null ? '' : ' ts-problem="${Extras.tailscaleProblem}"'}${host.pingProblem == null ? '' : ' ping-problem="${host.pingProblem}"'}');
         _lastSummary = now;
         _cycles = 0;
         _maxCycleMs = 0;
         _steps.clear();
         _maxRss = 0;
+        _minRss = 0;
       }
       if (_lastPrune == null || now.difference(_lastPrune!) > const Duration(hours: 6)) {
         final ret = Retention.load(cfg.folder);
@@ -664,7 +699,10 @@ class Agent {
         _fetchAt = now;
         _fetching = true;
         final f = folder, id = cfg.id, root = cfg.folder;
-        unawaited(fetchOffers(root, ProductStore(root, id), sourcesFrom(LocalConfig.dir), now).then((lines) {
+        unawaited(fetchOffers(root, ProductStore(root, id), sourcesFrom(LocalConfig.dir), now, me: id)
+            // Front photos (row 31a) from makers' sites, same daily pass.
+            .then((lines) async => [...lines, ...await updateFrontPhotos(root, id, ProductStore(root, id), now)])
+            .then((lines) {
           for (final l in lines) {
             f.log(id, l);
           }
@@ -672,6 +710,22 @@ class Agent {
           f.log(id, 'ERROR offers: $e');
         }).whenComplete(() => _fetching = false));
       }
+      // "Find me one" (row 33): searches asked for in discover/requests,
+      // on the same computer, in the background.
+      if (!_discovering && Directory('${cfg.folder}/discover/requests').existsSync() && fetcherDevice(cfg.folder) == cfg.id) {
+        _discovering = true;
+        final f = folder, id = cfg.id;
+        unawaited(answerDiscoverRequests(cfg.folder, id, sourcesFrom(LocalConfig.dir), now).then((lines) {
+          for (final l in lines) {
+            f.log(id, l);
+          }
+        }).catchError((Object e) {
+          f.log(id, 'ERROR discover: $e');
+        }).whenComplete(() => _discovering = false));
+      }
+      // Patterns, conflicts and background starts, so no growth goes
+      // unattributed.
+      _step('tail');
     } catch (e, st) {
       if (cfg != null && folder != null) {
         folder.log(cfg.id, 'ERROR cycle failed: $e ${st.toString().split('\n').take(3).join(' | ')}');

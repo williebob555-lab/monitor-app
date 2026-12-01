@@ -259,7 +259,7 @@ void main() {
     await tap(tester, 'Measure rear clearance');
     await tester.tap(find.byTooltip('Copy plan'));
     await tester.pump();
-    expect(copied, contains('Rack · 4U · depth unknown'));
+    expect(copied, contains('Rack · 4U · Depth unknown'));
     expect(copied, contains('- [x] Measure rear clearance'));
 
     await tester.pageBack();
@@ -313,15 +313,9 @@ void main() {
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
 
     await tap(tester, 'Equipment');
-    expect(
-      find.text('Weight entered for 1 of 1 entries · 9.5 kg'),
-      findsOneWidget,
-    );
+    expect(find.text('Weight · 9.5 kg across 1 of 1 entries'), findsOneWidget);
     expect(find.text('Power unknown'), findsOneWidget);
-    expect(
-      find.textContaining('Depth exceeds entered rack depth'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Depth exceeds rack depth'), findsOneWidget);
     await tap(tester, 'Add equipment');
     await tester.enterText(field('Equipment name'), 'Patch panel');
     await tester.enterText(field('Height (U), optional'), '1');
@@ -341,6 +335,71 @@ void main() {
     expect(find.text('Patch panel'), findsOneWidget);
     expect(find.text('Power amp'), findsNothing);
   });
+
+  testWidgets(
+    'saved rack quantities keep units and source on screen and clipboard',
+    (tester) async {
+      final folder = Directory.systemTemp.createTempSync(
+        'monitor-project-evidence',
+      );
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final store = ProjectStore(folder.path, 'laptop');
+      store.put(
+        Project(
+          id: 'studio',
+          name: 'Studio rack',
+          assemblies: [
+            Assembly(
+              id: 'rack',
+              name: 'Rack',
+              units: 4,
+              depth: Qty(450, 'mm'),
+              placements: [
+                Placement(
+                  id: 'amp',
+                  name: 'Amplifier',
+                  u: (1, 2),
+                  depth: Qty(14, 'in', src: 'measured'),
+                  power: Qty(120, 'W', src: 'estimated'),
+                  weight: Qty(5, 'kg', src: 'unknown'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+      String? copied;
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+
+      await openWorkspace(tester, [], store: store);
+      await tap(tester, 'Studio rack');
+      expect(find.textContaining('Depth 450 mm (declared)'), findsOneWidget);
+      await tap(tester, 'Equipment');
+      for (final line in [
+        'Depth 14 in (measured)',
+        'Power 120 W (estimated)',
+        'Weight 5 kg (source unknown)',
+        'Includes estimates',
+        'Some sources unknown',
+      ]) {
+        expect(find.textContaining(line), findsOneWidget);
+      }
+      await tester.tap(find.byTooltip('Copy plan'));
+      await tester.pump();
+      expect(copied, contains('Depth 14 in (measured)'));
+      expect(copied, contains('Power 120 W (estimated)'));
+      expect(copied, contains('Weight 5 kg (source unknown)'));
+    },
+  );
 
   testWidgets('renaming a draft item keeps its link to the monitor report', (
     tester,

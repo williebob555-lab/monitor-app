@@ -309,15 +309,19 @@ class _ProjectPageState extends State<_ProjectPage> {
       'Project draft',
       if (draft.goal.isNotEmpty) draft.goal,
       if (draft.rackUnits case final int units)
-        'Rack · ${units}U · ${draft.rackDepthMm == null ? 'depth unknown' : '${_number(draft.rackDepthMm!)} mm entered depth'}',
+        'Rack · ${units}U · ${_quantityLabel('Depth', draft.rackDepth)}',
       if (equipment.isNotEmpty) ...[
         '',
         'Equipment',
         for (final item in equipment)
-          '- ${item.placement} · ${item.name} · ${item.heightUnits == null ? 'height unknown' : '${item.heightUnits}U'}'
-              '${item.depthMm == null ? '' : ' · ${_number(item.depthMm!)} mm entered depth'}'
-              '${item.weightKg == null ? '' : ' · ${_number(item.weightKg!)} kg entered weight'}'
-              '${item.powerW == null ? '' : ' · ${_number(item.powerW!)} W entered power'}',
+          [
+            '- ${item.placement}',
+            item.name,
+            item.heightUnits == null
+                ? 'height unknown'
+                : '${item.heightUnits}U',
+            ..._equipmentQuantities(item),
+          ].join(' · '),
       ],
       if (draft.tasks.isNotEmpty) ...[
         '',
@@ -465,7 +469,7 @@ class _ProjectPageState extends State<_ProjectPage> {
         ),
       Text(
         '${draft.occupiedUnits} of ${draft.rackUnits}U occupied · '
-        '${draft.rackDepthMm == null ? 'Depth unknown' : '${_number(draft.rackDepthMm!)} mm entered depth'}',
+        '${_quantityLabel('Depth', draft.rackDepth)}',
         style: const TextStyle(color: C.muted),
       ),
       _RackElevation(
@@ -505,8 +509,8 @@ class _ProjectPageState extends State<_ProjectPage> {
       ],
     ),
     if (draft.equipment.isNotEmpty) ...[
-      Text(_intakeTotal('Weight', 'kg', (item) => item.weightKg)),
-      Text(_intakeTotal('Power', 'W', (item) => item.powerW)),
+      Text(_equipmentTotal('Weight', 'kg', 'mass', (item) => item.weight)),
+      Text(_equipmentTotal('Power', 'W', 'power', (item) => item.power)),
     ],
     for (final item in draft.equipment)
       Card(
@@ -557,16 +561,32 @@ class _ProjectPageState extends State<_ProjectPage> {
       ),
   ], page: 'tasks');
 
-  String _intakeTotal(
+  String _equipmentTotal(
     String name,
     String unit,
-    double? Function(EquipmentDraft) read,
+    String kind,
+    Qty? Function(EquipmentDraft) read,
   ) {
-    final known = draft.equipment.map(read).whereType<double>().toList();
+    final known = [
+      for (final quantity in draft.equipment.map(read).whereType<Qty>())
+        if (quantity.base(kind) case final value?) (value, quantity.src),
+    ];
     if (known.isEmpty) return '$name unknown';
-    final total = known.fold(0.0, (sum, value) => sum + value);
+    final total = known.fold(0.0, (sum, entry) => sum + entry.$1);
     final coverage = '${known.length} of ${draft.equipment.length} entries';
-    return '$name entered for $coverage · ${_number(total)} $unit';
+    final estimates = known.any((entry) => entry.$2 == 'estimated');
+    final unknownSources = known.any(
+      (entry) =>
+          entry.$2 != 'measured' &&
+          entry.$2 != 'declared' &&
+          entry.$2 != 'estimated',
+    );
+    final source = [
+      if (estimates) 'Includes estimates',
+      if (unknownSources) 'Some sources unknown',
+    ];
+    return '$name · ${_number(total)} $unit across $coverage'
+        '${source.isEmpty ? '' : '\n${source.join(' · ')}'}';
   }
 
   String _equipmentDetails(EquipmentDraft item) {
@@ -575,16 +595,15 @@ class _ProjectPageState extends State<_ProjectPage> {
     return [
       '${item.heightUnits == null ? 'Height unknown' : '${item.heightUnits}U'} · ${item.placement}',
       if (item.inventoryId != null) 'Linked to inventory',
+      ..._equipmentQuantities(item),
       if (item.bottomUnit != null &&
           item.topUnit != null &&
           item.heightUnits != item.topUnit! - item.bottomUnit! + 1)
         'Equipment height differs from its rack position',
       if (depth != null && rackDepth != null && depth > rackDepth)
-        'Depth exceeds entered rack depth'
+        'Depth exceeds rack depth'
       else if (depth == null || rackDepth == null)
-        'Depth check unavailable'
-      else
-        '${_number(depth)} mm entered depth',
+        'Depth check unavailable',
     ].join('\n');
   }
 }
@@ -762,7 +781,7 @@ class _RackElevation extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.only(left: 8),
                     child: Tooltip(
-                      message: 'Depth exceeds entered rack depth',
+                      message: 'Depth exceeds rack depth',
                       child: Icon(
                         Icons.warning_amber_rounded,
                         color: C.warn,
@@ -848,4 +867,21 @@ Widget _workspaceList(List<Widget> children, {String page = 'projects'}) =>
 String _number(double value) {
   final text = value.toString();
   return text.endsWith('.0') ? text.substring(0, text.length - 2) : text;
+}
+
+Iterable<String> _equipmentQuantities(EquipmentDraft item) sync* {
+  if (item.depth case final depth?) yield _quantityLabel('Depth', depth);
+  if (item.weight case final weight?) yield _quantityLabel('Weight', weight);
+  if (item.power case final power?) yield _quantityLabel('Power', power);
+}
+
+String _quantityLabel(String label, Qty? quantity) {
+  if (quantity == null) return '$label unknown';
+  final source = switch (quantity.src) {
+    'measured' => 'measured',
+    'declared' => 'declared',
+    'estimated' => 'estimated',
+    _ => 'source unknown',
+  };
+  return '$label ${_number(quantity.value)} ${quantity.unit} ($source)';
 }

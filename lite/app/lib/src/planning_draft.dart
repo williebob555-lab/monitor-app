@@ -35,6 +35,8 @@ class ProjectDraft {
   final equipment = <EquipmentDraft>[];
   final tasks = <ProjectTaskDraft>[];
 
+  Qty? get rackDepth => _quantity(_rack?.depth, rackDepthMm, 'length', 'mm');
+
   void save(ProjectStore store) {
     final previous = source;
     if (previous != null) {
@@ -70,7 +72,7 @@ class ProjectDraft {
             id: rack?.id ?? newModelId(),
             name: rack?.name ?? 'Rack',
             units: rackUnits,
-            depth: _quantity(rack?.depth, rackDepthMm, 'length', 'mm'),
+            depth: rackDepth,
             maxWeight: rack?.maxWeight,
             maxPower: rack?.maxPower,
             extra: rack?.extra,
@@ -178,6 +180,9 @@ class EquipmentDraft {
   final Placement? source;
   String get face => source?.face ?? 'front';
   bool get fullDepth => source?.fullDepth ?? false;
+  Qty? get depth => _quantity(source?.depth, depthMm, 'length', 'mm');
+  Qty? get weight => _quantity(source?.weight, weightKg, 'mass', 'kg');
+  Qty? get power => _quantity(source?.power, powerW, 'power', 'W');
 
   Placement toPlacement() => Placement(
     id: id,
@@ -188,9 +193,9 @@ class EquipmentDraft {
     height: heightUnits,
     face: face,
     fullDepth: fullDepth,
-    depth: _quantity(source?.depth, depthMm, 'length', 'mm'),
-    weight: _quantity(source?.weight, weightKg, 'mass', 'kg'),
-    power: _quantity(source?.power, powerW, 'power', 'W'),
+    depth: depth,
+    weight: weight,
+    power: power,
     extra: source?.extra,
   );
 

@@ -404,3 +404,4 @@ The same suite saves a rack and checklist through the real `ProjectStore`, reope
 The same suite opens the project needs view and classifies a persisted owned item separately from an unpurchased equipment entry.
 The same suite adds rack equipment from inventory and verifies the placement retains the item identity after saving.
 The rack test checks that an accessible U label aligns with the centre of its mount group.
+The saved-project evidence test opens a real `ProjectStore` record, checks sources and aggregate coverage on screen, and verifies the text passed to the clipboard.
