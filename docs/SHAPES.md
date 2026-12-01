@@ -125,6 +125,55 @@ A room file has `layout`: `corner` (two walls, the main room) or `open`
 room's name at the top; "New project space" makes an open one. Spaces are
 separate files in `model/rooms/`, the corner room listed first.
 
+## Checking and seeing a shape without the app
+
+```
+cd lite/core
+dart run bin/shape_check.dart ../shapes/library/desk-plant.json --svg /tmp/shapes
+```
+
+It checks a shape, a set or a spec list (.csv), or every one in a folder,
+exactly as the app does. It prints one `OK` line per good shape and one
+sentence per problem, and exits 1 when anything is wrong. With `--svg` it
+draws each good shape twice, from the front left (`<id>.svg`) and straight
+on (`<id>-front.svg`): faces in their palette colours, lit like the room
+view, with each decoration's name written on the face it is on (the app
+draws the decorations themselves). Open the SVG in any browser.
+
+## Adding a modelled shape to the app
+
+One shape per file in `lite/shapes/library/<id>.json`, named by its id
+(not a built-in id). Then bundle them:
+
+```
+cd lite/core
+UPDATE_SHAPES=1 dart test test/shape_test.dart
+```
+
+That writes `lite/app/assets/shapes/library.json`, which shows in the
+room editor's tray as "Modelled". The test fails while a file is invalid
+or the bundle is out of date, so CI catches both.
+`lite/shapes/library/desk-plant.json` is a worked example (cylinders, a
+wedge, its own palette, `basis: guess`).
+
+Recipe for a real product:
+
+1. Find the maker's spec page. Read `size [w, d, h]` off it: w across the
+   front, d front to back, h up. Write the page in `sources` with `what`
+   and the date in `seen`, and set `basis: spec`. With no page, use
+   `estimated` and say how you estimated in a source `note`. Never take a
+   size from memory.
+2. Build it from parts from the bottom up. Each part's `at` is the centre
+   of its bottom, and everything must fit inside `size`. Use `panel` for a
+   front that carries a decoration.
+3. Name the colours in `palette` (`ramp.step`, or `#hex` snapped to the
+   palette) and give each part one.
+4. Put decorations on faces (`front: ports`, `front: bays`, `top: keys`,
+   ...) and add `snaps` where things stand on it (`surface`) or where it
+   hangs (`wall`).
+5. Run `shape_check` with `--svg`, look at the pictures, and fix what's
+   wrong. Then bundle with `UPDATE_SHAPES=1`.
+
 ## Asking Claude for a set
 
 "Make shapes for <products>" means: find each maker's spec page, read the

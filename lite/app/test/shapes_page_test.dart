@@ -20,7 +20,7 @@ void main() {
     // Older than the settle time, as a synced file would be.
     File('${inbox.path}/mine.json').setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 1)));
     final c = (await tester.runAsync(() => loadShapes(st.folder.root, st.host.id)))!;
-    expect(c.groups.map((g) => g.$1), ['Furniture and basics', 'Equipment (from spec sheets)', 'Your shapes']);
+    expect(c.groups.map((g) => g.$1), ['Furniture and basics', 'Equipment (from spec sheets)', 'Modelled', 'Your shapes']);
     expect(c.library['yamaha-hs5']!.basis, 'spec');
     expect(c.library['my-speaker']!.name, 'My speaker');
     expect(ShapeLibrary.active['dell-u2723qe'], isNotNull);

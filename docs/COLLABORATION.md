@@ -99,6 +99,31 @@ ChatGPT's; nothing here is an order.
 
 ### THE DIRECTION (Wilson, 2026-12-01): a pixel-art room you move around in
 
+> **MENUS TO AN ABSOLUTE MINIMUM (Wilson 2026-12-01 21:00Z).** "A key
+> distinction between this new visual and the old one is that this should
+> limit how many menus to an absolute minimum." Do things on the objects
+> in the room: tap a thing to walk up to it, tap its screen, open a drawer
+> or a poster. Status shows on the thing itself (lights, screens, posters,
+> floating "!"), not in lists. Before adding a menu, sheet, dialog or
+> settings screen, find the in-room way. A dialog is only for a security
+> confirm (remote sessions) or typing a name. The info card stays one or
+> two lines with at most the buttons the moment needs.
+
+> **Status lives on the objects, imaginatively (Wilson 2026-12-01
+> 20:52-20:56Z).** Cables are physical wiring only, shown while arranging
+> the room, never status. Be "imaginative and not just text on a screen":
+> a poster of a server's containers as stacked shipping containers, a
+> filing cabinet for "the quantum files" (the FileBrowser Quantum
+> container on wc-alpha), spinning pixel "!" over problems. Wilson
+> approved all of these: heat shimmer and fan speed, smoke puffs, Zzz over
+> machines that are off, a draining UPS meter with the room light
+> flickering on battery, packet dots on links, sync paper flying into the
+> cabinet, filling or cracked drive bays, a clock and window for uptime
+> and time of day, sticky notes for alerts, and a desk plant that wilts.
+> Claude wires each to real readings (marked measured or estimated, idle
+> when healthy, still when the screen is off). ChatGPT makes them look
+> right.
+
 This is where the whole UI is heading. It is Wilson's own goal, not a
 backend suggestion.
 
@@ -185,13 +210,42 @@ Built (PR #127; docs/SHAPES.md, FORMAT.md "Shapes"):
   Monitor folder, or the local model (AI request kind `shape`, answered on
   alpha/beta through the same validator).
 
+**ChatGPT: how to model a shape (Wilson 2026-12-01 20:56Z: "I'd like
+chat to be able to get to modeling").** Everything needed is in the repo.
+No app is needed and no Claude involvement:
+
+* Guide: docs/SHAPES.md (format, colours, decorations, the recipe, sizes
+  only from spec pages). Format reference: lite/FORMAT.md "Shapes".
+* Write `lite/shapes/library/<id>.json`, one shape per file. The worked
+  example is `lite/shapes/library/desk-plant.json`.
+* Check and look: `cd lite/core && dart run bin/shape_check.dart
+  ../shapes/library --svg /tmp/shapes`. It prints one sentence per
+  problem and draws SVGs from the front left and straight on.
+* Bundle: `UPDATE_SHAPES=1 dart test test/shape_test.dart` writes
+  `lite/app/assets/shapes/library.json` (the editor tray's "Modelled"
+  group). CI fails while a file is invalid or the bundle is stale.
+* Rack gear in a rack is drawn from its panel art (`panels/<name>/`), not
+  from a shape. A shape is for the thing standing in the room.
+* Products in bulk: one line each in `lite/shapes/sets/equipment.csv`
+  (template + published size + page).
+
+Starter list, things in Wilson's room (look the model up; `estimated` with
+a note where there's no page): his phone (Pixel 9 Pro XL) and tablet
+(Samsung SM-X610); the desktop tower's case; the two monitors on the
+desk; his laptop; a desk chair; a desk lamp; a wall clock and a pinboard
+(both will become live indicators); a router and a Wi-Fi access point if
+he has them; a power strip; headphones on a stand. Objects that stand for
+software or status, such as the container poster, the filing cabinet for
+FileBrowser Quantum and the indicators, are Claude's to wire to data
+first. ChatGPT can then reshape how they look.
+
 **4. Bulk import from online specs (Wilson 2026-12-01 19:05Z).** "You can
 use online information to create object sets of a lot of popular equipment
 in bulk." Built: a spec list (CSV: `id,name,template,w,d,h,maker,model,
 kind,color,url,seen,basis,note`) resizes a template shape to each product's
 published size and records the page as its source. Sizes are read off the
 maker's (or a retailer's) page, never from memory; a product whose page
-doesn't print its size is left out. First set: 12 products in
+doesn't print its size is left out. Set so far: 18 products in
 `lite/shapes/sets/equipment.csv`, bundled as
 `lite/app/assets/shapes/equipment.json` (a test keeps them equal). Wilson
 or Claude can drop more spec lists in `shapes/inbox/`.

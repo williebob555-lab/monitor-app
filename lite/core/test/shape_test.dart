@@ -48,6 +48,25 @@ void main() {
     expect(file.readAsStringSync(), want, reason: 'run with UPDATE_SHAPES=1 to refresh the bundled set');
   });
 
+  test('hand-modelled shapes (lite/shapes/library/<id>.json) are all valid and bundled', () {
+    final files = Directory('../shapes/library').listSync().whereType<File>().where((f) => f.path.endsWith('.json')).toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    final good = <ShapeDef>[];
+    for (final f in files) {
+      final (shapes, bad) = parseShapeSet(jsonDecode(f.readAsStringSync()));
+      expect(bad, isEmpty, reason: f.path);
+      for (final s in shapes) {
+        expect(f.uri.pathSegments.last, '${s.id}.json', reason: 'one shape per file, named by its id');
+        expect(builtinShapes.containsKey(s.id), isFalse, reason: '${s.id} is a built-in id');
+      }
+      good.addAll(shapes);
+    }
+    final file = File('../app/assets/shapes/library.json');
+    final want = '${prettyShapeJson({'set': 'library', 'name': 'Modelled', 'shapes': [for (final s in good) s.toJson()]})}\n';
+    if (Platform.environment['UPDATE_SHAPES'] != null) file.writeAsStringSync(want);
+    expect(file.existsSync() ? file.readAsStringSync() : '', want, reason: 'run with UPDATE_SHAPES=1 to refresh lite/app/assets/shapes/library.json');
+  });
+
   test('a shape reads back the same after writing', () {
     final s = ShapeDef.parse(_nas())!;
     expect(s.toJson()..remove('v'), {..._nas()});
