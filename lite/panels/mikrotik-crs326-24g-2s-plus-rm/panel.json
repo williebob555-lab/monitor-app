@@ -1,0 +1,1185 @@
+{
+  "v": 1,
+  "id": "mikrotik-crs326-24g-2s-plus-rm",
+  "name": "MikroTik CRS326-24G-2S+RM",
+  "kind": "switch",
+  "scale": 1.0,
+  "sizeMm": [
+    482.6,
+    44.45
+  ],
+  "sizePx": [
+    483,
+    44
+  ],
+  "images": {
+    "panel": "panel.png",
+    "preview": "preview.png",
+    "previewScale": 4
+  },
+  "source": {
+    "image": "front.jpg",
+    "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images"
+  },
+  "palette": "monitor-panel-1",
+  "features": [
+    {
+      "id": "logo",
+      "kind": "label",
+      "px": [
+        23,
+        6,
+        35,
+        9
+      ],
+      "mm": [
+        22.7,
+        6.1,
+        35.3,
+        9.2
+      ],
+      "src": "declared",
+      "text": "MIKROTIK"
+    },
+    {
+      "id": "title",
+      "kind": "logo",
+      "px": [
+        363,
+        6,
+        95,
+        10
+      ],
+      "mm": [
+        362.9,
+        6.1,
+        94.5,
+        9.7
+      ],
+      "src": "declared",
+      "text": "CLOUD ROUTER SWITCH",
+      "small": true
+    },
+    {
+      "id": "model",
+      "kind": "label",
+      "px": [
+        413,
+        15,
+        44,
+        6
+      ],
+      "mm": [
+        413.3,
+        15.3,
+        44.1,
+        6.1
+      ],
+      "src": "declared",
+      "text": "CRS326"
+    },
+    {
+      "id": "led1",
+      "kind": "led",
+      "px": [
+        75,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        74.7,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led2",
+      "kind": "led",
+      "px": [
+        89,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        88.7,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led3",
+      "kind": "led",
+      "px": [
+        103,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        102.7,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led4",
+      "kind": "led",
+      "px": [
+        124,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        124.3,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led5",
+      "kind": "led",
+      "px": [
+        138,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        138.3,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led6",
+      "kind": "led",
+      "px": [
+        152,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        152.3,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led7",
+      "kind": "led",
+      "px": [
+        166,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        166.3,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led8",
+      "kind": "led",
+      "px": [
+        188,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        188.0,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led9",
+      "kind": "led",
+      "px": [
+        202,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        201.8,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led10",
+      "kind": "led",
+      "px": [
+        216,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        215.8,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led11",
+      "kind": "led",
+      "px": [
+        230,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        229.7,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led12",
+      "kind": "led",
+      "px": [
+        257,
+        36,
+        3,
+        3
+      ],
+      "mm": [
+        257.2,
+        36.2,
+        3.0,
+        3.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led13",
+      "kind": "led",
+      "px": [
+        268,
+        36,
+        4,
+        4
+      ],
+      "mm": [
+        267.5,
+        35.7,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led14",
+      "kind": "led",
+      "px": [
+        279,
+        36,
+        3,
+        3
+      ],
+      "mm": [
+        278.8,
+        36.2,
+        3.0,
+        3.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led15",
+      "kind": "led",
+      "px": [
+        290,
+        36,
+        3,
+        3
+      ],
+      "mm": [
+        289.8,
+        36.2,
+        3.0,
+        3.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led16",
+      "kind": "led",
+      "px": [
+        36,
+        37,
+        3,
+        3
+      ],
+      "mm": [
+        36.0,
+        36.7,
+        3.0,
+        3.0
+      ],
+      "src": "detected",
+      "color": "blue",
+      "state": "on",
+      "off": "#17386a",
+      "on": "#74a8ef"
+    },
+    {
+      "id": "led17",
+      "kind": "led",
+      "px": [
+        66,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        66.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led18",
+      "kind": "led",
+      "px": [
+        80,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        80.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led19",
+      "kind": "led",
+      "px": [
+        94,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        94.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led20",
+      "kind": "led",
+      "px": [
+        108,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        108.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led21",
+      "kind": "led",
+      "px": [
+        130,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        130.0,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led22",
+      "kind": "led",
+      "px": [
+        144,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        144.0,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led23",
+      "kind": "led",
+      "px": [
+        158,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        158.0,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led24",
+      "kind": "led",
+      "px": [
+        172,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        171.8,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led25",
+      "kind": "led",
+      "px": [
+        193,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        193.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led26",
+      "kind": "led",
+      "px": [
+        207,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        207.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led27",
+      "kind": "led",
+      "px": [
+        221,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        221.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led28",
+      "kind": "led",
+      "px": [
+        235,
+        37,
+        4,
+        4
+      ],
+      "mm": [
+        235.3,
+        36.5,
+        4.0,
+        4.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "led29",
+      "kind": "led",
+      "px": [
+        52,
+        37,
+        3,
+        3
+      ],
+      "mm": [
+        51.7,
+        36.8,
+        3.0,
+        3.0
+      ],
+      "src": "detected",
+      "color": "green",
+      "state": "on",
+      "off": "#18652f",
+      "on": "#5fd67d"
+    },
+    {
+      "id": "sfp1",
+      "kind": "sfp",
+      "px": [
+        252,
+        26,
+        13,
+        9
+      ],
+      "mm": [
+        252.0,
+        25.7,
+        13.3,
+        9.0
+      ],
+      "src": "detected"
+    },
+    {
+      "id": "sfp2",
+      "kind": "sfp",
+      "px": [
+        273,
+        26,
+        13,
+        9
+      ],
+      "mm": [
+        273.3,
+        25.7,
+        13.3,
+        9.0
+      ],
+      "src": "detected"
+    },
+    {
+      "id": "port1",
+      "kind": "rj45",
+      "px": [
+        40,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        39.7,
+        25.7,
+        12.0,
+        8.7
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "1"
+    },
+    {
+      "id": "port2",
+      "kind": "rj45",
+      "px": [
+        59,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        59.3,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "2"
+    },
+    {
+      "id": "port3",
+      "kind": "rj45",
+      "px": [
+        59,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        59.3,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "label": "3"
+    },
+    {
+      "id": "port4",
+      "kind": "rj45",
+      "px": [
+        73,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        73.3,
+        10.0,
+        12.0,
+        9.7
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "4"
+    },
+    {
+      "id": "port5",
+      "kind": "rj45",
+      "px": [
+        73,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        73.3,
+        24.7,
+        12.0,
+        10.0
+      ],
+      "src": "detected",
+      "label": "5"
+    },
+    {
+      "id": "port6",
+      "kind": "rj45",
+      "px": [
+        88,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        87.7,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "6"
+    },
+    {
+      "id": "port7",
+      "kind": "rj45",
+      "px": [
+        87,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        87.3,
+        24.7,
+        12.0,
+        10.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "7"
+    },
+    {
+      "id": "port8",
+      "kind": "rj45",
+      "px": [
+        102,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        101.7,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "8"
+    },
+    {
+      "id": "port9",
+      "kind": "rj45",
+      "px": [
+        102,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        101.7,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "9"
+    },
+    {
+      "id": "port10",
+      "kind": "rj45",
+      "px": [
+        123,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        123.0,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "10"
+    },
+    {
+      "id": "port11",
+      "kind": "rj45",
+      "px": [
+        123,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        123.0,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "11"
+    },
+    {
+      "id": "port12",
+      "kind": "rj45",
+      "px": [
+        137,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        137.0,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "12"
+    },
+    {
+      "id": "port13",
+      "kind": "rj45",
+      "px": [
+        137,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        137.0,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "13"
+    },
+    {
+      "id": "port14",
+      "kind": "rj45",
+      "px": [
+        151,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        151.0,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "14"
+    },
+    {
+      "id": "port15",
+      "kind": "rj45",
+      "px": [
+        151,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        151.0,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "15"
+    },
+    {
+      "id": "port16",
+      "kind": "rj45",
+      "px": [
+        165,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        165.0,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "16"
+    },
+    {
+      "id": "port17",
+      "kind": "rj45",
+      "px": [
+        165,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        165.0,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "label": "17"
+    },
+    {
+      "id": "port18",
+      "kind": "rj45",
+      "px": [
+        186,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        186.3,
+        10.0,
+        12.0,
+        9.7
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "18"
+    },
+    {
+      "id": "port19",
+      "kind": "rj45",
+      "px": [
+        186,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        186.3,
+        24.7,
+        12.0,
+        10.0
+      ],
+      "src": "detected",
+      "label": "19"
+    },
+    {
+      "id": "port20",
+      "kind": "rj45",
+      "px": [
+        201,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        200.7,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "20"
+    },
+    {
+      "id": "port21",
+      "kind": "rj45",
+      "px": [
+        201,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        200.7,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "label": "21"
+    },
+    {
+      "id": "port22",
+      "kind": "rj45",
+      "px": [
+        215,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        214.7,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "22"
+    },
+    {
+      "id": "port23",
+      "kind": "rj45",
+      "px": [
+        215,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        214.7,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "23"
+    },
+    {
+      "id": "port24",
+      "kind": "rj45",
+      "px": [
+        229,
+        10,
+        12,
+        10
+      ],
+      "mm": [
+        228.7,
+        10.0,
+        11.7,
+        9.7
+      ],
+      "src": "detected",
+      "label": "24"
+    },
+    {
+      "id": "port25",
+      "kind": "rj45",
+      "px": [
+        229,
+        25,
+        12,
+        10
+      ],
+      "mm": [
+        228.7,
+        24.7,
+        11.7,
+        10.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "25"
+    }
+  ]
+}

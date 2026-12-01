@@ -1,0 +1,19 @@
+{
+  "id": "cisco-c9200-24p", "name": "Cisco Catalyst 9200 24-port PoE+", "kind": "switch",
+  "image": "front.png", "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images",
+  "u": 1,
+  "features": [
+    {"id": "block1", "kind": "plate", "src": [2326, 110, 974, 302], "color": "grey.12"},
+    {"id": "block2", "kind": "plate", "src": [3351, 110, 964, 302], "color": "grey.12"},
+    {"id": "vent1", "kind": "vent", "src": [1475, 24, 796, 65], "pattern": "honeycomb", "color": "grey.11"},
+    {"id": "vent2", "kind": "vent", "src": [2326, 24, 974, 65], "pattern": "honeycomb", "color": "grey.11"},
+    {"id": "vent3", "kind": "vent", "src": [3351, 24, 580, 65], "pattern": "honeycomb", "color": "grey.11"},
+    {"id": "model", "kind": "label", "src": [3938, 27, 377, 62], "text": "9200-24P", "small": true},
+    {"id": "usb1", "kind": "usb-a", "src": [1056, 27, 144, 66]},
+    {"id": "usb2", "kind": "usb-a", "src": [1286, 27, 144, 66]},
+    {"id": "console", "kind": "usb-c", "src": [909, 34, 92, 41], "label": "console"},
+    {"id": "module", "kind": "plate", "src": [4363, 4, 885, 498], "color": "grey.10"},
+    {"id": "module-vent", "kind": "vent", "src": [4486, 24, 632, 147], "pattern": "honeycomb", "color": "grey.11"},
+    {"id": "module-logo", "kind": "label", "src": [4680, 200, 250, 70], "text": "CISCO", "small": true}
+  ]
+}

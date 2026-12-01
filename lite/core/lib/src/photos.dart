@@ -1,11 +1,13 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
 import 'fetch.dart';
+import 'panelart/panelart.dart';
 import 'products.dart';
 
 /// Exact-model front photos (roadmap row 31a, #91). For a product with a
@@ -347,6 +349,52 @@ Future<List<String>> updateFrontPhotos(String root, String me, ProductStore prod
     final tmp = File('${meta.path}.tmp')..writeAsStringSync(jsonEncode(out), flush: true);
     tmp.renameSync(meta.path);
     log.add('photo: ${p.name}: ${r.status}${r.reasons.isEmpty ? '' : ' (${r.reasons.first})'}');
+  }
+  return log;
+}
+
+/// Pixel-art faceplates (panel art) for products with a confirmed front
+/// photo: `model/products/<id>/panel/` gets `panel.png`, `preview.png` and
+/// `panel.json` (FORMAT.md "Panel art"). A hand-written
+/// `panel/spec.json` (its `image` relative to it, e.g. `../front.jpg`) is
+/// used instead of automatic finding, and also works for a photo still
+/// in review. Redrawn only when the photo or the spec is newer than
+/// `panel.json`. Each render runs in its own isolate so the collector's
+/// cycle is not held up. Returns log lines.
+Future<List<String>> updateProductPanels(String root, ProductStore products) async {
+  final log = <String>[];
+  for (final id in products.ids()) {
+    final p = products.get(id);
+    if (p == null) continue;
+    final dir = '$root/model/products/$id';
+    final front = File('$dir/front.jpg'), spec = File('$dir/panel/spec.json'), out = File('$dir/panel/panel.json');
+    if (!front.existsSync() && !spec.existsSync()) continue;
+    String? status;
+    try {
+      status = (jsonDecode(File('$dir/front.json').readAsStringSync()) as Map)['status'] as String?;
+    } catch (_) {}
+    if (!spec.existsSync() && status != 'confirmed') continue;
+    final newest = [for (final f in [front, spec]) if (f.existsSync()) f.lastModifiedSync()].reduce((a, b) => a.isAfter(b) ? a : b);
+    if (out.existsSync() && !out.lastModifiedSync().isBefore(newest)) continue;
+    try {
+      final units = _rackUnits(p);
+      final name = p.name, kind = p.extra['kind'] is String ? p.extra['kind'] as String : null;
+      final n = await Isolate.run(() {
+        if (spec.existsSync()) return renderSpecFile(spec.path, '$dir/panel').features.length;
+        final bytes = front.readAsBytesSync();
+        final im = img.decodeImage(bytes);
+        if (im == null) throw const FormatException('front.jpg is not an image');
+        final s = PanelSpec(
+            id: id, name: name, kind: kind, image: '../front.jpg',
+            wMm: rackWidthMm, hMm: units != null ? units * unitMm : rackWidthMm * im.height / im.width);
+        final panel = renderPanel(bytes, s);
+        writePanel(panel, '$dir/panel');
+        return panel.features.length;
+      });
+      log.add('panel: $name: drawn, $n parts${spec.existsSync() ? ' (from spec.json)' : ''}');
+    } catch (e) {
+      log.add('panel: ${p.name}: not drawn ($e)');
+    }
   }
   return log;
 }

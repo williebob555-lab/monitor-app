@@ -1,0 +1,691 @@
+{
+  "v": 1,
+  "id": "cisco-c9200-24p",
+  "name": "Cisco Catalyst 9200 24-port PoE+",
+  "kind": "switch",
+  "scale": 1.0,
+  "sizeMm": [
+    482.6,
+    44.45
+  ],
+  "sizePx": [
+    483,
+    44
+  ],
+  "images": {
+    "panel": "panel.png",
+    "preview": "preview.png",
+    "previewScale": 4
+  },
+  "source": {
+    "image": "front.png",
+    "license": "CC0 1.0, front image from netbox-community/devicetype-library elevation-images"
+  },
+  "palette": "monitor-panel-1",
+  "features": [
+    {
+      "id": "block1",
+      "kind": "plate",
+      "px": [
+        205,
+        10,
+        86,
+        27
+      ],
+      "mm": [
+        204.5,
+        9.7,
+        85.6,
+        26.5
+      ],
+      "src": "declared",
+      "color": "grey.12"
+    },
+    {
+      "id": "block2",
+      "kind": "plate",
+      "px": [
+        295,
+        10,
+        85,
+        27
+      ],
+      "mm": [
+        294.6,
+        9.7,
+        84.8,
+        26.5
+      ],
+      "src": "declared",
+      "color": "grey.12"
+    },
+    {
+      "id": "vent1",
+      "kind": "vent",
+      "px": [
+        130,
+        2,
+        70,
+        6
+      ],
+      "mm": [
+        129.7,
+        2.1,
+        70.0,
+        5.7
+      ],
+      "src": "declared",
+      "pattern": "honeycomb",
+      "color": "grey.11"
+    },
+    {
+      "id": "vent2",
+      "kind": "vent",
+      "px": [
+        205,
+        2,
+        86,
+        6
+      ],
+      "mm": [
+        204.5,
+        2.1,
+        85.6,
+        5.7
+      ],
+      "src": "declared",
+      "pattern": "honeycomb",
+      "color": "grey.11"
+    },
+    {
+      "id": "vent3",
+      "kind": "vent",
+      "px": [
+        295,
+        2,
+        51,
+        6
+      ],
+      "mm": [
+        294.6,
+        2.1,
+        51.0,
+        5.7
+      ],
+      "src": "declared",
+      "pattern": "honeycomb",
+      "color": "grey.11"
+    },
+    {
+      "id": "model",
+      "kind": "label",
+      "px": [
+        346,
+        2,
+        33,
+        5
+      ],
+      "mm": [
+        346.2,
+        2.4,
+        33.1,
+        5.4
+      ],
+      "src": "declared",
+      "text": "9200-24P",
+      "small": true
+    },
+    {
+      "id": "usb1",
+      "kind": "usb-a",
+      "px": [
+        93,
+        2,
+        13,
+        6
+      ],
+      "mm": [
+        92.8,
+        2.4,
+        12.7,
+        5.8
+      ],
+      "src": "declared"
+    },
+    {
+      "id": "usb2",
+      "kind": "usb-a",
+      "px": [
+        113,
+        2,
+        13,
+        6
+      ],
+      "mm": [
+        113.1,
+        2.4,
+        12.7,
+        5.8
+      ],
+      "src": "declared"
+    },
+    {
+      "id": "console",
+      "kind": "usb-c",
+      "px": [
+        80,
+        3,
+        8,
+        4
+      ],
+      "mm": [
+        79.9,
+        3.0,
+        8.1,
+        3.6
+      ],
+      "src": "declared",
+      "label": "console"
+    },
+    {
+      "id": "module",
+      "kind": "plate",
+      "px": [
+        384,
+        0,
+        78,
+        44
+      ],
+      "mm": [
+        383.6,
+        0.4,
+        77.8,
+        43.7
+      ],
+      "src": "declared",
+      "color": "grey.10"
+    },
+    {
+      "id": "module-vent",
+      "kind": "vent",
+      "px": [
+        394,
+        2,
+        56,
+        13
+      ],
+      "mm": [
+        394.4,
+        2.1,
+        55.6,
+        12.9
+      ],
+      "src": "declared",
+      "pattern": "honeycomb",
+      "color": "grey.11"
+    },
+    {
+      "id": "module-logo",
+      "kind": "label",
+      "px": [
+        411,
+        18,
+        22,
+        6
+      ],
+      "mm": [
+        411.5,
+        17.6,
+        22.0,
+        6.1
+      ],
+      "src": "declared",
+      "text": "CISCO",
+      "small": true
+    },
+    {
+      "id": "port1",
+      "kind": "rj45",
+      "px": [
+        207,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        207.0,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "1"
+    },
+    {
+      "id": "port2",
+      "kind": "rj45",
+      "px": [
+        207,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        207.0,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "2"
+    },
+    {
+      "id": "port3",
+      "kind": "rj45",
+      "px": [
+        221,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        221.0,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "3"
+    },
+    {
+      "id": "port4",
+      "kind": "rj45",
+      "px": [
+        221,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        221.0,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "4"
+    },
+    {
+      "id": "port5",
+      "kind": "rj45",
+      "px": [
+        235,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        234.7,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "5"
+    },
+    {
+      "id": "port6",
+      "kind": "rj45",
+      "px": [
+        235,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        234.7,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "6"
+    },
+    {
+      "id": "port7",
+      "kind": "rj45",
+      "px": [
+        249,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        248.7,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "7"
+    },
+    {
+      "id": "port8",
+      "kind": "rj45",
+      "px": [
+        249,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        248.7,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "8"
+    },
+    {
+      "id": "port9",
+      "kind": "rj45",
+      "px": [
+        262,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        262.3,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "9"
+    },
+    {
+      "id": "port10",
+      "kind": "rj45",
+      "px": [
+        262,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        262.3,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "10"
+    },
+    {
+      "id": "port11",
+      "kind": "rj45",
+      "px": [
+        276,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        276.3,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "11"
+    },
+    {
+      "id": "port12",
+      "kind": "rj45",
+      "px": [
+        276,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        276.3,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "12"
+    },
+    {
+      "id": "port13",
+      "kind": "rj45",
+      "px": [
+        297,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        296.7,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "13"
+    },
+    {
+      "id": "port14",
+      "kind": "rj45",
+      "px": [
+        297,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        296.7,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "14"
+    },
+    {
+      "id": "port15",
+      "kind": "rj45",
+      "px": [
+        311,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        310.7,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "15"
+    },
+    {
+      "id": "port16",
+      "kind": "rj45",
+      "px": [
+        311,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        310.7,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "16"
+    },
+    {
+      "id": "port17",
+      "kind": "rj45",
+      "px": [
+        324,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        324.3,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "17"
+    },
+    {
+      "id": "port18",
+      "kind": "rj45",
+      "px": [
+        324,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        324.3,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "18"
+    },
+    {
+      "id": "port19",
+      "kind": "rj45",
+      "px": [
+        338,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        338.3,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "19"
+    },
+    {
+      "id": "port20",
+      "kind": "rj45",
+      "px": [
+        338,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        338.3,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "20"
+    },
+    {
+      "id": "port21",
+      "kind": "rj45",
+      "px": [
+        352,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        352.0,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "21"
+    },
+    {
+      "id": "port22",
+      "kind": "rj45",
+      "px": [
+        352,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        352.0,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "22"
+    },
+    {
+      "id": "port23",
+      "kind": "rj45",
+      "px": [
+        366,
+        12,
+        12,
+        9
+      ],
+      "mm": [
+        366.0,
+        11.7,
+        12.3,
+        9.0
+      ],
+      "src": "detected",
+      "flip": true,
+      "label": "23"
+    },
+    {
+      "id": "port24",
+      "kind": "rj45",
+      "px": [
+        366,
+        26,
+        12,
+        9
+      ],
+      "mm": [
+        366.0,
+        25.7,
+        12.3,
+        9.3
+      ],
+      "src": "detected",
+      "label": "24"
+    }
+  ]
+}
