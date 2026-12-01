@@ -129,9 +129,9 @@ void main() {
     final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 400, w: 2800, d: 700, h: 740);
     room.objects.add(desk);
     final parts = boxesOf(room, desk);
-    expect(parts.map((p) => p.part), ['leg-left', 'leg-right', 'top']);
+    expect(parts.map((p) => p.part), containsAllInOrder(['leg-lb', 'leg-rb', 'leg-lf', 'leg-rf', 'top']));
     expect(parts.last.w, 2800);
-    expect(parts.first.w, closeTo(80, 0.01)); // legs widen with the desk
+    expect(parts.first.w, closeTo(100, 0.01)); // legs widen with the desk
     expect(parts.last.decorOn('top'), 'wood');
     expect(parts.last.ink, ('warm', 3));
 

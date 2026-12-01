@@ -56,7 +56,7 @@ void main() {
         width: cw,
         height: ch,
         child: Column(children: [
-          ClipRect(child: CustomPaint(size: const Size(cw, ch - 40), painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, tags: false, dpr: dpr))),
+          ClipRect(child: CustomPaint(size: const Size(cw, ch - 40), painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, tags: false, dpr: dpr, pixel: (ch - 40) / 120))),
           Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xffd8dde3))),
           Text('${s.size.$1.round()} x ${s.size.$2.round()} x ${s.size.$3.round()} mm · ${s.basis}',
               style: TextStyle(fontFamily: 'Inter', fontSize: 10, color: s.basis == 'spec' || s.basis == 'measured' ? const Color(0xff7fd18b) : const Color(0xffe0b060))),
@@ -136,7 +136,7 @@ void main() {
         key: key,
         child: Directionality(
             textDirection: TextDirection.ltr,
-            child: CustomPaint(size: const Size(w, h), painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, tags: false, dpr: dpr)))));
+            child: CustomPaint(size: const Size(w, h), painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, tags: false, dpr: dpr, pixel: RoomPainter.pixelFor(const Size(w, h)))))));
     await tester.pump();
     await tester.runAsync(() async {
       final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

@@ -17,25 +17,88 @@
  ],
  "palette": {
   "frame": "warm.3",
-  "mattress": "grey.12",
+  "mattress": "grey.9",
   "blanket": "blue.3",
-  "pillow": "grey.13"
+  "pillow": "grey.13",
+  "leg": "warm.1"
  },
  "parts": [
+  {
+   "id": "leg",
+   "shape": "box",
+   "at": [
+    -450,
+    950,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    120
+   ],
+   "color": "leg"
+  },
+  {
+   "id": "leg-2",
+   "shape": "box",
+   "at": [
+    450,
+    950,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    120
+   ],
+   "color": "leg"
+  },
+  {
+   "id": "leg-3",
+   "shape": "box",
+   "at": [
+    -450,
+    -950,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    120
+   ],
+   "color": "leg"
+  },
+  {
+   "id": "leg-4",
+   "shape": "box",
+   "at": [
+    450,
+    -950,
+    0
+   ],
+   "size": [
+    60,
+    60,
+    120
+   ],
+   "color": "leg"
+  },
   {
    "id": "frame",
    "shape": "box",
    "at": [
     0,
-    0,
-    0
+    15,
+    120
    ],
    "size": [
     1000,
-    2050,
-    280
+    2020,
+    240
    ],
    "color": "frame",
+   "open": "top",
+   "wall": 40,
    "faces": {
     "left": "wood",
     "right": "wood",
@@ -67,12 +130,12 @@
    "at": [
     0,
     25,
-    280
+    160
    ],
    "size": [
-    960,
-    1990,
-    180
+    920,
+    1940,
+    230
    ],
    "color": "mattress",
    "r": 40
@@ -82,35 +145,70 @@
    "shape": "rbox",
    "at": [
     0,
-    260,
-    460
+    250,
+    390
    ],
    "size": [
-    980,
-    1420,
-    40
+    960,
+    1440,
+    50
    ],
    "color": "blanket",
    "r": 30,
    "faces": {
-    "top": "stripes"
+    "top": "stripes",
+    "front": "stripes"
    }
+  },
+  {
+   "id": "fold",
+   "shape": "rbox",
+   "at": [
+    0,
+    -440,
+    390
+   ],
+   "size": [
+    960,
+    160,
+    70
+   ],
+   "color": "pillow",
+   "r": 30
   },
   {
    "id": "pillow",
    "shape": "rbox",
    "at": [
-    0,
-    -780,
-    460
+    -210,
+    -800,
+    390
    ],
    "size": [
-    700,
-    340,
-    120
+    400,
+    300,
+    140
    ],
    "color": "pillow",
-   "r": 50
+   "r": 60,
+   "taper": 0.85
+  },
+  {
+   "id": "pillow-2",
+   "shape": "rbox",
+   "at": [
+    210,
+    -790,
+    390
+   ],
+   "size": [
+    400,
+    300,
+    130
+   ],
+   "color": "pillow",
+   "r": 60,
+   "taper": 0.85
   }
  ],
  "snaps": [
@@ -120,11 +218,11 @@
    "at": [
     0,
     0,
-    500
+    440
    ],
    "size": [
-    960,
-    1990
+    920,
+    1940
    ]
   }
  ]

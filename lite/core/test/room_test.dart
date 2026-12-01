@@ -254,7 +254,7 @@ void main() {
         expect(c[0].$2, lessThan(c[3].$2));
         expect(front.visibleFor(cam), isTrue);
         // Its centre is in the middle of the screen.
-        final mid = cam.project(boxesOf(room, rack).first.centre);
+        final mid = cam.project((rack.a, rack.b, room.baseOf(rack) + rack.h / 2));
         expect(mid.$1.abs(), lessThan(1));
         expect(mid.$2.abs(), lessThan(1));
       }

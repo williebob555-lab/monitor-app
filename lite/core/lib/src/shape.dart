@@ -58,6 +58,8 @@ const shapeDecor = {
   'wood': 'wood grain',
   'label': 'the shape name in pixel letters',
   'poster': 'a wall poster picturing the linked computer\'s containers as stacked shipping containers: lit running, dark stopped, red failing',
+  'drawer': 'one drawer front: a handle and a label card lit while the linked file service runs',
+  'files': 'folders standing in a drawer, seen from above: coloured tabs',
   'drawers': 'filing cabinet drawers: labels lit while the linked file service runs, the top drawer out while it is busy',
   'rug': 'a woven rug: a border and a diamond pattern in the part\'s colour and its lighter steps',
   'books': 'a row of book spines in mixed bright colours and heights',
@@ -78,7 +80,7 @@ typedef V3 = (double, double, double);
 typedef Ink3 = (String, int);
 
 class ShapePart {
-  ShapePart({required this.id, required this.shape, required this.at, required this.size, this.rot = 0, this.color = 'body', Map<String, String>? faces, this.r = 0, this.sides = 12, this.low = 0, this.taper = 1}) : faces = faces ?? {};
+  ShapePart({required this.id, required this.shape, required this.at, required this.size, this.rot = 0, this.color = 'body', Map<String, String>? faces, this.r = 0, this.sides = 12, this.low = 0, this.taper = 1, this.lean = 0, this.radial = 1, this.open, this.wall = 0, this.slide = 0}) : faces = faces ?? {};
   final String id;
 
   /// One of [shapePrims].
@@ -106,7 +108,59 @@ class ShapePart {
   /// chair's tapered leg.
   final double taper;
 
-  static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low', 'taper'};
+  /// Degrees the part leans, its top tipped toward its own front (negative:
+  /// toward its back): a tripod's leg, a chair's back, an easel. -60 to 60.
+  final double lean;
+
+  /// Copies around the shape's centre (its z axis), evenly turned: 5 for a
+  /// chair's star base, 3 for a tripod's legs, 4 for a table's legs. 1 is
+  /// just this part.
+  final int radial;
+
+  /// The side left open, making the part a hollow shell with [wall] thick
+  /// sides: `front` for a cabinet's body or a shelf, `top` for a drawer, a
+  /// box, a mug, a bin. Its inside is drawn in shadow.
+  final String? open;
+
+  /// The shell's thickness when [open] (mm); 0 picks one from its size.
+  final double wall;
+
+  /// How far the part is pulled out toward its own front (mm): a drawer
+  /// left open, a keyboard tray.
+  final double slide;
+
+  static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low', 'taper', 'lean', 'radial', 'open', 'wall', 'slide'};
+
+  /// The wall thickness used when [open].
+  double get shell => wall > 0 ? wall : math.max(2.0, math.min(25.0, math.min(size.$1, math.min(size.$2, size.$3)) * 0.08));
+
+  /// This part and its [radial] copies, each turned about the shape's
+  /// centre, with [slide] applied.
+  List<ShapePart> copies() {
+    final n = math.max(1, radial);
+    return [
+      for (var i = 0; i < n; i++)
+        if ((360.0 * i / n) case final turn)
+          if (turn * math.pi / 180 case final a)
+            // A part's front in the shape's frame is (-sin rot, cos rot).
+            if ((at.$1 - slide * math.sin(rot * math.pi / 180), at.$2 + slide * math.cos(rot * math.pi / 180)) case (final x, final y))
+              ShapePart(
+                  id: id,
+                  shape: shape,
+                  at: (x * math.cos(a) - y * math.sin(a), x * math.sin(a) + y * math.cos(a), at.$3),
+                  size: size,
+                  rot: n == 1 ? rot : ((rot + turn) % 360),
+                  color: color,
+                  faces: faces,
+                  r: r,
+                  sides: sides,
+                  low: low,
+                  taper: taper,
+                  lean: lean,
+                  open: open,
+                  wall: wall)
+    ];
+  }
 
   Map<String, Object?> toJson() => {
         'id': id,
@@ -120,6 +174,11 @@ class ShapePart {
         if (shape == 'cylinder' && sides != 12) 'sides': sides,
         if (shape == 'wedge') 'low': low,
         if (taper != 1) 'taper': _n(taper),
+        if (lean != 0) 'lean': _n(lean),
+        if (radial != 1) 'radial': radial,
+        if (open != null) 'open': open,
+        if (wall != 0) 'wall': _n(wall),
+        if (slide != 0) 'slide': _n(slide),
       };
 
   /// This part in an instance [k] = (x, y, z) times the shape's size.
@@ -137,7 +196,12 @@ class ShapePart {
         r: r * math.min(kw, kd),
         sides: sides,
         low: low,
-        taper: taper);
+        taper: taper,
+        lean: lean,
+        radial: radial,
+        open: open,
+        wall: wall * math.min(k.$1, math.min(k.$2, k.$3)),
+        slide: slide * k.$2);
   }
 }
 
@@ -273,6 +337,11 @@ class ShapeDef implements Versioned {
             sides: ((q['sides'] as num?) ?? 12).toInt(),
             low: ((q['low'] as num?) ?? 0).toDouble(),
             taper: ((q['taper'] as num?) ?? 1).toDouble(),
+            lean: ((q['lean'] as num?) ?? 0).toDouble(),
+            radial: ((q['radial'] as num?) ?? 1).toInt(),
+            open: q['open'] as String?,
+            wall: ((q['wall'] as num?) ?? 0).toDouble(),
+            slide: ((q['slide'] as num?) ?? 0).toDouble(),
           )
       ],
       snaps: [
@@ -504,12 +573,38 @@ List<String> validateShape(Object? j) {
       if (q['taper'] != null && (!const {'box', 'rbox', 'cylinder'}.contains(prim) || q['taper'] is! num || (q['taper'] as num) < 0.1 || (q['taper'] as num) > 3)) {
         out.add('$where: taper is for a box, rbox or cylinder: the top\'s size as a fraction of the bottom\'s, 0.1 to 3.');
       }
-      // Inside the shape's own size (1 mm slack for rounding).
-      if (size != null && at != null && ps != null) {
-        final rot = ((q['rot'] as num?) ?? 0).toDouble() * math.pi / 180;
-        final c = math.cos(rot).abs(), s = math.sin(rot).abs();
-        final hx = (ps.$1 * c + ps.$2 * s) / 2, hy = (ps.$1 * s + ps.$2 * c) / 2;
-        if (at.$1 - hx < -size.$1 / 2 - 1 || at.$1 + hx > size.$1 / 2 + 1 || at.$2 - hy < -size.$2 / 2 - 1 || at.$2 + hy > size.$2 / 2 + 1 || at.$3 < -1 || at.$3 + ps.$3 > size.$3 + 1) {
+      if (q['lean'] != null && (q['lean'] is! num || (q['lean'] as num).abs() > 60)) out.add('$where: lean is degrees the top tips toward the part\'s front, -60 to 60.');
+      if (q['radial'] != null && (q['radial'] is! int || (q['radial'] as int) < 1 || (q['radial'] as int) > 16)) out.add('$where: radial is how many copies go round the shape\'s centre, 1 to 16.');
+      if (q['open'] != null && (prim != 'box' || !const {'front', 'back', 'left', 'right', 'top', 'bottom'}.contains(q['open']))) {
+        out.add('$where: open is for a box: the side left open (front, back, left, right, top or bottom).');
+      }
+      if (q['wall'] != null && (q['open'] == null || q['wall'] is! num || (q['wall'] as num) <= 0 || (ps != null && (q['wall'] as num) * 2 >= math.min(ps.$1, math.min(ps.$2, ps.$3))))) {
+        out.add('$where: wall is an open box\'s thickness (mm), under half its smallest side.');
+      }
+      if (q['slide'] != null && (q['slide'] is! num || (q['slide'] as num) < 0 || (ps != null && (q['slide'] as num) > ps.$2 * 0.9))) out.add('$where: slide is how far it is pulled out toward its front, 0 to its depth (mm).');
+      // Inside the shape's own size (1 mm slack for rounding), every copy,
+      // its leaning top too.
+      if (size != null && at != null && ps != null && q['radial'] is! String) {
+        final n = q['radial'] is int ? (q['radial'] as int).clamp(1, 16) : 1;
+        final lean = q['lean'] is num ? (q['lean'] as num).toDouble().clamp(-60.0, 60.0) : 0.0;
+        const slide = 0.0; // An open drawer may reach past the size, like a door.
+        final rot0 = q['rot'] is num ? (q['rot'] as num).toDouble() : 0.0;
+        var outside = false;
+        for (var i = 0; i < n && !outside; i++) {
+          final turn = 360.0 * i / n * math.pi / 180;
+          final rot = (rot0 * math.pi / 180) + turn;
+          final f = (-math.sin(rot0 * math.pi / 180), math.cos(rot0 * math.pi / 180));
+          final (x0, y0) = (at.$1 + slide * f.$1, at.$2 + slide * f.$2);
+          final (cx, cy) = (x0 * math.cos(turn) - y0 * math.sin(turn), x0 * math.sin(turn) + y0 * math.cos(turn));
+          final c = math.cos(rot).abs(), s = math.sin(rot).abs();
+          final hx = (ps.$1 * c + ps.$2 * s) / 2, hy = (ps.$1 * s + ps.$2 * c) / 2;
+          final shift = ps.$3 * math.tan(lean * math.pi / 180);
+          for (final (dx, dy) in [(0.0, 0.0), (-shift * math.sin(rot), shift * math.cos(rot))]) {
+            final (x, y) = (cx + dx, cy + dy);
+            if (x - hx < -size.$1 / 2 - 1 || x + hx > size.$1 / 2 + 1 || y - hy < -size.$2 / 2 - 1 || y + hy > size.$2 / 2 + 1) outside = true;
+          }
+        }
+        if (outside || at.$3 < -1 || at.$3 + ps.$3 > size.$3 + 1) {
           out.add('$where: reaches outside the shape\'s size (x ±${_n(size.$1 / 2)}, y ±${_n(size.$2 / 2)}, z 0..${_n(size.$3)}).');
         }
       }
@@ -544,7 +639,7 @@ List<String> validateShape(Object? j) {
 
 // ---- built-in shapes: the furniture and everyday things ----
 
-Map<String, Object?> _part(String id, String shape, List<num> at, List<num> size, {String color = 'body', Map<String, String>? faces, num? r, num? rot, num? low, int? sides, num? taper}) => {
+Map<String, Object?> _part(String id, String shape, List<num> at, List<num> size, {String color = 'body', Map<String, String>? faces, num? r, num? rot, num? low, int? sides, num? taper, num? lean, int? radial, String? open, num? wall, num? slide}) => {
       'id': id,
       'shape': shape,
       'at': at,
@@ -556,6 +651,11 @@ Map<String, Object?> _part(String id, String shape, List<num> at, List<num> size
       if (low != null) 'low': low,
       if (taper != null) 'taper': taper,
       if (sides != null) 'sides': sides,
+      if (lean != null) 'lean': lean,
+      if (radial != null) 'radial': radial,
+      if (open != null) 'open': open,
+      if (wall != null) 'wall': wall,
+      if (slide != null) 'slide': slide,
     };
 
 Map<String, Object?> _surface(String id, List<num> at, List<num> size) => {'id': id, 'kind': 'surface', 'at': at, 'size': size};
@@ -567,9 +667,14 @@ Map<String, Object?> _surface(String id, List<num> at, List<num> size) => {'id':
 final List<Map<String, Object?>> builtinShapeJson = [
   {
     'v': 1, 'id': 'rack', 'name': 'Rack', 'kind': 'rack', 'size': [600, 600, 640], 'basis': 'estimated',
-    'palette': {'body': 'grey.3'},
+    'palette': {'body': 'grey.3', 'frame': 'grey.2'},
     'parts': [
-      _part('body', 'box', [0, 0, 0], [600, 600, 640], faces: {'front': 'rack', 'back': 'rack-rear'}),
+      // The rails sit back between the side panels, under a top cap, on a
+      // plinth: the front reads as a recess, not a flat face.
+      _part('body', 'box', [0, -20, 50], [540, 560, 560], faces: {'front': 'rack', 'back': 'rack-rear'}),
+      _part('side', 'box', [-285, 0, 0], [30, 600, 640], color: 'frame', radial: 2),
+      _part('cap', 'box', [0, 0, 610], [540, 600, 30], color: 'frame', faces: {'top': 'vent'}),
+      _part('plinth', 'box', [0, 0, 0], [540, 600, 50], color: 'frame'),
     ],
     'snaps': [
       {'id': 'rails', 'kind': 'rack', 'at': [0, 300, 60]},
@@ -580,9 +685,14 @@ final List<Map<String, Object?>> builtinShapeJson = [
     'v': 1, 'id': 'desk', 'name': 'Desk', 'kind': 'desk', 'size': [1400, 700, 740], 'basis': 'estimated',
     'palette': {'top': 'warm.3', 'legs': 'grey.4'},
     'parts': [
-      _part('leg-left', 'box', [-680, 0, 0], [40, 680, 710], color: 'legs'),
-      _part('leg-right', 'box', [680, 0, 0], [40, 680, 710], color: 'legs'),
-      _part('top', 'box', [0, 0, 710], [1400, 700, 30], color: 'top', faces: {'top': 'wood'}),
+      // Four legs, side rails, a modesty panel at the back and a shallow
+      // drawer under the top.
+      for (final (x, y) in [(-665, -310), (665, -310), (-665, 310), (665, 310)]) _part('leg-${x < 0 ? 'l' : 'r'}${y < 0 ? 'b' : 'f'}', 'box', [x, y, 0], [50, 50, 710], color: 'legs'),
+      _part('rail-left', 'box', [-665, 0, 120], [40, 570, 40], color: 'legs'),
+      _part('rail-right', 'box', [665, 0, 120], [40, 570, 40], color: 'legs'),
+      _part('modesty', 'box', [0, -315, 330], [1280, 18, 380], color: 'legs'),
+      _part('drawer', 'box', [250, 40, 620], [520, 560, 90], color: 'top', open: 'top', wall: 12, faces: {'front': 'drawer'}),
+      _part('top', 'box', [0, 0, 710], [1400, 700, 30], color: 'top', faces: {'top': 'wood', 'front': 'wood'}),
     ],
     'snaps': [_surface('top', [0, 0, 740], [1400, 700])],
   },
@@ -605,8 +715,15 @@ final List<Map<String, Object?>> builtinShapeJson = [
       _part('leg-left', 'box', [-770, -450, 0], [40, 680, 710], color: 'legs'),
       _part('leg-front', 'box', [450, 770, 0], [680, 40, 710], color: 'legs'),
       _part('leg-corner', 'box', [770, -770, 0], [40, 40, 710], color: 'legs'),
-      _part('top', 'box', [0, -450, 710], [1600, 700, 30], color: 'top', faces: {'top': 'wood'}),
-      _part('arm', 'box', [450, 350, 710], [700, 900, 30], color: 'top', faces: {'top': 'wood'}),
+      // Modesty panels along both walls, and a drawer pedestal under the
+      // corner with its drawers' depth showing.
+      _part('modesty-back', 'box', [-30, -785, 300], [1440, 18, 410], color: 'legs'),
+      _part('modesty-side', 'box', [785, 0, 300], [18, 1440, 410], color: 'legs'),
+      _part('pedestal', 'box', [550, -300, 0], [420, 560, 690], color: 'top', open: 'front', wall: 18),
+      for (var i = 0; i < 3; i++)
+        _part('drawer-${i + 1}', 'box', [550, -290, 22 + i * 220], [384, 530, 208], color: 'top', open: 'top', wall: 12, faces: {'front': 'drawer'}, slide: i == 2 ? 180 : null),
+      _part('top', 'box', [0, -450, 710], [1600, 700, 30], color: 'top', faces: {'top': 'wood', 'front': 'wood'}),
+      _part('arm', 'box', [450, 350, 710], [700, 900, 30], color: 'top', faces: {'top': 'wood', 'left': 'wood'}),
     ],
     'snaps': [_surface('top', [0, -450, 740], [1600, 700]), _surface('arm', [450, 350, 740], [700, 900])],
   },
@@ -614,9 +731,10 @@ final List<Map<String, Object?>> builtinShapeJson = [
     'v': 1, 'id': 'shelf', 'name': 'Shelf', 'kind': 'shelf', 'size': [800, 300, 1800], 'basis': 'estimated',
     'palette': {'body': 'warm.3'},
     'parts': [
+      _part('back', 'box', [0, -141, 0], [760, 18, 1800], color: 'warm.2'),
       _part('side-left', 'box', [-390, 0, 0], [20, 300, 1800]),
       _part('side-right', 'box', [390, 0, 0], [20, 300, 1800]),
-      for (var i = 0; i < 5; i++) _part('board-${i + 1}', 'box', [0, 0, i * 445], [760, 300, 20]),
+      for (var i = 0; i < 5; i++) _part('board-${i + 1}', 'box', [0, 9, i * 445], [760, 282, 20]),
     ],
     'snaps': [for (var i = 0; i < 5; i++) _surface('board-${i + 1}', [0, 0, i * 445 + 20], [760, 300])],
   },
@@ -624,8 +742,9 @@ final List<Map<String, Object?>> builtinShapeJson = [
     'v': 1, 'id': 'monitor', 'name': 'Monitor', 'kind': 'monitor', 'size': [610, 180, 420], 'basis': 'estimated',
     'palette': {'body': 'grey.3', 'screen': 'grey.2'},
     'parts': [
-      _part('foot', 'box', [0, -50, 0], [214, 80, 10]),
-      _part('neck', 'box', [0, -50, 0], [50, 25, 130]),
+      _part('foot', 'rbox', [0, -15, 0], [214, 150, 12], r: 30),
+      _part('neck', 'box', [0, -50, 12], [50, 25, 200]),
+      _part('back', 'rbox', [0, 30, 150], [360, 60, 220], r: 20, taper: 0.85),
       _part('screen', 'box', [0, 75, 120], [610, 30, 300], color: 'screen', faces: {'front': 'screen'}),
     ],
   },
@@ -752,9 +871,15 @@ final List<Map<String, Object?>> builtinShapeJson = [
   },
   {
     'v': 1, 'id': 'file-cabinet', 'name': 'Filing cabinet', 'kind': 'file-cabinet', 'size': [460, 620, 1330], 'basis': 'guess',
-    'palette': {'body': 'grey.7'},
+    'palette': {'body': 'grey.7', 'drawer': 'grey.8', 'files': 'grey.11'},
     'parts': [
-      _part('body', 'box', [0, 0, 0], [460, 620, 1330], faces: {'front': 'drawers'}),
+      // A real cabinet: a shell open at the front, four drawers that are
+      // boxes themselves, the top one pulled out with its folders showing.
+      _part('body', 'box', [0, 0, 0], [460, 620, 1330], open: 'front', wall: 20),
+      for (var i = 0; i < 4; i++) ...[
+        _part('drawer-${i + 1}', 'box', [0, 10, 26 + (3 - i) * 322], [416, 590, 308], color: 'drawer', open: 'top', wall: 14, faces: {'front': 'drawer'}, slide: i == 0 ? 300 : null),
+      ],
+      _part('files', 'box', [0, 10, 40 + 3 * 322], [388, 540, 240], color: 'files', faces: {'top': 'files'}, slide: 300),
     ],
     'snaps': [
       {'id': 'top', 'kind': 'surface', 'at': [0, 0, 1330], 'size': [460, 620]},
@@ -994,7 +1119,7 @@ String shapePrompt(String description, {List<String> problems = const []}) {
 
 Frame: millimetres. x across the front (left to right as you face it), y from the back toward the front, z up from the bottom. "size" [w, d, h] is the box it fits in, centred on x and y, from z 0. Each part's "at" is the centre of the part's bottom.
 Fields: id (lowercase-with-dashes), name, kind (one word: speaker, nas, monitor, tower, switch ...), size, basis ("spec" if from a spec sheet with a url, "measured", "estimated" or "guess"), sources [{url, what, seen}], maker, model, palette {name: "ramp.step"}, parts, snaps.
-Part: id, shape (box | rbox | cylinder | wedge | panel), at [x, y, z], size [w, d, h], color (a palette name), optional rot (degrees about z), faces {front|back|left|right|top|bottom|side|all: decoration}, r (rbox corner radius), sides (cylinder, 6-24), low (wedge front height 0-1), taper (box/rbox/cylinder: top size as a fraction of the bottom, 0.1-3; lamp shades, pots, stands, legs).
+Part: id, shape (box | rbox | cylinder | wedge | panel), at [x, y, z], size [w, d, h], color (a palette name), optional rot (degrees about z), faces {front|back|left|right|top|bottom|side|all: decoration}, r (rbox corner radius), sides (cylinder, 6-24), low (wedge front height 0-1), taper (box/rbox/cylinder: top size as a fraction of the bottom, 0.1-3; lamp shades, pots, stands, legs), lean (degrees the top tips toward the part's front, -60 to 60: tripod legs, chair backs), radial (copies evenly round the shape's centre, 1-16: a chair's 5-spoke base and casters, 3 tripod legs, 4 table legs), open (box: the side left open, making a hollow shell: front for a cabinet or shelf, top for a drawer, bin, box), wall (open box's thickness, mm), slide (mm pulled out toward its front: an open drawer). Build things from their real parts (legs, spokes, rails, handles, pillows), never one simplified volume.
 Decorations: ${shapeDecor.keys.join(', ')}.
 Ramps: ${ramps.entries.map((e) => '${e.key} 0-${e.value.length - 1}').join(', ')} (0 darkest).
 Keep it to the few parts that make it recognisable (1-12). Every part must fit inside size. Use only sizes the description gives or you are sure of; say "estimated" otherwise.

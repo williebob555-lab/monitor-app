@@ -94,6 +94,7 @@ class _ShapeViewState extends State<ShapeView> {
             faceArt: widget.faceArt,
             tags: false,
             dpr: MediaQuery.devicePixelRatioOf(context),
+            pixel: RoomPainter.pixelFor(Size(box.maxWidth, box.maxHeight)),
           ),
         ),
       );

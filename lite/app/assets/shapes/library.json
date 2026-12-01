@@ -55,22 +55,53 @@
       ],
       "palette": {
         "frame": "warm.3",
-        "mattress": "grey.12",
+        "mattress": "grey.9",
         "blanket": "blue.3",
-        "pillow": "grey.13"
+        "pillow": "grey.13",
+        "leg": "warm.1"
       },
       "parts": [
         {
+          "id": "leg",
+          "shape": "box",
+          "at": [-450, 950, 0],
+          "size": [60, 60, 120],
+          "color": "leg"
+        },
+        {
+          "id": "leg-2",
+          "shape": "box",
+          "at": [450, 950, 0],
+          "size": [60, 60, 120],
+          "color": "leg"
+        },
+        {
+          "id": "leg-3",
+          "shape": "box",
+          "at": [-450, -950, 0],
+          "size": [60, 60, 120],
+          "color": "leg"
+        },
+        {
+          "id": "leg-4",
+          "shape": "box",
+          "at": [450, -950, 0],
+          "size": [60, 60, 120],
+          "color": "leg"
+        },
+        {
           "id": "frame",
           "shape": "box",
-          "at": [0, 0, 0],
-          "size": [1000, 2050, 280],
+          "at": [0, 15, 120],
+          "size": [1000, 2020, 240],
           "color": "frame",
           "faces": {
             "left": "wood",
             "right": "wood",
             "front": "wood"
-          }
+          },
+          "open": "top",
+          "wall": 40
         },
         {
           "id": "head",
@@ -86,37 +117,56 @@
         {
           "id": "mattress",
           "shape": "rbox",
-          "at": [0, 25, 280],
-          "size": [960, 1990, 180],
+          "at": [0, 25, 160],
+          "size": [920, 1940, 230],
           "color": "mattress",
           "r": 40
         },
         {
           "id": "blanket",
           "shape": "rbox",
-          "at": [0, 260, 460],
-          "size": [980, 1420, 40],
+          "at": [0, 250, 390],
+          "size": [960, 1440, 50],
           "color": "blanket",
           "faces": {
-            "top": "stripes"
+            "top": "stripes",
+            "front": "stripes"
           },
+          "r": 30
+        },
+        {
+          "id": "fold",
+          "shape": "rbox",
+          "at": [0, -440, 390],
+          "size": [960, 160, 70],
+          "color": "pillow",
           "r": 30
         },
         {
           "id": "pillow",
           "shape": "rbox",
-          "at": [0, -780, 460],
-          "size": [700, 340, 120],
+          "at": [-210, -800, 390],
+          "size": [400, 300, 140],
           "color": "pillow",
-          "r": 50
+          "r": 60,
+          "taper": 0.9
+        },
+        {
+          "id": "pillow-2",
+          "shape": "rbox",
+          "at": [210, -790, 390],
+          "size": [400, 300, 130],
+          "color": "pillow",
+          "r": 60,
+          "taper": 0.9
         }
       ],
       "snaps": [
         {
           "id": "top",
           "kind": "surface",
-          "at": [0, 0, 500],
-          "size": [960, 1990]
+          "at": [0, 0, 440],
+          "size": [920, 1940]
         }
       ]
     },
@@ -134,16 +184,34 @@
         }
       ],
       "palette": {
-        "bin": "blue.3"
+        "bin": "blue.3",
+        "paper": "grey.12"
       },
       "parts": [
         {
           "id": "bin",
-          "shape": "cylinder",
+          "shape": "box",
           "at": [0, 0, 0],
-          "size": [240, 240, 360],
+          "size": [260, 260, 360],
           "color": "bin",
-          "taper": 1.2
+          "open": "top",
+          "wall": 12
+        },
+        {
+          "id": "paper",
+          "shape": "rbox",
+          "at": [30, -20, 250],
+          "size": [110, 100, 100],
+          "color": "paper",
+          "r": 40
+        },
+        {
+          "id": "paper-2",
+          "shape": "rbox",
+          "at": [-50, 40, 200],
+          "size": [90, 90, 90],
+          "color": "paper",
+          "r": 35
         }
       ]
     },
@@ -213,14 +281,18 @@
       ],
       "palette": {
         "wood": "warm.4",
-        "back": "warm.2"
+        "back": "warm.2",
+        "red": "red.3",
+        "blue": "blue.3",
+        "green": "green.3",
+        "amber": "amber.3"
       },
       "parts": [
         {
           "id": "back",
-          "shape": "panel",
-          "at": [0, -140, 0],
-          "size": [800, 20, 1800],
+          "shape": "box",
+          "at": [0, -141, 0],
+          "size": [740, 18, 1800],
           "color": "back"
         },
         {
@@ -230,7 +302,8 @@
           "size": [30, 300, 1800],
           "color": "wood",
           "faces": {
-            "front": "wood"
+            "front": "wood",
+            "left": "wood"
           }
         },
         {
@@ -240,83 +313,139 @@
           "size": [30, 300, 1800],
           "color": "wood",
           "faces": {
-            "front": "wood"
+            "front": "wood",
+            "right": "wood"
           }
         },
         {
           "id": "board-0",
           "shape": "box",
-          "at": [0, 0, 0],
-          "size": [740, 300, 25],
-          "color": "wood"
+          "at": [0, 9, 0],
+          "size": [740, 282, 25],
+          "color": "wood",
+          "faces": {
+            "front": "wood"
+          }
         },
         {
           "id": "board-1",
           "shape": "box",
-          "at": [0, 0, 440],
-          "size": [740, 300, 25],
-          "color": "wood"
+          "at": [0, 9, 440],
+          "size": [740, 282, 25],
+          "color": "wood",
+          "faces": {
+            "front": "wood"
+          }
         },
         {
           "id": "board-2",
           "shape": "box",
-          "at": [0, 0, 880],
-          "size": [740, 300, 25],
-          "color": "wood"
+          "at": [0, 9, 880],
+          "size": [740, 282, 25],
+          "color": "wood",
+          "faces": {
+            "front": "wood"
+          }
         },
         {
           "id": "board-3",
           "shape": "box",
-          "at": [0, 0, 1320],
-          "size": [740, 300, 25],
-          "color": "wood"
+          "at": [0, 9, 1320],
+          "size": [740, 282, 25],
+          "color": "wood",
+          "faces": {
+            "front": "wood"
+          }
         },
         {
           "id": "board-4",
           "shape": "box",
-          "at": [0, 0, 1775],
-          "size": [740, 300, 25],
-          "color": "wood"
+          "at": [0, 9, 1775],
+          "size": [740, 282, 25],
+          "color": "wood",
+          "faces": {
+            "front": "wood"
+          }
         },
         {
           "id": "books-0",
-          "shape": "panel",
-          "at": [0, -10, 25],
-          "size": [600, 240, 300],
+          "shape": "box",
+          "at": [-130, -20, 25],
+          "size": [420, 220, 300],
           "color": "wood",
           "faces": {
-            "front": "books"
+            "front": "books",
+            "top": "books"
           }
         },
         {
           "id": "books-1",
-          "shape": "panel",
-          "at": [-40, -10, 465],
-          "size": [600, 240, 330],
+          "shape": "box",
+          "at": [-90, -20, 465],
+          "size": [380, 220, 330],
           "color": "wood",
           "faces": {
-            "front": "books"
+            "front": "books",
+            "top": "books"
           }
         },
         {
           "id": "books-2",
-          "shape": "panel",
-          "at": [0, -10, 905],
-          "size": [600, 240, 360],
+          "shape": "box",
+          "at": [-130, -20, 905],
+          "size": [340, 220, 360],
           "color": "wood",
           "faces": {
-            "front": "books"
+            "front": "books",
+            "top": "books"
           }
         },
         {
           "id": "books-3",
-          "shape": "panel",
-          "at": [-40, -10, 1345],
-          "size": [600, 240, 300],
+          "shape": "box",
+          "at": [-90, -20, 1345],
+          "size": [420, 220, 300],
           "color": "wood",
           "faces": {
-            "front": "books"
+            "front": "books",
+            "top": "books"
           }
+        },
+        {
+          "id": "lean-0",
+          "shape": "box",
+          "at": [180, -20, 25],
+          "size": [200, 40, 260],
+          "rot": 90,
+          "color": "red",
+          "lean": -18
+        },
+        {
+          "id": "lean-1",
+          "shape": "box",
+          "at": [210, -20, 905],
+          "size": [200, 40, 260],
+          "rot": 90,
+          "color": "blue",
+          "lean": -18
+        },
+        {
+          "id": "box",
+          "shape": "box",
+          "at": [200, 0, 465],
+          "size": [220, 240, 160],
+          "color": "amber",
+          "open": "top",
+          "wall": 12
+        },
+        {
+          "id": "plant",
+          "shape": "cylinder",
+          "at": [230, 0, 1345],
+          "size": [120, 120, 110],
+          "color": "green",
+          "sides": 8,
+          "taper": 1.2
         }
       ],
       "snaps": [
@@ -518,7 +647,7 @@
       "id": "floor-plant",
       "name": "Floor plant",
       "kind": "plant",
-      "size": [520, 520, 1300],
+      "size": [800, 800, 1300],
       "basis": "estimated",
       "sources": [
         {
@@ -553,36 +682,37 @@
           "id": "stem",
           "shape": "cylinder",
           "at": [0, 0, 340],
-          "size": [30, 30, 500],
+          "size": [30, 30, 700],
           "color": "leaf3",
           "sides": 6
         },
         {
-          "id": "leaves-low",
-          "shape": "cylinder",
-          "at": [0, 0, 560],
-          "size": [520, 520, 300],
+          "id": "leaf-low",
+          "shape": "box",
+          "at": [0, 60, 420],
+          "size": [110, 20, 420],
           "color": "leaf",
-          "sides": 8,
-          "taper": 0.5
+          "lean": 34,
+          "radial": 5
         },
         {
-          "id": "leaves-mid",
-          "shape": "cylinder",
-          "at": [30, 20, 800],
-          "size": [400, 400, 280],
+          "id": "leaf-mid",
+          "shape": "box",
+          "at": [35, 48, 620],
+          "size": [90, 20, 380],
+          "rot": 36,
           "color": "leaf2",
-          "sides": 8,
-          "taper": 0.4
+          "lean": 30,
+          "radial": 5
         },
         {
-          "id": "leaves-top",
-          "shape": "cylinder",
-          "at": [-20, -10, 1040],
-          "size": [260, 260, 260],
+          "id": "leaf-top",
+          "shape": "box",
+          "at": [0, 30, 900],
+          "size": [80, 20, 360],
           "color": "leaf",
-          "sides": 8,
-          "taper": 0.2
+          "lean": 15,
+          "radial": 4
         }
       ]
     },
@@ -759,102 +889,97 @@
       },
       "parts": [
         {
-          "id": "base",
-          "shape": "cylinder",
-          "at": [0, 0, 40],
-          "size": [620, 620, 30],
+          "id": "spoke",
+          "shape": "box",
+          "at": [0, 140, 45],
+          "size": [44, 280, 30],
           "color": "base",
-          "sides": 10,
-          "taper": 0.3
+          "radial": 5
         },
         {
-          "id": "wheel-0",
+          "id": "caster",
           "shape": "cylinder",
-          "at": [0, 270, 0],
-          "size": [60, 60, 40],
+          "at": [0, 285, 0],
+          "size": [50, 50, 45],
           "color": "wheel",
-          "sides": 8
+          "sides": 8,
+          "radial": 5
         },
         {
-          "id": "wheel-1",
+          "id": "hub",
           "shape": "cylinder",
-          "at": [257, 83, 0],
-          "size": [60, 60, 40],
-          "color": "wheel",
-          "sides": 8
-        },
-        {
-          "id": "wheel-2",
-          "shape": "cylinder",
-          "at": [159, -218, 0],
-          "size": [60, 60, 40],
-          "color": "wheel",
-          "sides": 8
-        },
-        {
-          "id": "wheel-3",
-          "shape": "cylinder",
-          "at": [-159, -218, 0],
-          "size": [60, 60, 40],
-          "color": "wheel",
-          "sides": 8
-        },
-        {
-          "id": "wheel-4",
-          "shape": "cylinder",
-          "at": [-257, 83, 0],
-          "size": [60, 60, 40],
-          "color": "wheel",
-          "sides": 8
+          "at": [0, 0, 35],
+          "size": [110, 110, 50],
+          "color": "base",
+          "sides": 10
         },
         {
           "id": "column",
           "shape": "cylinder",
-          "at": [0, 0, 70],
-          "size": [70, 70, 330],
+          "at": [0, 0, 85],
+          "size": [60, 60, 260],
           "color": "trim",
           "sides": 8
         },
         {
+          "id": "mechanism",
+          "shape": "box",
+          "at": [0, 0, 345],
+          "size": [220, 220, 45],
+          "color": "trim"
+        },
+        {
           "id": "seat",
           "shape": "rbox",
-          "at": [0, 20, 400],
+          "at": [0, 20, 390],
           "size": [500, 480, 90],
           "color": "seat",
           "r": 60
         },
         {
-          "id": "arm-left",
+          "id": "arm-post",
           "shape": "box",
-          "at": [-240, 40, 490],
-          "size": [40, 300, 150],
-          "color": "trim"
+          "at": [-230, 0, 400],
+          "size": [30, 40, 200],
+          "color": "trim",
+          "radial": 2
         },
         {
-          "id": "arm-right",
+          "id": "arm-pad",
+          "shape": "rbox",
+          "at": [-230, 0, 600],
+          "size": [60, 260, 30],
+          "color": "trim",
+          "r": 12,
+          "radial": 2
+        },
+        {
+          "id": "spine",
           "shape": "box",
-          "at": [240, 40, 490],
-          "size": [40, 300, 150],
-          "color": "trim"
+          "at": [0, -210, 345],
+          "size": [60, 30, 200],
+          "color": "trim",
+          "lean": -8
         },
         {
           "id": "back",
           "shape": "rbox",
-          "at": [0, -250, 470],
-          "size": [460, 90, 580],
+          "at": [0, -230, 480],
+          "size": [460, 80, 560],
           "color": "seat",
           "faces": {
             "front": "stripes"
           },
           "r": 40,
-          "taper": 0.9
+          "taper": 0.9,
+          "lean": -3
         }
       ],
       "snaps": [
         {
           "id": "seat",
           "kind": "surface",
-          "at": [0, 20, 490],
+          "at": [0, 20, 480],
           "size": [500, 480]
         }
       ]
@@ -945,13 +1070,20 @@
       },
       "parts": [
         {
+          "id": "foot",
+          "shape": "box",
+          "at": [0, 100, 0],
+          "size": [50, 200, 30],
+          "color": "leg",
+          "radial": 3
+        },
+        {
           "id": "leg",
           "shape": "cylinder",
           "at": [0, 0, 0],
-          "size": [300, 300, 520],
+          "size": [60, 60, 520],
           "color": "leg",
-          "sides": 10,
-          "taper": 0.3
+          "sides": 8
         },
         {
           "id": "top",
@@ -979,7 +1111,7 @@
       "id": "tripod-camera",
       "name": "Camera on a tripod",
       "kind": "camera",
-      "size": [600, 600, 1500],
+      "size": [700, 700, 1500],
       "basis": "estimated",
       "sources": [
         {
@@ -991,25 +1123,57 @@
         "legs": "grey.2",
         "camera": "grey.1",
         "lens": "grey.0",
-        "accent": "red.3"
+        "accent": "red.3",
+        "feet": "grey.0"
       },
       "parts": [
         {
-          "id": "legs",
-          "shape": "cylinder",
-          "at": [0, 0, 0],
-          "size": [600, 600, 1150],
+          "id": "leg",
+          "shape": "box",
+          "at": [0, 300, 0],
+          "size": [30, 30, 1150],
           "color": "legs",
-          "sides": 6,
-          "taper": 0.1
+          "lean": -14,
+          "radial": 3
+        },
+        {
+          "id": "foot",
+          "shape": "box",
+          "at": [0, 300, 0],
+          "size": [44, 44, 30],
+          "color": "feet",
+          "radial": 3
+        },
+        {
+          "id": "column",
+          "shape": "cylinder",
+          "at": [0, 0, 700],
+          "size": [36, 36, 450],
+          "color": "legs",
+          "sides": 8
+        },
+        {
+          "id": "spreader",
+          "shape": "box",
+          "at": [0, 90, 700],
+          "size": [16, 180, 16],
+          "color": "legs",
+          "radial": 3
         },
         {
           "id": "head",
           "shape": "cylinder",
           "at": [0, 0, 1150],
-          "size": [80, 80, 80],
+          "size": [90, 90, 80],
           "color": "legs",
           "sides": 8
+        },
+        {
+          "id": "handle",
+          "shape": "box",
+          "at": [0, -150, 1180],
+          "size": [20, 200, 20],
+          "color": "legs"
         },
         {
           "id": "camera",

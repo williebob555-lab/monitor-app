@@ -96,6 +96,8 @@ class RoomPainter extends CustomPainter {
     this.editing = false,
     this.tags = true,
     this.dpr = 2,
+    this.spin = 0,
+    this.pixel = 0,
   });
 
   final Room room;
@@ -118,13 +120,51 @@ class RoomPainter extends CustomPainter {
   final bool tags;
   final double dpr;
 
+  /// Where the floating "!" over a problem is in its turn, 0 to 1. The
+  /// page moves it only while the room is on screen and something is wrong.
+  final double spin;
+
+  /// Logical px per pixel of the art: the room is drawn this coarse and
+  /// scaled up crisp. 0 (or one screen pixel) draws at full resolution.
+  final double pixel;
+
+  /// A good [pixel] for a [size] screen: about 320 art pixels across its
+  /// short side in the room, finer when walked up to a rack or screen, whose
+  /// panel art is already 1 px to the mm.
+  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 900 : 320);
+
   static String slotKey(RoomObject rack, RackSlot s) => '${rack.id}/${s.u.$1}/${s.face}';
 
   /// One screen pixel's width in logical px, for 1 px lines.
-  double get onePx => 1 / dpr;
+  double get onePx => pixel * dpr > 1.01 ? pixel / 3 : 1 / dpr;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (pixel * dpr <= 1.01) {
+      _scene(canvas, size);
+      _overlay(canvas, size);
+      return;
+    }
+    // Real pixels: the room is drawn small, [pixel] logical px to a pixel,
+    // and scaled up with no smoothing, so every edge is a pixel staircase
+    // rather than a smooth vector line (Wilson 2026-12-01: "very vectorized
+    // and not very pixellated").
+    final w = math.max(1, (size.width / pixel).ceil()), h = math.max(1, (size.height / pixel).ceil());
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec);
+    c.scale(1 / pixel);
+    _scene(c, size);
+    final pic = rec.endRecording();
+    final img = pic.toImageSync(w, h);
+    pic.dispose();
+    canvas.drawImageRect(img, Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()), Rect.fromLTWH(0, 0, w * pixel, h * pixel), Paint()
+      ..filterQuality = FilterQuality.none
+      ..isAntiAlias = false);
+    img.dispose();
+    _overlay(canvas, size);
+  }
+
+  void _scene(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, fill(px('grey', 1)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -134,11 +174,18 @@ class RoomPainter extends CustomPainter {
       _box(canvas, b);
     }
     _cables(canvas, over: true);
-    if (tags && focus == null) _tags(canvas, size);
+    if (!editing) _alerts(canvas);
     canvas.restore();
   }
 
-  // ---- walls and floor ----
+  /// Name tags stay sharp over the pixels, so they can be read.
+  void _overlay(Canvas canvas, Size size) {
+    if (!tags || focus != null) return;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    _tags(canvas, size);
+    canvas.restore();
+  }
 
   void _shell(Canvas c) {
     final (floor, lw, rw) = roomShell(room);
@@ -147,7 +194,7 @@ class RoomPainter extends CustomPainter {
       c.drawRect(Rect.fromLTWH(0, 0, w, h), fl == null ? fill(px('warm', 2)) : Textures.tiled(fl, Textures.floorMm(room.floor)));
       if (editing) {
         // A 500 mm grid on the plan, for placing things.
-        final g = stroke(px('warm', 1), onePx * 2 / _scaleOf(floor));
+        final g = stroke(px('warm', 1), onePx * 3 / _scaleOf(floor));
         for (var x = 500.0; x < w; x += 500) {
           c.drawLine(Offset(x, 0), Offset(x, h), g);
         }
@@ -195,7 +242,7 @@ class RoomPainter extends CustomPainter {
     }
     // The corner edge.
     final a = cam.project((0, 0, 0)), b = cam.project((0, 0, room.height));
-    if (cam.pitch <= 80 && room.walled) c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 4), onePx * 2));
+    if (cam.pitch <= 80 && room.walled) c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 4), onePx * 3));
   }
 
   /// Screen px per mm along a face, roughly (for line widths in face space).
@@ -218,6 +265,34 @@ class RoomPainter extends CustomPainter {
     c.clipRect(Rect.fromLTWH(0, 0, f.width, f.height));
     draw(c, f.width, f.height);
     c.restore();
+  }
+
+  // ---- problems: a floating, spinning "!" (Wilson 2026-12-01) ----
+
+  void _alerts(Canvas c) {
+    for (final (o, lvl) in alertsIn(room, live)) {
+      if (focus != null && focus != o.id && !_onFocus(o)) continue;
+      final bob = math.sin(spin * 2 * math.pi) * 30;
+      final (x, y, _) = cam.project((o.a, o.b, room.baseOf(o) + o.h + 160 + bob));
+      final s = 14.0;
+      // A coin turning: the width follows the turn, never quite edge-on.
+      final k = math.max(0.18, math.cos(spin * 2 * math.pi).abs());
+      final colour = lvl == Level.fault ? px('red', 3) : px('amber', 3);
+      final ink = lvl == Level.fault ? px('red', 0) : px('amber', 0);
+      c.save();
+      c.translate(x.roundToDouble(), y.roundToDouble());
+      c.scale(k, 1);
+      final bar = Rect.fromLTWH(-s * 0.22, -s * 1.5, s * 0.44, s);
+      final dot = Rect.fromLTWH(-s * 0.22, -s * 0.36, s * 0.44, s * 0.36);
+      for (final r in [bar, dot]) {
+        c.drawRect(r.inflate(2), fill(ink));
+      }
+      for (final r in [bar, dot]) {
+        c.drawRect(r, fill(colour));
+      }
+      c.drawRect(Rect.fromLTWH(bar.left, bar.top, bar.width * 0.4, bar.height), fill(px(lvl == Level.fault ? 'red' : 'amber', 4)));
+      c.restore();
+    }
   }
 
   // ---- cables ----
@@ -271,11 +346,14 @@ class RoomPainter extends CustomPainter {
     final lvl = o.ids.isEmpty ? null : live.levelOfAll(o.ids);
     for (final f in b.visibleFaces(cam)) {
       // Light from the top left: tops lightest, faces turned left lighter.
-      final shade = switch (f.side) {
-        'top' => 2,
-        'bottom' => -2,
-        _ => _turnedLeft(f) ? 1 : -1,
-      };
+      final shade = b.inner.contains(f.side)
+          // Inside a hollow part: in its own shadow, deeper at the bottom.
+          ? (f.side == 'top' ? -2 : -3)
+          : switch (f.side) {
+              'top' => 2,
+              'bottom' => -2,
+              _ => _turnedLeft(f) ? 1 : -1,
+            };
       final base = px(ramp, step + shade - (dim ? 1 : 0));
       final pts = [for (final p in f.corners) cam.project(p)];
       final path = Path()..addPolygon([for (final p in pts) Offset(p.$1, p.$2)], true);
@@ -326,6 +404,10 @@ class RoomPainter extends CustomPainter {
         _poster(c, o, w, h);
       case 'drawers':
         _drawers(c, o, w, h, lvl);
+      case 'drawer':
+        _drawer(c, w, h, lvl);
+      case 'files':
+        _files(c, w, h);
       case 'led':
         final s = math.max(6.0, math.min(w, h) * 0.06);
         _led(c, w - 3 * s, h / 2 - s / 2, 2 * s, s, lvl);
@@ -659,6 +741,37 @@ class RoomPainter extends CustomPainter {
     }
   }
 
+  /// One drawer's front: a pull and a label card, lit while the linked
+  /// file service runs.
+  void _drawer(Canvas c, double w, double h, Level? lvl) {
+    final label = switch (lvl) {
+      Level.ok => px('amber', 4),
+      Level.warn => px('amber', 3),
+      Level.fault => px('red', 3),
+      _ => px('grey', 5),
+    };
+    c.drawRect(Rect.fromLTWH(0, 0, w, h * 0.06), fill(px('grey', 10)));
+    c.drawRect(Rect.fromLTWH(0, h * 0.94, w, h * 0.06), fill(px('grey', 4)));
+    final card = Rect.fromCenter(center: Offset(w / 2, h * 0.3), width: w * 0.3, height: h * 0.18);
+    c.drawRect(card.inflate(w * 0.015), fill(px('grey', 3)));
+    c.drawRect(card, fill(label));
+    final pull = Rect.fromCenter(center: Offset(w / 2, h * 0.58), width: w * 0.4, height: h * 0.1);
+    c.drawRect(pull.inflate(w * 0.012), fill(px('grey', 2)));
+    c.drawRect(pull, fill(px('grey', 12)));
+  }
+
+  /// Hanging folders seen from above: a row of coloured tabs.
+  void _files(Canvas c, double w, double h) {
+    const inks = [('amber', 3), ('blue', 3), ('green', 3), ('red', 2), ('grey', 12), ('violet', 3)];
+    final n = math.max(4, (h / 45).floor());
+    for (var i = 0; i < n; i++) {
+      final y = h * (i + 0.3) / n;
+      final (r, st) = inks[(i * 7 + 3) % inks.length];
+      c.drawRect(Rect.fromLTWH(0, y, w, h / n * 0.45), fill(px('grey', 11 - i % 2)));
+      c.drawRect(Rect.fromLTWH(w * (0.1 + (i * 0.23) % 0.6), y - h / n * 0.25, w * 0.18, h / n * 0.3), fill(px(r, st)));
+    }
+  }
+
   // ---- racks ----
 
   void _rackFront(Canvas c, RoomObject rack, double w, double h, String face) {
@@ -874,3 +987,29 @@ class RoomPainter extends CustomPainter {
 }
 
 P3 _plus(P3 a, P3 b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
+
+/// Things in [room] with a problem worth a floating "!": a device or thing
+/// whose status is warn or fault, a rack with one in a slot, a computer or
+/// poster with a failing container.
+List<(RoomObject, Level)> alertsIn(Room room, RoomLive live) {
+  Level? worst(Iterable<Level?> ls) {
+    Level? w;
+    for (final l in ls) {
+      if (l == Level.fault) return Level.fault;
+      if (l == Level.warn) w = Level.warn;
+    }
+    return w;
+  }
+
+  final out = <(RoomObject, Level)>[];
+  for (final o in room.objects) {
+    final hosts = o.kind == 'rack' ? [for (final s in o.slots) if (s.observes != null) s.observes!] : [?live.running(o.ids)];
+    final own = o.kind == 'rack' ? hosts.map(live.level) : [live.levelOfAll(o.ids)];
+    // A poster speaks for its computer's containers; the computer itself
+    // has its own "!" on its own object.
+    final services = [for (final h in hosts) ...live.services(h).map(live.level)];
+    final l = worst([if (o.kind != 'poster') ...own, ...services]);
+    if (l != null) out.add((o, l));
+  }
+  return out;
+}

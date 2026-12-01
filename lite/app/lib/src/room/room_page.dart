@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/gestures.dart';
@@ -89,7 +90,7 @@ class RoomPage extends StatefulWidget {
   State<RoomPage> createState() => RoomPageState();
 }
 
-class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin {
+class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late Room room;
 
   /// True until the room has been written to the shared folder: it is the
@@ -125,8 +126,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     st.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _spinWhenNeeded());
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
     });
@@ -139,6 +142,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _spinTimer?.cancel();
     st.removeListener(_changed);
     _glide.dispose();
     super.dispose();
@@ -148,6 +153,34 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     if (!mounted) return;
     _loadPanels();
     setState(() {});
+    _spinWhenNeeded();
+  }
+
+  // ---- the floating "!" turns only while it is seen ----
+
+  double spin = 0;
+  Timer? _spinTimer;
+  bool _onScreen = true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _onScreen = state == AppLifecycleState.resumed;
+    _spinWhenNeeded();
+  }
+
+  /// About 8 frames a second, and none at all when nothing is wrong, the
+  /// app is in the background or the screen is off.
+  void _spinWhenNeeded() {
+    final want = _onScreen && mounted && !editing && alertsIn(room, live).isNotEmpty;
+    if (want && _spinTimer == null) {
+      _spinTimer = Timer.periodic(const Duration(milliseconds: 125), (_) {
+        if (!mounted) return;
+        setState(() => spin = (spin + 0.05) % 1);
+      });
+    } else if (!want && _spinTimer != null) {
+      _spinTimer!.cancel();
+      _spinTimer = null;
+    }
   }
 
   void _load() {
@@ -801,6 +834,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             selected: selected,
                             editing: editing,
                             dpr: _dpr,
+                            spin: spin,
+                            pixel: RoomPainter.pixelFor(size, close: !editing && f.object != null),
                           ),
                   ),
                 ),
