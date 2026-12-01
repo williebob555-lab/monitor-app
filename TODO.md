@@ -104,3 +104,7 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Save project goals, rack positions, monitored equipment references, and tasks through `ProjectStore` (roadmap row 6).
 - [x] Save a known equipment height before assigning a rack position.
 - [ ] Verify saved plans on a second synced device.
+
+## Monitor App 2.x settings requests
+
+- [x] T078: show the status of requests sent from this device in Setup and updates.
