@@ -398,3 +398,7 @@ The same suite edits a saved rule and verifies that both destinations, scope, ex
 ## Monitor App 2.x connections
 
 From `lite/app`, run `flutter test test/connections_page_test.dart`. It selects two connectors from the production library at phone width and checks the verdict and reason from the core compatibility engine.
+
+## Monitor App 2.x approximate location
+
+Run `flutter test test/phone_location_test.dart` from `lite/app`. It checks the confirmation flow and the reported location format. Verify permission and sharing on an installed Android device separately.

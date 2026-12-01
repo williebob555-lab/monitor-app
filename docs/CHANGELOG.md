@@ -266,3 +266,7 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x connections (unreleased)
 
 - Setup opens a searchable connector library and a connection check for selected ports, cables, and adapters. The check shows physical fit, protocols, electrical compatibility, and audio level separately, with the evidence and reasons for each.
+
+## Monitor App 2.x approximate location (unreleased)
+
+- The local Android phone can opt in to sharing its approximate last known location. Reports show their location and the source note with age and precision.
