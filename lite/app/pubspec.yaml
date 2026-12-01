@@ -22,6 +22,12 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   fonts:
+    - family: MonitorPixel3x5
+      fonts:
+        - asset: assets/fonts/MonitorPixel3x5.ttf
+    - family: MonitorPixel5x7
+      fonts:
+        - asset: assets/fonts/MonitorPixel5x7.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf

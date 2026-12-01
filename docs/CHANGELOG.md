@@ -360,3 +360,7 @@ This file records completed user-visible, operational, architectural, packaging,
 
 - Part history shows archive coverage against elapsed time. Charts leave missing slots blank and identify hourly and daily averages. Reload archive picks up files that sync while a chart is open.
 - Gap checks for the last day or week show what the available records suggest. A separate message identifies periods with no detailed history to check.
+
+## Monitor App 2.x pixel-art UI (unreleased)
+
+- Navigation titles, buttons, and section labels use the panel kit's pixel lettering. Cards, dialogs, inputs, status lights, and battery gauges use square edges and the panel palette.

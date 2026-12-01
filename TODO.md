@@ -113,3 +113,8 @@ This file contains active and near-term tasks only. Read it with the required do
 
 - [x] T077: show recorded daily pattern values on device pages through `monitor_core`, including dates and gaps.
 - [x] Expose the UPS reading source and archive trends when the collector supplies them.
+
+## Monitor App 2.x pixel-art room UI
+
+- [ ] Make the live room the launch view and keep the UPS, network map, and Setup within reach.
+- [ ] Apply the shared panel-art style to the app, beginning with navigation, controls, and status.

@@ -162,30 +162,15 @@ class _ChargeGauge extends StatelessWidget {
           padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             border: Border.all(color: tint),
-            borderRadius: BorderRadius.circular(4),
             color: C.bg,
           ),
           child: FractionallySizedBox(
             alignment: Alignment.centerLeft,
             widthFactor: percent / 100,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: tint,
-                borderRadius: BorderRadius.circular(1),
-              ),
-            ),
+            child: DecoratedBox(decoration: BoxDecoration(color: tint)),
           ),
         ),
-        Container(
-          width: 3,
-          height: 7,
-          decoration: BoxDecoration(
-            color: tint,
-            borderRadius: const BorderRadius.horizontal(
-              right: Radius.circular(2),
-            ),
-          ),
-        ),
+        Container(width: 3, height: 7, decoration: BoxDecoration(color: tint)),
         const SizedBox(width: 6),
         Text(
           '${estimated ? '≈' : ''}${_display(percent)}%',

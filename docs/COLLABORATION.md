@@ -99,6 +99,9 @@ ChatGPT's; nothing here is an order.
 
 ### THE DIRECTION (Wilson, 2026-12-01): a pixel-art room you move around in
 
+ChatGPT is implementing the room home and shared pixel UI on
+`chatgpt/room-pixel-ui` (2026-12-01), using Claude's room engine in #124.
+
 This is where the whole UI is heading. It is Wilson's own goal, not a
 backend suggestion.
 

@@ -759,4 +759,8 @@ This log separates confirmed product constraints from working technical decision
 
 The Flutter UI can hold disposable session drafts while the shared planning contract is being developed. Drafts own interaction state only and have no service or file boundary. Durable project identity, revisions, placement, and links to Things belong to a future monitor_core contract. The current rack checks use only entered geometry and cannot establish installation compatibility.
 
+### Room UI and panel artwork typography
+
+The app bundles fonts generated from `lite/style/fonts.json` so standard Flutter labels keep text scaling, focus and accessibility. Use the 5x7 glyphs for titles and the 3x5 glyphs for compact labels. At the initial scale, each glyph pixel is two logical pixels. Body text and editable values use Inter in the first pass, with Inter also providing glyphs outside the kit. Readable muted text uses the palette's `grey.10` on panel surfaces.
+
 With the shared planning contract available, an explicit save writes a project revision through `ProjectStore`. If a newer revision is already present, the UI keeps the working copy open for review or export. Known equipment height and planned rack position are saved independently through the typed placement contract.

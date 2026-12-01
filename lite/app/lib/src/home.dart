@@ -36,7 +36,7 @@ class HomePage extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 20,
-            title: const Text('Monitor', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+            title: const Text('Monitor'),
             actions: [
               if (state.update != null)
                 Padding(
@@ -225,15 +225,11 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = n.level == Level.warn || n.level == Level.fault
-        ? C.of(n.level).withValues(alpha: 0.55)
-        : C.line;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: C.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
+        border: panelBorder,
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.only(top: 6), child: StatusDot(n.level, size: 12)),
