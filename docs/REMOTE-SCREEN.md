@@ -72,7 +72,8 @@ monitor glass, the confirm and the key handling. Both kinds come first.
 | Terminal (SSH) | `dartssh2` (SSH client) + `xterm.dart` (terminal emulator widget), both TerminalStudio, used by the main Flutter SSH apps | Pure Dart, so the same code on Android, Windows and Linux; the terminal draws inside the monitor's glass in the pixel font; nothing new listens anywhere |
 | Fedora desktop | **KDE's own remote desktop server (KRdp, Plasma 6.1+)** on wc-desktop / wc-laptop-f, reached with an **RDP client**: Apache Guacamole (A) or FreeRDP (B), below | Fedora KDE runs Wayland, where VNC-style screen grabbing doesn't work; KRdp shares the real Plasma session through the desktop portal, with its own login. To be checked on wc-desktop before building |
 
-Desktop client, the one choice left:
+Desktop client: **A, Guacamole on wc-beta** (Wilson chose 2026-12-01
+19:32Z). The options as they were put:
 
 * **A. Apache Guacamole** (recommended): a well-developed remote desktop
   gateway (SSH, RDP and VNC) in Docker on wc-beta, bound to its tailnet
@@ -131,7 +132,8 @@ private network.
 ## Open questions for Wilson
 
 1. ~~Terminal or desktop first~~: both (answered 2026-12-01).
-2. Desktop client: Guacamole on wc-beta (A) or FreeRDP in the app (B)?
+2. ~~Desktop client~~: Guacamole on wc-beta (A) (answered 2026-12-01
+   19:32Z).
 3. ~~Keys~~: reuse the shared keys already on the systems (answered
    2026-12-01); phones get their own key line by default.
 4. ~~Which computers~~: wc-alpha, wc-beta and wc-desktop (answered
