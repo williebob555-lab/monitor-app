@@ -417,6 +417,8 @@ still need. Any device may write it, so it has its own rules.
 model/items/<id>/item.json              the item now
 model/items/<id>/history/<device>.jsonl every version, appended only by that device
 model/rooms/<id>/room.json              a room and what stands in it (see "Rooms")
+model/shapes/<id>/shape.json            what a thing looks like (see "Shapes")
+shapes/inbox/                           shape files, sets and spec lists to take in
 ```
 
 ```json
@@ -533,10 +535,17 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   faces in degrees: 0 out from the left wall (its back against it), 90 out
   from the right wall, 45 out of the corner, 180 and 270 toward the walls.
 * `kind`: `rack`, `desk`, `corner-desk` (an L along its back and its right
-  side; in the corner with rot 0 it follows both walls; `arm` is the
-  desk's depth, default 700), `shelf`, `table`, `monitor`, `tower`,
+  side; in the corner with rot 0 it follows both walls; its arms are 700 of
+  1600 mm, stretched with its size; an `arm` key from 2.x files is kept
+  but no longer read), `shelf`, `table`, `monitor`, `tower`,
   `laptop`, `phone`, `tablet`, `speaker`, `box`, `door`, `window` (on the
-  wall it touches). Any other kind is kept and drawn as a box.
+  wall it touches), or any word a shape uses (`nas`, `switch` ...). Racks
+  get slots and monitors a screen to walk up to whatever their shape; a
+  kind with no shape of its name is drawn as a box.
+* `shape`: the shape file it is drawn with (see "Shapes"), stretched to
+  its `size`. Without it, the shape named like its `kind`.
+* `layout` (on the room): `corner` (default, two walls) or `open` (a floor
+  only: a project space). Every space is its own room file.
 * `on`: the object it stands on (a monitor on the desk).
 * Links to telemetry: `observes` (a device or thing id in `devices/`),
   `alsoObserves` (the other systems of a dual-boot machine), `shows` (a
@@ -718,6 +727,49 @@ example `"45.52,-122.68"`, with `src: measured`. It is the last position
 Android already has, rounded to two decimals (about 1 km). The note gives
 its age and accuracy. Switched off, which is the default, there is no
 reading.
+
+## Shapes (`model/shapes/<id>/shape.json`)
+
+What a thing looks like in the room view, as data (Wilson 2026-12-01):
+primitives sized in mm, palette colours, decorations on faces, snap points,
+and where its sizes came from. Versioned like items (`ShapeStore`).
+Authoring guide, bulk import from spec sheets and the local model:
+docs/SHAPES.md.
+
+```json
+{"v": 1, "id": "synology-ds224plus", "name": "Synology DS224+", "kind": "nas",
+ "size": [108, 232.2, 165], "basis": "spec",
+ "sources": [{"url": "https://global.download.synology.com/...", "what": "dimensions", "seen": "2026-12-01"}],
+ "maker": "Synology", "model": "DS224+",
+ "palette": {"body": "grey.1", "front": "grey.2"},
+ "parts": [
+   {"id": "body",  "shape": "rbox",  "at": [0, -5, 0], "size": [108, 222.1, 165], "color": "body", "r": 3.8},
+   {"id": "front", "shape": "panel", "at": [0, 111.1, 0], "size": [108, 10.1, 165], "color": "front", "faces": {"front": "bays"}}
+ ],
+ "snaps": [{"id": "top", "kind": "surface", "at": [0, -5, 165], "size": [108, 222.1]}]}
+```
+
+* Frame: x across the front, y back to front, z up, mm. `size` `[w, d, h]`
+  holds every part (centred on x and y, from z 0); a part's `at` is the
+  centre of its bottom.
+* `parts[]`: `id` (one word), `shape` (`box`, `rbox` + `r`, `cylinder` +
+  `sides` 6-24, `wedge` + `low` 0-1, `panel`), `at`, `size`, `rot`
+  (degrees about z), `color` (palette name, `ramp.step` or `#rrggbb`,
+  drawn as the nearest palette colour), `faces` (face -> decoration:
+  `screen glass rack rack-rear tower led keys grille mesh vent cone ports
+  bays knobs wood label` or `panel:<name>`). At most 64 parts.
+* `snaps[]`: `surface` (stand here), `rack`, `wall`, `stack`.
+* `basis`: `measured`, `spec` (needs a source with a `url`), `estimated`,
+  `guess`. `sources[]`: `url`, `what`, `note`, `seen` (yyyy-mm-dd).
+* `maker`, `model`, `product` (a product id), `tags`, `state` (`active`,
+  `retired`); `x-` keys are free for tools; anything else is refused.
+* `validateShape(json)` returns one sentence per problem; `ShapeDef.parse`
+  refuses any file with one. Sets: `{"set", "name", "shapes": [...]}`.
+  Spec lists (CSV): `id,name,template,w,d,h,maker,model,kind,color,url,
+  seen,basis,note` (`shapesFromSpecs`).
+* `shapes/inbox/`: files are taken in by the app (on opening the room) and
+  the panel-inbox computer; problems go to `shapes/inbox/rejected/<file>`
+  with `<file>.problems.txt`.
 
 ## Products (`model/products/<id>/product.json`)
 

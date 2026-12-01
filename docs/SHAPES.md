@@ -1,0 +1,130 @@
+# Shapes: making things for the room without code
+
+Wilson (2026-12-01): "a standardized system of modelling in order to create
+new objects without explicit coding ... primitives, colors, textures ...
+that I can task you or even my smaller local model to use to faithfully
+recreate a real item". And: "you can use online information to create
+object sets of a lot of popular equipment in bulk".
+
+A **shape** is one small JSON file describing what a thing looks like. A
+room (or a project space) **places** shapes: where, which way it faces, how
+big, and which device it stands for. The room view draws any valid shape;
+nothing about a speaker or a NAS is in the code.
+
+Format reference: lite/FORMAT.md "Shapes". Code: `lite/core/lib/src/shape.dart`.
+
+## The file
+
+```json
+{"v": 1, "id": "yamaha-hs5", "name": "Yamaha HS5", "kind": "speaker",
+ "size": [170, 222, 285],
+ "basis": "spec",
+ "sources": [{"url": "https://ca.yamaha.com/en/products/contents/proaudio/musicianspa/products_studio_monitor.html",
+              "what": "dimensions", "seen": "2026-12-01"}],
+ "maker": "Yamaha", "model": "HS5",
+ "palette": {"body": "grey.1", "baffle": "grey.2"},
+ "parts": [
+   {"id": "body",   "shape": "box",   "at": [0, -5, 0],  "size": [170, 212, 285], "color": "body"},
+   {"id": "baffle", "shape": "panel", "at": [0, 106, 0], "size": [170, 10, 285],  "color": "baffle",
+    "faces": {"front": "cone"}}
+ ]}
+```
+
+* **Frame.** Millimetres. x runs across the front (left to right as you
+  face it), y from the back toward the front, z up from the bottom. `size`
+  `[w, d, h]` is the box the whole thing fits in, centred on x and y, from
+  z 0. A part's `at` is the centre of the part's bottom.
+* **Primitives** (`shape`): `box`, `rbox` (rounded corners, `r` mm),
+  `cylinder` (`sides` 6-24, an ellipse in w x d), `wedge` (top slopes down
+  to the front; `low` is the front's height as a fraction of the back's),
+  `panel` (a thin box, for fronts that carry a decoration). `rot` turns a
+  part about z.
+* **Colour** (`color`): a name from the shape's `palette`, or directly
+  `ramp.step` from the style kit (lite/style/palette.json: grey 0-13, warm,
+  blue, cyan, green, lime, amber, orange, red, violet, pink; 0 darkest), or
+  `#rrggbb`, which is drawn as the nearest palette colour so everything
+  stays in one style. Light and shade are added by the room view (tops
+  lighter, faces turned away darker): give the colour of the material.
+* **Decorations** (`faces`: face -> decoration): `front back left right
+  top bottom side all`. Decorations: `screen` (a monitor: shows the linked
+  computer live), `glass` (phone/tablet/laptop screen, lit when the device
+  is up), `rack` / `rack-rear` (rails and slots), `tower` (bezel, vent,
+  power light), `led` (status light of the linked device), `keys`,
+  `grille`, `mesh`, `vent`, `cone` (woofer and tweeter), `ports` (network
+  ports with link lights), `bays` (drive bays), `knobs` (knobs and a small
+  display), `wood`, `label` (its name), and `panel:<name>`: pixel-art
+  panel from the panel pipeline (`panels/<name>/`), the faithful way to
+  draw a real front.
+* **Snaps**: `surface` (things stand here: shelves, desk tops; `at` and
+  `size [w, d]`), `rack` (19-inch rails), `wall`, `stack`.
+* **How it knows its sizes** (`basis`): `measured` (someone measured it),
+  `spec` (a published spec sheet: at least one source with a `url` is
+  required), `estimated`, `guess`. `sources` say where each came from and
+  when it was read; the preview shows them and links them. The two never
+  look alike: measured and spec sizes are shown green, the rest amber.
+* **Strict.** Unknown fields are refused (`x-` fields are kept for tools),
+  as are colours not in the palette, unknown decorations, parts outside
+  `size`, a `spec` with no link. Each reason is one sentence naming the
+  field and what is allowed, so a person or a model can fix it.
+
+## Placing a shape
+
+A room object names its shape: `{"id": "hs5-left", "kind": "speaker",
+"shape": "yamaha-hs5", "at": [400, 300], "size": [170, 222, 285], "on":
+"desk", "observes": null}`. Its `size` stretches the shape (a 1.8 m desk
+from the 1.4 m `desk` shape keeps its look). Without `shape`, the shape
+named like its `kind` is used (`desk`, `rack`, `monitor` ...), else a box.
+Moving and turning are the room editor's drag and Turn.
+
+## Where shapes come from
+
+1. **Built in** (`builtinShapes`, mirrored in lite/shapes/builtin.json):
+   the furniture (rack, desk, table, corner desk, shelf, monitor, tower,
+   laptop, phone, tablet, speaker, box, lamp) and the templates below.
+2. **Equipment sets, from published spec sheets** (bulk). A spec list is a
+   CSV, one line per product: `id,name,template,w,d,h,maker,model,kind,
+   color,url,seen,basis,note`. Each line resizes a **template** (`nas`,
+   `mini-pc`, `switch`, `router`, `ups`, `audio-interface`, `keyboard`,
+   `studio-monitor`, `single-board`, or any shape) to the published size
+   and records the page as its source (`shapesFromSpecs`). A line that
+   doesn't make a valid shape is reported, never half made.
+   The bundled set is lite/shapes/sets/equipment.csv -> 
+   lite/app/assets/shapes/equipment.json (regenerate: `cd lite/core &&
+   UPDATE_SHAPES=1 dart test test/shape_test.dart`; the test fails while
+   they differ). Every line was read from the page it cites on the date it
+   gives; a size not printed on the page was left out rather than guessed
+   (Raspberry Pi 5 and the CyberPower CP1500PFCLCD are not in it for that
+   reason). To add equipment: look up the maker's spec page, add a line,
+   regenerate. Wilson can drop his own CSV in the inbox the same way.
+3. **The shared folder** (`model/shapes/<id>/shape.json`, versioned like
+   items). Anything dropped in `<root>/shapes/inbox/`: a shape, a set
+   (`{"set", "name", "shapes": [...]}`) or a spec list (`.csv`) is checked
+   by the app on opening the room and by the computer that runs the panel
+   inbox; good shapes go into `model/shapes/`, a file with problems is
+   moved to `shapes/inbox/rejected/` with `<name>.problems.txt` (its good
+   shapes are still taken in).
+4. **Made in the app**: room editor -> More things -> Make one. The file is
+   checked as you type and the preview turns under your finger once it is
+   valid. "Describe it" asks the local model (below).
+5. **The local model** (an `ai/requests` request of kind `shape`, answered
+   by wc-alpha or wc-beta's Ollama, docs in lite/core/lib/src/ai.dart). The
+   prompt is `shapePrompt` (this format, the decorations, the palette and
+   one example). The answer is checked with the same validator; a refused
+   first answer is sent back once with its reasons; what comes back is a
+   valid `shape`, or `problems` with the `draft` to fix by hand. Nothing
+   unchecked ever reaches a room.
+
+## Spaces
+
+A room file has `layout`: `corner` (two walls, the main room) or `open`
+(floor only: a project area, a workbench). The space switcher is the
+room's name at the top; "New project space" makes an open one. Spaces are
+separate files in `model/rooms/`, the corner room listed first.
+
+## Asking Claude for a set
+
+"Make shapes for <products>" means: find each maker's spec page, read the
+dimensions off it (never from memory), add a line per product to a spec
+list with the page and the date, pick the template closest to the thing,
+regenerate, and look at the result in the preview. Sizes that the page
+doesn't state are left out or marked `estimated` with a note.

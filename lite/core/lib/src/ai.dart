@@ -4,6 +4,7 @@ import 'dart:io';
 import 'events.dart';
 import 'fetch.dart' show Http, realHttp;
 import 'report.dart';
+import 'shape.dart';
 import 'status.dart' show freshLimit;
 
 /// Optional intelligence (roadmap row 37). Never required: everything else
@@ -16,7 +17,10 @@ import 'status.dart' show freshLimit;
 /// * a request is a file `ai/requests/<id>.json`
 ///   (`{"id", "kind", "from", "t", "text"?, "small"?}`); kinds:
 ///   `week-summary` (the last 7 days of events, in plain words) and
-///   `explain` (`text` = a compatibility verdict or any finding to explain);
+///   `explain` (`text` = a compatibility verdict or any finding to explain),
+///   `shape` (`text` = a description or spec sheet text: the answer carries
+///   `shape`, a shape file that passed [validateShape], or `problems`; a
+///   refused first try is sent back once with its reasons);
 /// * the answering computer is the requester itself when it asked for
 ///   `small` and has a model, else the first fresh computer with models in
 ///   `model/ai.json` `hosts` order (default: wc-alpha, then wc-beta, by id),
@@ -106,21 +110,44 @@ Future<List<String>> answerAiRequests(String root, String me, Map<String, Report
     if (!mine) continue;
     final asked = j['t'] is num ? DateTime.fromMillisecondsSinceEpoch((j['t'] as num).toInt() * 1000, isUtc: true) : now;
     if (now.difference(asked) > const Duration(days: 2)) continue;
+    final text = j['text'] is String ? ((j['text'] as String).length > 4000 ? (j['text'] as String).substring(0, 4000) : j['text'] as String) : null;
     final prompt = switch (j['kind']) {
       'week-summary' => weekSummaryPrompt(readEvents(root, now.subtract(const Duration(days: 7)), now), names, now),
-      'explain' when j['text'] is String => explainPrompt((j['text'] as String).length > 4000 ? (j['text'] as String).substring(0, 4000) : j['text'] as String),
+      'explain' when text != null => explainPrompt(text),
+      'shape' when text != null => shapePrompt(text),
       _ => null,
     };
     final model = pickModel(myModels, small: small);
     final answer = <String, Object?>{'id': id, 'by': me, 'model': model, 't': now.millisecondsSinceEpoch ~/ 1000};
+    Future<String> ask(String p, {bool json = false}) async {
+      final (code, body) = await http('POST', Uri.parse('$ollama/api/generate'), {'Content-Type': 'application/json'},
+          jsonEncode({'model': model, 'prompt': p, 'stream': false, if (json) 'format': 'json'}));
+      if (code != 200) throw StateError('Ollama answered $code');
+      return ((jsonDecode(body) as Map)['response'] as String? ?? '').trim();
+    }
+
     if (prompt == null) {
       answer['error'] = 'unknown kind ${j['kind']}';
     } else {
       try {
-        final (code, body) = await http('POST', Uri.parse('$ollama/api/generate'), {'Content-Type': 'application/json'},
-            jsonEncode({'model': model, 'prompt': prompt, 'stream': false}));
-        if (code != 200) throw StateError('Ollama answered $code');
-        answer['text'] = ((jsonDecode(body) as Map)['response'] as String? ?? '').trim();
+        if (j['kind'] == 'shape') {
+          // Checked like any shape file; one more try with the reasons.
+          var problems = <String>[];
+          Object? shape;
+          for (var attempt = 0; attempt < 2; attempt++) {
+            shape = jsonInAnswer(await ask(attempt == 0 ? prompt : shapePrompt(text!, problems: problems), json: true));
+            problems = shape == null ? ['The answer was not one JSON object.'] : validateShape(shape);
+            if (problems.isEmpty) break;
+          }
+          if (problems.isEmpty) {
+            answer['shape'] = shape;
+          } else {
+            answer['problems'] = problems;
+            if (shape != null) answer['draft'] = shape;
+          }
+        } else {
+          answer['text'] = await ask(prompt);
+        }
       } catch (e) {
         answer['error'] = '$e';
       }

@@ -56,4 +56,44 @@ void main() {
     await answerAiRequests(root.path, laptop.id, reports, ['qwen2.5:3b'], now, http: fake);
     expect(aiAnswer(root.path, id)!['model'], 'qwen2.5:3b');
   });
+
+  test('a shape request: a bad first answer is sent back with its reasons, the fixed one kept', () async {
+    final alpha = pc('d8fea3c0a082', 'wc-alpha', models: 'llama3.1:8b');
+    final reports = {alpha.id: alpha};
+    final id = requestAi(root.path, alpha.id, 'shape', text: 'A black box speaker, 170 wide, 222 deep, 285 tall', now: now);
+    final prompts = <String>[];
+    final good = {
+      'id': 'black-speaker', 'name': 'Black speaker', 'kind': 'speaker', 'size': [170, 222, 285], 'basis': 'estimated',
+      'palette': {'body': 'grey.1'},
+      'parts': [{'id': 'body', 'shape': 'box', 'at': [0, 0, 0], 'size': [170, 222, 285], 'color': 'body', 'faces': {'front': 'cone'}}],
+    };
+    Future<(int, String)> fake(String m, Uri u, Map<String, String> h, String? b) async {
+      final req = jsonDecode(b!) as Map;
+      expect(req['format'], 'json');
+      prompts.add(req['prompt'] as String);
+      // First try: a part too big for the shape.
+      final answer = prompts.length == 1
+          ? {...good, 'parts': [{'id': 'body', 'shape': 'box', 'at': [0, 0, 0], 'size': [170, 222, 400], 'color': 'body'}]}
+          : good;
+      return (200, jsonEncode({'response': 'Here you go: ${jsonEncode(answer)}'}));
+    }
+
+    await answerAiRequests(root.path, alpha.id, reports, ['llama3.1:8b'], now, http: fake);
+    expect(prompts, hasLength(2));
+    expect(prompts.last, contains('reaches outside'));
+    final a = aiAnswer(root.path, id)!;
+    expect((a['shape'] as Map)['id'], 'black-speaker');
+    expect(a['problems'], isNull);
+  });
+
+  test('a shape request that stays bad comes back as problems and a draft, never as a shape', () async {
+    final alpha = pc('d8fea3c0a082', 'wc-alpha', models: 'llama3.1:8b');
+    final id = requestAi(root.path, alpha.id, 'shape', text: 'a thing', now: now);
+    Future<(int, String)> fake(String m, Uri u, Map<String, String> h, String? b) async => (200, jsonEncode({'response': '{"id": "Thing"}'}));
+    await answerAiRequests(root.path, alpha.id, {alpha.id: alpha}, ['llama3.1:8b'], now, http: fake);
+    final a = aiAnswer(root.path, id)!;
+    expect(a['shape'], isNull);
+    expect((a['problems'] as List).join(' '), contains('id must be'));
+    expect(a['draft'], {'id': 'Thing'});
+  });
 }

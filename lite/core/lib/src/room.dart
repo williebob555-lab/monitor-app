@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'model.dart';
 import 'report.dart';
+import 'shape.dart';
 import 'topology.dart';
 
 /// Rooms (FORMAT.md "Rooms"): `model/rooms/<id>/room.json`, versioned like
@@ -17,6 +18,9 @@ import 'topology.dart';
 /// the floor. The room's other two sides are open (cut away), so nothing
 /// ever hides behind a wall.
 const roomStates = ['active', 'archived'];
+
+/// Space layouts: `corner` (two walls) and `open` (floor only).
+const roomLayouts = ['corner', 'open'];
 
 /// Kinds the room view draws as something specific. Any other kind is kept
 /// and drawn as a plain box.
@@ -124,6 +128,7 @@ class RoomObject {
     this.units,
     List<RackSlot>? slots,
     this.guess = false,
+    this.shape,
     Map<String, Object?>? extra,
   })  : alsoObserves = alsoObserves ?? [],
         slots = slots ?? [],
@@ -168,9 +173,14 @@ class RoomObject {
   /// Placed by [starterRoom] from device files, not measured: the app
   /// asks the person to check it. Cleared when they move or size it.
   bool guess;
+
+  /// The shape file it is drawn with (model/shapes/, built-in or an
+  /// equipment set), stretched to [w] x [d] x [h]. Null: the shape named
+  /// like its [kind].
+  String? shape;
   final Map<String, Object?> extra;
 
-  static const _known = {'id', 'kind', 'name', 'at', 'size', 'rot', 'on', 'observes', 'alsoObserves', 'shows', 'item', 'units', 'slots', 'guess'};
+  static const _known = {'id', 'kind', 'name', 'at', 'size', 'rot', 'on', 'observes', 'alsoObserves', 'shows', 'item', 'units', 'slots', 'guess', 'shape'};
 
   static RoomObject? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -202,6 +212,7 @@ class RoomObject {
       units: j['units'] is int && (j['units'] as int) > 0 ? j['units'] as int : null,
       slots: [if (j['slots'] is List) ...(j['slots'] as List).map(RackSlot.fromJson).whereType<RackSlot>()],
       guess: j['guess'] == true,
+      shape: str('shape') != null && validModelId(str('shape')!) ? str('shape') : null,
       extra: {for (final e in j.entries) if (e.key is String && !_known.contains(e.key)) e.key as String: e.value},
     );
   }
@@ -222,6 +233,7 @@ class RoomObject {
         if (units != null) 'units': units,
         if (slots.isNotEmpty) 'slots': [for (final s in slots) s.toJson()],
         if (guess) 'guess': true,
+        if (shape != null) 'shape': shape,
       };
 
   /// Every telemetry id this object stands for.
@@ -270,6 +282,7 @@ class Room implements Versioned {
     this.right = 3600,
     this.height = 2500,
     List<RoomObject>? objects,
+    this.layout = 'corner',
     this.floor = 'planks-oak',
     this.wallLeft = 'paint-grey',
     this.wallRight = 'paint-grey',
@@ -290,6 +303,11 @@ class Room implements Versioned {
   double left, right, height;
   final List<RoomObject> objects;
 
+  /// A space is laid out as a `corner` (two walls meeting where the camera
+  /// looks: the main room) or `open` (a floor and nothing else: a project
+  /// area, a workbench, a shelf of parts). [roomLayouts].
+  String layout;
+
   /// Finishes (`finish` in the file): the floor and each wall, ids from
   /// [floorFinishes] and [wallFinishes].
   String floor, wallLeft, wallRight;
@@ -302,7 +320,15 @@ class Room implements Versioned {
   DateTime? time;
   final Map<String, Object?> extra;
 
-  static const _known = {'v', 'id', 'name', 'state', 'size', 'objects', 'finish', 'rev', 'by', 't'};
+  static const _known = {'v', 'id', 'name', 'state', 'layout', 'size', 'objects', 'finish', 'rev', 'by', 't'};
+
+  /// True when it has walls (the corner layout).
+  bool get walled => layout != 'open';
+
+  /// The shapes objects are drawn with (not saved in the file): the app
+  /// sets it from the shared folder; otherwise [ShapeLibrary.active].
+  ShapeLibrary? shapes;
+  ShapeLibrary get library => shapes ?? ShapeLibrary.active;
 
   RoomObject? object(String id) => objects.where((o) => o.id == id).firstOrNull;
 
@@ -328,7 +354,11 @@ class Room implements Versioned {
 
   /// The height of the surface something stands on, relative to its bottom:
   /// a desk's top, a shelf's top.
-  double topOf(RoomObject o) => o.h;
+  double topOf(RoomObject o) {
+    final def = library.forObject(o.shape, o.kind);
+    final s = def.surfaces;
+    return s.isEmpty ? o.h : s.first * o.h / def.size.$3;
+  }
 
   static Room? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -340,6 +370,7 @@ class Room implements Versioned {
     final fin = j['finish'] is Map ? j['finish'] as Map : const {};
     String fs(String k, String d) => fin[k] is String && (fin[k] as String).isNotEmpty ? fin[k] as String : d;
     return Room(
+      layout: roomLayouts.contains(j['layout']) ? j['layout'] as String : 'corner',
       floor: fs('floor', 'planks-oak'),
       wallLeft: fs('left', 'paint-grey'),
       wallRight: fs('right', 'paint-grey'),
@@ -364,6 +395,7 @@ class Room implements Versioned {
         'id': id,
         'name': name,
         'state': state,
+        if (layout != 'corner') 'layout': layout,
         'size': [_r(left), _r(right), _r(height)],
         'finish': {'floor': floor, 'left': wallLeft, 'right': wallRight},
         'objects': [for (final o in objects) o.toJson()],
@@ -475,7 +507,7 @@ void settle(Room room, RoomObject o, {double reach = 150}) {
   // Half its size along a and b, as it stands now.
   double halfA() => o.footprint().map((p) => (p.$1 - o.a).abs()).reduce(math.max);
   double halfB() => o.footprint().map((p) => (p.$2 - o.b).abs()).reduce(math.max);
-  final nearLeft = o.b - halfB() < reach, nearRight = o.a - halfA() < reach;
+  final nearLeft = room.walled && o.b - halfB() < reach, nearRight = room.walled && o.a - halfA() < reach;
   if (o.kind != 'corner-desk') {
     // Back to the nearer wall it is close to, turned to face out of it.
     if (nearLeft && (!nearRight || o.b - halfB() <= o.a - halfA())) {
@@ -541,7 +573,7 @@ const defaultSizes = <String, (double, double, double)>{
   'table': (1200, 600, 740),
   'monitor': (610, 180, 420),
   'tower': (210, 450, 460),
-  'laptop': (330, 230, 20),
+  'laptop': (330, 230, 220), // open
   'phone': (80, 165, 10),
   'tablet': (250, 165, 8),
   'speaker': (180, 250, 300),

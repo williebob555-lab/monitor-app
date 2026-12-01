@@ -23,6 +23,7 @@ import 'hid_ups.dart';
 import '../control.dart';
 import '../patterns.dart';
 import '../model.dart';
+import '../shape.dart';
 import '../events.dart';
 import '../integrity.dart';
 import '../unusual.dart';
@@ -688,7 +689,7 @@ class Agent {
         _lastPrune = now;
         _writePatterns(folder, cfg.id, others, now);
         try {
-          final n = ModelStore(cfg.folder, cfg.id).resolveConflicts() + ProjectStore(cfg.folder, cfg.id).resolveConflicts() + ProductStore(cfg.folder, cfg.id).resolveConflicts();
+          final n = ModelStore(cfg.folder, cfg.id).resolveConflicts() + ProjectStore(cfg.folder, cfg.id).resolveConflicts() + ProductStore(cfg.folder, cfg.id).resolveConflicts() + ShapeStore(cfg.folder, cfg.id).resolveConflicts();
           if (n > 0) folder.log(cfg.id, 'model: resolved $n conflict copies (newest kept, others in history)');
         } catch (e) {
           folder.log(cfg.id, 'ERROR model conflicts: $e');
@@ -712,6 +713,18 @@ class Agent {
         }).catchError((Object e) {
           f.log(id, 'ERROR offers: $e');
         }).whenComplete(() => _fetching = false));
+      }
+      // Shape inbox: shape files, equipment sets and spec lists dropped in
+      // shapes/inbox are checked and taken in (or set aside with reasons),
+      // on the same computer as the panel inbox. Cheap: a few small files.
+      if (fetcherDevice(cfg.folder) == cfg.id && Directory('${cfg.folder}/shapes/inbox').existsSync()) {
+        try {
+          for (final l in takeInShapes(cfg.folder, cfg.id)) {
+            folder.log(cfg.id, l);
+          }
+        } catch (e) {
+          folder.log(cfg.id, 'ERROR shapes: $e');
+        }
       }
       // Panel inbox: pictures dropped in panels/inbox are drawn as pixel-art
       // panels, on the same computer, in the background.

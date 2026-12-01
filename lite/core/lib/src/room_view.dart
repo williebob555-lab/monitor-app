@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'room.dart';
+import 'shape.dart';
 
 /// The room view's geometry (no drawing): the camera, the boxes every
 /// object is made of, which faces show, and the viewpoints the camera
@@ -99,7 +100,7 @@ class RoomCamera {
 String? pickSurface(Room room, RoomCamera cam, double x, double y) {
   final (floor, lw, rw) = roomShell(room);
   for (final f in [floor, lw, rw]) {
-    if (f.side != 'floor' && cam.pitch > 80) continue;
+    if (f.side != 'floor' && (cam.pitch > 80 || !room.walled)) continue;
     if (_inside([for (final c in f.corners) cam.project(c)], x, y)) return f.side;
   }
   return null;
@@ -112,11 +113,16 @@ double easeInOut(double t) => t < 0.5 ? 4 * t * t * t : 1 - math.pow(-2 * t + 2,
 /// [right] and [down] its edges (mm vectors). Point (u, v) mm on the face is
 /// origin + right * u/width + down * v/height.
 class Face {
-  Face(this.side, this.origin, this.right, this.down);
+  Face(this.side, this.origin, this.right, this.down, {this.poly});
 
   /// top, bottom, front, back, left, right (as you face the box's front).
   final String side;
   final P3 origin, right, down;
+
+  /// The outline when the face is not the whole rectangle (a cylinder's
+  /// top, a wedge's side): points in the face's plane, inside the
+  /// rectangle.
+  final List<P3>? poly;
 
   double get width => _len(right);
   double get height => _len(down);
@@ -133,7 +139,7 @@ class Face {
   /// True when it faces the camera.
   bool visibleFor(RoomCamera cam) => _dot(normal, cam.look) < -1e-6;
 
-  List<P3> get corners => [
+  List<P3> get corners => poly ?? [
         origin,
         _add(origin, right),
         _add(_add(origin, right), down),
@@ -141,39 +147,160 @@ class Face {
       ];
 }
 
-/// A box in the room: an object, or one part of it (a desk's top).
+/// One part of an object in the room (a desk's top, a monitor's screen),
+/// placed: a primitive from its shape file at its size and position.
 class SceneBox {
-  SceneBox({required this.object, required this.part, required this.a, required this.b, required this.z, required this.w, required this.d, required this.h, required this.rot});
+  SceneBox({
+    required this.object,
+    required this.part,
+    required this.a,
+    required this.b,
+    required this.z,
+    required this.w,
+    required this.d,
+    required this.h,
+    required this.rot,
+    this.prim = 'box',
+    this.ink = ('grey', 6),
+    this.decor = const {},
+    this.r = 0,
+    this.sides = 12,
+    this.low = 0,
+  });
   final RoomObject object;
 
-  /// body, top, leg, stand, screen, arm ...
+  /// The part's id in its shape: body, top, leg-left, screen ...
   final String part;
+
+  /// Centre of its bottom (a, b, z) and its size, mm; [rot] as objects.
   final double a, b, z, w, d, h, rot;
+
+  /// box, rbox, cylinder, wedge or panel ([shapePrims]).
+  final String prim;
+
+  /// Its palette colour.
+  final Ink3 ink;
+
+  /// Face name -> decoration (the shape file's `faces`).
+  final Map<String, String> decor;
+  final double r, low;
+  final int sides;
 
   P3 get centre => (a, b, z + h / 2);
 
-  /// All six faces.
-  List<Face> faces() {
-    final r = rot * math.pi / 180;
-    final f = (math.sin(r), math.cos(r)); // front
-    final x = (-f.$2, f.$1); // left to right, facing the front
-    P3 at(double sx, double sy, double sz) =>
-        (a + x.$1 * w / 2 * sx + f.$1 * d / 2 * sy, b + x.$2 * w / 2 * sx + f.$2 * d / 2 * sy, z + h / 2 + h / 2 * sz);
-    P3 vec(P3 p, P3 q) => (q.$1 - p.$1, q.$2 - p.$2, q.$3 - p.$3);
-    final flt = at(-1, 1, 1), frt = at(1, 1, 1), flb = at(-1, 1, -1);
-    final blt = at(-1, -1, 1), brt = at(1, -1, 1), blb = at(-1, -1, -1), brb = at(1, -1, -1), frb = at(1, 1, -1);
+  /// The decoration on face [side], if any (`all` applies to every face).
+  String? decorOn(String side) => decor[side] ?? (side == 'edge' ? null : decor['all']);
+
+  /// A point in the part's own frame (x across its front, y toward its
+  /// front, from the centre of its bottom) in the room.
+  P3 _at(double x, double y, double up) {
+    final t = rot * math.pi / 180;
+    final f = (math.sin(t), math.cos(t));
+    final xs = (-f.$2, f.$1);
+    return (a + xs.$1 * x + f.$1 * y, b + xs.$2 * x + f.$2 * y, z + up);
+  }
+
+  /// Every face. Boxes and panels have six named ones; a wedge's top
+  /// slopes down to its front; cylinders and rounded boxes are prisms
+  /// whose round sides are `side` (cylinder) or `edge` (rounded corners).
+  List<Face> faces() => switch (prim) {
+        'wedge' => _wedge(),
+        'cylinder' => _prism(_ellipse()),
+        'rbox' when r >= 1 => _prism(_rounded()),
+        _ => _box(),
+      };
+
+  List<Face> _box() {
+    final hw = w / 2, hd = d / 2;
+    final flt = _at(-hw, hd, h), frt = _at(hw, hd, h), flb = _at(-hw, hd, 0);
+    final blt = _at(-hw, -hd, h), brt = _at(hw, -hd, h), blb = _at(-hw, -hd, 0), brb = _at(hw, -hd, 0), frb = _at(hw, hd, 0);
     return [
-      Face('front', flt, vec(flt, frt), vec(flt, flb)),
-      Face('back', brt, vec(brt, blt), vec(brt, brb)),
-      Face('left', blt, vec(blt, flt), vec(blt, blb)),
-      Face('right', frt, vec(frt, brt), vec(frt, frb)),
-      Face('top', blt, vec(blt, brt), vec(blt, flt)),
-      Face('bottom', flb, vec(flb, frb), vec(flb, blb)),
+      Face('front', flt, _sub(frt, flt), _sub(flb, flt)),
+      Face('back', brt, _sub(blt, brt), _sub(brb, brt)),
+      Face('left', blt, _sub(flt, blt), _sub(blb, blt)),
+      Face('right', frt, _sub(brt, frt), _sub(frb, frt)),
+      Face('top', blt, _sub(brt, blt), _sub(flt, blt)),
+      Face('bottom', flb, _sub(frb, flb), _sub(blb, flb)),
     ];
   }
 
-  /// The faces the camera sees (facing it), in no particular order: a box's
-  /// visible faces never overlap each other.
+  List<Face> _wedge() {
+    final hw = w / 2, hd = d / 2, hl = h * low.clamp(0.0, 1.0);
+    final blt = _at(-hw, -hd, h), brt = _at(hw, -hd, h), blb = _at(-hw, -hd, 0), brb = _at(hw, -hd, 0);
+    final flt = _at(-hw, hd, hl), frt = _at(hw, hd, hl), flb = _at(-hw, hd, 0), frb = _at(hw, hd, 0);
+    final fltFull = _at(-hw, hd, h), frtFull = _at(hw, hd, h);
+    return [
+      if (hl > 0.5) Face('front', flt, _sub(frt, flt), _sub(flb, flt)),
+      Face('back', brt, _sub(blt, brt), _sub(brb, brt)),
+      Face('left', blt, _sub(fltFull, blt), _sub(blb, blt), poly: [blt, if (hl > 0.5) flt, flb, blb]),
+      Face('right', frtFull, _sub(brt, frtFull), _sub(frb, frtFull), poly: [if (hl > 0.5) frt, brt, brb, frb]),
+      Face('top', blt, _sub(brt, blt), _sub(flt, blt)),
+      Face('bottom', flb, _sub(frb, flb), _sub(blb, flb)),
+    ];
+  }
+
+  /// A cylinder's outline (an ellipse in w x d), [sides] corners, with a
+  /// flat side facing the front.
+  List<(double, double)> _ellipse() {
+    final n = sides.clamp(6, 24);
+    return [
+      for (var i = 0; i < n; i++)
+        (w / 2 * math.cos(2 * math.pi * (i + 0.5) / n - math.pi / 2 + math.pi), d / 2 * math.sin(2 * math.pi * (i + 0.5) / n - math.pi / 2 + math.pi))
+    ];
+  }
+
+  /// A rounded box's outline: each corner cut in two steps.
+  List<(double, double)> _rounded() {
+    final rr = math.min(r, math.min(w, d) / 2 - 0.5);
+    final hw = w / 2, hd = d / 2;
+    final out = <(double, double)>[];
+    for (final (cx, cy, a0) in [(hw - rr, hd - rr, 0.0), (-hw + rr, hd - rr, 90.0), (-hw + rr, -hd + rr, 180.0), (hw - rr, -hd + rr, 270.0)]) {
+      for (final t in const [0.0, 45.0, 90.0]) {
+        final ang = (a0 + t) * math.pi / 180;
+        out.add((cx + rr * math.cos(ang), cy + rr * math.sin(ang)));
+      }
+    }
+    return out;
+  }
+
+  List<Face> _prism(List<(double, double)> outline) {
+    final hw = w / 2, hd = d / 2;
+    final out = <Face>[];
+    final centre = _at(0, 0, h / 2);
+    for (var i = 0; i < outline.length; i++) {
+      var (p, q) = (outline[i], outline[(i + 1) % outline.length]);
+      final len = math.sqrt(math.pow(q.$1 - p.$1, 2) + math.pow(q.$2 - p.$2, 2));
+      if (len < 0.01) continue;
+      // Long flat sides of a rounded box keep their names, so a front can
+      // carry a decoration; the rest are its round edges.
+      final mx = (p.$1 + q.$1) / 2, my = (p.$2 + q.$2) / 2;
+      final side = prim == 'cylinder'
+          ? 'side'
+          : (p.$2 - q.$2).abs() < 0.01 && (my - hd).abs() < 0.01
+              ? 'front'
+              : (p.$2 - q.$2).abs() < 0.01 && (my + hd).abs() < 0.01
+                  ? 'back'
+                  : (p.$1 - q.$1).abs() < 0.01 && (mx + hw).abs() < 0.01
+                      ? 'left'
+                      : (p.$1 - q.$1).abs() < 0.01 && (mx - hw).abs() < 0.01
+                          ? 'right'
+                          : 'edge';
+      var f = Face(side, _at(p.$1, p.$2, h), _sub(_at(q.$1, q.$2, h), _at(p.$1, p.$2, h)), (0, 0, -h));
+      if (_dot(f.normal, _sub(_at(mx, my, h / 2), centre)) < 0) {
+        (p, q) = (q, p);
+        f = Face(side, _at(p.$1, p.$2, h), _sub(_at(q.$1, q.$2, h), _at(p.$1, p.$2, h)), (0, 0, -h));
+      }
+      out.add(f);
+    }
+    final blt = _at(-hw, -hd, h), brt = _at(hw, -hd, h), flt = _at(-hw, hd, h);
+    final flb = _at(-hw, hd, 0), frb = _at(hw, hd, 0), blb = _at(-hw, -hd, 0);
+    out.add(Face('top', blt, _sub(brt, blt), _sub(flt, blt), poly: [for (final (x, y) in outline) _at(x, y, h)]));
+    out.add(Face('bottom', flb, _sub(frb, flb), _sub(blb, flb), poly: [for (final (x, y) in outline) _at(x, y, 0)]));
+    return out;
+  }
+
+  /// The faces the camera sees (facing it), in no particular order: a
+  /// convex part's visible faces never overlap each other.
   List<Face> visibleFaces(RoomCamera cam) {
     return [
       for (final f in faces())
@@ -182,64 +309,45 @@ class SceneBox {
   }
 }
 
-/// The boxes [o] is drawn as. Kinds with a shape of their own get it; any
-/// other kind is one box.
-List<SceneBox> boxesOf(Room room, RoomObject o) {
-  final z0 = room.baseOf(o);
-  SceneBox box(String part, double da, double db, double z, double w, double d, double h, [double? rot]) {
-    // (da, db) is an offset in the object's own frame: da across (left to
-    // right facing it), db toward its front.
-    final r = o.rot * math.pi / 180;
-    final f = (math.sin(r), math.cos(r));
-    final x = (-f.$2, f.$1);
-    return SceneBox(
-        object: o, part: part, a: o.a + x.$1 * da + f.$1 * db, b: o.b + x.$2 * da + f.$2 * db, z: z0 + z, w: w, d: d, h: h, rot: rot ?? o.rot);
-  }
+/// The scale factors from [o]'s shape to its size in the room.
+(double, double, double) _scaleOf(RoomObject o, ShapeDef def) {
+  var k = (o.w / def.size.$1, o.d / def.size.$2, o.h / def.size.$3);
+  // Laptops saved before shapes (2.x room files) were 20 mm tall, closed;
+  // they are drawn open, at the shape's height.
+  if (o.kind == 'laptop' && o.shape == null && o.h < 60) k = (k.$1, k.$2, 1.0);
+  return k;
+}
 
-  switch (o.kind) {
-    case 'desk' || 'table':
-      const top = 30.0, leg = 40.0;
-      return [
-        box('leg', -o.w / 2 + leg / 2, 0, 0, leg, o.d - 20, o.h - top),
-        box('leg', o.w / 2 - leg / 2, 0, 0, leg, o.d - 20, o.h - top),
-        box('top', 0, 0, o.h - top, o.w, o.d, top),
-      ];
-    case 'corner-desk':
-      // An L along its back and its right side as you face it: set in the
-      // corner with rot 0, that is along both walls.
-      final arm = ((o.extra['arm'] as num?)?.toDouble() ?? 700).clamp(200.0, math.min(o.w, o.d)).toDouble();
-      const top = 30.0, leg = 40.0;
-      final legH = o.h - top;
-      return [
-        box('leg', -o.w / 2 + leg / 2 + 10, -o.d / 2 + arm / 2, 0, leg, arm - 20, legH),
-        box('leg', o.w / 2 - arm / 2, o.d / 2 - leg / 2 - 10, 0, arm - 20, leg, legH),
-        box('leg', o.w / 2 - leg / 2 - 10, -o.d / 2 + leg / 2 + 10, 0, leg, leg, legH),
-        box('top', 0, -o.d / 2 + arm / 2, o.h - top, o.w, arm, top),
-        box('top', o.w / 2 - arm / 2, arm / 2, o.h - top, arm, o.d - arm, top),
-      ];
-    case 'monitor':
-      final standH = math.min(120.0, o.h * 0.3);
-      return [
-        box('stand', 0, -o.d / 2 + 40, 0, o.w * 0.35, 80, 10),
-        box('stand', 0, -o.d / 2 + 40, 0, 50, 25, standH + 10),
-        box('screen', 0, o.d / 2 - 15, standH, o.w, 30, o.h - standH),
-      ];
-    case 'shelf':
-      const board = 20.0;
-      final n = math.max(2, (o.h / 400).round());
-      return [
-        box('side', -o.w / 2 + board / 2, 0, 0, board, o.d, o.h),
-        box('side', o.w / 2 - board / 2, 0, 0, board, o.d, o.h),
-        for (var i = 0; i < n; i++) box('board', 0, 0, i * (o.h - board) / (n - 1), o.w - 2 * board, o.d, board),
-      ];
-    case 'laptop':
-      return [
-        box('base', 0, 0, 0, o.w, o.d, math.max(8.0, o.h * 0.6)),
-        box('screen', 0, -o.d / 2 + 6, math.max(8.0, o.h * 0.6), o.w, 8, o.d * 0.9),
-      ];
-    default:
-      return [box('body', 0, 0, 0, o.w, o.d, o.h)];
-  }
+/// The parts [o] is drawn as: its shape file ([RoomObject.shape], else the
+/// shape named like its kind, else a plain box), stretched to its size.
+List<SceneBox> boxesOf(Room room, RoomObject o) {
+  final def = room.library.forObject(o.shape, o.kind);
+  final k = _scaleOf(o, def);
+  final z0 = room.baseOf(o);
+  final t = o.rot * math.pi / 180;
+  final f = (math.sin(t), math.cos(t));
+  final x = (-f.$2, f.$1);
+  return [
+    for (final part in def.parts)
+      if (part.scaled(k) case final p)
+        SceneBox(
+          object: o,
+          part: p.id,
+          a: o.a + x.$1 * p.at.$1 + f.$1 * p.at.$2,
+          b: o.b + x.$2 * p.at.$1 + f.$2 * p.at.$2,
+          z: z0 + p.at.$3,
+          w: p.size.$1,
+          d: p.size.$2,
+          h: p.size.$3,
+          rot: (o.rot + p.rot) % 360,
+          prim: p.shape,
+          ink: def.inkOf(part),
+          decor: p.faces,
+          r: p.r,
+          sides: p.sides,
+          low: p.low,
+        )
+  ];
 }
 
 /// The walls and floor: (floor, left wall, right wall) as faces, seen from
@@ -306,7 +414,9 @@ RackSlot? pickSlot(Room room, RoomObject rack, RoomCamera cam, double x, double 
 /// The four corners (top-left, top-right, bottom-right, bottom-left as you
 /// face it) of rack slot [s] on [rack]'s front face.
 List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
-  final front = boxesOf(room, rack).first.faces().firstWhere((f) => f.side == (s.face == 'rear' ? 'back' : 'front'));
+  final parts = boxesOf(room, rack);
+  final body = parts.where((b) => b.decor.containsValue('rack')).firstOrNull ?? parts.first;
+  final front = body.faces().firstWhere((f) => f.side == (s.face == 'rear' ? 'back' : 'front'));
   final (top, bottom) = slotSpan(rack, s);
   P3 at(double u, double v) => _add(_add(front.origin, _scale(front.right, u / front.width)), _scale(front.down, v / front.height));
   // 19 in panels inside the rack's posts: rails 482.6 mm apart, centred.
@@ -329,8 +439,8 @@ List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
 /// fits the entire floor and walls instead (the floor plan for editing).
 RoomCamera roomViewpoint(Room room, double w, double h, {double yaw = RoomCamera.cornerYaw, double pitch = RoomCamera.roomPitch, bool whole = false}) {
   final (floor, lw, rw) = roomShell(room);
-  final pts = <P3>[(0, 0, 0), (0, 0, math.min(room.height, 1900))];
-  if (whole || room.objects.isEmpty) pts.addAll([...floor.corners, ...lw.corners, ...rw.corners]);
+  final pts = <P3>[(0, 0, 0), if (room.walled) (0, 0, math.min(room.height, 1900))];
+  if (whole || room.objects.isEmpty) pts.addAll([...floor.corners, if (room.walled) ...[...lw.corners, ...rw.corners]]);
   for (final o in room.objects) {
     for (final b in boxesOf(room, o)) {
       for (final f in b.faces()) {
@@ -350,6 +460,11 @@ RoomCamera objectViewpoint(Room room, RoomObject o, double w, double h) {
   final pts = <P3>[for (final b in boxesOf(room, o)) for (final f in b.faces()) ...f.corners];
   return _fit(pts, yaw, flat ? 0 : 35, w, h, margin: flat ? 0.08 : 0.12);
 }
+
+/// [o] from any direction ([yaw], [pitch]), filling the screen: the
+/// shape preview's turntable.
+RoomCamera objectViewpointFrom(Room room, RoomObject o, double w, double h, {required double yaw, required double pitch}) =>
+    _fit([for (final b in boxesOf(room, o)) for (final f in b.faces()) ...f.corners], yaw, pitch, w, h, margin: 0.12);
 
 /// Closer still: one rack slot filling the width.
 RoomCamera slotViewpoint(Room room, RoomObject rack, RackSlot s, double w, double h) {
@@ -424,6 +539,7 @@ bool _inside(List<(double, double, double)> poly, double x, double y) {
   return inside;
 }
 
+P3 _sub(P3 p, P3 q) => (p.$1 - q.$1, p.$2 - q.$2, p.$3 - q.$3);
 P3 _add(P3 p, P3 q) => (p.$1 + q.$1, p.$2 + q.$2, p.$3 + q.$3);
 P3 _scale(P3 p, double k) => (p.$1 * k, p.$2 * k, p.$3 * k);
 double _dot(P3 p, P3 q) => p.$1 * q.$1 + p.$2 * q.$2 + p.$3 * q.$3;
