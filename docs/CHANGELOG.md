@@ -343,3 +343,10 @@ This file records completed user-visible, operational, architectural, packaging,
 - The inventory editor shows saved properties with units and the source of each value.
 - Device pages can add observed equipment to owned inventory or review a suggested link to an existing item.
 - Inventory preserves changes to other fields that arrive while the editor is open. A competing edit to the same field leaves the newer record intact and keeps the user's input available in the editor.
+
+## Monitor App 2.x device activity (unreleased)
+
+- The activity button on a device page shows recorded events about or from that device for the last seven days, with local time and the observing device.
+- The map timeline marks recent recorded events. Open the event list and select one to move the map to its time.
+- The recorded map uses saved reachability, attachments, and container state. Choose a time in the archive or use the one-day slider.
+- Open the recorded workspace from the map to see inventory and projects as they were at that time.
