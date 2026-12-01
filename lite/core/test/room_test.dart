@@ -1,0 +1,353 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:monitor_core/monitor_core.dart';
+import 'package:test/test.dart';
+
+/// A fleet shaped like Wilson's (made-up ids): a desktop that dual-boots
+/// (two systems, one machine) with a UPS and an audio interface, a
+/// dual-boot laptop, a Docker server, a phone and a tablet.
+(Map<String, Report>, Map<String, Thing>) fleet() {
+  final t = DateTime.utc(2026, 12, 1, 18);
+  Report dev(String id, String name, String kind, String os, String machine, {Battery? battery, Duration age = Duration.zero}) =>
+      Report(id: id, name: name, kind: kind, os: os, machine: machine, time: t.subtract(age), battery: battery);
+  final reports = {
+    'alpha': dev('alpha', 'wc-alpha', 'linux', 'Ubuntu 26.10 (in Docker)', 'm-desk'),
+    'desktop': dev('desktop', 'wc-desktop', 'linux', 'Fedora Linux 45 (in Docker)', 'm-desk', age: const Duration(days: 3)),
+    'beta': dev('beta', 'wc-beta', 'linux', 'Ubuntu 26.04.1 LTS (in Docker)', 'm-beta', battery: Battery(pct: 100)),
+    'laptop': dev('laptop', 'Wilsons-Laptop', 'windows', 'Windows 11 Home', 'm-lap', battery: Battery(pct: 86)),
+    'laptop-f': dev('laptop-f', 'wc-laptop-f', 'linux', 'Fedora Linux 44', 'm-lap', battery: Battery(pct: 80), age: const Duration(hours: 4)),
+    'pixel': dev('pixel', 'wc-pixel', 'android', 'Android 17 (Google Pixel 9 Pro XL)', 'pixel'),
+    'tab': dev('tab', 'wc-tab', 'android', 'Android 16 (samsung SM-X610)', 'tab'),
+  };
+  Thing thing(String id, String name, String type, String host, {Duration age = Duration.zero}) => Thing(
+      Report(id: id, name: name, kind: 'thing', time: t.subtract(age), node: NodeDecl(id: id, type: type, parent: host)), host);
+  final things = {
+    'ups': thing('usb-0764-0601-port15', 'CPS UPS OR500', 'ups', 'alpha'),
+    'motu': thing('usb-07fd-000e-828e032865', 'MOTU 828', 'audio-interface', 'alpha'),
+    'ag06': thing('usb-0499-1757-port3241', 'Yamaha AG06MK2', 'audio-interface', 'laptop-f'),
+  };
+  return (reports, {for (final t in things.values) t.id: t});
+}
+
+void main() {
+  group('room file', () {
+    late Directory d;
+    setUp(() => d = Directory.systemTemp.createTempSync('room'));
+    tearDown(() => d.deleteSync(recursive: true));
+
+    test('written on one device, read back the same on another, unknown keys kept', () {
+      final (reports, things) = fleet();
+      final room = starterRoom(reports, things);
+      room.extra['lighting'] = 'warm';
+      room.objects.first.extra['colour'] = 'oak';
+      room.objects.firstWhere((o) => o.kind == 'rack').slots.first.extra['note'] = 'bottom';
+      final w = RoomStore(d.path, 'laptop').put(room, now: DateTime.utc(2026, 12, 1, 18));
+      expect(File('${d.path}/model/rooms/room/room.json').existsSync(), isTrue);
+      final r = RoomStore(d.path, 'pixel').get('room')!;
+      expect(jsonEncode(r.toJson()), jsonEncode(w.toJson()));
+      expect(r.extra['lighting'], 'warm');
+      expect(r.objects.first.extra['colour'], 'oak');
+      expect(r.objects.firstWhere((o) => o.kind == 'rack').slots.first.extra['note'], 'bottom');
+      expect(r.by, 'laptop');
+    });
+
+    test('bad objects and slots are skipped, not fatal', () {
+      final r = Room.fromJson({
+        'id': 'office',
+        'size': [3000, 2500, 2400],
+        'objects': [
+          {'id': 'ok', 'kind': 'box', 'at': [500, 500], 'size': [100, 100, 100]},
+          {'id': '../evil', 'kind': 'box', 'at': [1, 1], 'size': [1, 1, 1]},
+          {'id': 'flat', 'kind': 'box', 'at': [1, 1], 'size': [0, 1, 1]},
+          {'id': 'r', 'kind': 'rack', 'at': [1000, 400], 'size': [600, 600, 640], 'units': 12, 'slots': [
+            {'u': [1, 2], 'observes': 'x'},
+            {'u': [3, 2]},
+            {'u': 'top'},
+          ]},
+        ],
+      })!;
+      expect([for (final o in r.objects) o.id], ['ok', 'r']);
+      expect(r.object('r')!.slots.single.observes, 'x');
+      expect(r.left, 3000);
+      expect(r.height, 2400);
+    });
+
+    test('a duplicate object id is refused on write', () {
+      final room = Room(id: 'r', name: 'R', objects: [
+        RoomObject(id: 'a', kind: 'box', name: 'A', a: 100, b: 100, w: 10, d: 10, h: 10),
+        RoomObject(id: 'a', kind: 'box', name: 'B', a: 300, b: 300, w: 10, d: 10, h: 10),
+      ]);
+      expect(() => RoomStore(d.path, 'x').put(room), throwsArgumentError);
+    });
+
+    test('rooms are archived, never deleted', () {
+      final s = RoomStore(d.path, 'x');
+      s.put(Room(id: 'r', name: 'R'));
+      s.archive('r');
+      expect(s.list(), isEmpty);
+      expect(s.get('r')!.state, 'archived');
+      expect(s.history('r').length, 2);
+    });
+  });
+
+  group('starter room from device files', () {
+    test('lays out a corner desk with racks on the left and right walls', () {
+      final (reports, things) = fleet();
+      final room = starterRoom(reports, things);
+      final desk = room.objects.singleWhere((o) => o.kind == 'corner-desk');
+      // In the corner: its footprint starts at both walls.
+      final fp = desk.footprint();
+      expect(fp.map((p) => p.$1).reduce(math.min), closeTo(0, 1));
+      expect(fp.map((p) => p.$2).reduce(math.min), closeTo(0, 1));
+      final left = room.object('rack-left')!, right = room.object('rack-right')!;
+      // Backs against the left wall (b = 0) and the right wall (a = 0).
+      expect(left.footprint().map((p) => p.$2).reduce(math.min), lessThan(50));
+      expect(right.footprint().map((p) => p.$1).reduce(math.min), lessThan(50));
+      expect(room.objects.every((o) => o.guess), isTrue);
+      expect(room.check(), isEmpty);
+    });
+
+    test('one object per physical machine, dual-boot systems share it', () {
+      final (reports, things) = fleet();
+      final room = starterRoom(reports, things);
+      final tower = room.objects.singleWhere((o) => o.kind == 'tower');
+      expect(tower.observes, 'alpha'); // the newest system names it
+      expect(tower.alsoObserves, ['desktop']);
+      final laptop = room.objects.singleWhere((o) => o.kind == 'laptop');
+      expect({laptop.observes, ...laptop.alsoObserves}, {'laptop', 'laptop-f'});
+      expect(laptop.on, 'desk');
+      expect(room.objectFor('desktop'), same(tower));
+    });
+
+    test('UPS and the main computer\'s audio interface go in the left rack, servers in the right', () {
+      final (reports, things) = fleet();
+      final room = starterRoom(reports, things);
+      final left = room.object('rack-left')!, right = room.object('rack-right')!;
+      expect([for (final s in left.slots) s.observes], ['usb-0764-0601-port15', 'usb-07fd-000e-828e032865']);
+      expect(left.slots.first.u, (1, 1)); // UPS at the bottom
+      expect([for (final s in right.slots) s.observes], ['beta']);
+      expect(right.slots.single.units, 2);
+      // The laptop's own audio interface is not put in a rack.
+      expect(room.objectFor('usb-0499-1757-port3241'), isNull);
+      // Monitors on the desk show the main computer.
+      final screens = room.objects.where((o) => o.kind == 'monitor').toList();
+      expect(screens.length, 2);
+      expect(screens.every((s) => s.shows == 'alpha' && s.on == 'desk'), isTrue);
+      expect(room.objects.singleWhere((o) => o.observes == 'tab').kind, 'tablet');
+      expect(room.objects.singleWhere((o) => o.observes == 'pixel').kind, 'phone');
+    });
+
+    test('a rack slot gets the drawn panel that matches its name', () {
+      final (reports, things) = fleet();
+      final room = starterRoom(reports, things, panels: ['motu-828', 'dell-poweredge-r640', 'apc-smt1500rmi2uc']);
+      final left = room.object('rack-left')!;
+      expect(left.slots.map((s) => s.panel), [null, 'motu-828']);
+      expect(panelFor('CPS UPS OR500', ['cyberpower-or500']), 'cyberpower-or500');
+      expect(panelFor('MOTU 828', ['motu-828', 'motu-828es']), 'motu-828');
+      expect(panelFor('Yamaha AG06MK2', ['motu-828']), isNull);
+      expect(panelFor('Some Switch', ['some-other', 'switch-pro']), isNull);
+    });
+
+    test('things on the desk stand on its top', () {
+      final (reports, things) = fleet();
+      final room = starterRoom(reports, things);
+      final phone = room.objects.singleWhere((o) => o.kind == 'phone');
+      expect(room.baseOf(phone), 740);
+    });
+  });
+
+  group('check', () {
+    test('finds overlaps, things outside, and rack slot clashes', () {
+      final room = Room(id: 'r', name: 'R', left: 3000, right: 3000, height: 2400, objects: [
+        RoomObject(id: 'a', kind: 'box', name: 'Box A', a: 500, b: 500, w: 400, d: 400, h: 400),
+        RoomObject(id: 'b', kind: 'box', name: 'Box B', a: 700, b: 500, w: 400, d: 400, h: 400),
+        RoomObject(id: 'c', kind: 'box', name: 'Box C', a: 2950, b: 500, w: 400, d: 400, h: 400),
+        RoomObject(id: 'm', kind: 'monitor', name: 'Screen', a: 0, b: 0, w: 1, d: 1, h: 1, on: 'gone'),
+        RoomObject(id: 'r', kind: 'rack', name: 'Rack', a: 1500, b: 2000, w: 600, d: 600, h: 640, units: 12, slots: [
+          RackSlot(u: (1, 2), name: 'UPS'),
+          RackSlot(u: (2, 3), name: 'Switch'),
+          RackSlot(u: (2, 2), name: 'Patch', face: 'rear'),
+          RackSlot(u: (12, 13), name: 'Server'),
+        ]),
+      ]);
+      final c = room.check();
+      expect(c, contains('Box A and Box B overlap.'));
+      expect(c, contains('Box C reaches outside the room.'));
+      expect(c, contains('Screen stands on gone, which is not in the room.'));
+      expect(c, contains('Switch and UPS both use U2 of Rack.'));
+      expect(c, contains('Server is above the top of Rack (U12).'));
+      expect(c.where((x) => x.contains('Patch')), isEmpty); // rear and front don't clash
+      expect(c.length, 5);
+    });
+
+    test('things touching, or under a desk, do not overlap', () {
+      final room = Room(id: 'r', name: 'R', objects: [
+        RoomObject(id: 'a', kind: 'box', name: 'A', a: 500, b: 500, w: 400, d: 400, h: 400),
+        RoomObject(id: 'b', kind: 'box', name: 'B', a: 900, b: 500, w: 400, d: 400, h: 400),
+        RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1500, b: 400, w: 1400, d: 700, h: 740),
+        RoomObject(id: 'pc', kind: 'tower', name: 'PC', a: 1500, b: 400, w: 210, d: 450, h: 460),
+      ]);
+      expect(room.check(), isEmpty);
+    });
+  });
+
+  group('camera and scene', () {
+    final (reports, things) = fleet();
+    final room = starterRoom(reports, things);
+
+    test('every face of a box points out of it', () {
+      for (final rot in [0.0, 37.0, 90.0, 200.0]) {
+        final b = SceneBox(object: room.objects.first, part: 'body', a: 1000, b: 800, z: 100, w: 300, d: 200, h: 150, rot: rot);
+        final (ca, cb, cz) = b.centre;
+        for (final f in b.faces()) {
+          final cs = f.corners;
+          final m = (cs.map((p) => p.$1).reduce((x, y) => x + y) / 4, cs.map((p) => p.$2).reduce((x, y) => x + y) / 4, cs.map((p) => p.$3).reduce((x, y) => x + y) / 4);
+          final out = (m.$1 - ca) * f.normal.$1 + (m.$2 - cb) * f.normal.$2 + (m.$3 - cz) * f.normal.$3;
+          expect(out, greaterThan(0), reason: '${f.side} at rot $rot');
+        }
+        expect(b.faces().singleWhere((f) => f.side == 'top').normal.$3, closeTo(1, 1e-9));
+        // A rot-0 box's front faces +b.
+        if (rot == 0) expect(b.faces().singleWhere((f) => f.side == 'front').normal.$2, closeTo(1, 1e-9));
+      }
+    });
+
+    test('the room view looks into the corner: left wall goes left, right wall right', () {
+      final cam = roomViewpoint(room, 400, 800);
+      final whole = roomViewpoint(room, 400, 800, whole: true);
+      expect(whole.zoom, lessThan(cam.zoom));
+      for (final p in [(room.left, room.right, 0.0), (room.left, 0.0, room.height)]) {
+        expect(whole.project(p).$1.abs(), lessThanOrEqualTo(200.5));
+        expect(whole.project(p).$2.abs(), lessThanOrEqualTo(400.5));
+      }
+      final corner = cam.project((0, 0, 0));
+      expect(cam.project((room.left, 0, 0)).$1, lessThan(corner.$1));
+      expect(cam.project((0, room.right, 0)).$1, greaterThan(corner.$1));
+      // The corner is further than the open side of the room.
+      expect(corner.$3, greaterThan(cam.project((room.left, room.right, 0)).$3));
+      // Up is up.
+      expect(cam.project((0, 0, 2000)).$2, lessThan(corner.$2));
+      // Everything fits on the screen.
+      for (final o in room.objects) {
+        for (final b in boxesOf(room, o)) {
+          for (final f in b.faces()) {
+            for (final p in f.corners) {
+              final (x, y, _) = cam.project(p);
+              expect(x.abs(), lessThanOrEqualTo(200.5));
+              expect(y.abs(), lessThanOrEqualTo(400.5));
+            }
+          }
+        }
+      }
+    });
+
+    test('walking up to a rack faces it straight on, its front an upright rectangle', () {
+      for (final rack in [room.object('rack-left')!, room.object('rack-right')!]) {
+        final cam = objectViewpoint(room, rack, 400, 800);
+        expect(cam.pitch, 0);
+        final front = boxesOf(room, rack).first.faces().singleWhere((f) => f.side == 'front');
+        final c = [for (final p in front.corners) cam.project(p)];
+        expect(c[0].$1, closeTo(c[3].$1, 1e-6)); // left edge vertical
+        expect(c[0].$2, closeTo(c[1].$2, 1e-6)); // top edge level
+        expect(c[0].$1, lessThan(c[1].$1)); // seen from the front, not mirrored
+        expect(c[0].$2, lessThan(c[3].$2));
+        expect(front.visibleFor(cam), isTrue);
+        // Its centre is in the middle of the screen.
+        final mid = cam.project(boxesOf(room, rack).first.centre);
+        expect(mid.$1.abs(), lessThan(1));
+        expect(mid.$2.abs(), lessThan(1));
+      }
+    });
+
+    test('tapping a rack in the room view picks it, and a slot on its front picks the slot', () {
+      final cam = roomViewpoint(room, 400, 800);
+      final rack = room.object('rack-left')!;
+      final front = boxesOf(room, rack).first.faces().singleWhere((f) => f.side == 'front');
+      final c = [for (final p in front.corners) cam.project(p)];
+      final x = c.map((p) => p.$1).reduce((a, b) => a + b) / 4, y = c.map((p) => p.$2).reduce((a, b) => a + b) / 4;
+      expect(pick(room, cam, x, y)?.id, 'rack-left');
+      expect(pick(room, cam, 199, -399), isNull);
+
+      final close = objectViewpoint(room, rack, 400, 800);
+      final ups = rack.slots.first;
+      final q = [for (final p in slotQuad(room, rack, ups)!) close.project(p)];
+      final sx = q.map((p) => p.$1).reduce((a, b) => a + b) / 4, sy = q.map((p) => p.$2).reduce((a, b) => a + b) / 4;
+      expect(pickSlot(room, rack, close, sx, sy), same(ups));
+      // The UPS is at the bottom of the rack: below the screen centre.
+      expect(sy, greaterThan(0));
+    });
+
+    test('a glide turns the short way and ends exactly at its target', () {
+      const a = RoomCamera(target: (0, 0, 0), yaw: 350, pitch: 30, zoom: 0.1);
+      const b = RoomCamera(target: (1000, 0, 0), yaw: 10, pitch: 0, zoom: 1.6);
+      final mid = a.lerp(b, 0.5);
+      expect(mid.yaw, closeTo(0, 1e-9));
+      expect(mid.pitch, 15);
+      expect(mid.zoom, closeTo(0.4, 1e-9)); // halfway in scale
+      final end = a.lerp(b, 1);
+      expect(end.yaw, closeTo(10, 1e-9));
+      expect(end.target.$1, 1000);
+      expect(easeInOut(0), 0);
+      expect(easeInOut(1), 1);
+      expect(easeInOut(0.5), 0.5);
+    });
+
+    test('crisp zoom lands panel pixels on whole device pixels', () {
+      // 2 px/mm panels, 3x screen: zoom 1.1 lp/mm = 1.65 device px per panel px -> 1.
+      expect(crispZoom(1.1, 3), closeTo(2 / 3, 1e-9));
+      expect(crispZoom(2.0, 3) * 3 / 2, 3);
+      expect(crispZoom(0.3, 3) * 3 / 2, closeTo(1 / 3, 1e-9)); // 0.45 -> 1/3
+      // Rounding up when there is room: 1.65 -> 2 within 25 %.
+      expect(crispZoom(1.1, 3, upTo: 1.25) * 3 / 2, 2);
+      expect(crispZoom(1.1, 3, upTo: 1.1) * 3 / 2, 1);
+    });
+
+    test('far things are drawn first', () {
+      final cam = roomViewpoint(room, 400, 800);
+      final order = sceneOrder(room, cam);
+      // Each object's boxes are together, furthest object first.
+      final objs = <String>[];
+      for (final b in order) {
+        if (objs.isEmpty || objs.last != b.object.id) objs.add(b.object.id);
+      }
+      expect(objs.toSet().length, objs.length);
+      final floor = [for (final id in objs) room.object(id)!].where((o) => o.on == null).toList();
+      final depths = [for (final o in floor) cam.project((o.a, o.b, room.baseOf(o) + o.h / 2)).$3];
+      for (var i = 1; i < depths.length; i++) {
+        expect(depths[i], lessThanOrEqualTo(depths[i - 1]));
+      }
+      // A monitor on the desk comes after the desk top it stands on.
+      final top = order.lastIndexWhere((b) => b.object.kind == 'corner-desk');
+      final screen = order.indexWhere((b) => b.object.on == 'desk');
+      expect(screen, greaterThan(top));
+    });
+  });
+
+  group('panel art for a slot', () {
+    late Directory d;
+    setUp(() => d = Directory.systemTemp.createTempSync('room-panel'));
+    tearDown(() => d.deleteSync(recursive: true));
+
+    test('reads size and live parts from panels/<name>/panel.json', () {
+      Directory('${d.path}/panels/ups').createSync(recursive: true);
+      File('${d.path}/panels/ups/panel.json').writeAsStringSync(jsonEncode({
+        'v': 1, 'id': 'ups', 'scale': 2.0, 'sizeMm': [482.6, 44.45], 'sizePx': [965, 89],
+        'features': [
+          {'id': 'led-bat', 'kind': 'led', 'px': [800, 40, 6, 3], 'on': '#f5c542', 'off': '#8a5c0c', 'bind': 'ups.onBattery'},
+          {'id': 'lcd', 'kind': 'screen', 'px': [700, 30, 60, 20], 'text': '100%', 'color': '#0c3a40', 'ink': '#6fd6dc', 'bind': 'ups.charge'},
+          {'id': 'p1', 'kind': 'rj45', 'px': [10, 10, 24, 20]},
+        ],
+      }));
+      final slot = RackSlot(u: (1, 1), panel: 'ups');
+      final dir = panelDirFor(d.path, slot)!;
+      final p = PanelInfo.read(dir)!;
+      expect(p.widthPx, 965);
+      expect(p.parts.map((x) => x.id), ['led-bat', 'lcd']);
+      expect(p.parts.first.on, 0xf5c542);
+      expect(p.parts.last.bind, 'ups.charge');
+      expect(panelDirFor(d.path, RackSlot(u: (1, 1), panel: 'missing')), isNull);
+      expect(panelDirFor(d.path, RackSlot(u: (1, 1), panel: '../ups')), isNull);
+    });
+  });
+}

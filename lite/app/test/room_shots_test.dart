@@ -1,0 +1,130 @@
+// Screenshots of the room view from a real Monitor folder, for reviewing
+// the look (not a check). Skipped unless ROOM_SHOTS is set:
+//
+//   ROOM_SHOTS=/path/to/Monitor ROOM_SHOTS_OUT=/tmp/shots flutter test test/room_shots_test.dart
+//
+// Optional ROOM_SHOTS_SIZE=WxH (logical px, default 412x915, a phone) and
+// ROOM_SHOTS_DPR (default 2.625).
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/src/host.dart';
+import 'package:monitor_lite/src/room/pixels.dart';
+import 'package:monitor_lite/src/room/room_page.dart';
+import 'package:monitor_lite/src/state.dart';
+import 'package:monitor_lite/src/theme.dart';
+
+class _Host extends Fake implements LocalHost {
+  _Host(this.folder);
+  @override
+  final String folder;
+  @override
+  String get id => Platform.environment['ROOM_SHOTS_ME'] ?? 'shots';
+}
+
+void main() {
+  final src = Platform.environment['ROOM_SHOTS'];
+  final out = Platform.environment['ROOM_SHOTS_OUT'] ?? '${Directory.systemTemp.path}/room-shots';
+  final sz = (Platform.environment['ROOM_SHOTS_SIZE'] ?? '412x915').split('x').map(double.parse).toList();
+  final dpr = double.parse(Platform.environment['ROOM_SHOTS_DPR'] ?? '2.625');
+
+  testWidgets('room view screenshots', (tester) async {
+    final loader = FontLoader('Inter');
+    for (final w in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+      loader.addFont(rootBundle.load('assets/fonts/Inter-$w.ttf'));
+    }
+    await tester.runAsync(loader.load);
+    tester.view.physicalSize = Size(sz[0] * dpr, sz[1] * dpr);
+    tester.view.devicePixelRatio = dpr;
+    addTearDown(tester.view.reset);
+
+    // Work on a copy so nothing is written into the real folder.
+    final root = Directory.systemTemp.createTempSync('room-shots');
+    addTearDown(() => root.deleteSync(recursive: true));
+    await tester.runAsync(() async {
+      final r = await Process.run('cp', ['-r', '$src/.', root.path]);
+      if (r.exitCode != 0) throw StateError('copy failed: ${r.stderr}');
+    });
+    final st = AppState(_Host(root.path));
+    addTearDown(st.dispose);
+    final f = SyncFolder(root.path);
+    st.reports = f.readReports();
+    st.things = f.readThings();
+    final newest = st.reports.values.map((r) => r.time).reduce((a, b) => a.isAfter(b) ? a : b);
+    st.assessment = assess(st.reports, myId: 'shots', now: newest.add(const Duration(seconds: 30)));
+    await tester.runAsync(Textures.load);
+
+    final key = GlobalKey();
+    await tester.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: RoomPage(st))));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pump();
+    Directory(out).createSync(recursive: true);
+
+    Future<void> shot(String name) async {
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final img = await b.toImage(pixelRatio: dpr);
+        final png = await img.toByteData(format: ui.ImageByteFormat.png);
+        File('$out/$name.png').writeAsBytesSync(png!.buffer.asUint8List());
+      });
+    }
+
+    RoomPageState page() => tester.state<RoomPageState>(find.byType(RoomPage));
+    Offset at(P3 p) {
+      final (x, y, _) = page().cam!.project(p);
+      final size = tester.getSize(find.byKey(RoomPage.sceneKey));
+      return tester.getTopLeft(find.byKey(RoomPage.sceneKey)) + Offset(size.width / 2 + x, size.height / 2 + y);
+    }
+
+    // Panel art loads from files in the background.
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+      await tester.pump();
+    }
+    await shot('1-room');
+    final room = page().room;
+    for (final rackId in ['rack-left', 'rack-right']) {
+      final rack = room.object(rackId);
+      if (rack == null) continue;
+      await tester.tapAt(at((rack.a + rack.front.$1 * rack.d / 2, rack.b + rack.front.$2 * rack.d / 2, rack.h * 0.5)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 320));
+      await tester.runAsync(() async {
+        final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+        final img = await b.toImage(pixelRatio: dpr);
+        final png = await img.toByteData(format: ui.ImageByteFormat.png);
+        File('$out/2-$rackId-mid-glide.png').writeAsBytesSync(png!.buffer.asUint8List());
+      });
+      await shot('3-$rackId');
+      for (final (i, slot) in rack.slots.indexed) {
+        final q = slotQuad(room, rack, slot)!;
+        await tester.tapAt(at((q.map((p) => p.$1).reduce((a, b) => a + b) / 4, q.map((p) => p.$2).reduce((a, b) => a + b) / 4, q.map((p) => p.$3).reduce((a, b) => a + b) / 4)));
+        await shot('4-$rackId-slot-${i + 1}');
+        page().back();
+        await tester.pumpAndSettle();
+      }
+      page().back();
+      await tester.pumpAndSettle();
+    }
+    final mon = room.objects.where((o) => o.kind == 'monitor').firstOrNull;
+    if (mon != null) {
+      final screen = boxesOf(room, mon).firstWhere((b) => b.part == 'screen');
+      await tester.tapAt(at(screen.centre));
+      await shot('5-monitor');
+      await tester.tapAt(at(screen.centre));
+      await shot('6-screen');
+      page().back();
+      page().back();
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip('Edit the room'));
+    await shot('7-edit-plan');
+  }, skip: src == null);
+}
