@@ -57,6 +57,8 @@ const shapeDecor = {
   'knobs': 'knobs and a small display',
   'wood': 'wood grain',
   'label': 'the shape name in pixel letters',
+  'poster': 'a wall poster picturing the linked computer\'s containers as stacked shipping containers: lit running, dark stopped, red failing',
+  'drawers': 'filing cabinet drawers, one per folder of the shared folder; a drawer stands open when its folder changed lately',
 };
 
 /// Snap kinds: `surface` (things stand here: at = centre, size = [w, d]),
@@ -715,6 +717,29 @@ final List<Map<String, Object?>> builtinShapeJson = [
       _part('base', 'cylinder', [0, 0, 0], [160, 160, 20]),
       _part('pole', 'cylinder', [0, 0, 20], [16, 16, 330], sides: 6),
       _part('shade', 'cylinder', [0, 0, 300], [200, 200, 150], color: 'shade'),
+    ],
+  },
+  // Software and data as things in the room (Wilson 2026-12-01: "posters
+  // that show containers running or a literal file cabinet", "imaginative
+  // and not just text on a screen").
+  {
+    'v': 1, 'id': 'poster', 'name': 'Container poster', 'kind': 'poster', 'size': [600, 20, 850], 'basis': 'guess',
+    'palette': {'body': 'warm.2'},
+    'parts': [
+      _part('frame', 'panel', [0, 0, 0], [600, 20, 850], faces: {'front': 'poster'}),
+    ],
+    'snaps': [
+      {'id': 'wall', 'kind': 'wall', 'at': [0, -10, 0]},
+    ],
+  },
+  {
+    'v': 1, 'id': 'file-cabinet', 'name': 'Filing cabinet', 'kind': 'file-cabinet', 'size': [460, 620, 1330], 'basis': 'guess',
+    'palette': {'body': 'grey.7'},
+    'parts': [
+      _part('body', 'box', [0, 0, 0], [460, 620, 1330], faces: {'front': 'drawers'}),
+    ],
+    'snaps': [
+      {'id': 'top', 'kind': 'surface', 'at': [0, 0, 1330], 'size': [460, 620]},
     ],
   },
 ];

@@ -554,6 +554,18 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   its `size`. Without it, the shape named like its `kind`.
 * `layout` (on the room): `corner` (default, two walls) or `open` (a floor
   only: a project space). Every space is its own room file.
+* `place` (on the room): where the space is, `home` by default. Wilson
+  2026-12-01: his home now, his dorm later. A new place is only new room
+  files with `"place": "dorm"`; no app update is needed. A device belongs
+  to the place whose room holds it, and moves by being placed there.
+* Things that stand for software (Wilson 2026-12-01: "imaginative, not
+  just text on a screen"), as shapes like any other: a `poster`
+  (`observes` a computer: its containers drawn as stacked shipping
+  containers, lit running, dark stopped, red failing) and a
+  `file-cabinet` (`observes` a container, by default the FileBrowser
+  Quantum one, "the quantum files": its drawers lit while it runs, its top
+  drawer out while it is busy). The look is the `poster` and `drawers`
+  decorations; which computer or container is data in the room file.
 * `on`: the object it stands on (a monitor on the desk).
 * Links to telemetry: `observes` (a device or thing id in `devices/`),
   `alsoObserves` (the other systems of a dual-boot machine), `shows` (a

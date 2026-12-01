@@ -40,7 +40,19 @@ RoomLive liveFrom(AppState st) => RoomLive(
       level: (id) => st.statusOf(id)?.level,
       name: (id) => st.names[id]?.replaceFirst(RegExp(r'^wc-'), ''),
       value: (id, key) => readValue(st.reports[id] ?? st.things[id]?.report, key),
+      services: (id) => servicesOf(st, id),
     );
+
+/// Containers on device [id] (directly, or in its Compose projects), by
+/// name, for the service lights on the unit.
+List<String> servicesOf(AppState st, String id) {
+  final projects = {for (final t in st.things.values) if (t.report.node?.type == 'compose-project' && t.report.node?.parent == id) t.id};
+  final out = [
+    for (final t in st.things.values)
+      if (t.report.node?.type == 'container' && (t.report.node?.parent == id || projects.contains(t.report.node?.parent))) t,
+  ]..sort((a, b) => a.report.name.compareTo(b.report.name));
+  return [for (final t in out) t.id];
+}
 
 /// A reading by key, or a field by path, with the percentages the room
 /// view shows worked out (mem.pct, disk.pct, ups.onBattery).

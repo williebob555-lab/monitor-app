@@ -10,7 +10,13 @@ import 'pixels.dart';
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root});
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services}) : services = services ?? _none;
+
+  static List<String> _none(String id) => const [];
+
+  /// The services (containers) running on a device, by id: each gets its
+  /// own small light on the unit, so status is on the thing itself.
+  final List<String> Function(String id) services;
 
   /// Status of a device or thing, null when it has no files.
   final Level? Function(String id) level;
@@ -228,18 +234,19 @@ class RoomPainter extends CustomPainter {
 
   /// Cables run behind things and along the floor, about 5 mm thick; drawn
   /// before the objects so whatever stands in front hides them. [over]:
-  /// drawn again over everything, see-through, where you'd want to trace
-  /// them: while editing, and for the selected thing.
+  /// drawn again over everything, see-through, so they can be traced.
   /// Unplugged ones (an end says `connected: false`) are drawn faint.
   void _cables(Canvas c, {bool over = false}) {
-    if (cables.isEmpty) return;
+    // Physical wiring only, and only while arranging the room: status is
+    // shown on the things themselves, never through cables (Wilson
+    // 2026-12-01).
+    if (cables.isEmpty || !editing) return;
     bool ends(RoomCable k, String? id) => id != null && (k.from.id == id || k.to.id == id);
     final o = cam.project((0, 0, 0)), u = cam.project((0, 0, 100));
     final mm = math.sqrt(math.pow(u.$1 - o.$1, 2) + math.pow(u.$2 - o.$2, 2)) / 100;
     // Over everything they're there to be traced: at least 3 px wide.
     final width = math.max(over ? 3.0 : onePx * 2, 5 * mm);
     for (final k in cables) {
-      if (over && !editing && !ends(k, selected)) continue;
       final (ramp, step) = cableInk(k.via);
       final dim = (!over && focus != null && !ends(k, focus)) || !k.live;
       final path = Path();
@@ -314,6 +321,10 @@ class RoomPainter extends CustomPainter {
         _screen(c, o, w, h);
       case 'tower':
         _towerFront(c, o, w, h, lvl);
+      case 'poster':
+        _poster(c, o, w, h);
+      case 'drawers':
+        _drawers(c, o, w, h, lvl);
       case 'led':
         final s = math.max(6.0, math.min(w, h) * 0.06);
         _led(c, w - 3 * s, h / 2 - s / 2, 2 * s, s, lvl);
@@ -431,6 +442,117 @@ class RoomPainter extends CustomPainter {
       c.drawRect(Rect.fromLTWH(30, y, w - 60, 6), fill(px('grey', 1)));
     }
     _led(c, w / 2 - 8, 24, 16, 8, lvl);
+    final id = live.running(o.ids);
+    if (id != null && lvl != null && lvl != Level.inactive) _serviceLeds(c, live.services(id), Rect.fromLTWH(30, 40, w - 60, 40), 8);
+  }
+
+  /// One small light per service (container) of a device, in rows inside
+  /// [area]: green running, amber or red when it needs attention, dark when
+  /// stopped.
+  void _serviceLeds(Canvas c, List<String> ids, Rect area, double size) {
+    if (ids.isEmpty) return;
+    final step = size * 1.75;
+    final perRow = math.max(1, (area.width / step).floor());
+    for (final (i, sid) in ids.indexed) {
+      final y = area.top + (i ~/ perRow) * step;
+      if (y + size > area.bottom) break;
+      _led(c, area.left + (i % perRow) * step, y, size, size * 0.6, live.level(sid) ?? Level.inactive);
+    }
+  }
+
+  // ---- things that stand for software ----
+
+  /// A poster of a computer's containers as stacked shipping containers
+  /// on a quay: coloured while running, grey when stopped, amber or red
+  /// with a mark when they need attention. A crane, the sea, the
+  /// computer's name and "5/6" on the paper.
+  void _poster(Canvas c, RoomObject o, double w, double h) {
+    final m = math.max(10.0, w * 0.04);
+    final paper = Rect.fromLTWH(m, m, w - 2 * m, h - 2 * m);
+    final host = o.observes == null ? null : live.running([o.observes!]);
+    final up = host != null && (live.level(host) ?? Level.inactive) != Level.inactive;
+    c.drawRect(paper, fill(px('blue', up ? 4 : 2)));
+    final quay = paper.top + paper.height * 0.78;
+    c.drawRect(Rect.fromLTRB(paper.left, quay, paper.right, paper.bottom), fill(px('blue', up ? 2 : 1)));
+    c.drawRect(Rect.fromLTRB(paper.left, quay - 6, paper.right, quay + 10), fill(px('grey', 5)));
+    final dot = math.max(1.0, paper.width / 70);
+    final title = (host == null ? o.name : live.name(host) ?? o.name).toUpperCase();
+    pixelText(c, title.length > 10 ? title.substring(0, 10) : title, paper.left + 3 * dot, paper.top + 3 * dot, dot, px('grey', 13));
+    // The crane on the right.
+    final cx = paper.right - paper.width * 0.12;
+    c.drawRect(Rect.fromLTWH(cx, paper.top + paper.height * 0.18, paper.width * 0.04, quay - paper.top - paper.height * 0.18), fill(px('amber', 3)));
+    c.drawRect(Rect.fromLTWH(paper.left + paper.width * 0.3, paper.top + paper.height * 0.18, cx - paper.left - paper.width * 0.3 + paper.width * 0.08, paper.width * 0.03), fill(px('amber', 3)));
+    final ids = host == null ? const <String>[] : live.services(host);
+    if (ids.isEmpty) {
+      pixelText(c, 'NO CONTAINERS', paper.left + 3 * dot, quay - 12 * dot, dot * 0.8, px('grey', 10));
+      return;
+    }
+    const perRow = 2;
+    final cw = (paper.width * 0.72) / perRow, ch = cw * 0.42;
+    const colours = [('orange', 3), ('green', 3), ('violet', 3), ('cyan', 2), ('amber', 4), ('blue', 5)];
+    var running = 0;
+    for (final (i, id) in ids.indexed) {
+      final row = i ~/ perRow, col = i % perRow;
+      final x = paper.left + paper.width * 0.04 + col * cw + (row.isOdd ? cw * 0.15 : 0);
+      final y = quay - 6 - (row + 1) * ch;
+      if (y < paper.top + 12 * dot) break;
+      final lvl = live.level(id) ?? Level.inactive;
+      if (lvl == Level.ok) running++;
+      final (ramp, step) = switch (lvl) {
+        Level.fault => ('red', 3),
+        Level.warn => ('amber', 3),
+        Level.inactive => ('grey', 4),
+        _ => colours[id.hashCode.abs() % colours.length],
+      };
+      final box = Rect.fromLTWH(x + 1, y + 1, cw - 2, ch - 2);
+      c.drawRect(box, fill(px(ramp, step)));
+      // Corrugation and the doors at one end.
+      for (var k = box.left + cw * 0.08; k < box.right - cw * 0.2; k += cw * 0.08) {
+        c.drawRect(Rect.fromLTWH(k, box.top + 2, math.max(1, cw * 0.02), box.height - 4), fill(px(ramp, step - 1)));
+      }
+      c.drawRect(Rect.fromLTWH(box.right - cw * 0.18, box.top + 2, cw * 0.16, box.height - 4), fill(px(ramp, step - 1)));
+      if (lvl == Level.fault || lvl == Level.warn) {
+        pixelText(c, '!', box.center.dx - 2.5 * dot, box.center.dy - 3.5 * dot, dot, px('grey', 13));
+      }
+    }
+    final count = '$running/${ids.length}';
+    pixelText(c, count, paper.right - pixelTextWidth(count, dot) - 3 * dot, paper.bottom - 10 * dot, dot, px('grey', 13));
+  }
+
+  /// A filing cabinet standing for a file service (the FileBrowser Quantum
+  /// container, "the quantum files"): label cards lit while it runs, red
+  /// when it fails, dark when stopped; the top drawer stands out while it
+  /// is busy (its measured CPU at 5 % or more).
+  void _drawers(Canvas c, RoomObject o, double w, double h, Level? lvl) {
+    const n = 4;
+    final m = w * 0.06, gap = h * 0.015;
+    final dh = (h - 2 * m - (n - 1) * gap) / n;
+    final id = o.observes;
+    final cpu = id == null ? null : live.value(id, 'ct.cpu');
+    final busy = lvl == Level.ok && cpu is num && cpu >= 5;
+    final label = switch (lvl) {
+      Level.ok => px('amber', 4),
+      Level.warn => px('amber', 3),
+      Level.fault => px('red', 3),
+      _ => px('grey', 5),
+    };
+    for (var i = 0; i < n; i++) {
+      var r = Rect.fromLTWH(m, m + i * (dh + gap), w - 2 * m, dh);
+      if (i == 0 && busy) {
+        // Pulled out: a dark gap above, papers sticking up, the front lower.
+        c.drawRect(r, fill(px('grey', 1)));
+        for (var k = 0; k < 5; k++) {
+          c.drawRect(Rect.fromLTWH(r.left + r.width * (0.15 + k * 0.15), r.top + 4, r.width * 0.1, r.height * 0.35), fill(px('grey', 12 - k % 2)));
+        }
+        r = r.translate(0, r.height * 0.25);
+      }
+      c.drawRect(r, fill(px('grey', 8)));
+      c.drawRect(Rect.fromLTWH(r.left, r.top, r.width, 3), fill(px('grey', 10)));
+      c.drawRect(Rect.fromLTWH(r.left, r.bottom - 3, r.width, 3), fill(px('grey', 5)));
+      final card = Rect.fromCenter(center: Offset(r.center.dx, r.top + r.height * 0.28), width: r.width * 0.28, height: r.height * 0.16);
+      c.drawRect(card, fill(label));
+      c.drawRect(Rect.fromCenter(center: Offset(r.center.dx, r.top + r.height * 0.55), width: r.width * 0.36, height: r.height * 0.07), fill(px('grey', 11)));
+    }
   }
 
   // ---- racks ----
@@ -524,6 +646,7 @@ class RoomPainter extends CustomPainter {
         px('grey', off ? 7 : 1));
     if (id != null) {
       _led(c, r.right - 40, r.top + 10, 10, 6, lvl ?? Level.inactive);
+      if (!off) _serviceLeds(c, live.services(id), Rect.fromLTWH(r.left + 30, r.top + 26, math.max(0, r.width - 200), r.height - 30), 6);
       final v = _headline(id);
       if (v != null) {
         final sd = math.min(1.6, (rackUnitMm - 18) / 9);
@@ -595,7 +718,11 @@ class RoomPainter extends CustomPainter {
       // Small things on a surface get a tag only when they need attention.
       if (o.on != null && lvl != Level.warn && lvl != Level.fault) continue;
       final top = cam.project((o.a, o.b, room.baseOf(o) + o.h + 40));
-      items.add((top.$1, top.$2, o.name.toUpperCase(), lvl));
+      // How many of its services run, e.g. "RIGHT RACK 5/6".
+      final hosts = isRack ? [for (final s in o.slots) if (s.observes != null) s.observes!] : [?live.running(o.ids)];
+      final svc = [for (final h in hosts) ...live.services(h)];
+      final up = svc.where((id) => live.level(id) == Level.ok).length;
+      items.add((top.$1, top.$2, '${o.name.toUpperCase()}${svc.isEmpty ? '' : ' $up/${svc.length}'}', lvl));
     }
     items.sort((a, b) => b.$2.compareTo(a.$2));
     for (final (x, y, text, lvl) in items) {
