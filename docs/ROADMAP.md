@@ -139,6 +139,10 @@ The fleet right now:
 Open UI work by ChatGPT: #77 map clarity, #81 planning workbench (waits on
 row 5 for real storage), #82 pattern history, #84 request activity.
 
+Fleet updates (row 1): [PR #87](https://github.com/williebob555-lab/monitor-app/pull/87)
+separates requests, replies and fresh version reports in Setup. Fleet-wide
+verification still depends on fresh reports from the active devices.
+
 ## 5. Gates waiting on Wilson
 
 | Gate | Why it matters | Unblocks |

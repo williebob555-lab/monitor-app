@@ -118,6 +118,11 @@ Open **Settings requests** from Setup and updates to see which requests from
 this device are waiting, answered, failed, or expired. The host's response
 tells you what it actually did.
 
+Setup shows the last reported version and any update reply for each device.
+A fresh report confirms the installed version. If a device stops reporting,
+Setup shows its last known version and connection status. Batch updates are
+available from devices allowed to send settings requests.
+
 Setup and updates > Install. The app downloads the release file, checks it
 against the release's SHA256SUMS and hands it to the system installer.
 
