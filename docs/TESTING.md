@@ -411,3 +411,7 @@ Run `flutter test test/summary_page_test.dart` from `lite/app`. It tests discove
 
 From `lite/app`, run `flutter test test/home_glance_test.dart`. The phone-width test uses the core glance projection and checks UPS placement, a recorded zero runtime, stale disk warnings, and direct navigation.
 The suite also verifies that an unrecognized UPS state stays unavailable, a measured zero stays visible for disk wear, and disk wear with an unknown source stays hidden. Estimated endurance is labeled.
+
+## Monitor App 2.x products
+
+Run `flutter test test/products_page_test.dart` from `lite/app`. It creates an exact product at phone width and links it through the real product and item stores, then reads the link through a second device ID.

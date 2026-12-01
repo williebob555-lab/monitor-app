@@ -6,6 +6,7 @@ import 'package:monitor_core/monitor_core.dart';
 
 import 'connections_page.dart';
 import 'controls_view.dart';
+import 'products_page.dart';
 import 'rules_page.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -166,6 +167,20 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () => Navigator.of(context).push<void>(
                             MaterialPageRoute(builder: (_) => ConnectionsPage(st.folder.root)),
+                          ),
+                        )),
+                          ),
+                        )),
+                        const SizedBox(height: 14),
+                        Card(child: ListTile(
+                          title: const Text('Products'),
+                          leading: const Icon(Icons.category_outlined),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(builder: (_) => ProductsPage(
+                              ProductStore(st.folder.root, host.id),
+                              ModelStore(st.folder.root, host.id),
+                            )),
                           ),
                         )),
                       ],
