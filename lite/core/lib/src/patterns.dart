@@ -34,6 +34,45 @@ class Pattern {
         'hours': (hours * 10).roundToDouble() / 10,
         if (estimated) 'src': 'estimated',
       };
+
+  /// One entry of a `patterns.json` (written by computers and phones);
+  /// null when it lacks the fields every writer sets.
+  static Pattern? fromJson(Object? j) {
+    if (j is! Map || j['key'] is! String || j['text'] is! String) return null;
+    return Pattern(
+      key: j['key'] as String,
+      group: j['group'] is String ? j['group'] as String : '',
+      text: j['text'] as String,
+      hours: j['hours'] is num ? (j['hours'] as num).toDouble() : 0,
+      value: j['value'] is num ? (j['value'] as num).toDouble() : null,
+      unit: j['unit'] is String ? j['unit'] as String : null,
+      estimated: j['src'] == 'estimated',
+    );
+  }
+}
+
+/// A device's or thing's current `patterns.json`: when it was written and
+/// what it says, exactly as published (a container's "restarted 3 times
+/// this week" included), so screens show it without recomputing from a
+/// partial log.
+class PatternsFile {
+  PatternsFile(this.time, this.patterns);
+  final DateTime time;
+  final List<Pattern> patterns;
+}
+
+/// Reads `<dir>/patterns.json` ([dir] is `folder.deviceDir(id)` or
+/// `folder.thingDir(host, thing)`). Null when there is none yet or it is
+/// not readable; entries a reader doesn't understand are skipped.
+PatternsFile? readPatterns(String dir) {
+  try {
+    final j = jsonDecode(File('$dir${Platform.pathSeparator}patterns.json').readAsStringSync());
+    if (j is! Map || j['patterns'] is! List) return null;
+    final t = j['t'] is num ? DateTime.fromMillisecondsSinceEpoch((j['t'] as num).toInt() * 1000, isUtc: true) : DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    return PatternsFile(t, [for (final p in j['patterns'] as List) if (Pattern.fromJson(p) case final x?) x]);
+  } catch (_) {
+    return null;
+  }
 }
 
 const minHours = 1.0;

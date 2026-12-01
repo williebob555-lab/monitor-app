@@ -292,7 +292,9 @@ At the same time it writes today's line of `history/patterns/YYYY.jsonl`:
 `{"t": local day start, "<pattern key>": value, ...}` (one line per day, the
 day's last run wins). It is pruned with the daily summaries (`dailyDays`) and
 goes last under the size cap, so patterns outlast the detail and hourly
-files they came from. Read it with `readPatternHistory(deviceDir, now)`;
+files they came from. Read the current file with `readPatterns(dir)` -> `PatternsFile`
+(`time`, `patterns`: `Pattern` with `key`, `group`, `text`, `value`, `unit`,
+`hours`, `estimated`), exactly as the device published it. Read it with `readPatternHistory(deviceDir, now)`;
 `seriesOf(lines, "battery.drain.off")` charts one pattern over months.
 
 
