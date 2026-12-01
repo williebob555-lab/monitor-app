@@ -40,4 +40,4 @@ export 'src/fetch.dart';
 export 'src/ai.dart';
 export 'src/discover.dart';
 export 'src/photos.dart';
-export 'src/panelart/panelart.dart' show PanelSpec, Panel, Feature, renderPanel, renderSpecFile, writePanel, rackWidthMm, unitMm, ramps, ledColours, partKinds;
+export 'src/panelart/panelart.dart' show PanelSpec, Panel, Feature, renderPanel, renderAuto, panelWidthsMm, renderSpecFile, writePanel, rackWidthMm, unitMm, ramps, ledColours, partKinds;

@@ -727,9 +727,24 @@ parts are found by what they look like against the chassis, light or dark:
 round metal caps are knobs; round sockets are 1/4 in, combo/XLR, BNC or
 (gold) RCA jacks; a dark 25 x 18 mm recess is a mains inlet; a raised
 rectangle with a whole outline is a button (its lettering traced on top); a
-big colourful rectangle is a screen (its picture traced); dark openings on a
-light chassis are RJ45, SFP and USB; lit dots are LEDs; ear holes are the
-standard hole; the printed lettering left over is traced as it is.
+big colourful rectangle, or a black window with something lit in it, is a
+screen (its picture traced); dark openings on a light chassis are RJ45, SFP
+and USB (USB and VGA only with a metal shell); lit dots are LEDs; ear holes
+are the standard hole; the printed lettering left over is traced as it is.
+Round parts are found by their outline (circle voting), on light or dark
+gear, then told apart by what is inside: gold rim = RCA, small socket with a
+pin = BNC, a cap = knob, three bright pins = XLR male, a ring of five small
+pins = MIDI (DIN), a dark hole = 1/4 in, an XLR with a centre hole = combo.
+Grilles of small holes or slots are vents; a 15-hole grille the size of a
+VGA port is a VGA port. Three or more like grilles at a steady pitch are
+drive bays: missing bays in the same row are filled in, and the coloured
+latch side is kept.
+
+The size comes from the picture too: full 19 in (482.6 mm with ears),
+19 in without ears (438 mm) or half-rack (222 mm), and a height in whole
+rack units. Each choice is scored by how close the parts found come to
+their standard sizes, rack-ear holes, whole rack units and normal print
+size; the best fit wins.
 
 Two ways in, both run by the agent on the fetching computer (the one named
 in `model/fetch.json`), in the background:
@@ -737,15 +752,14 @@ in `model/fetch.json`), in the background:
 - **Panel inbox.** Put any picture (jpg, png, webp) in `<root>/panels/inbox/`:
   from the app, a file manager or Syncthing. It is drawn to
   `<root>/panels/<name>/` (`name` from the file name, lower case, dashes),
-  as a 19 in rack panel whose height comes from the picture, snapped to
-  whole rack units when within 8%. An optional `<name>.json` beside the
-  picture is a spec (below) that corrects the size (`sizeMm`, `u`,
-  `widthMm`, e.g. half-rack gear) or parts. Redrawn when the picture or its
+  at the size worked out from the picture (above). An optional
+  `<name>.json` beside the picture is a spec (below), only needed to correct
+  a wrong guess: the size (`sizeMm`, `u`, `widthMm`) or parts. Redrawn when the picture or its
   spec changes; a file younger than 10 s waits (still copying).
 - **Products.** Each product with a `confirmed` front photo gets a `panel/`
   folder next to `front.jpg` (redrawn when the photo or the spec changes).
 
-For developers: `dart run bin/panelart.dart <image> --u 1 [out-dir]` in
+For developers: `dart run bin/panelart.dart <image> [--u N] [out-dir]` in
 `lite/core` runs the same code. Worked examples with their source images:
 `lite/panels/`.
 

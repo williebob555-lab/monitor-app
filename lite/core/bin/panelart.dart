@@ -37,7 +37,7 @@ void main(List<String> args) {
     }
   }
   if (rest.isEmpty) {
-    stderr.writeln('usage: panelart <spec.panel.json | image --u N> [out-dir] [--compare sheet.png]');
+    stderr.writeln('usage: panelart <spec.panel.json | image [--u N]> [out-dir] [--compare sheet.png]');
     exit(64);
   }
   final input = rest[0];
@@ -52,8 +52,7 @@ void main(List<String> args) {
     imagePath = input;
     final name = input.split('/').last.replaceAll(RegExp(r'\.[^.]+$'), '');
     out = rest.length > 1 ? rest[1] : name;
-    final spec = PanelSpec.fromJson({'id': name, 'image': input, if (u != null) 'u': u, if (widthMm != null) 'widthMm': widthMm, if (heightMm != null) 'sizeMm': [widthMm ?? rackWidthMm, heightMm]});
-    p = renderPanel(File(input).readAsBytesSync(), spec);
+    p = renderAuto(File(input).readAsBytesSync(), {'id': name, 'image': input, if (u != null) 'u': u, if (widthMm != null) 'widthMm': widthMm, if (heightMm != null) 'sizeMm': [widthMm ?? rackWidthMm, heightMm]});
     writePanel(p, out);
   }
   final kinds = <String, int>{};
