@@ -503,6 +503,7 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
 ```json
 {"v": 1, "id": "room", "name": "My room", "state": "active",
  "size": [3600, 3600, 2500],
+ "finish": {"floor": "planks-oak", "left": "brick", "right": "acoustic-foam"},
  "objects": [
    {"id": "desk", "kind": "corner-desk", "name": "Desk", "at": [800, 800], "size": [1600, 1600, 740], "arm": 700},
    {"id": "rack-left", "kind": "rack", "name": "Left rack", "at": [2050, 320], "size": [600, 600, 640], "units": 12,
@@ -520,6 +521,12 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   into: `a` along the left wall, `b` along the right wall, `z` up. `size`
   is the left wall's length, the right wall's length and the ceiling. The
   other two sides are open, so nothing hides behind a wall.
+* `finish`: the floor's and each wall's look. Floors: `planks-oak`,
+  `planks-dark`, `tiles-grey`, `checker`, `carpet-blue`, `carpet-grey`,
+  `concrete`; walls: `paint-grey`, `paint-warm`, `paint-blue`, `brick`,
+  `wood-panels`, `acoustic-foam`, `stripes` (`floorFinishes`,
+  `wallFinishes`). An unknown id is kept and drawn as the default
+  (`planks-oak`, `paint-grey`).
 * An object's `at` is the centre of its footprint `[a, b]` (or
   `[a, b, z]`, z above the floor or above what it stands `on`); `size` is
   `[width across its front, depth, height]`. `rot` is the way its front
@@ -560,6 +567,13 @@ headless Linux machines go in the right rack (2U each); laptops, phones and
 tablets lie on the desk. A slot whose name matches a drawn panel's name
 gets it (`panelFor`: a model number in common, or two words). Everything is
 a guess; nothing is written until the person keeps or edits it.
+
+**Moving things** like a room-decorating game: `floorDelta(cam, dx, dy)`
+turns a drag on screen into a move along the floor from any camera angle;
+`settle(room, o)` on drop backs a thing onto a wall it is within 150 mm of
+(facing out of it), puts a corner desk near both walls into the corner,
+keeps everything inside the room and rounds to 10 mm. `pickSurface` says
+whether a tap landed on the floor or a wall (to change its finish).
 
 **Geometry** (`package:monitor_core`, no drawing): `RoomCamera` (target,
 yaw, pitch, zoom; `project`, `lerp` the short way round),

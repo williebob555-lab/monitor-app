@@ -83,7 +83,6 @@ class RoomPainter extends CustomPainter {
     required this.cam,
     required this.live,
     required this.panels,
-    this.textures,
     this.focus,
     this.selected,
     this.editing = false,
@@ -97,7 +96,6 @@ class RoomPainter extends CustomPainter {
 
   /// Loaded panel art by slot (rack id + bottom unit + face).
   final Map<String, PanelArt> panels;
-  final Textures? textures;
 
   /// The object the camera has walked up to; its neighbours are dimmed.
   final String? focus;
@@ -128,9 +126,9 @@ class RoomPainter extends CustomPainter {
 
   void _shell(Canvas c) {
     final (floor, lw, rw) = roomShell(room);
-    final t = textures;
+    final fl = Textures.floor(room.floor);
     _face(c, floor, (c, w, h) {
-      c.drawRect(Rect.fromLTWH(0, 0, w, h), t == null ? fill(px('warm', 2)) : Textures.tiled(t.floor, 16));
+      c.drawRect(Rect.fromLTWH(0, 0, w, h), fl == null ? fill(px('warm', 2)) : Textures.tiled(fl, Textures.floorMm(room.floor)));
       if (editing) {
         // A 500 mm grid on the plan, for placing things.
         final g = stroke(px('warm', 1), onePx * 2 / _scaleOf(floor));
@@ -150,10 +148,14 @@ class RoomPainter extends CustomPainter {
         continue;
       }
       if (!wall.visibleFor(cam)) continue;
+      final finish = wall.side == 'left-wall' ? room.wallLeft : room.wallRight;
+      final wi = Textures.wall(finish);
       _face(c, wall, (c, w, h) {
-        final left = wall.side == 'left-wall';
-        final wallPaint = t == null ? fill(px('grey', left ? 6 : 5)) : Textures.tiled(left ? t.wall : t.wallShade, 10);
-        c.drawRect(Rect.fromLTWH(0, 0, w, h), wallPaint);
+        final wallpaper = wi == null ? fill(px('grey', 6)) : Textures.tiled(wi, Textures.wallMm(finish));
+        if (wall.side == 'right-wall' && finish == 'paint-grey') {
+          wallpaper.colorFilter = ColorFilter.mode(px('grey', 5), BlendMode.darken);
+        }
+        c.drawRect(Rect.fromLTWH(0, 0, w, h), wallpaper);
         // Baseboard and a top edge.
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 90), fill(px('warm', 1)));
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 12), fill(px('warm', 2)));
@@ -235,9 +237,9 @@ class RoomPainter extends CustomPainter {
       final base = px(ramp, step + shade - (dim ? 1 : 0));
       final pts = [for (final p in f.corners) cam.project(p)];
       final path = Path()..addPolygon([for (final p in pts) Offset(p.$1, p.$2)], true);
-      final wood = textures != null && ramp == 'warm' && f.side == 'top';
+      final wood = Textures.wood != null && ramp == 'warm' && f.side == 'top';
       if (wood) {
-        _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(textures!.wood, 12)));
+        _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(Textures.wood!, 12)));
       } else {
         c.drawPath(path, fill(base));
       }

@@ -85,6 +85,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   RoomStore? store;
   final stack = <RoomFocus>[const RoomFocus.room()];
   bool editing = false;
+
+  /// While editing: the floor plan from above instead of the corner view.
+  bool plan = false;
   String? selected;
 
   RoomCamera? cam;
@@ -105,7 +108,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     super.initState();
     _load();
     st.addListener(_changed);
-    Textures.load().then((_) {
+    Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
     });
   }
@@ -168,7 +171,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   /// Where the camera should be for [f] on the current screen.
   RoomCamera viewFor(RoomFocus f) {
     final w = _size.width, h = _size.height;
-    if (editing) return roomViewpoint(room, w, h, pitch: 90, whole: true);
+    if (editing) {
+      return plan
+          ? roomViewpoint(room, w, h, pitch: 90, whole: true)
+          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true);
+    }
     final o = f.object == null ? null : room.object(f.object!);
     if (o == null) return roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit);
     if (f.screen) return screenViewpoint(room, o, w, h);
@@ -218,7 +225,14 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     if (c == null || _glide.isAnimating) return;
     if (editing) {
       final o = pick(room, c, x, y);
-      setState(() => selected = o?.id);
+      if (o != null) {
+        setState(() => selected = o.id);
+        return;
+      }
+      // An empty wall or the floor: change its finish.
+      final surface = pickSurface(room, c, x, y);
+      setState(() => selected = null);
+      if (surface != null) chooseFinish(surface);
       return;
     }
     final f = focus;
@@ -286,9 +300,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   void _dragUpdate(Offset p, Offset delta) {
     final c = cam;
     if (c == null) return;
-    if (!editing) {
+    if (!editing || (_dragging == null && !plan)) {
       // Turn the corner view a little; never far enough to lose the walls.
-      if (stack.length == 1 && !_glide.isAnimating) {
+      if (stack.length == 1 && !_glide.isAnimating && !plan) {
         setState(() {
           _orbit = (_orbit - delta.dx * 0.25).clamp(-35.0, 35.0);
           cam = viewFor(focus);
@@ -298,15 +312,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     }
     final o = _dragging == null ? null : room.object(_dragging!);
     if (o == null) return;
-    // Seen from straight above: screen right is (fb, -fa), screen up is
-    // the camera's forward (fa, fb).
-    final (fa, fb) = c.forward;
-    final d = (p - _dragStart) / c.zoom;
-    final na = _objStart.$1 + d.dx * fb - d.dy * fa;
-    final nb = _objStart.$2 - d.dx * fa - d.dy * fb;
+    // Slide along the floor under the finger, from any angle.
+    final d = p - _dragStart;
+    final (da, db) = floorDelta(c, d.dx, d.dy);
     setState(() {
-      o.a = (na / 10).roundToDouble() * 10;
-      o.b = (nb / 10).roundToDouble() * 10;
+      o.a = ((_objStart.$1 + da) / 10).roundToDouble() * 10;
+      o.b = ((_objStart.$2 + db) / 10).roundToDouble() * 10;
     });
   }
 
@@ -314,9 +325,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     final o = _dragging == null ? null : room.object(_dragging!);
     _dragging = null;
     if (o == null) return;
-    // Snap to 50 mm and keep it in the room.
-    o.a = ((o.a / 50).roundToDouble() * 50).clamp(0, room.left);
-    o.b = ((o.b / 50).roundToDouble() * 50).clamp(0, room.right);
+    // Back against a wall when dropped near one, and inside the room.
+    setState(() => settle(room, o));
     o.guess = false;
     save();
   }
@@ -356,9 +366,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     save();
   }
 
-  Future<void> addObject() async {
-    final kind = await pickKind(context);
-    if (kind == null) return;
+  /// Puts a new [kind] in the middle of the floor, selected, ready to drag.
+  void addObject(String kind) {
     final (w, d, h) = defaultSizes[kind] ?? (400.0, 400.0, 400.0);
     final o = RoomObject(
       id: roomObjectId(room, kind),
@@ -375,7 +384,27 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
       room.objects.add(o);
       selected = o.id;
     });
-    await editObject(o);
+    save();
+  }
+
+  /// The finish picker for 'floor', 'left-wall' or 'right-wall'.
+  Future<void> chooseFinish(String surface) async {
+    final floor = surface == 'floor';
+    final current = floor ? room.floor : (surface == 'left-wall' ? room.wallLeft : room.wallRight);
+    final picked = await pickFinish(context, floor: floor, current: current, title: floor ? 'Floor' : (surface == 'left-wall' ? 'Left wall' : 'Right wall'));
+    if (picked == null) return;
+    setState(() {
+      if (floor) {
+        room.floor = picked;
+      } else if (picked.startsWith('both:')) {
+        room.wallLeft = room.wallRight = picked.substring(5);
+      } else if (surface == 'left-wall') {
+        room.wallLeft = picked;
+      } else {
+        room.wallRight = picked;
+      }
+    });
+    save();
   }
 
   Future<void> editRoomSize() async {
@@ -425,14 +454,19 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                 },
               ),
             if (editing) ...[
+              IconButton(
+                tooltip: plan ? 'Corner view' : 'Floor plan',
+                icon: RoomIcon(plan ? RoomGlyph.corner : RoomGlyph.plan),
+                onPressed: () {
+                  setState(() => plan = !plan);
+                  _retarget();
+                },
+              ),
               IconButton(tooltip: 'Room size', icon: const RoomIcon(RoomGlyph.ruler), onPressed: editRoomSize),
               IconButton(tooltip: 'Done', icon: const RoomIcon(RoomGlyph.done), onPressed: back),
             ],
           ],
         ),
-        floatingActionButton: editing
-            ? FloatingActionButton.extended(onPressed: addObject, icon: const RoomIcon(RoomGlyph.add), label: const Text('Add'))
-            : null,
         body: SafeArea(
           top: false,
           child: Column(children: [
@@ -481,7 +515,6 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             cam: cam!,
                             live: live,
                             panels: panels,
-                            textures: Textures.ready,
                             focus: editing ? null : f.object,
                             selected: selected,
                             editing: editing,
@@ -509,12 +542,14 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                 child: _EditBar(
                   selected: selected == null ? null : room.object(selected!),
                   problems: problems,
+                  onAdd: addObject,
                   onEdit: () => editObject(room.object(selected!)!),
                   onTurn: () {
                     final s = room.object(selected!)!;
                     setState(() {
                       s.rot = (s.rot + 90) % 360;
                       s.guess = false;
+                      settle(room, s);
                     });
                     save();
                   },
@@ -560,20 +595,40 @@ class _StarterNote extends StatelessWidget {
 }
 
 class _EditBar extends StatelessWidget {
-  const _EditBar({required this.selected, required this.problems, required this.onEdit, required this.onTurn});
+  const _EditBar({required this.selected, required this.problems, required this.onAdd, required this.onEdit, required this.onTurn});
   final RoomObject? selected;
   final List<String> problems;
+  final ValueChanged<String> onAdd;
   final VoidCallback onEdit, onTurn;
   @override
   Widget build(BuildContext context) {
     final s = selected;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      margin: const EdgeInsets.only(right: 96),
       decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        // The tray: tap a thing to put it in the room, then drag it.
+        SizedBox(
+          height: 40,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              for (final k in roomKinds)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    label: Text(kindLabel(k), style: pixelLabel),
+                    shape: const RoundedRectangleBorder(),
+                    onPressed: () => onAdd(k),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 6),
         if (s == null)
-          Text('Drag things to move them. Tap one to change it.', style: TextStyle(color: px('grey', 10), fontSize: 13))
+          Text('Drag things to move them; near a wall they back onto it. Tap a wall or the floor to change it.',
+              style: TextStyle(color: px('grey', 10), fontSize: 13))
         else
           Row(children: [
             Expanded(

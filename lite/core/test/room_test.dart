@@ -350,4 +350,69 @@ void main() {
       expect(panelDirFor(d.path, RackSlot(u: (1, 1), panel: '../ups')), isNull);
     });
   });
+
+  group('decorating', () {
+    test('finishes are kept in the file, defaults when missing', () {
+      final r = Room(id: 'r', name: 'R', floor: 'carpet-blue', wallLeft: 'brick', wallRight: 'acoustic-foam');
+      final back = Room.fromJson(jsonDecode(jsonEncode(r.toJson())))!;
+      expect([back.floor, back.wallLeft, back.wallRight], ['carpet-blue', 'brick', 'acoustic-foam']);
+      final old = Room.fromJson({'id': 'r'})!;
+      expect([old.floor, old.wallLeft, old.wallRight], ['planks-oak', 'paint-grey', 'paint-grey']);
+      expect(Room.fromJson({'id': 'r', 'finish': {'floor': 'lava'}})!.floor, 'lava'); // kept, drawn as default
+      expect(floorFinishes, contains('planks-oak'));
+      expect(wallFinishes, contains('paint-grey'));
+    });
+
+    test('dropped near a wall, a thing backs onto it facing out', () {
+      final room = Room(id: 'r', name: 'R');
+      final rack = RoomObject(id: 'k', kind: 'rack', name: 'Rack', a: 2000, b: 400, w: 600, d: 600, h: 640, rot: 200);
+      settle(room, rack);
+      expect(rack.rot, 0);
+      expect(rack.b, 300); // back flush with the left wall
+      final shelf = RoomObject(id: 's', kind: 'shelf', name: 'Shelf', a: 230, b: 2000, w: 800, d: 300, h: 1800);
+      settle(room, shelf);
+      expect(shelf.rot, 90);
+      expect(shelf.a, 150);
+      // In the middle of the room: left where it was, on 10 mm.
+      final box = RoomObject(id: 'b', kind: 'box', name: 'Box', a: 1803, b: 1797, w: 300, d: 300, h: 300, rot: 30);
+      settle(room, box);
+      expect([box.a, box.b, box.rot], [1800, 1800, 30]);
+      // Dragged through a wall: pushed back inside.
+      final out = RoomObject(id: 'o', kind: 'box', name: 'Out', a: 3700, b: 1800, w: 300, d: 300, h: 300, rot: 0);
+      settle(room, out);
+      expect(out.a, 3450);
+      // A corner desk near both walls goes into the corner.
+      final desk = RoomObject(id: 'd', kind: 'corner-desk', name: 'Desk', a: 900, b: 850, w: 1600, d: 1600, h: 740);
+      settle(room, desk);
+      expect([desk.a, desk.b], [800, 800]);
+    });
+
+    test('a drag in the corner view moves a thing along the floor under the finger', () {
+      final (reports, things) = fleet();
+      final room = starterRoom(reports, things);
+      final cam = roomViewpoint(room, 400, 800);
+      for (final (dx, dy) in [(30.0, 0.0), (0.0, -25.0), (-12.0, 40.0)]) {
+        final p0 = cam.project((1500, 1500, 0));
+        final (da, db) = floorDelta(cam, dx, dy);
+        final p1 = cam.project((1500 + da, 1500 + db, 0));
+        expect(p1.$1 - p0.$1, closeTo(dx, 1e-6));
+        expect(p1.$2 - p0.$2, closeTo(dy, 1e-6));
+      }
+    });
+
+    test('tapping a wall or the floor tells which', () {
+      final room = Room(id: 'r', name: 'R');
+      final cam = roomViewpoint(room, 400, 800);
+      (double, double) at(P3 p) {
+        final (x, y, _) = cam.project(p);
+        return (x, y);
+      }
+      final (fx, fy) = at((1800, 1800, 0));
+      expect(pickSurface(room, cam, fx, fy), 'floor');
+      final (lx, ly) = at((1800, 0, 1200));
+      expect(pickSurface(room, cam, lx, ly), 'left-wall');
+      final (rx, ry) = at((0, 1800, 1200));
+      expect(pickSurface(room, cam, rx, ry), 'right-wall');
+    });
+  });
 }

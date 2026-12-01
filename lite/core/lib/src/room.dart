@@ -25,6 +25,28 @@ const roomKinds = [
   'phone', 'tablet', 'speaker', 'box', 'door', 'window',
 ];
 
+/// Finishes for the floor and the two walls: id -> name. The room view
+/// draws each as its own small pixel pattern. Unknown ids are kept and
+/// drawn as the default.
+const floorFinishes = {
+  'planks-oak': 'Oak planks',
+  'planks-dark': 'Dark planks',
+  'tiles-grey': 'Grey tiles',
+  'checker': 'Checkerboard',
+  'carpet-blue': 'Blue carpet',
+  'carpet-grey': 'Grey carpet',
+  'concrete': 'Concrete',
+};
+const wallFinishes = {
+  'paint-grey': 'Grey paint',
+  'paint-warm': 'Warm white paint',
+  'paint-blue': 'Blue paint',
+  'brick': 'Brick',
+  'wood-panels': 'Wood panels',
+  'acoustic-foam': 'Acoustic foam',
+  'stripes': 'Striped wallpaper',
+};
+
 /// Kinds that hold rack slots.
 const rackKinds = {'rack'};
 
@@ -248,6 +270,9 @@ class Room implements Versioned {
     this.right = 3600,
     this.height = 2500,
     List<RoomObject>? objects,
+    this.floor = 'planks-oak',
+    this.wallLeft = 'paint-grey',
+    this.wallRight = 'paint-grey',
     this.rev = 0,
     this.by,
     this.time,
@@ -265,6 +290,10 @@ class Room implements Versioned {
   double left, right, height;
   final List<RoomObject> objects;
 
+  /// Finishes (`finish` in the file): the floor and each wall, ids from
+  /// [floorFinishes] and [wallFinishes].
+  String floor, wallLeft, wallRight;
+
   @override
   int rev;
   @override
@@ -273,7 +302,7 @@ class Room implements Versioned {
   DateTime? time;
   final Map<String, Object?> extra;
 
-  static const _known = {'v', 'id', 'name', 'state', 'size', 'objects', 'rev', 'by', 't'};
+  static const _known = {'v', 'id', 'name', 'state', 'size', 'objects', 'finish', 'rev', 'by', 't'};
 
   RoomObject? object(String id) => objects.where((o) => o.id == id).firstOrNull;
 
@@ -308,7 +337,12 @@ class Room implements Versioned {
     final size = j['size'];
     final s = size is List && size.length >= 3 && size.take(3).every((x) => x is num && x > 0) ? [for (final x in size.take(3)) (x as num).toDouble()] : null;
     final t = j['t'];
+    final fin = j['finish'] is Map ? j['finish'] as Map : const {};
+    String fs(String k, String d) => fin[k] is String && (fin[k] as String).isNotEmpty ? fin[k] as String : d;
     return Room(
+      floor: fs('floor', 'planks-oak'),
+      wallLeft: fs('left', 'paint-grey'),
+      wallRight: fs('right', 'paint-grey'),
       id: id,
       name: name is String && name.isNotEmpty ? name : id,
       state: roomStates.contains(j['state']) ? j['state'] as String : 'active',
@@ -331,6 +365,7 @@ class Room implements Versioned {
         'name': name,
         'state': state,
         'size': [_r(left), _r(right), _r(height)],
+        'finish': {'floor': floor, 'left': wallLeft, 'right': wallRight},
         'objects': [for (final o in objects) o.toJson()],
         'rev': rev,
         if (by != null) 'by': by,
@@ -423,6 +458,40 @@ bool _overlap(List<(double, double)> p, List<(double, double)> q) {
     }
   }
   return true;
+}
+
+/// Puts [o] back against a wall when it was dropped within [reach] mm of
+/// one (its back flush, facing out), else in the corner when near both,
+/// and keeps its footprint inside the room. Things standing on something
+/// and doors/windows are left alone. Positions snap to 10 mm.
+void settle(Room room, RoomObject o, {double reach = 150}) {
+  double snap(double v) => (v / 10).roundToDouble() * 10;
+  if (o.on != null) {
+    o.a = snap(o.a);
+    o.b = snap(o.b);
+    return;
+  }
+  bool facing(double rot) => ((o.rot - rot) % 360).abs() < 1 || ((o.rot - rot) % 360 - 360).abs() < 1;
+  // Half its size along a and b, as it stands now.
+  double halfA() => o.footprint().map((p) => (p.$1 - o.a).abs()).reduce(math.max);
+  double halfB() => o.footprint().map((p) => (p.$2 - o.b).abs()).reduce(math.max);
+  final nearLeft = o.b - halfB() < reach, nearRight = o.a - halfA() < reach;
+  if (o.kind != 'corner-desk') {
+    // Back to the nearer wall it is close to, turned to face out of it.
+    if (nearLeft && (!nearRight || o.b - halfB() <= o.a - halfA())) {
+      if (!facing(0) && !facing(45)) o.rot = 0;
+      o.b = halfB();
+    } else if (nearRight) {
+      if (!facing(90) && !facing(45)) o.rot = 90;
+      o.a = halfA();
+    }
+  } else if (nearLeft && nearRight) {
+    o.rot = 0;
+    o.a = halfA();
+    o.b = halfB();
+  }
+  o.a = snap(o.a.clamp(halfA(), math.max(halfA(), room.left - halfA())));
+  o.b = snap(o.b.clamp(halfB(), math.max(halfB(), room.right - halfB())));
 }
 
 /// Rooms: `model/rooms/<id>/room.json`.

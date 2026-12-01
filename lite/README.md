@@ -55,10 +55,12 @@ syncs like everything else.
   (Details opens its page), tap a monitor and then its screen to see that
   computer's state. Back steps out one level. With no room saved yet it
   shows a first guess made from your devices (corner desk, a rack on each
-  wall); **Edit** shows the floor plan: drag things, tap one to change its
-  size, which way it faces, what it shows and what is in a rack. The room
-  is saved in `model/rooms/` and appears on other devices after sync.
-  The toolbar opens the device overview and Setup.
+  wall). In **Edit**, drag objects, add more from the tray, and tap an
+  object to change its size, facing, linked device, or rack contents.
+  Tap a wall or the floor to choose its finish. Use the grid button to
+  see the floor plan. The room is saved in `model/rooms/` and appears on
+  other devices after sync. The toolbar opens the device overview and
+  Setup.
 
 * **UPS and disk health**: the room and the device overview show the UPS
   power source, charge and runtime when available. Tap the readout for
