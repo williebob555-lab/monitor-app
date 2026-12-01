@@ -18,10 +18,9 @@ paramount, so this is reviewed before any code.
    - **Terminal (SSH).** Text, works on every computer that runs an SSH
      server: wc-alpha, wc-desktop, wc-beta, wc-laptop-f. Light enough for the
      phone. The terminal is drawn in the pixel font, in the style kit.
-   - **Desktop (graphical).** The computer's real desktop. Fedora KDE and
-     Ubuntu use Wayland, so this means the desktop's own remote desktop
-     (KDE's KRdp, GNOME Remote Desktop) over RDP, or VNC where that is
-     what runs. Heavier; tablet and laptop first.
+   - **Desktop (graphical).** The computer's real desktop, Fedora KDE
+     first (wc-desktop, wc-laptop-f): KDE's own remote desktop (KRdp) over
+     RDP. Heavier on the phone.
 
 ## How it connects
 
@@ -50,7 +49,7 @@ Wilson has no screen lock, PIN, Windows Hello or fingerprint on any device
 * **Adding a key to a computer is a visible, one-time step** on that
   computer: the app shows the exact line to add to `~/.ssh/authorized_keys`
   (with a `from="100.64.0.0/10"` restriction and a comment naming the
-  device). Option B below automates it.
+  device). The collector could do this on request instead (open question 3).
 * **In-app confirm** (no biometrics): opening a session asks "Open a
   terminal on wc-alpha?" with the computer's name and host key colour.
   Sessions close after 10 minutes without input and when the app goes to
@@ -61,18 +60,35 @@ Wilson has no screen lock, PIN, Windows Hello or fingerprint on any device
   the existing settings-request path, which already checks who may change
   settings).
 
-## Options for Wilson to pick
+## Wilson's direction (2026-12-01 18:45Z)
 
-| Choice | A (recommended to start) | B | C |
-|---|---|---|---|
-| Session type first | Terminal (SSH) only | Terminal, then desktop | Desktop first |
-| Who adds keys | Wilson pastes one line per computer, once | The collector adds/removes them on request (it then writes to `~/.ssh`, a new power) | Tailscale SSH (identity from the tailnet, no keys; Headscale's support for it is partial) |
-| Which user | Wilson's own login | a restricted `monitor` user with a fixed command | per monitor |
+"A shell of a well-developed solution, prioritizing both terminal ssh and
+the Fedora desktop". So Monitor App writes no protocol code of its own: it
+wraps mature, widely used open-source pieces and only adds the room, the
+monitor glass, the confirm and the key handling. Both kinds come first.
 
-Recommendation: **A, A, Wilson's own login** first. It needs no new
-privileged code, adds nothing that listens, and the whole trust change is
-one line per computer that Wilson can read. Desktop sessions follow once
-terminals work on the phone within budget.
+| Part | Wrapped solution | Why |
+|---|---|---|
+| Terminal (SSH) | `dartssh2` (SSH client) + `xterm.dart` (terminal emulator widget), both TerminalStudio, used by the main Flutter SSH apps | Pure Dart, so the same code on Android, Windows and Linux; the terminal draws inside the monitor's glass in the pixel font; nothing new listens anywhere |
+| Fedora desktop | **KDE's own remote desktop server (KRdp, Plasma 6.1+)** on wc-desktop / wc-laptop-f, reached with an **RDP client**: Apache Guacamole (A) or FreeRDP (B), below | Fedora KDE runs Wayland, where VNC-style screen grabbing doesn't work; KRdp shares the real Plasma session through the desktop portal, with its own login. To be checked on wc-desktop before building |
+
+Desktop client, the one choice left:
+
+* **A. Apache Guacamole** (recommended): a well-developed remote desktop
+  gateway (SSH, RDP and VNC) in Docker on wc-beta, bound to its tailnet
+  address only, behind its own login. The app shows its HTML5 client on the
+  monitor's glass. One integration covers every platform and both kinds;
+  it adds one listening service (private network only) that holds the
+  RDP passwords.
+* **B. FreeRDP** (the standard open-source RDP client) built into the app
+  for each platform. Nothing new listens and no gateway holds passwords,
+  but it is native code per platform (Android, Windows, Linux) and a much
+  bigger job.
+
+Keys, as before: one SSH key per device, never in the shared folder, an
+in-app confirm, sessions close when idle or when the app leaves the
+screen. Still open: whether Wilson pastes one key line per computer or the
+collector manages `authorized_keys`, and which computers allow sessions.
 
 ## Budgets
 
@@ -89,7 +105,8 @@ private network.
 
 ## Open questions for Wilson
 
-1. Terminal first, or is the graphical desktop the point?
-2. OK to paste one key line per computer, or should the app manage keys
-   (option B, a new power for the collector)?
-3. Which computers should be reachable this way at all?
+1. ~~Terminal or desktop first~~: both (answered 2026-12-01).
+2. Desktop client: Guacamole on wc-beta (A) or FreeRDP in the app (B)?
+3. OK to paste one key line per computer, or should the collector manage
+   `authorized_keys` (a new power)?
+4. Which computers should be reachable this way at all?
