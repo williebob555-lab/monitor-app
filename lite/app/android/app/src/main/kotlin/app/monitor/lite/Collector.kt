@@ -380,10 +380,13 @@ object Collector {
             val dns = cm.getLinkProperties(cm.activeNetwork)?.dnsServers?.filterIsInstance<Inet4Address>()?.mapNotNull { it.hostAddress }.orEmpty().take(3)
             val pool = Executors.newFixedThreadPool(4)
             try {
-                val g = gw?.let { h -> pool.submit<Long?> { listOf(53, 80, 443).firstNotNullOfOrNull { reachMs(h, it) } } }
-                val d = pool.submit<Pair<String, Long>?> { dns.firstNotNullOfOrNull { s -> dnsMs(s)?.let { s to it } } }
-                val p = pool.submit<Pair<String, Long>?> { listOf("1.1.1.1", "9.9.9.9").firstNotNullOfOrNull { s -> dnsMs(s)?.let { s to it } } }
-                val i = pool.submit<Long?> { listOf("1.1.1.1", "9.9.9.9").firstNotNullOfOrNull { h -> reachMs(h, 443, openOnly = true) } }
+                // Every candidate at once, list order decides: a silent one
+                // costs one 2 s timeout, not one each (the tablet's router
+                // ignores 53, 80 and 443: 6 s a run, 2026-11-30).
+                val g = gw?.let { h -> pool.submit<Long?> { firstAnswer(listOf(53, 80, 443)) { reachMs(h, it) } } }
+                val d = pool.submit<Pair<String, Long>?> { firstAnswer(dns) { s -> dnsMs(s)?.let { s to it } } }
+                val p = pool.submit<Pair<String, Long>?> { firstAnswer(listOf("1.1.1.1", "9.9.9.9")) { s -> dnsMs(s)?.let { s to it } } }
+                val i = pool.submit<Long?> { firstAnswer(listOf("1.1.1.1", "9.9.9.9")) { h -> reachMs(h, 443, openOnly = true) } }
                 if (gw != null) { val r = g!!.get(); add("net.gateway", "Router", if (r == null) "no answer" else "answers", "Network",
                     level = if (r == null) "warn" else null, note = if (r == null) gw else "$gw, $r ms") }
                 d.get().let { add("net.dns", "DNS (this network's)", if (it == null) "no answer" else "answers", "Network",
@@ -440,12 +443,30 @@ object Collector {
         return type
     }
 
+    /** This phone's Tailscale address. 100.64/10 is also the carrier's
+     *  CGNAT range: the Pixel had rmnet16 100.86.5.58 (carrier) next to
+     *  tun0 100.88.178.60 (Tailscale) and used to publish the carrier's, so
+     *  no device could reach it. The VPN interface wins; cellular never. */
     fun tailscaleIp(): String? = runCatching {
-        NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .firstOrNull { val b = it.address; (b[0].toInt() and 0xff) == 100 && (b[1].toInt() and 0xff) in 64..127 }
-            ?.hostAddress
+        val found = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().flatMap { i ->
+            i.inetAddresses.toList().filterIsInstance<Inet4Address>()
+                .filter { val b = it.address; (b[0].toInt() and 0xff) == 100 && (b[1].toInt() and 0xff) in 64..127 }
+                .map { i.name to it.hostAddress }
+        }
+        val cell = Regex("^(rmnet|ccmni|pdp|wwan|clat|v4-rmnet|seth|ccinet)")
+        (found.firstOrNull { it.first.startsWith("tun") || it.first.contains("tailscale", true) }
+            ?: found.firstOrNull { !cell.containsMatchIn(it.first) })?.second
     }.getOrNull()
+
+    /** [f] on every item at once; the first non-null in list order. */
+    fun <T, R> firstAnswer(items: List<T>, f: (T) -> R?): R? {
+        if (items.size <= 1) return items.firstOrNull()?.let(f)
+        val pool = Executors.newFixedThreadPool(items.size)
+        try {
+            val running = items.map { x -> pool.submit<R?> { runCatching { f(x) }.getOrNull() } }
+            return running.firstNotNullOfOrNull { runCatching { it.get(5, TimeUnit.SECONDS) }.getOrNull() }
+        } finally { pool.shutdownNow() }
+    }
 
     /** ms to reach [host]:[port], counting a refusal as reached unless
      *  [openOnly]; null when nothing answers within 2 s. */

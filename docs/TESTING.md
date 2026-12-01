@@ -392,7 +392,7 @@ A handoff must report the literal commands run, whether each succeeded, the envi
 
 ## Monitor App 2.x inventory
 
-From `lite/app`, run `flutter test test/inventory_page_test.dart`. It uses the production ModelStore over a temporary folder and checks that a field written under a second device ID survives an edit from the UI.
+From `lite/app`, run `flutter test test/inventory_page_test.dart`. It uses the production ModelStore over a temporary folder. It checks that an edit from a second device ID survives when it affects a different field, that competing edits to the same field keep the editor open, and that submitting an unchanged form adds no revision.
 
 The editor displays the measured value and marks an unavailable property with an unknown source.
 The same suite writes two reports for a dual-boot machine and adds one linked inventory item through the real matching and save calls.

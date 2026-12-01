@@ -58,7 +58,7 @@ things (non-primary devices, IoT) get their own top-level folder next to
 | `controls` | settings anyone may ask it to change (see "Controls") |
 | `connected` | things only: `true`, or `false` once unplugged / gone |
 | `watch` | names of the devices that have the app open, when written at the live rate |
-| `readings` | optional open-ended list: `{key, value, label?, unit?, group?, level?}`; the app shows each group as a part of the device. `level` (`warn`/`fault`) is the device's own judgement and marks the part. Computers publish groups System (maker, model, processor), Sensors (processor temperature, Linux), Tailscale (state, devices online; Linux) and Syncthing (devices connected, folders up to date, which are not), Drives (each drive when there are several) and Containers (Linux with the Docker socket readable). Computers (2.6.9+) add group Unusual when the last hour is far outside what the device usually does at that time of day: `unusual.cpu` / `unusual.mem` / `unusual.temp.cpu`, `level: warn`, value in words ("CPU 70 %, usually 8 % at night"), at most 3 new a day. Every device (computers from 2.6.8, Android too) publishes group Network each cycle: `net.gateway` (router `answers`/`no answer`; not on Windows), `net.dns` (this device's own resolver, `answers`/`no answer`), `net.dnsDirect` (1.1.1.1 or 9.9.9.9), `net.internet` (`reachable`/`no`, a TCP connect to 1.1.1.1:443 or 9.9.9.9:443), each with server and ms in `note`, and `net.ifaces` (`name address, ...`). A Docker host running Pi-hole adds `net.pihole` (`answers`/`no answer`/`stopped`, asked at 127.0.0.1:53). DNS checks ask a random name under example.com so no cache answers; NXDOMAIN counts as working. `assess()` reads these for the network status: "Internet down for everyone", "DNS failing (Pi-hole)" / "DNS failing", "Pi-hole not answering", "No internet on <device>" |
+| `readings` | optional open-ended list: `{key, value, label?, unit?, group?, level?}`; the app shows each group as a part of the device. `level` (`warn`/`fault`) is the device's own judgement and marks the part. Computers publish groups System (maker, model, processor), Sensors (processor temperature, Linux), Tailscale (state, devices online; Linux) and Syncthing (devices connected, folders up to date, which are not), Drives (each drive when there are several) and Containers (Linux with the Docker socket readable). Computers (2.6.9+) add group Unusual when the last hour is far outside what the device usually does at that time of day: `unusual.cpu` / `unusual.mem` / `unusual.temp.cpu`, `level: warn`, value in words ("CPU 70 %, usually 8 % at night"), at most 3 new a day. Every device (computers from 2.6.8, Android too) publishes group Network each cycle: `net.gateway` (router `answers`/`no answer`; not on Windows), `net.dns` (this device's own resolver, `answers`/`no answer`), `net.dnsDirect` (1.1.1.1 or 9.9.9.9), `net.internet` (`reachable`/`no`, a TCP connect to 1.1.1.1:443 or 9.9.9.9:443), each with server and ms in `note`, and `net.ifaces` (`name address, ...`). A Docker host running Pi-hole adds `net.pihole` (`answers`/`no answer`/`stopped`, asked at 127.0.0.1:53, no `level`: Pi-hole serves from one server at a time, so an idle one is normal; one answering anywhere means Pi-hole is fine). A Linux host where Docker runs (its `docker0` network exists) but the collector can't list containers adds `ct.access` = `not visible` with the reason in `note` (2.7.1+). DNS checks ask a random name under example.com so no cache answers; NXDOMAIN counts as working. `assess()` reads these for the network status: "Internet down for everyone", "DNS failing (Pi-hole)" / "DNS failing" (only when a device can't resolve names), "No internet on <device>". `assess().machines` groups the systems of one physical machine (same `machine` key, not phones) into one `Machine` (`current` = the system running now, `others`, `name` "wc-alpha / wc-desktop"); `systemsOf(id)` gives every system id on that machine" |
 
 Missing keys mean "not available"; readers never guess.
 
@@ -192,8 +192,9 @@ as one machine with the running system on top.
 |---|---|---|---|
 | `ups` | Linux collector: UPower (natively, or the host's exported file), plus USB HID for what UPower lacks; USB HID alone, else NUT, when UPower can't be reached | host device | `ups.status` (`mains`/`battery`/`battery, low`), `ups.charge` %, `ups.runtime` min (estimated), `ups.load` %, `ups.alarm` (`on`/`off`/`quiet until the next event`), `ups.hostAction` (declared, e.g. `host powers off at 20 %`), `ups.maker`, `ups.model`, `ups.serial` (only when it has one), `ups.identity`, `ups.source`, plus the USB set; UPS readings carry `from` |
 | `audio-interface` | Linux collector | host device | `audio.card`, `audio.<stream>.state/rate/channels/format/buffer/period`, `audio.xruns` (unknown), `mixer.<name>` %, plus the USB set |
+| `disk` (2.7.1) | Linux collector, from the host's SMART export (`packaging/linux/smart-export.sh`: `/host/smart/smart-<dev>.json` in Docker, else `/var/lib/monitor-app/smart` or `MONITOR_SMART_DIR`) | host device; link `via: sata` or `pcie` | `disk.health` (`passed`/`FAILING` (fault)/`asleep`), `disk.temp` °C (warn from 60), `disk.hours`, `disk.wear` % of rated endurance used (NVMe `percentage_used`, SATA SSD attribute 177/231/233; warn from 90), `disk.realloc`, `disk.pending`, `disk.uncorrectable` (fault above 0), `disk.mediaErrors`, `disk.kind`, `disk.size` GB, `disk.serial`, `disk.device`. Id `disk-<model>-<serial>`, so both systems of a dual-boot machine write the same disk. An export with `error`, or older than 75 min, makes the readings unknown with that reason |
 | `compose-project` | Linux collector with the Docker proxy | host device; `children` = its containers; link `via: docker` | `cp.running` ("3 of 4"), `cp.problems` (only when something needs a look) |
-| `container` | same | its compose-project | `ct.state`, `ct.status`, `ct.health`, `ct.cpu` %, `ct.mem` MB, `ct.image`, `ct.name`, `ct.url` (group Interface, the link to open: a `monitor.url` label, else the first published port that answers HTTP), `ct.http` (HTTP status of one HEAD to that page each minute, or `no answer`; `warn` at 5xx or no answer) and `ct.httpMs` (its answer time). A stopped container that served a page earlier gets `ct.state` `warn` with note `was serving <url>`. A Pi-hole container also gets group Pi-hole: `ph.queries`, `ph.blocked` (today), `ph.blockedPct` %, `ph.domains`, `ph.gravityAge` (days since blocklists updated, `warn` over 14), or `ph.api` saying why there are no numbers (`needs its password`: give the collector `MONITOR_PIHOLE_PASSWORD` or `MONITOR_PIHOLE_PASSWORD_FILE`, an app password from Pi-hole's settings) |
+| `container` | same | its compose-project | `ct.state`, `ct.status`, `ct.health`, `ct.cpu` % (average since the previous scan, about a minute; `unknown` on the first scan), `ct.mem` MB, `ct.image`, `ct.name`, `ct.url` (group Interface, the link to open: a `monitor.url` label, else the first published port that answers HTTP), `ct.http` (HTTP status of one HEAD to that page each minute, or `no answer`; `warn` at 5xx or no answer) and `ct.httpMs` (its answer time). A stopped container that served a page earlier gets `ct.state` `warn` with note `was serving <url>`. A Pi-hole container also gets group Pi-hole: `ph.queries`, `ph.blocked` (today), `ph.blockedPct` %, `ph.domains`, `ph.gravityAge` (days since blocklists updated, `warn` over 14), or `ph.api` saying why there are no numbers (`needs its password`: give the collector `MONITOR_PIHOLE_PASSWORD` or `MONITOR_PIHOLE_PASSWORD_FILE`, an app password from Pi-hole's settings) |
 
 `ups.source` says in words which paths were used ("UPower 1.91.5 on the host
 (exported file), plus USB HID for load and alarm"); each UPS reading's `from`
@@ -642,6 +643,116 @@ copy.
 - `bestOffer()` returns the cheapest offer that is in stock or whose stock
   is unknown.
 - A BOM line reaches its product through its item.
+
+### Fetched offers (`model/products/<id>/offers.jsonl`, 2.7.1)
+
+One computer fetches offers for every active product once a day: the one
+named in `model/fetch.json` (`{"on": "<device id>"}`; no file = off). It uses
+official shop APIs only, a second apart, and appends one line per offer:
+`{"t", "source", "seller", "price", "currency", "url", "inStock", "title"}`.
+Search words are the product's maker and model, or else its name. Shops
+(Wilson, 2026-11-27: Amazon, eBay, Walmart):
+
+- **eBay** (Browse API, new fixed-price US listings): needs an eBay developer
+  app key, `ebay.clientId` and `ebay.secret` in that computer's own
+  `keys.json` (next to its local settings), or `MONITOR_EBAY_CLIENT_ID` and
+  `MONITOR_EBAY_SECRET` in its environment.
+- **Amazon** (Product Advertising API) and **Walmart** (affiliate API): need
+  keys from their programs; until then the log says so each day.
+
+Once the file passes 256 KB, lines older than 30 days shrink to the cheapest
+offer per shop per day, and lines older than a year are dropped.
+
+**Price history and alerts (2.7.3, row 32).** `priceHistory(root, id)` gives
+one point per fetch, oldest first: the cheapest in-stock offer (`best`,
+`currency`, `seller`, `url`), how many offers are in stock and how many were
+found. After each fetch the fetching computer writes events to its own
+`devices/<id>/events/`, subject `product:<id>`, only on the crossing so a
+rule fires once:
+
+- `price.below`: the cheapest in-stock offer went under the product's
+  `"watch": {"below": 300}` (an extra field on the product record);
+- `price.instock`: last fetch found offers but none in stock, now some are;
+- `price.changed`: the cheapest price moved by a cent or more.
+
+A rule `{"when": {"type": "event", "event": "price.below"}}` (or
+`price.instock`) turns these into notifications like any other event.
+
+### Front photos (`model/products/<id>/front.jpg`, 2.7.3, row 31a)
+
+For each active product with a maker and an exact model, the fetching
+computer looks for a straight-on front view on the maker's own site, with no
+manual step: pages the record names (`docs` urls), then the site's sitemaps
+(from its robots.txt) for pages whose address names the model. robots.txt is
+obeyed. Known makers: MOTU, CyberPower, APC, Ubiquiti, Netgear, TP-Link,
+Focusrite, Behringer, Tripp Lite, Eaton; `model/photos.json`
+`{"makers": {"<maker>": "<site>"}}` adds more. A model like `828 (2024)` is
+model `828`, revision `2024` (or the product's `revision`).
+
+The image is cropped to the chassis (the box that stands out from the
+corners' background, ears included) and saved as `front.jpg` (at most 1600
+px wide), with `front.json`:
+
+```json
+{"status": "confirmed", "maker": "MOTU", "model": "828", "revision": "2024",
+ "page": "https://www.motu.com/...", "image": "https://www.motu.com/...png",
+ "crop": [44, 78, 552, 52], "size": [640, 240], "ratio": 10.6,
+ "reasons": ["828 (2024) named on the page; fits 1U"], "t": 1764295200, "by": "<device>"}
+```
+
+- `confirmed`: the page names the model as a whole word (an "828es" page
+  is not an "828") and its revision, and, when the product has `rackUnits`,
+  the crop's shape fits (19 in by 1.75 in per U, within 25 %).
+- `review`: a photo was found but one of those failed; `reasons` say which.
+  Show it only as unconfirmed.
+- `none`: nothing usable; retried weekly.
+
+Kept until the product's maker, model or revision changes.
+
+### Find me one (`discover/`, 2.7.3, roadmap row 33)
+
+For a project's missing cables and adapters (the `missing` lines of "What's
+missing"), the app writes `discover/requests/<id>.json`
+(`{"id", "project", "from", "t"}`). The fetching computer (the one in
+`model/fetch.json`) searches the shops for each missing part (search words
+from the two ends, e.g. "USB-A to USB-C cable") and writes
+`discover/answers/<id>.json`:
+
+```json
+{"id": "...", "by": "<device>", "t": 1764291600, "project": "rack",
+ "needs": [{"name": "adapter", "why": "a USB Type-A plug does not go into a USB Type-C",
+   "query": "USB-A to USB-C cable",
+   "candidates": [{"title": "USB C to USB A Cable 3ft", "source": "ebay", "seller": "eBay: s",
+     "price": 5.0, "currency": "USD", "url": "https://...", "a": "usb-a", "b": "usb-c",
+     "verdict": "unknown", "evidence": "estimated", "reasons": ["..."]}]}]}
+```
+
+or `"error"` (no such project, or no shop key). Each listing's two ends are
+read from its title and checked with the compatibility engine against the
+two ports; that is never better than `estimated`. Up to three candidates per
+part, not known to fail, best verdict and then cheapest first. Requests
+older than two days are ignored; each is answered once.
+
+## Optional AI (`ai/`, 2.7.1, roadmap row 37)
+
+Never required. Any computer that has a local Ollama (127.0.0.1:11434)
+publishes reading `ai.models` (group AI, model names, checked every 10
+minutes). A request is `ai/requests/<id>.json`:
+`{"id", "kind", "from", "t", "text"?, "small"?}`. There are two kinds:
+`week-summary` (the last 7 days of events in plain words) and `explain`
+(`text` = a finding to explain). Who answers:
+
+- With `small`, the device in use (`from`) answers itself, using its
+  smallest model, if it has one.
+- Otherwise the first fresh computer with models answers, in the order of
+  `model/ai.json` `hosts` (default wc-alpha, then wc-beta), else any
+  computer with models. It uses its biggest model.
+
+The answer is `ai/answers/<id>.json`:
+`{"id", "by", "model", "t", "text"}`, or `"error"` in place of `"text"`.
+Requests older than 2 days are left unanswered. Core: `requestAi(root, me,
+kind, text:, small:)`, `aiAnswer(root, id)`, `aiHost(root, reports, now)`.
+Nothing goes to the internet: prompts go only to 127.0.0.1.
 
 ## Reading the folder from Dart (`package:monitor_core`)
 

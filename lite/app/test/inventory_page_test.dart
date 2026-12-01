@@ -99,6 +99,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('7.0 kg · Measured'), findsOneWidget);
       expect(find.text('Not available · Unknown source'), findsOneWidget);
+      final otherEdit = anotherInstall.get(item.id)!;
+      anotherInstall.put(
+        otherEdit
+          ..state = 'owned'
+          ..props['depth'] = Prop(240, unit: 'mm', src: 'declared'),
+      );
       await tester.enterText(find.byType(TextFormField), 'Stereo power amp');
       await tester.tap(find.text('Save'));
       await tester.pumpAndSettle();
@@ -106,6 +112,46 @@ void main() {
       expect(saved.name, 'Stereo power amp');
       expect(saved.props['weight']?.src, 'measured');
       expect(saved.props['weight']?.value, 7);
+      expect(saved.props['depth']?.value, 240);
+      expect(saved.state, 'owned');
+
+      await tester.tap(find.text('Stereo power amp'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(anotherInstall.get(item.id)?.rev, saved.rev);
+    },
+  );
+
+  testWidgets(
+    'a conflicting edit keeps the current record and the user’s input',
+    (tester) async {
+      final root = Directory.systemTemp.createTempSync(
+        'monitor-inventory-conflict-',
+      );
+      addTearDown(() => root.deleteSync(recursive: true));
+      final store = ModelStore(root.path, 'desktop');
+      final other = ModelStore(root.path, 'tablet');
+      final item = store.put(Item(id: 'amp', type: 'thing', name: 'Power amp'));
+      await tester.pumpWidget(
+        MaterialApp(theme: buildTheme(), home: InventoryPage(store)),
+      );
+
+      await tester.tap(find.text('Power amp'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField), 'Studio amp');
+      final updated = other.put(other.get(item.id)!..name = 'Rack amp');
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Edit thing'), findsOneWidget);
+      expect(find.text('Studio amp'), findsOneWidget);
+      expect(
+        find.textContaining('This item changed elsewhere.'),
+        findsOneWidget,
+      );
+      expect(store.get(item.id)?.name, 'Rack amp');
+      expect(store.get(item.id)?.rev, updated.rev);
     },
   );
 }

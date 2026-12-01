@@ -71,86 +71,126 @@ class _InventoryPageState extends State<InventoryPage> {
       if (!states.containsKey(lifecycle)) lifecycle: lifecycle,
       ...states,
     };
+    String? saveError;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(item == null ? 'Add a thing' : 'Edit thing'),
-        scrollable: true,
-        content: Form(
-          key: form,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                initialValue: name,
-                maxLength: 100,
-                decoration: const InputDecoration(labelText: 'Name'),
-                onChanged: (value) => name = value,
-                validator: (value) =>
-                    value?.trim().isNotEmpty == true ? null : 'Enter a name.',
-              ),
-              _selector('Kind', kind, kindOptions, (value) => kind = value),
-              _selector(
-                'State',
-                lifecycle,
-                stateOptions,
-                (value) => lifecycle = value,
-              ),
-              if (item != null && item.props.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                for (final entry in item.props.entries)
-                  ListTile(
-                    dense: true,
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(entry.key),
-                    subtitle: Text(_propertyText(entry.value)),
+      builder: (context) => StatefulBuilder(
+        builder: (context, updateDialog) => AlertDialog(
+          title: Text(item == null ? 'Add a thing' : 'Edit thing'),
+          scrollable: true,
+          content: Form(
+            key: form,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  initialValue: name,
+                  maxLength: 100,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  onChanged: (value) => name = value,
+                  validator: (value) =>
+                      value?.trim().isNotEmpty == true ? null : 'Enter a name.',
+                ),
+                _selector('Kind', kind, kindOptions, (value) => kind = value),
+                _selector(
+                  'State',
+                  lifecycle,
+                  stateOptions,
+                  (value) => lifecycle = value,
+                ),
+                if (item != null && item.props.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  for (final entry in item.props.entries)
+                    ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(entry.key),
+                      subtitle: Text(_propertyText(entry.value)),
+                    ),
+                ],
+                if (saveError case final message?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        message,
+                        style: const TextStyle(color: C.warn),
+                      ),
+                    ),
                   ),
               ],
-            ],
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (!form.currentState!.validate()) return;
+                final error = _saveEdit(item, name.trim(), kind, lifecycle);
+                if (error == null) {
+                  Navigator.pop(context, true);
+                } else {
+                  updateDialog(() => saveError = error);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (form.currentState!.validate()) Navigator.pop(context, true);
-            },
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
-    if (confirmed != true || !mounted) return;
+    if (confirmed == true && mounted) setState(_read);
+  }
+
+  String? _saveEdit(Item? original, String name, String kind, String state) {
     try {
-      final saved = item == null
-          ? Item(
-              id: newModelId(),
-              type: kind,
-              name: name.trim(),
-              state: lifecycle,
-            )
-          : widget.store.get(item.id);
-      if (saved == null || (item != null && saved.state == 'retired')) {
-        setState(_read);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('The item changed elsewhere.')),
+      if (original == null) {
+        widget.store.put(
+          Item(id: newModelId(), type: kind, name: name, state: state),
         );
-        return;
+        return null;
       }
-      if (item != null) {
-        if (name.trim() != item.name) saved.name = name.trim();
-        if (kind != item.type) saved.type = kind;
-        if (lifecycle != item.state) saved.state = lifecycle;
+
+      final current = widget.store.get(original.id);
+      if (current == null || current.state == 'retired') {
+        return 'This item is no longer available. Close the editor and refresh inventory.';
       }
-      widget.store.put(saved);
-      setState(_read);
+
+      bool conflicts(
+        String originalValue,
+        String editedValue,
+        String latestValue,
+      ) =>
+          editedValue != originalValue &&
+          latestValue != originalValue &&
+          latestValue != editedValue;
+
+      if (conflicts(original.name, name, current.name) ||
+          conflicts(original.type, kind, current.type) ||
+          conflicts(original.state, state, current.state)) {
+        return 'This item changed elsewhere. Reopen it to review the latest details.';
+      }
+
+      final savedName = name == original.name ? current.name : name;
+      final savedKind = kind == original.type ? current.type : kind;
+      final savedState = state == original.state ? current.state : state;
+      if (savedName != current.name ||
+          savedKind != current.type ||
+          savedState != current.state) {
+        widget.store.put(
+          current
+            ..name = savedName
+            ..type = savedKind
+            ..state = savedState,
+        );
+      }
+      return null;
     } catch (_) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not save to the Monitor folder.')),
-      );
+      return 'Could not save to the Monitor folder. Try again.';
     }
   }
 
