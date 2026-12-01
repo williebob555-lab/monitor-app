@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import 'connections_page.dart';
-import 'controls_view.dart';
 import 'fleet_updates.dart';
 import 'folder_checks.dart';
 import 'products_page.dart';
