@@ -5,6 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import '../device_page.dart';
+import '../remote/open.dart';
+import '../remote/session.dart';
+import '../remote/terminal.dart';
 import '../state.dart';
 import 'editor.dart';
 import 'pixels.dart';
@@ -218,8 +221,76 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     _glide.forward(from: 0);
   }
 
+  // ---- remote screen (docs/REMOTE-SCREEN.md) ----
+
+  /// The terminal open on the focused monitor's glass, if any.
+  (RemoteTarget, OpenRequest)? terminal;
+
+  /// Why the last session ended or didn't open, shown on the info card.
+  String? remoteNote;
+
+  /// The computer [monitor] shows, as a session target, or why not.
+  (RemoteTarget?, String?) remoteFor(RoomObject monitor) {
+    final id = monitor.shows == null ? null : live.running([monitor.shows!, ...?room.objectFor(monitor.shows!)?.ids]);
+    final r = id == null ? null : st.reports[id];
+    if (r == null) return (null, 'This screen is not linked to a computer.');
+    final allowed = remoteTargetNames(st.folder.exists ? st.folder.root : null);
+    final why = whyNotRemote(r, allowed);
+    if (why != null) return (null, why);
+    final lvl = st.statusOf(r.id)?.level;
+    final t = remoteTarget(r, allowed, up: lvl != null && lvl != Level.inactive)!;
+    return (t, t.up ? null : '${r.name} is not reporting right now; a session will probably not answer.');
+  }
+
+  RemoteKeys get remoteKeys => RemoteKeys(st.host.stateDir, st.host.name);
+  HostPins get hostPins => HostPins(st.host.stateDir);
+
+  Future<void> openTerminal(RoomObject monitor) async {
+    final (t, why) = remoteFor(monitor);
+    if (t == null) {
+      setState(() => remoteNote = why);
+      return;
+    }
+    try {
+      final req = await confirmOpen(context, t, keys: remoteKeys, pins: hostPins, phone: st.host.kind == 'android');
+      if (req == null || !mounted) return;
+      setState(() {
+        remoteNote = null;
+        terminal = (t, req);
+      });
+    } on RemoteRefused catch (e) {
+      setState(() => remoteNote = e.message);
+    }
+  }
+
+  void closeTerminal([String? why]) {
+    if (!mounted) return;
+    setState(() {
+      terminal = null;
+      remoteNote = why;
+    });
+  }
+
+  /// The monitor's glass on screen (logical px), for the session to fill.
+  Rect? glassRect(RoomObject monitor) {
+    final c = cam;
+    if (c == null) return null;
+    final parts = boxesOf(room, monitor);
+    final screen = parts.where((b) => b.part == 'screen').firstOrNull ?? parts.last;
+    final front = screen.faces().firstWhere((f) => f.side == 'front');
+    final pts = [for (final p in front.corners) c.project(p)];
+    double minX = pts.map((p) => p.$1).reduce((a, b) => a < b ? a : b), maxX = pts.map((p) => p.$1).reduce((a, b) => a > b ? a : b);
+    double minY = pts.map((p) => p.$2).reduce((a, b) => a < b ? a : b), maxY = pts.map((p) => p.$2).reduce((a, b) => a > b ? a : b);
+    final r = Rect.fromLTRB(minX, minY, maxX, maxY).shift(Offset(_size.width / 2, _size.height / 2));
+    return r.deflate(r.shortestSide * 0.03);
+  }
+
   /// One level out; false when already at the room.
   bool back() {
+    if (terminal != null) {
+      closeTerminal();
+      return true;
+    }
     if (editing) {
       setState(() => editing = false);
       _retarget();
@@ -554,7 +625,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     final o = f.object == null ? null : room.object(f.object!);
     final problems = editing ? room.check() : const <String>[];
     return PopScope(
-      canPop: stack.length <= 1 && !editing,
+      canPop: stack.length <= 1 && !editing && terminal == null,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) back();
       },
@@ -666,7 +737,28 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                   },
                 ),
               ),
-            if (!editing && o != null)
+            if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
+              Positioned.fromRect(
+                rect: glassRect(o)!,
+                child: Stack(children: [
+                  Positioned.fill(
+                    child: RemoteTerminal(
+                      key: ValueKey('terminal-${terminal!.$1.id}'),
+                      target: terminal!.$1,
+                      user: terminal!.$2.user,
+                      signIn: terminal!.$2.signIn,
+                      pins: hostPins,
+                      onClosed: closeTerminal,
+                    ),
+                  ),
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: IconButton(tooltip: 'Close the session', onPressed: closeTerminal, icon: const Icon(Icons.close)),
+                  ),
+                ]),
+              )
+            else if (!editing && o != null)
               Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
           ]);
         }),
@@ -783,7 +875,8 @@ class _InfoCard extends StatelessWidget {
       if (status != null) '${status.title}. ${status.detail}',
       if (object.kind == 'rack' && slot == null)
         '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
-      if (focus.screen) 'Remote screen (SSH / VNC) comes in a later step.',
+      if (focus.screen && page.remoteNote != null) page.remoteNote!,
+      if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (id == null && object.kind != 'rack') 'Not linked to a device. Link it under Edit.',
     ];
     return Container(
@@ -794,6 +887,8 @@ class _InfoCard extends StatelessWidget {
         for (final l in lines) Text(l, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 10), fontSize: 13)),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
           TextButton(onPressed: page.back, child: const Text('Back')),
+          if (focus.screen && page.remoteFor(object).$1 != null)
+            TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
           if (id != null && (st.reports[id] != null || st.things[id] != null))
             TextButton(onPressed: () => page._openDetails(id), child: const Text('Details')),
         ]),

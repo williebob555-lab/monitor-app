@@ -1,12 +1,32 @@
-# Remote screen from a monitor (design, not built)
+# Remote screen from a monitor
 
 Roadmap row 31d. Wilson (2026-12-01): "click onto monitors to engage in a
 graphic ssh session". In the room view, a monitor is linked to the computer
 whose screen it is (`shows`, FORMAT.md "Rooms"). Walking up to it already
 shows that computer's live state on the glass. This document is the next
 step: tapping the glass opens a real session to that computer, inside the
-app, without leaving the room. Nothing here is built. Security is
-paramount, so this is reviewed before any code.
+app, without leaving the room. Security is paramount, so it was reviewed
+with Wilson before any code.
+
+**Built so far (2026-12-01):** the terminal. At a monitor's screen, the
+info card offers **Terminal** when the computer it shows is one of the
+allowed targets and has published a tailnet address (else it says why).
+The confirm shows who to sign in as and which key; the session runs in
+xterm.dart over dartssh2 on the glass, with the touch key row; it closes
+after 10 minutes without input and when the app leaves the screen, and
+reconnects up to three times, saying so. Computers publish their host key
+fingerprints (reading `ssh.hostKeys`, public keys only); a key that
+doesn't match is refused, a computer that published none is asked about
+once and pinned on this device. Code: `lite/core/lib/src/remote.dart`
+(rules), `lite/app/lib/src/remote/` (keys, pins, connection, terminal,
+confirm). Tested against a real SSH server (paramiko) for sign-in, the
+shell, the first-key prompt, a changed key, a declined key, an unknown
+client key, and leaving the app. **Next:** Guacamole on wc-beta (steps in
+`lite/packaging/guacamole/README.md`, for Wilson to read and run), then the
+Desktop button. Open point for that button: Flutter has a web view on
+Android (the tablet) but not on Linux; on the laptop the desktop may open
+in the browser instead of on the glass, or the app speaks Guacamole's
+own protocol to draw it on the glass. To decide when building it.
 
 ## What Wilson gets
 

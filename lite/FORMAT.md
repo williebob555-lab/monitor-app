@@ -728,6 +728,17 @@ Android already has, rounded to two decimals (about 1 km). The note gives
 its age and accuracy. Switched off, which is the default, there is no
 reading.
 
+## Remote sessions (`model/remote.json`, reading `ssh.hostKeys`)
+
+docs/REMOTE-SCREEN.md. Linux computers publish reading `ssh.hostKeys`: the
+OpenSSH SHA256 fingerprints of `/etc/ssh/ssh_host_*_key.pub` (or
+`/host/etc/ssh` in Docker when mounted read-only), comma separated, read
+once an hour. Public keys only. `model/remote.json` (optional):
+`{"targets": ["wc-alpha", "wc-beta", "wc-desktop"]}` (the names sessions
+may open to; that list is the default) and later `"guacamole"` (its URL on
+beta's tailnet address). No keys, passwords, pins or session data are ever
+written to the shared folder: they stay in each install's own state folder.
+
 ## Shapes (`model/shapes/<id>/shape.json`)
 
 What a thing looks like in the room view, as data (Wilson 2026-12-01):
