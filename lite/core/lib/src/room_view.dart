@@ -85,6 +85,26 @@ class RoomCamera {
   String toString() => 'RoomCamera(${target.$1.round()},${target.$2.round()},${target.$3.round()} yaw ${yaw.toStringAsFixed(1)} pitch ${pitch.toStringAsFixed(1)} zoom ${zoom.toStringAsFixed(3)})';
 }
 
+/// How far along the floor (mm, as (da, db)) a drag of ([dx], [dy])
+/// screen px moves something, seen by [cam] (any pitch above 5 degrees).
+(double, double) floorDelta(RoomCamera cam, double dx, double dy) {
+  final (fa, fb) = cam.forward;
+  final s = math.sin(math.max(5.0, cam.pitch) * math.pi / 180);
+  final u = dx / cam.zoom, v = -dy / (cam.zoom * s);
+  return (u * fb + v * fa, -u * fa + v * fb);
+}
+
+/// Which surface of the room shell is under ([x], [y]): 'floor',
+/// 'left-wall', 'right-wall', or null.
+String? pickSurface(Room room, RoomCamera cam, double x, double y) {
+  final (floor, lw, rw) = roomShell(room);
+  for (final f in [floor, lw, rw]) {
+    if (f.side != 'floor' && cam.pitch > 80) continue;
+    if (_inside([for (final c in f.corners) cam.project(c)], x, y)) return f.side;
+  }
+  return null;
+}
+
 /// Smooth start and stop for glides.
 double easeInOut(double t) => t < 0.5 ? 4 * t * t * t : 1 - math.pow(-2 * t + 2, 3) / 2;
 

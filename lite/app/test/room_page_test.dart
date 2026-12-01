@@ -150,7 +150,7 @@ void main() {
     await tester.tap(find.byTooltip('Edit the room'));
     await tester.pumpAndSettle();
     final s = page(tester);
-    expect(s.cam!.pitch, 90);
+    expect(s.cam!.pitch, 40); // the corner view, from a little higher
     final rack = s.room.object('rack-right')!;
     final b0 = rack.b;
     final from = at(tester, (rack.a, rack.b, rack.h));
@@ -162,7 +162,8 @@ void main() {
     await tester.pump();
     final moved = page(tester).room.object('rack-right')!;
     expect(moved.b, closeTo(b0 + 400, 50));
-    expect(moved.b % 50, 0);
+    expect(moved.b % 10, 0);
+    expect(moved.a, rack.d / 2); // still backed onto the right wall
     expect(moved.guess, isFalse);
     final saved = RoomStore(st.folder.root, 'x').get('room')!;
     expect(saved.object('rack-right')!.b, moved.b);
@@ -189,5 +190,62 @@ void main() {
     expect(readValue(r, 'ups.onBattery'), isTrue);
     expect(readValue(r, 'ups.status'), 'battery, low');
     expect(readValue(null, 'cpu.pct'), isNull);
+  });
+
+  testWidgets('decorating: tap a wall to change its finish, add from the tray, drop near a wall', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    // Tap the middle of the left wall, high up where nothing stands.
+    await tester.tapAt(at(tester, (s.room.left * 0.6, 0, s.room.height * 0.8)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.text('Left wall'), findsOneWidget);
+    await tester.tap(find.text('Brick'));
+    await tester.pumpAndSettle();
+    expect(page(tester).room.wallLeft, 'brick');
+    expect(page(tester).room.wallRight, 'paint-grey');
+    expect(RoomStore(st.folder.root, 'x').get('room')!.wallLeft, 'brick');
+
+    // The floor, then both walls at once.
+    await tester.tapAt(at(tester, (s.room.left * 0.75, s.room.right * 0.75, 0)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grey tiles'));
+    await tester.pumpAndSettle();
+    expect(page(tester).room.floor, 'tiles-grey');
+    await tester.tapAt(at(tester, (0, s.room.right * 0.7, s.room.height * 0.8)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Both walls'));
+    await tester.pump();
+    await tester.tap(find.text('Acoustic foam'));
+    await tester.pumpAndSettle();
+    expect([page(tester).room.wallLeft, page(tester).room.wallRight], ['acoustic-foam', 'acoustic-foam']);
+
+    // A shelf from the tray lands in the middle, selected; dragged near the
+    // right wall it backs onto it.
+    final before = page(tester).room.objects.length;
+    await tester.ensureVisible(find.widgetWithText(ActionChip, 'Shelf'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ActionChip, 'Shelf'));
+    await tester.pump();
+    final shelf = page(tester).room.objects.last;
+    expect(page(tester).room.objects.length, before + 1);
+    expect(shelf.kind, 'shelf');
+    expect(page(tester).selected, shelf.id);
+    final from = at(tester, (shelf.a, shelf.b, shelf.h));
+    final to = at(tester, (250, shelf.b, shelf.h));
+    final g = await tester.startGesture(from);
+    await g.moveBy(const Offset(0, 1));
+    await g.moveTo(to);
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 500));
+    final dropped = page(tester).room.object(shelf.id)!;
+    expect(dropped.rot, 90);
+    expect(dropped.a, shelf.d / 2);
+    expect(RoomStore(st.folder.root, 'x').get('room')!.object(shelf.id)!.a, shelf.d / 2);
   });
 }

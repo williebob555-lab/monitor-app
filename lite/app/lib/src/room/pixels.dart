@@ -54,30 +54,85 @@ Float64List faceMatrix(Face f, RoomCamera cam) {
   return Float64List.fromList([ax, ay, 0, 0, bx, by, 0, 0, 0, 0, 1, 0, o.$1, o.$2, 0, 1]);
 }
 
-/// Small repeating pixel textures, made once.
+/// A pattern for a finish: its size in texels, mm per texel, and the
+/// colour of each texel.
+typedef Pattern = (int, int, double, Color Function(int x, int y));
+
+Pattern floorPattern(String id) => switch (id) {
+      'planks-dark' => (16, 16, 25, (x, y) => _planks(x, y, 'warm', 0)),
+      'tiles-grey' => (16, 16, 25, (x, y) => x % 16 == 0 || y % 16 == 0 ? px('grey', 5) : ((x + y) % 7 == 0 ? px('grey', 8) : px('grey', 7))),
+      'checker' => (16, 16, 20, (x, y) => (x ~/ 8 + y ~/ 8).isEven ? px('grey', 11) : px('grey', 3)),
+      'carpet-blue' => (8, 8, 20, (x, y) => (x * 3 + y * 5) % 7 == 0 ? px('blue', 2) : px('blue', 1)),
+      'carpet-grey' => (8, 8, 20, (x, y) => (x * 3 + y * 5) % 7 == 0 ? px('grey', 5) : px('grey', 4)),
+      'concrete' => (16, 16, 25, (x, y) => (x * 7 + y * 13) % 17 == 0 ? px('grey', 5) : ((x * 5 + y * 3) % 11 == 0 ? px('grey', 7) : px('grey', 6))),
+      _ => (16, 16, 25, (x, y) => _planks(x, y, 'warm', 1)),
+    };
+
+Color _planks(int x, int y, String ramp, int base) {
+  final row = y ~/ 4;
+  if (y % 4 == 3 || (x + row * 6) % 16 == 0) return px(ramp, base);
+  return (x * 7 + row * 3) % 11 == 0 ? px(ramp, base + 2) : px(ramp, base + 1);
+}
+
+Pattern wallPattern(String id) => switch (id) {
+      'paint-warm' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('warm', 4) : px('warm', 5)),
+      'paint-blue' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('blue', 1) : px('blue', 2)),
+      'brick' => (16, 8, 15, (x, y) {
+          if (y % 4 == 3) return px('grey', 7);
+          final off = (y ~/ 4).isOdd ? 4 : 0;
+          if ((x + off) % 8 == 7) return px('grey', 7);
+          return (x * 5 + y * 3) % 9 == 0 ? px('red', 0) : px('orange', 1);
+        }),
+      'wood-panels' => (16, 16, 30, (x, y) => x % 4 == 3 ? px('warm', 1) : ((x * 3 + y * 7) % 13 == 0 ? px('warm', 3) : px('warm', 2))),
+      'acoustic-foam' => (8, 8, 30, (x, y) {
+          // Wedges: each 4x4 cell lit on its top-left, dark bottom-right.
+          final cx = x % 4, cy = y % 4, flip = ((x ~/ 4) + (y ~/ 4)).isOdd;
+          final lit = flip ? cx < cy : cy < cx;
+          return lit ? px('grey', 4) : px('grey', 2);
+        }),
+      'stripes' => (8, 8, 30, (x, y) => x % 4 < 2 ? px('grey', 9) : px('green', 1)),
+      _ => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('grey', 5) : px('grey', 6)),
+    };
+
+/// Small repeating pixel textures, made once per finish.
 class Textures {
-  Textures._(this.floor, this.wall, this.wood);
-  final ui.Image floor, wall, wood;
+  static final _images = <String, ui.Image>{};
+  static final _making = <String, Future<ui.Image>>{};
+  static ui.Image? _wood;
 
-  static Textures? _done;
-  static Future<Textures>? _making;
+  /// The finish's picture if it has been made (starts making it if not).
+  static ui.Image? floor(String id) => _get('floor:$id', floorPattern(id));
+  static ui.Image? wall(String id) => _get('wall:$id', wallPattern(id));
+  static ui.Image? get wood => _wood;
+  static double floorMm(String id) => floorPattern(id).$3;
+  static double wallMm(String id) => wallPattern(id).$3;
 
-  static Textures? get ready => _done;
+  static ui.Image? _get(String key, Pattern p) {
+    final img = _images[key];
+    if (img != null) return img;
+    _making[key] ??= _make(p.$1, p.$2, p.$4).then((i) => _images[key] = i);
+    return null;
+  }
 
-  static Future<Textures> load() => _making ??= () async {
-        final t = Textures._(
-          await _make(16, 16, (x, y) {
-            // Floor planks: 4 rows of boards, staggered joints.
-            final row = y ~/ 4;
-            if (y % 4 == 3) return px('warm', 1);
-            if ((x + row * 6) % 16 == 0) return px('warm', 1);
-            return (x * 7 + row * 3) % 11 == 0 ? px('warm', 3) : px('warm', 2);
-          }),
-          await _make(8, 8, (x, y) => (x + y * 3) % 7 == 0 ? px('grey', 5) : px('grey', 6)),
-          await _make(8, 4, (x, y) => (x * 5 + y * 3) % 9 == 0 ? px('warm', 2) : px('warm', 3)),
-        );
-        return _done = t;
-      }();
+  /// Makes the textures a room needs; completes when they are ready.
+  static Future<void> loadFor(String floorId, String left, String right) async {
+    floor(floorId);
+    wall(left);
+    wall(right);
+    _wood ??= await _make(8, 4, (x, y) => (x * 5 + y * 3) % 9 == 0 ? px('warm', 2) : px('warm', 3));
+    await Future.wait([_making['floor:$floorId']!, _making['wall:$left']!, _making['wall:$right']!]);
+  }
+
+  /// Every finish of one kind, for a picker.
+  static Future<void> loadAll() async {
+    for (final f in floorFinishes.keys) {
+      floor(f);
+    }
+    for (final w in wallFinishes.keys) {
+      wall(w);
+    }
+    await Future.wait(_making.values);
+  }
 
   static Future<ui.Image> _make(int w, int h, Color Function(int x, int y) at) async {
     final rec = ui.PictureRecorder();

@@ -57,7 +57,7 @@ void main() {
     st.things = f.readThings();
     final newest = st.reports.values.map((r) => r.time).reduce((a, b) => a.isAfter(b) ? a : b);
     st.assessment = assess(st.reports, myId: 'shots', now: newest.add(const Duration(seconds: 30)));
-    await tester.runAsync(Textures.load);
+    await tester.runAsync(Textures.loadAll);
 
     final key = GlobalKey();
     await tester.pumpWidget(RepaintBoundary(key: key, child: MaterialApp(debugShowCheckedModeBanner: false, theme: buildTheme(), home: RoomPage(st))));
@@ -125,6 +125,25 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tester.tap(find.byTooltip('Edit the room'));
-    await shot('7-edit-plan');
+    await shot('7-edit-corner');
+    // Decorate: brick on the left wall, foam on the right, dark planks.
+    page()
+      ..room.wallLeft = 'brick'
+      ..room.wallRight = 'acoustic-foam'
+      ..room.floor = 'planks-dark';
+    await tester.runAsync(Textures.loadAll);
+    page().save(); // a copy of the folder: saving here is harmless
+    await tester.pump();
+    await shot('8-decorated');
+    final (floor, lw, _) = roomShell(page().room);
+    final wallMid = lw.corners.fold<P3>((0, 0, 0), (a, p) => (a.$1 + p.$1 / 4, a.$2 + p.$2 / 4, a.$3 + p.$3 / 4));
+    await tester.tapAt(at(wallMid));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await shot('9-wall-finishes');
+    Navigator.of(tester.element(find.byType(RoomPage))).pop();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Floor plan'));
+    await shot('10-edit-plan');
   }, skip: src == null);
 }

@@ -85,7 +85,32 @@ Desktop client, the one choice left:
   but it is native code per platform (Android, Windows, Linux) and a much
   bigger job.
 
-Keys, as before: one SSH key per device, never in the shared folder, an
+Where it is used (Wilson 2026-12-01 18:51Z): "an interface I can use while
+away", from the **laptop and the tablet**. So sessions cross the internet
+inside the tailnet (often relayed, 50-200 ms), the tablet is touch-only
+(an on-screen keyboard row with Esc, Tab, Ctrl and arrows for the
+terminal; tap-to-click and two-finger scroll for the desktop), and a
+dropped connection reconnects on its own and says so on the glass.
+
+Network (Wilson 2026-12-01 18:47Z): SSH and the rest already run over
+Tailscale (his Headscale tailnet), the main network for his servers. So
+sessions go only to a device's tailnet address, nothing is opened on any
+other interface, and tailnet ACLs decide who can reach which port. Tailscale
+SSH (the tailnet itself vouches for the device, no keys) would remove key
+handling entirely; whether his Headscale version enforces SSH policies is
+to be checked on his server before relying on it. Until then, ordinary SSH
+keys over the tailnet.
+
+Keys (Wilson 2026-12-01 18:47Z: "I already have shared keys between the
+systems"): the app reuses them. On a computer it uses the key that is
+already there (`~/.ssh`, or the running ssh-agent / Windows OpenSSH agent),
+read in place, never copied anywhere. A phone or tablet has no key yet:
+the app either imports the shared key once (kept in Android's encrypted
+private storage) or makes its own and shows the one line to add next to the
+shared one; the second is safer (a lost phone is cut off by deleting one
+line) and is the default offered.
+
+Otherwise, as before: one SSH key per device, never in the shared folder, an
 in-app confirm, sessions close when idle or when the app leaves the
 screen. Still open: whether Wilson pastes one key line per computer or the
 collector manages `authorized_keys`, and which computers allow sessions.
@@ -107,6 +132,7 @@ private network.
 
 1. ~~Terminal or desktop first~~: both (answered 2026-12-01).
 2. Desktop client: Guacamole on wc-beta (A) or FreeRDP in the app (B)?
-3. OK to paste one key line per computer, or should the collector manage
-   `authorized_keys` (a new power)?
-4. Which computers should be reachable this way at all?
+3. ~~Keys~~: reuse the shared keys already on the systems (answered
+   2026-12-01); phones get their own key line by default.
+4. ~~Which computers~~: wc-alpha, wc-beta and wc-desktop (answered
+   2026-12-01 18:51Z). Laptops, phones and the tablet are clients only.
