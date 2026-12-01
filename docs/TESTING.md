@@ -448,3 +448,10 @@ The saved-project evidence test opens a real `ProjectStore` record, checks sourc
 ## Monitor App 2.x fleet updates
 
 From `lite/app`, run `flutter test test/fleet_updates_test.dart`. The phone-width Setup tests use real core request, result, and settings files. They cover version confirmation, stale reports, duplicate installs, and a change in request permissions while the confirmation dialog is open.
+
+## Monitor App 2.x services
+
+From `lite/app`, run `flutter test test/services_panel_test.dart`. The widget test uses real core thing status to verify grouping by reported parent, health text, separate navigation and web link actions, and safe handling of a URL containing credentials.
+
+The same test covers a responsive service row showing a reported HTTP 503 with its latency and a Pi-hole setup note.
+The same suite checks the explanation for reported container access problems and drops it once the host report is stale.
