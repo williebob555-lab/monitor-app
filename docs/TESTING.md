@@ -460,3 +460,5 @@ The same suite checks the explanation for reported container access problems and
 ## Monitor App 2.x unusual readings
 
 Run `flutter test test/unusual_readings_test.dart` from `lite/app`. The test checks that processor and sensor notes reach their related parts without raising the ordinary part severity.
+
+The same test compares measured and estimated depths on a shared scale, checks which edge front- and rear-mounted equipment extend beyond, opens the editor from the diagram, and verifies that capacity reflects the selected view.

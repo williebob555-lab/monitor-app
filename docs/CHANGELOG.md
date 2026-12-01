@@ -322,3 +322,5 @@ This file records completed user-visible, operational, architectural, packaging,
 ## Monitor App 2.x unusual readings (unreleased)
 
 - A reported unusual reading appears on the part it concerns. Open that part to read the device's explanation.
+
+- The rack is the main view of the project workbench. Front and rear elevations show their own capacity. The straight side view aligns equipment to the numbered U positions and hatches just the length beyond a mounting edge, with the amount labeled.
