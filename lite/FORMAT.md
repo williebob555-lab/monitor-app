@@ -416,6 +416,7 @@ still need. Any device may write it, so it has its own rules.
 ```
 model/items/<id>/item.json              the item now
 model/items/<id>/history/<device>.jsonl every version, appended only by that device
+model/rooms/<id>/room.json              a room and what stands in it (see "Rooms")
 ```
 
 ```json
@@ -489,6 +490,100 @@ Same versioning, history, conflict and time-travel rules as items
   totals with how many parts had a value (`Total.known` of `count`); free units.
 * `ProjectStore(root, deviceId)`: `list()`, `get`, `put`, `archive`,
   `history`, `asOf`, `conflicts()`, `resolveConflicts()`.
+
+## Rooms (`model/rooms/<id>/room.json`)
+
+The room view (Wilson 2026-12-01) draws a real room in 2.5D pixel art and
+glides between the room, one object and one rack unit or screen. The room
+is a file like any other model record: same versioning, history, conflict
+and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
+`get`, `put`, `archive`, `history`, `asOf`, `conflicts()`,
+`resolveConflicts()`). Rooms are archived, never deleted.
+
+```json
+{"v": 1, "id": "room", "name": "My room", "state": "active",
+ "size": [3600, 3600, 2500],
+ "finish": {"floor": "planks-oak", "left": "brick", "right": "acoustic-foam"},
+ "objects": [
+   {"id": "desk", "kind": "corner-desk", "name": "Desk", "at": [800, 800], "size": [1600, 1600, 740], "arm": 700},
+   {"id": "rack-left", "kind": "rack", "name": "Left rack", "at": [2050, 320], "size": [600, 600, 640], "units": 12,
+    "slots": [{"u": [1, 1], "name": "CPS UPS OR500", "observes": "usb-0764-0601-port15"},
+              {"u": [2, 2], "name": "MOTU 828", "observes": "usb-07fd-000e-828e032865", "panel": "motu-828"}]},
+   {"id": "alpha", "kind": "tower", "name": "alpha", "at": [1300, 300], "size": [210, 450, 460],
+    "observes": "d8fea3c0a082", "alsoObserves": ["fa2c89ad107d"]},
+   {"id": "alpha-screen-1", "kind": "monitor", "name": "alpha screen", "at": [650, 260], "size": [610, 180, 420],
+    "rot": 20, "on": "desk", "shows": "d8fea3c0a082", "guess": true}
+ ],
+ "rev": 3, "by": "301230114386", "t": 1796149000.5}
+```
+
+* **Coordinates** are millimetres from the corner the room view looks
+  into: `a` along the left wall, `b` along the right wall, `z` up. `size`
+  is the left wall's length, the right wall's length and the ceiling. The
+  other two sides are open, so nothing hides behind a wall.
+* `finish`: the floor's and each wall's look. Floors: `planks-oak`,
+  `planks-dark`, `tiles-grey`, `checker`, `carpet-blue`, `carpet-grey`,
+  `concrete`; walls: `paint-grey`, `paint-warm`, `paint-blue`, `brick`,
+  `wood-panels`, `acoustic-foam`, `stripes` (`floorFinishes`,
+  `wallFinishes`). An unknown id is kept and drawn as the default
+  (`planks-oak`, `paint-grey`).
+* An object's `at` is the centre of its footprint `[a, b]` (or
+  `[a, b, z]`, z above the floor or above what it stands `on`); `size` is
+  `[width across its front, depth, height]`. `rot` is the way its front
+  faces in degrees: 0 out from the left wall (its back against it), 90 out
+  from the right wall, 45 out of the corner, 180 and 270 toward the walls.
+* `kind`: `rack`, `desk`, `corner-desk` (an L along its back and its right
+  side; in the corner with rot 0 it follows both walls; `arm` is the
+  desk's depth, default 700), `shelf`, `table`, `monitor`, `tower`,
+  `laptop`, `phone`, `tablet`, `speaker`, `box`, `door`, `window` (on the
+  wall it touches). Any other kind is kept and drawn as a box.
+* `on`: the object it stands on (a monitor on the desk).
+* Links to telemetry: `observes` (a device or thing id in `devices/`),
+  `alsoObserves` (the other systems of a dual-boot machine), `shows` (a
+  monitor: the device whose screen it is), `item` (a model item).
+* Racks: `units` and `slots`, each `u: [bottom, top]` (U1 at the bottom),
+  `name`, `observes`, `face` (`front` or `rear`) and the panel art to draw:
+  `panel` (a name under `<root>/panels/`) or `product` (uses
+  `model/products/<id>/panel/`). A slot with neither is drawn as a plain
+  faceplate with its name, a status LED and one live number.
+* `guess: true`: placed automatically from the device files, not measured.
+  Shown hatched on the floor plan; cleared when someone moves or edits it.
+* Unknown keys are kept on every edit (on the room, its objects and slots).
+  Bad objects or slots (an id that is not a model id, a size of 0) are
+  skipped when read, never fatal. A write with two objects of one id is
+  refused.
+* `room.check()` lists in plain sentences: two objects with one id,
+  something outside the room or taller than it, standing on something
+  missing, things overlapping on the floor (things under desks and tables
+  are fine), rack slots above the rack's top or sharing a unit on one face.
+
+**Starter room.** With no room saved, the app shows `starterRoom(reports,
+things, panels:)`, laid out like Wilson's room: a corner desk in the corner,
+a rack on the left wall and one on the right. One object per physical
+machine (dual-boot systems share it). The machine a UPS is plugged into is
+the main computer: a tower under the desk and two monitors on it showing
+it; its UPS and audio interfaces go in the left rack; other Docker or
+headless Linux machines go in the right rack (2U each); laptops, phones and
+tablets lie on the desk. A slot whose name matches a drawn panel's name
+gets it (`panelFor`: a model number in common, or two words). Everything is
+a guess; nothing is written until the person keeps or edits it.
+
+**Moving things** like a room-decorating game: `floorDelta(cam, dx, dy)`
+turns a drag on screen into a move along the floor from any camera angle;
+`settle(room, o)` on drop backs a thing onto a wall it is within 150 mm of
+(facing out of it), puts a corner desk near both walls into the corner,
+keeps everything inside the room and rounds to 10 mm. `pickSurface` says
+whether a tap landed on the floor or a wall (to change its finish).
+
+**Geometry** (`package:monitor_core`, no drawing): `RoomCamera` (target,
+yaw, pitch, zoom; `project`, `lerp` the short way round),
+`roomViewpoint` (into the corner; `whole: true` for the floor plan),
+`objectViewpoint` (racks and monitors straight on at pitch 0, so panels
+are upright rectangles), `slotViewpoint`, `screenViewpoint`, `crispZoom`
+(panel pixels on whole device pixels), `boxesOf`, `sceneOrder` (drawing
+order), `pick` and `pickSlot` (what is under a tap), `slotQuad`,
+`PanelInfo.read(dir)` (size and the LEDs and screens to light),
+`panelDirFor(root, slot)`.
 
 ## Library: connectors and signals (`model/library/*.json`)
 

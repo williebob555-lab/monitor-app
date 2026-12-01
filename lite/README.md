@@ -50,6 +50,18 @@ syncs like everything else.
 
 ## Screens
 
+* **Room** (the cube button on Home): your room in pixel art, looking into
+  its corner. Tap a rack to walk up to it, tap a unit to see it closer
+  (Details opens its page), tap a monitor and then its screen to see that
+  computer's state. Back steps out one level. With no room saved yet it
+  shows a first guess made from your devices (corner desk, a rack on each
+  wall). **Edit** works like a room-decorating game: drag things around
+  the room (near a wall they back onto it), add more from the tray, turn
+  them, tap one to change its size, what it shows and what is in a rack,
+  and tap a wall or the floor to pick its wallpaper or flooring. The grid
+  button switches to a floor plan seen from above. Saved in
+  `model/rooms/`, so every device sees the same room.
+
 * **UPS and disk health**: Home shows the UPS power source, a battery charge gauge,
   and runtime where available, followed by recent disk warnings. Tap a row
   for details. Disk temperature and rated endurance appear on its host's page.
