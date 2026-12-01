@@ -72,6 +72,11 @@ syncs like everything else.
   it publishes), each with its value and live line.
   Hosts that report Docker Compose projects show a **Services** section with
   each container's reported state, health check, and published web interface.
+
+  Under Patterns, open **Pattern history** to see daily recorded summaries
+  for that device, with dates and gaps where a pattern was unavailable.
+  UPS pages also show the reading source and their own power patterns when
+  the collector has recorded them.
 * **A part**: its live chart since the app opened, its history (24 h, 7 days,
   a year) with low, average and high, its details, and anything else on that
   device that needs a look.
