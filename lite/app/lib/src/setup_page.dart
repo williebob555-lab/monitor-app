@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'connections_page.dart';
 import 'controls_view.dart';
 import 'rules_page.dart';
 import 'state.dart';
@@ -156,6 +157,15 @@ class _SetupPageState extends State<SetupPage> with WidgetsBindingObserver {
                               {for (final report in st.reports.values) report.id: report.name},
                               {for (final thing in st.things.values) thing.id: thing.report.name},
                             )),
+                          ),
+                        )),
+                        const SizedBox(height: 14),
+                        Card(child: ListTile(
+                          title: const Text('Connections'),
+                          leading: const Icon(Icons.cable),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(builder: (_) => ConnectionsPage(st.folder.root)),
                           ),
                         )),
                       ],

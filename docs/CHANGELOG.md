@@ -262,3 +262,7 @@ This file records completed user-visible, operational, architectural, packaging,
 
 - Setup opens the rule list, creates a disabled monitoring rule, and lets the user enable or pause saved rules. The rule detail shows the evaluator's recorded reason, subject, time, and device.
 - Edit existing rule conditions, scope, notification settings, history notes, and cooldown. Saving changes to an active rule asks for confirmation.
+
+## Monitor App 2.x connections (unreleased)
+
+- Setup opens a searchable connector library and a connection check for selected ports, cables, and adapters. The check shows physical fit, protocols, electrical compatibility, and audio level separately, with the evidence and reasons for each.
