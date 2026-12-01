@@ -1,0 +1,528 @@
+{
+  "set": "equipment",
+  "name": "Equipment (from spec sheets)",
+  "shapes": [
+    {
+      "v": 1,
+      "id": "synology-ds224plus",
+      "name": "Synology DS224+",
+      "kind": "nas",
+      "size": [108, 232.2, 165],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://global.download.synology.com/download/Document/Hardware/ProductSpec/DiskStation/24-year/DS224+/enu/Product_Spec_DS224+_enu.pdf",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Synology",
+      "model": "DS224+",
+      "palette": {
+        "body": "grey.1",
+        "front": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, -5, 0],
+          "size": [108, 222.1, 165],
+          "color": "body",
+          "r": 3.8
+        },
+        {
+          "id": "front",
+          "shape": "panel",
+          "at": [0, 111.1, 0],
+          "size": [108, 10.1, 165],
+          "color": "front",
+          "faces": {
+            "front": "bays"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, -5, 165],
+          "size": [108, 222.1]
+        }
+      ],
+      "tags": [
+        "synology"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "synology-ds923plus",
+      "name": "Synology DS923+",
+      "kind": "nas",
+      "size": [199, 223, 166],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.yugatech.com/spec/synology-ds923/",
+          "what": "dimensions",
+          "note": "Page lists 166 x 199 x 223 mm without axis names; read as height x width x depth, Synology's usual order",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Synology",
+      "model": "DS923+",
+      "palette": {
+        "body": "grey.1",
+        "front": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, -4.8, 0],
+          "size": [199, 213.3, 166],
+          "color": "body",
+          "r": 5.8
+        },
+        {
+          "id": "front",
+          "shape": "panel",
+          "at": [0, 106.7, 0],
+          "size": [199, 9.7, 166],
+          "color": "front",
+          "faces": {
+            "front": "bays"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, -4.8, 166],
+          "size": [199, 213.3]
+        }
+      ],
+      "tags": [
+        "synology"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "apple-mac-mini-m4",
+      "name": "Apple Mac mini (M4)",
+      "kind": "mini-pc",
+      "size": [127, 127, 50],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://support.apple.com/121555",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Apple",
+      "model": "Mac mini (2024)",
+      "palette": {
+        "body": "grey.10"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [127, 127, 50],
+          "color": "body",
+          "faces": {
+            "front": "led",
+            "top": "vent"
+          },
+          "r": 7.1
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 50],
+          "size": [127, 127]
+        }
+      ],
+      "tags": [
+        "apple"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "lenovo-m70q-gen4",
+      "name": "Lenovo ThinkCentre M70q Gen 4",
+      "kind": "mini-pc",
+      "size": [179, 182.9, 36.5],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q_Gen_4/ThinkCentre_M70q_Gen_4_Spec.html",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Lenovo",
+      "model": "ThinkCentre M70q Gen 4",
+      "palette": {
+        "body": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [179, 182.9, 36.5],
+          "color": "body",
+          "faces": {
+            "front": "led",
+            "top": "vent"
+          },
+          "r": 9.9
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 36.5],
+          "size": [179, 182.9]
+        }
+      ],
+      "tags": [
+        "lenovo"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "tp-link-tl-sg108",
+      "name": "TP-Link TL-SG108",
+      "kind": "switch",
+      "size": [158, 101, 25],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.tp-link.com/products/details/tl-sg108.html",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "TP-Link",
+      "model": "TL-SG108",
+      "palette": {
+        "body": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [158, 101, 25],
+          "color": "body",
+          "faces": {
+            "front": "ports"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 25],
+          "size": [158, 101]
+        }
+      ],
+      "tags": [
+        "tp-link"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "unifi-ucg-ultra",
+      "name": "UniFi Cloud Gateway Ultra",
+      "kind": "router",
+      "size": [141.8, 127.6, 30],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://techspecs.ui.com/unifi/cloud-gateways/ucg-ultra",
+          "what": "dimensions",
+          "note": "Page lists 141.8 x 127.6 x 30 mm without axis names; 30 mm is the height",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Ubiquiti",
+      "model": "UCG-Ultra",
+      "palette": {
+        "body": "grey.11"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [141.8, 127.6, 30],
+          "color": "body",
+          "faces": {
+            "front": "led",
+            "top": "vent"
+          },
+          "r": 7.7
+        }
+      ],
+      "tags": [
+        "ubiquiti"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "dell-u2723qe",
+      "name": "Dell UltraSharp U2723QE",
+      "kind": "monitor",
+      "size": [611.4, 185, 385.2],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.delltechnologies.com/asset/sv-se/products/electronics-and-accessories/technical-support/dell-ultrasharp-27-and-32-usbc-hub-monitors-u2723qe-u3223qe-datasheet.pdf",
+          "what": "dimensions",
+          "note": "With stand at its lowest; the stand raises it 150 mm (to 535.2 mm)",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Dell",
+      "model": "U2723QE",
+      "palette": {
+        "body": "grey.10",
+        "screen": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "foot",
+          "shape": "box",
+          "at": [0, -51.4, 0],
+          "size": [214.5, 82.2, 9.2],
+          "color": "body"
+        },
+        {
+          "id": "neck",
+          "shape": "box",
+          "at": [0, -51.4, 0],
+          "size": [50.1, 25.7, 119.2],
+          "color": "body"
+        },
+        {
+          "id": "screen",
+          "shape": "box",
+          "at": [0, 77.1, 110.1],
+          "size": [611.4, 30.8, 275.1],
+          "color": "screen",
+          "faces": {
+            "front": "screen"
+          }
+        }
+      ],
+      "tags": [
+        "dell"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "yamaha-hs5",
+      "name": "Yamaha HS5",
+      "kind": "speaker",
+      "size": [170, 222, 285],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://ca.yamaha.com/en/products/contents/proaudio/musicianspa/products_studio_monitor.html",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Yamaha",
+      "model": "HS5",
+      "palette": {
+        "body": "grey.1",
+        "baffle": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, -4.8, 0],
+          "size": [170, 212.3, 285],
+          "color": "body"
+        },
+        {
+          "id": "baffle",
+          "shape": "panel",
+          "at": [0, 106.2, 0],
+          "size": [170, 9.7, 285],
+          "color": "baffle",
+          "faces": {
+            "front": "cone"
+          }
+        }
+      ],
+      "tags": [
+        "yamaha"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "krk-rokit-5-g4",
+      "name": "KRK Rokit 5 G4",
+      "kind": "speaker",
+      "size": [190, 241, 285],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.getinthemix.com/krk-rokit-rp5-g4-studio-monitor.htm",
+          "what": "dimensions",
+          "note": "Retailer page",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "KRK",
+      "model": "RP5 G4",
+      "palette": {
+        "body": "grey.1",
+        "baffle": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, -5.2, 0],
+          "size": [190, 230.5, 285],
+          "color": "body"
+        },
+        {
+          "id": "baffle",
+          "shape": "panel",
+          "at": [0, 115.3, 0],
+          "size": [190, 10.5, 285],
+          "color": "baffle",
+          "faces": {
+            "front": "cone"
+          }
+        }
+      ],
+      "tags": [
+        "krk"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "motu-m2",
+      "name": "MOTU M2",
+      "kind": "audio-interface",
+      "size": [191, 108, 45],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.thomann.co.uk/motu_m2.htm",
+          "what": "dimensions",
+          "note": "Retailer page",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "MOTU",
+      "model": "M2",
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [191, 108, 45],
+          "color": "body",
+          "faces": {
+            "front": "knobs"
+          }
+        }
+      ],
+      "tags": [
+        "motu"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "focusrite-scarlett-2i2-g4",
+      "name": "Focusrite Scarlett 2i2 (4th gen)",
+      "kind": "audio-interface",
+      "size": [180, 117, 47.5],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://focusrite.com/products/scarlett-2i2",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Focusrite",
+      "model": "Scarlett 2i2 4th Gen",
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [180, 117, 47.5],
+          "color": "body",
+          "faces": {
+            "front": "knobs"
+          }
+        }
+      ],
+      "tags": [
+        "focusrite"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "logitech-mx-keys-s",
+      "name": "Logitech MX Keys S",
+      "kind": "keyboard",
+      "size": [430.2, 131.6, 20.5],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://logitech.com/en-us/products/keyboards/mx-keys-s-b.html",
+          "what": "dimensions",
+          "note": "Page calls front-to-back 'height' (131.63 mm) and thickness 'depth' (20.5 mm)",
+          "seen": "2026-12-01"
+        }
+      ],
+      "maker": "Logitech",
+      "model": "MX Keys S",
+      "palette": {
+        "body": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "body",
+          "shape": "wedge",
+          "at": [0, 0, 0],
+          "size": [430.2, 131.6, 20.5],
+          "color": "body",
+          "faces": {
+            "top": "keys"
+          },
+          "low": 0.6
+        }
+      ],
+      "tags": [
+        "logitech"
+      ]
+    }
+  ]
+}

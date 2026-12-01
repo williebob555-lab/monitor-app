@@ -1,0 +1,87 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/src/room/shapes.dart';
+import 'package:monitor_lite/src/theme.dart';
+
+import 'room_page_test.dart' show fixture, open, page;
+
+void main() {
+  tearDown(() => ShapeLibrary.active = ShapeLibrary.builtin);
+
+  testWidgets('the bundled equipment set loads, and a shape dropped in the inbox is taken in', (tester) async {
+    final st = fixture(tester);
+    final inbox = Directory('${st.folder.root}/shapes/inbox')..createSync(recursive: true);
+    final mine = {...builtinShapeJson.firstWhere((j) => j['id'] == 'speaker'), 'id': 'my-speaker', 'name': 'My speaker'};
+    File('${inbox.path}/mine.json').writeAsStringSync(jsonEncode(mine));
+    // Older than the settle time, as a synced file would be.
+    File('${inbox.path}/mine.json').setLastModifiedSync(DateTime.now().subtract(const Duration(minutes: 1)));
+    final c = (await tester.runAsync(() => loadShapes(st.folder.root, st.host.id)))!;
+    expect(c.groups.map((g) => g.$1), ['Furniture and basics', 'Equipment (from spec sheets)', 'Your shapes']);
+    expect(c.library['yamaha-hs5']!.basis, 'spec');
+    expect(c.library['my-speaker']!.name, 'My speaker');
+    expect(ShapeLibrary.active['dell-u2723qe'], isNotNull);
+    expect(File('${inbox.path}/mine.json').existsSync(), isFalse);
+  });
+
+  testWidgets('a shape from the catalog goes into the room at its published size', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    final c = (await tester.runAsync(() => loadShapes(st.folder.root, st.host.id)))!;
+    final s = page(tester);
+    s.addShape(c.library['synology-ds224plus']!);
+    await tester.pump();
+    final o = s.room.objects.last;
+    expect((o.shape, o.kind, o.w, o.d, o.h), ('synology-ds224plus', 'nas', 108, 232.2, 165));
+    expect(boxesOf(s.room, o).map((b) => b.prim), ['rbox', 'panel']);
+    // Saved, and the shape id is in the room file.
+    expect(RoomStore(st.folder.root, 'laptop').list().single.objects.last.shape, 'synology-ds224plus');
+  });
+
+  testWidgets('a project space is a separate open floor, and the switcher goes back to the room', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    final s = page(tester);
+    final main = s.room.id;
+    await s.newSpace(name: 'Workbench');
+    await tester.pumpAndSettle();
+    expect(s.room.name, 'Workbench');
+    expect(s.room.walled, isFalse);
+    final spaces = s.spaces();
+    expect(spaces.map((r) => r.walled), [true, false]); // the room first
+    await tester.tap(find.byKey(const ValueKey('space-switcher')));
+    await tester.pumpAndSettle();
+    expect(find.text('New project space'), findsOneWidget);
+    await tester.tap(find.text(spaces.first.name));
+    await tester.pumpAndSettle();
+    expect(s.room.id, main);
+  });
+
+  testWidgets('making a shape: checked as you type, previewed when valid, saved to the folder', (tester) async {
+    final st = fixture(tester);
+    await tester.binding.setSurfaceSize(const Size(400, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: ShapePage(root: st.folder.root, me: 'laptop', edit: true)));
+    await tester.pump();
+    final p = tester.state<ShapePageState>(find.byType(ShapePage));
+    expect(p.problems, isEmpty);
+    p.text.text = '{"id": "lamp-2", "name": "Lamp", "kind": "lamp", "size": [100, 100, 100], "parts": []}';
+    p.check();
+    await tester.pump();
+    expect(p.problems.join(' '), contains('parts must list'));
+    expect(find.textContaining('parts must list'), findsOneWidget);
+    final good = {...builtinShapeJson.firstWhere((j) => j['id'] == 'lamp'), 'id': 'desk-lamp', 'name': 'Desk lamp'};
+    p.text.text = prettyShapeJson(good);
+    p.check();
+    await tester.pump();
+    expect(p.problems, isEmpty);
+    expect(p.shape!.id, 'desk-lamp');
+    expect(find.byType(ShapeView), findsOneWidget);
+    await tester.tap(find.byTooltip('Save to my shapes'));
+    await tester.pump();
+    expect(ShapeStore(st.folder.root, 'laptop').get('desk-lamp')!.parts, hasLength(3));
+  });
+}

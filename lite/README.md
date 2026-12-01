@@ -61,6 +61,7 @@ syncs like everything else.
   and tap a wall or the floor to pick its wallpaper or flooring. The grid
   button switches to a floor plan seen from above. Saved in
   `model/rooms/`, so every device sees the same room.
+* **Things and spaces** (room editor, More things): put any shape in the room: furniture, an equipment set made from makers' spec sheets (each shows the page its sizes came from), or your own. Make one by writing a short shape file or describing it to your local model; it is checked as you type and previewed turning. The room's name at the top switches between your room and project spaces. Format: docs/SHAPES.md.
 
 * **UPS and disk health**: Home shows the UPS power source, a battery charge gauge,
   and runtime where available, followed by recent disk warnings. Tap a row

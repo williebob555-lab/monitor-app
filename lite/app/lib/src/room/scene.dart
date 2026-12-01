@@ -83,6 +83,7 @@ class RoomPainter extends CustomPainter {
     required this.cam,
     required this.live,
     required this.panels,
+    this.faceArt = const {},
     this.focus,
     this.selected,
     this.editing = false,
@@ -96,6 +97,9 @@ class RoomPainter extends CustomPainter {
 
   /// Loaded panel art by slot (rack id + bottom unit + face).
   final Map<String, PanelArt> panels;
+
+  /// Panel art shapes put on a face (`panel:<name>`), by name.
+  final Map<String, PanelArt> faceArt;
 
   /// The object the camera has walked up to; its neighbours are dimmed.
   final String? focus;
@@ -141,6 +145,7 @@ class RoomPainter extends CustomPainter {
       }
     });
     for (final wall in [lw, rw]) {
+      if (!room.walled) break;
       if (cam.pitch > 80) {
         // Seen from above: the wall is a thick line on the plan.
         final a = cam.project(wall.origin), b = cam.project(_plus(wall.origin, wall.right));
@@ -178,7 +183,7 @@ class RoomPainter extends CustomPainter {
     }
     // The corner edge.
     final a = cam.project((0, 0, 0)), b = cam.project((0, 0, room.height));
-    if (cam.pitch <= 80) c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 4), onePx * 2));
+    if (cam.pitch <= 80 && room.walled) c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 4), onePx * 2));
   }
 
   /// Screen px per mm along a face, roughly (for line widths in face space).
@@ -196,6 +201,7 @@ class RoomPainter extends CustomPainter {
     // Skip faces seen edge-on.
     if ((m[0] * m[5] - m[1] * m[4]).abs() < 1e-9) return;
     c.save();
+    if (f.poly != null) c.clipPath(Path()..addPolygon([for (final p in f.poly!) Offset(cam.project(p).$1, cam.project(p).$2)], true));
     c.transform(m);
     c.clipRect(Rect.fromLTWH(0, 0, f.width, f.height));
     draw(c, f.width, f.height);
@@ -204,23 +210,9 @@ class RoomPainter extends CustomPainter {
 
   // ---- objects ----
 
-  (String, int) _colour(SceneBox b) => switch ((b.object.kind, b.part)) {
-        ('rack', _) => ('grey', 3),
-        ('desk' || 'corner-desk' || 'table', 'top') => ('warm', 3),
-        ('desk' || 'corner-desk' || 'table', _) => ('grey', 4),
-        ('shelf', _) => ('warm', 3),
-        ('monitor', 'screen') => ('grey', 2),
-        ('monitor', _) => ('grey', 3),
-        ('tower', _) => ('grey', 3),
-        ('laptop', _) => ('grey', 7),
-        ('phone' || 'tablet', _) => ('grey', 2),
-        ('speaker', _) => ('grey', 2),
-        _ => ('grey', 6),
-      };
-
   void _box(Canvas c, SceneBox b) {
     final o = b.object;
-    final (ramp, step) = _colour(b);
+    final (ramp, step) = b.ink;
     final dim = focus != null && focus != o.id && !_onFocus(o);
     final lvl = o.ids.isEmpty ? null : live.levelOfAll(o.ids);
     for (final f in b.visibleFaces(cam)) {
@@ -233,29 +225,13 @@ class RoomPainter extends CustomPainter {
       final base = px(ramp, step + shade - (dim ? 1 : 0));
       final pts = [for (final p in f.corners) cam.project(p)];
       final path = Path()..addPolygon([for (final p in pts) Offset(p.$1, p.$2)], true);
-      final wood = Textures.wood != null && ramp == 'warm' && f.side == 'top';
-      if (wood) {
+      final decor = b.decorOn(f.side);
+      if (decor == 'wood' && Textures.wood != null) {
         _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(Textures.wood!, 12)));
       } else {
         c.drawPath(path, fill(base));
       }
-      // Fronts with something on them.
-      if (f.side == 'front') {
-        if (o.kind == 'rack') _face(c, f, (c, w, h) => _rackFront(c, o, w, h, 'front'));
-        if (o.kind == 'monitor' && b.part == 'screen') _face(c, f, (c, w, h) => _screen(c, o, w, h));
-        if (o.kind == 'tower') _face(c, f, (c, w, h) => _towerFront(c, o, w, h, lvl));
-        if (o.kind == 'laptop' && b.part == 'base') _face(c, f, (c, w, h) => _led(c, w - 30, h / 2 - 3, 12, 6, lvl));
-      }
-      if (f.side == 'back' && o.kind == 'rack') _face(c, f, (c, w, h) => _rackFront(c, o, w, h, 'rear'));
-      if (f.side == 'top' && (o.kind == 'phone' || o.kind == 'tablet')) {
-        _face(c, f, (c, w, h) {
-          c.drawRect(Rect.fromLTWH(6, 10, w - 12, h - 20), fill(lvl == null || lvl == Level.inactive ? px('grey', 1) : px('blue', 1)));
-          _led(c, w / 2 - 4, 3, 8, 4, lvl);
-        });
-      }
-      if (f.side == 'top' && o.kind == 'laptop' && b.part == 'base') {
-        _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(20, 20, w - 40, h * 0.55), fill(px('grey', 5))));
-      }
+      if (decor != null && decor != 'wood') _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade));
       // Outline: dark, or the status colour where something needs attention.
       final edge = switch (lvl) {
         Level.warn => px('amber', 3),
@@ -274,6 +250,106 @@ class RoomPainter extends CustomPainter {
         });
       }
     }
+  }
+
+  /// Draws decoration [d] (a shape file's `faces` value) on a [w] x [h] mm
+  /// face of [b], in its own colour [ramp] at [step].
+  void _decor(Canvas c, String d, SceneBox b, double w, double h, Level? lvl, String ramp, int step) {
+    final o = b.object;
+    final dark = px(ramp, step - 2), light = px(ramp, step + 1);
+    final up = lvl != null && lvl != Level.inactive;
+    switch (d) {
+      case 'rack':
+        _rackFront(c, o, w, h, 'front');
+      case 'rack-rear':
+        _rackFront(c, o, w, h, 'rear');
+      case 'screen':
+        _screen(c, o, w, h);
+      case 'tower':
+        _towerFront(c, o, w, h, lvl);
+      case 'led':
+        final s = math.max(6.0, math.min(w, h) * 0.06);
+        _led(c, w - 3 * s, h / 2 - s / 2, 2 * s, s, lvl);
+      case 'glass':
+        final m = math.max(3.0, math.min(w, h) * 0.05);
+        c.drawRect(Rect.fromLTWH(m, m * 1.6, w - 2 * m, h - 3.2 * m), fill(up ? px('blue', 1) : px('grey', 1)));
+        _led(c, w / 2 - m, m * 0.4, 2 * m, m * 0.8, lvl);
+      case 'keys':
+        // Rows of keys: ~19 mm pitch, the way real ones are.
+        final rows = math.max(1, (h * 0.8 / 19).floor()), cols = math.max(1, (w * 0.9 / 19).floor());
+        final kw = w * 0.9 / cols, kh = h * 0.8 / rows;
+        for (var r = 0; r < rows; r++) {
+          for (var k = 0; k < cols; k++) {
+            c.drawRect(Rect.fromLTWH(w * 0.05 + k * kw + 1.5, h * 0.1 + r * kh + 1.5, kw - 3, kh - 3), fill(dark));
+          }
+        }
+      case 'grille' || 'mesh':
+        final pitch = d == 'mesh' ? 4.0 : 8.0;
+        final m = math.min(w, h) * 0.08;
+        for (var y = m; y < h - m; y += pitch) {
+          for (var x = m + ((y / pitch).round().isOdd ? pitch / 2 : 0); x < w - m; x += pitch) {
+            c.drawRect(Rect.fromLTWH(x, y, pitch / 2, pitch / 2), fill(dark));
+          }
+        }
+      case 'vent':
+        final m = math.min(w, h) * 0.15;
+        final slot = math.max(3.0, math.min(w, h) * 0.04);
+        for (var y = m; y < h - m; y += slot * 2) {
+          c.drawRect(Rect.fromLTWH(m, y, w - 2 * m, slot), fill(dark));
+        }
+      case 'cone':
+        // A woofer low and a tweeter high, on a baffle.
+        final r = math.min(w * 0.4, h * 0.28);
+        _disc(c, Offset(w / 2, h - r * 1.25), r, px('grey', 0), px('grey', 3));
+        _disc(c, Offset(w / 2, h - r * 1.25), r * 0.35, px('grey', 2), null);
+        _disc(c, Offset(w / 2, math.max(r * 0.45, h - r * 3)), r * 0.32, px('grey', 0), px('grey', 3));
+        _led(c, w / 2 - 4, h - 12, 8, 4, lvl);
+      case 'ports':
+        final n = math.max(1, math.min(24, (w * 0.8 / 16).floor()));
+        final pw = 13.0, ph = math.min(11.0, h * 0.5);
+        final x0 = (w - n * 16) / 2, y0 = (h - ph) / 2;
+        for (var i = 0; i < n; i++) {
+          c.drawRect(Rect.fromLTWH(x0 + i * 16, y0, pw, ph), fill(px('grey', 0)));
+          if (up && i % 3 != 2) c.drawRect(Rect.fromLTWH(x0 + i * 16 + 1, y0, 3, 2), fill(ledFor(Level.ok).$1));
+        }
+      case 'bays':
+        final n = math.max(1, (w / 50).floor());
+        final m = w * 0.05, bw = (w - 2 * m) / n;
+        for (var i = 0; i < n; i++) {
+          final r = Rect.fromLTWH(m + i * bw + 2, h * 0.08, bw - 4, h * 0.84);
+          c.drawRect(r, fill(dark));
+          c.drawRect(Rect.fromLTWH(r.left + 3, r.top + 3, r.width - 6, 4), fill(light));
+          _led(c, r.center.dx - 3, r.bottom - 10, 6, 4, lvl);
+        }
+      case 'knobs':
+        final k = math.min(h * 0.22, w * 0.08);
+        for (var i = 0; i < 3; i++) {
+          _disc(c, Offset(w * 0.15 + i * k * 3, h / 2), k, px('grey', 1), px('grey', 5));
+        }
+        final screen = Rect.fromLTWH(w * 0.62, h * 0.3, w * 0.28, h * 0.4);
+        c.drawRect(screen, fill(up ? px('cyan', 0) : px('grey', 0)));
+        _led(c, w * 0.62, h * 0.78, 8, 4, lvl);
+      case 'label':
+        final dot = math.max(1.0, math.min(h / 12, w / (pixelTextWidth(o.name.toUpperCase(), 1) + 4)));
+        pixelText(c, o.name.toUpperCase(), (w - pixelTextWidth(o.name.toUpperCase(), dot)) / 2, (h - 7 * dot) / 2, dot, light);
+      default:
+        if (d.startsWith('panel:')) {
+          final art = faceArt[d.substring(6)];
+          if (art != null) {
+            final img = art.image;
+            c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(0, 0, w, h),
+                Paint()
+                  ..filterQuality = FilterQuality.none
+                  ..isAntiAlias = false);
+          }
+        }
+    }
+  }
+
+  void _disc(Canvas c, Offset at, double r, Color body, Color? rim) {
+    final p = fill(body);
+    c.drawOval(Rect.fromCircle(center: at, radius: r), p);
+    if (rim != null) c.drawOval(Rect.fromCircle(center: at, radius: r), stroke(rim, math.max(1.5, r * 0.12)));
   }
 
   bool _onFocus(RoomObject o) {

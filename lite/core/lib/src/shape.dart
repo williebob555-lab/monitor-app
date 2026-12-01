@@ -1,0 +1,982 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'model.dart';
+import 'panelart/palette.dart';
+
+/// Shapes (FORMAT.md "Shapes", docs/SHAPES.md): what a thing in the room
+/// view looks like, as data. A shape is a short list of primitives (box,
+/// rounded box, cylinder, wedge, thin panel) sized in millimetres, coloured
+/// from the pixel palette, with named decorations on their faces (a rack's
+/// rails, a screen, a speaker cone, panel art from the panel pipeline) and
+/// snap points (surfaces things stand on). No code per object: Claude,
+/// Wilson or a small local model writes the file, [validateShape] checks it
+/// strictly, and the room view draws it.
+///
+/// Files: `model/shapes/<id>/shape.json`, versioned like items. Built-in
+/// shapes ([builtinShapes], mirrored in lite/shapes/builtin.json) cover the
+/// furniture; equipment sets (lite/app/assets/shapes/*.json) cover popular
+/// gear from published spec sheets; anything dropped in `shapes/inbox/` is
+/// checked and taken in, or set aside with the reasons.
+///
+/// Every shape says how it knows its sizes ([ShapeDef.basis]) and where
+/// they came from ([ShapeDef.sources]), so measured, published and guessed
+/// sizes never look alike.
+///
+/// The shape's own frame: x across its front (left to right as you face
+/// it), y from its back toward its front, z up from its bottom. A part's
+/// `at` is the centre of the part's bottom; the shape's `size` [w, d, h] is
+/// the box everything fits in, centred on x and y, from z 0.
+const shapePrims = {'box', 'rbox', 'cylinder', 'wedge', 'panel'};
+
+/// How a shape knows its sizes, best first.
+const shapeBases = ['measured', 'spec', 'estimated', 'guess'];
+
+/// Face names a part's `faces` may use. `side` is a cylinder's round side;
+/// `all` every face.
+const shapeSides = {'front', 'back', 'left', 'right', 'top', 'bottom', 'side', 'all'};
+
+/// What can be drawn on a face. `panel:<name>` draws panel art from
+/// `panels/<name>/` (the panel pipeline); the rest are drawn by the room
+/// view in the style kit.
+const shapeDecor = {
+  'rack': 'rack rails and slots (front)',
+  'rack-rear': 'rack rails and slots (rear)',
+  'screen': 'monitor screen, shows the linked computer live',
+  'glass': 'phone/tablet/laptop screen, lit when its device is up',
+  'tower': 'computer front: bezel, vent, power light',
+  'led': 'one status light for the linked device',
+  'keys': 'keyboard keys',
+  'grille': 'speaker or fan grille',
+  'cone': 'speaker cone',
+  'vent': 'vent slots',
+  'mesh': 'fine mesh',
+  'ports': 'a row of network ports',
+  'bays': 'drive bays',
+  'knobs': 'knobs and a small display',
+  'wood': 'wood grain',
+  'label': 'the shape name in pixel letters',
+};
+
+/// Snap kinds: `surface` (things stand here: at = centre, size = [w, d]),
+/// `rack` (19-inch rails: at = bottom of U1), `wall` (hangs on a wall at
+/// its back), `stack` (another of the same can stand on top).
+const snapKinds = {'surface', 'rack', 'wall', 'stack'};
+
+typedef V3 = (double, double, double);
+
+/// A colour as a palette ramp and step.
+typedef Ink3 = (String, int);
+
+class ShapePart {
+  ShapePart({required this.id, required this.shape, required this.at, required this.size, this.rot = 0, this.color = 'body', Map<String, String>? faces, this.r = 0, this.sides = 12, this.low = 0}) : faces = faces ?? {};
+  final String id;
+
+  /// One of [shapePrims].
+  final String shape;
+  final V3 at, size;
+
+  /// Turned about z, degrees (0 = the shape's own front).
+  final double rot;
+
+  /// A key of the shape's palette, `ramp.step` or `#rrggbb` (snapped to the
+  /// nearest palette colour when drawn).
+  final String color;
+
+  /// Face name -> decoration ([shapeSides] -> [shapeDecor] or `panel:<name>`).
+  final Map<String, String> faces;
+
+  /// rbox: corner radius (mm). cylinder: number of sides (6-24). wedge:
+  /// height of its front as a fraction of its back (0 = a ramp to nothing).
+  final double r;
+  final int sides;
+  final double low;
+
+  static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low'};
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'shape': shape,
+        'at': [_n(at.$1), _n(at.$2), _n(at.$3)],
+        'size': [_n(size.$1), _n(size.$2), _n(size.$3)],
+        if (rot != 0) 'rot': _n(rot),
+        'color': color,
+        if (faces.isNotEmpty) 'faces': faces,
+        if (shape == 'rbox') 'r': _n(r),
+        if (shape == 'cylinder' && sides != 12) 'sides': sides,
+        if (shape == 'wedge') 'low': low,
+      };
+
+  /// This part in an instance [k] = (x, y, z) times the shape's size.
+  ShapePart scaled(V3 k) {
+    final q = ((rot % 180) - 90).abs() < 45; // turned a quarter: w runs along y
+    final (kw, kd) = (rot % 90).abs() < 1e-6 || ((rot % 90) - 90).abs() < 1e-6 ? (q ? (k.$2, k.$1) : (k.$1, k.$2)) : ((k.$1 + k.$2) / 2, (k.$1 + k.$2) / 2);
+    return ShapePart(
+        id: id,
+        shape: shape,
+        at: (at.$1 * k.$1, at.$2 * k.$2, at.$3 * k.$3),
+        size: (size.$1 * kw, size.$2 * kd, size.$3 * k.$3),
+        rot: rot,
+        color: color,
+        faces: faces,
+        r: r * math.min(kw, kd),
+        sides: sides,
+        low: low);
+  }
+}
+
+class ShapeSnap {
+  ShapeSnap({required this.id, required this.kind, required this.at, this.size});
+  final String id, kind;
+  final V3 at;
+  final (double, double)? size;
+  static const _keys = {'id', 'kind', 'at', 'size'};
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'kind': kind,
+        'at': [_n(at.$1), _n(at.$2), _n(at.$3)],
+        if (size != null) 'size': [_n(size!.$1), _n(size!.$2)],
+      };
+}
+
+/// Where a size or a look came from: a spec sheet, a photo, a measurement.
+class ShapeSource {
+  ShapeSource({this.url, this.what, this.note, this.seen});
+  final String? url, what, note;
+
+  /// When the source was read (yyyy-mm-dd).
+  final String? seen;
+  static const _keys = {'url', 'what', 'note', 'seen'};
+  Map<String, Object?> toJson() => {
+        if (url != null) 'url': url,
+        if (what != null) 'what': what,
+        if (note != null) 'note': note,
+        if (seen != null) 'seen': seen,
+      };
+}
+
+class ShapeDef implements Versioned {
+  ShapeDef({
+    required this.id,
+    required this.name,
+    required this.kind,
+    required this.size,
+    required this.parts,
+    this.basis = 'guess',
+    List<ShapeSource>? sources,
+    this.maker,
+    this.model,
+    this.product,
+    Map<String, String>? palette,
+    List<ShapeSnap>? snaps,
+    List<String>? tags,
+    this.state = 'active',
+    this.rev = 0,
+    this.by,
+    this.time,
+    Map<String, Object?>? extra,
+  })  : sources = sources ?? [],
+        palette = palette ?? {},
+        snaps = snaps ?? [],
+        tags = tags ?? [],
+        extra = extra ?? {};
+
+  @override
+  final String id;
+  final String name;
+
+  /// What it is: a room kind (rack, desk, monitor, tower, speaker ...) or
+  /// any other word (nas, switch, mini-pc). Racks get slots, monitors a
+  /// screen to walk up to, whatever the shape.
+  final String kind;
+  final V3 size;
+  final List<ShapePart> parts;
+
+  /// One of [shapeBases].
+  final String basis;
+  final List<ShapeSource> sources;
+  final String? maker, model;
+
+  /// The product record (model/products/) it is the shape of.
+  final String? product;
+
+  /// Colour names used by parts -> `ramp.step` or `#rrggbb`.
+  final Map<String, String> palette;
+  final List<ShapeSnap> snaps;
+  final List<String> tags;
+
+  @override
+  String state;
+  @override
+  int rev;
+  @override
+  String? by;
+  @override
+  DateTime? time;
+
+  /// Only `x-` keys are kept (anything else is refused by the validator).
+  final Map<String, Object?> extra;
+
+  static const _keys = {'v', 'id', 'name', 'kind', 'size', 'parts', 'basis', 'sources', 'maker', 'model', 'product', 'palette', 'snaps', 'tags', 'state', 'rev', 'by', 't'};
+
+  /// Parses a shape, or null with the reasons in [problems]. Strict: any
+  /// key it doesn't know (except `x-` ones), a number out of range, an
+  /// unknown colour or decoration, a part outside the shape's size all
+  /// refuse it, so a bad file never reaches the room view.
+  static ShapeDef? parse(Object? j, [List<String>? problems]) {
+    final p = problems ?? <String>[];
+    p.addAll(validateShape(j));
+    if (p.isNotEmpty) return null;
+    final m = j as Map;
+    final t = m['t'];
+    return ShapeDef(
+      id: m['id'] as String,
+      name: m['name'] as String,
+      kind: m['kind'] as String,
+      size: _v3(m['size'])!,
+      basis: (m['basis'] as String?) ?? 'guess',
+      sources: [
+        for (final s in (m['sources'] as List?) ?? const [])
+          ShapeSource(url: (s as Map)['url'] as String?, what: s['what'] as String?, note: s['note'] as String?, seen: s['seen'] as String?)
+      ],
+      maker: m['maker'] as String?,
+      model: m['model'] as String?,
+      product: m['product'] as String?,
+      palette: {for (final e in ((m['palette'] as Map?) ?? const {}).entries) e.key as String: e.value as String},
+      parts: [
+        for (final q in m['parts'] as List)
+          ShapePart(
+            id: (q as Map)['id'] as String,
+            shape: q['shape'] as String,
+            at: _v3(q['at'])!,
+            size: _v3(q['size'])!,
+            rot: ((q['rot'] as num?) ?? 0).toDouble(),
+            color: (q['color'] as String?) ?? 'body',
+            faces: {for (final e in ((q['faces'] as Map?) ?? const {}).entries) e.key as String: e.value as String},
+            r: ((q['r'] as num?) ?? 0).toDouble(),
+            sides: ((q['sides'] as num?) ?? 12).toInt(),
+            low: ((q['low'] as num?) ?? 0).toDouble(),
+          )
+      ],
+      snaps: [
+        for (final s in (m['snaps'] as List?) ?? const [])
+          ShapeSnap(
+              id: (s as Map)['id'] as String,
+              kind: s['kind'] as String,
+              at: _v3(s['at'])!,
+              size: s['size'] is List ? (((s['size'] as List)[0] as num).toDouble(), ((s['size'] as List)[1] as num).toDouble()) : null)
+      ],
+      tags: [for (final x in (m['tags'] as List?) ?? const []) x as String],
+      state: (m['state'] as String?) ?? 'active',
+      rev: (m['rev'] as num?)?.toInt() ?? 0,
+      by: m['by'] as String?,
+      time: t is num ? DateTime.fromMillisecondsSinceEpoch((t * 1000).round(), isUtc: true) : null,
+      extra: {for (final e in m.entries) if ((e.key as String).startsWith('x-')) e.key as String: e.value},
+    );
+  }
+
+  @override
+  Map<String, Object?> toJson() => {
+        ...extra,
+        'v': 1,
+        'id': id,
+        'name': name,
+        'kind': kind,
+        'size': [_n(size.$1), _n(size.$2), _n(size.$3)],
+        'basis': basis,
+        if (sources.isNotEmpty) 'sources': [for (final s in sources) s.toJson()],
+        if (maker != null) 'maker': maker,
+        if (model != null) 'model': model,
+        if (product != null) 'product': product,
+        if (palette.isNotEmpty) 'palette': palette,
+        'parts': [for (final q in parts) q.toJson()],
+        if (snaps.isNotEmpty) 'snaps': [for (final s in snaps) s.toJson()],
+        if (tags.isNotEmpty) 'tags': tags,
+        if (state != 'active') 'state': state,
+        if (rev != 0) 'rev': rev,
+        if (by != null) 'by': by,
+        if (time != null) 't': time!.millisecondsSinceEpoch / 1000,
+      };
+
+  /// The palette colour of [part] as (ramp, step).
+  Ink3 inkOf(ShapePart part) => resolveInk(palette[part.color] ?? part.color);
+
+  /// The heights (mm above its bottom) things can stand at, highest first.
+  List<double> get surfaces {
+    final s = [for (final x in snaps) if (x.kind == 'surface') x.at.$3]..sort((a, b) => b.compareTo(a));
+    return s;
+  }
+
+  /// A copy at another size (a bulk import from a spec sheet resizes a
+  /// template), with new identity and sources.
+  ShapeDef resized({required String id, required String name, required V3 size, String? kind, String? basis, List<ShapeSource>? sources, String? maker, String? model, Map<String, String>? palette, List<String>? tags}) {
+    final k = (size.$1 / this.size.$1, size.$2 / this.size.$2, size.$3 / this.size.$3);
+    return ShapeDef(
+      id: id,
+      name: name,
+      kind: kind ?? this.kind,
+      size: size,
+      parts: [for (final q in parts) q.scaled(k)],
+      basis: basis ?? this.basis,
+      sources: sources ?? this.sources,
+      maker: maker ?? this.maker,
+      model: model ?? this.model,
+      palette: {...this.palette, ...?palette},
+      snaps: [
+        for (final s in snaps)
+          ShapeSnap(id: s.id, kind: s.kind, at: (s.at.$1 * k.$1, s.at.$2 * k.$2, s.at.$3 * k.$3), size: s.size == null ? null : (s.size!.$1 * k.$1, s.size!.$2 * k.$2))
+      ],
+      tags: tags ?? this.tags,
+    );
+  }
+}
+
+/// `ramp.step`, a bare ramp, or `#rrggbb` (snapped to the nearest palette
+/// colour) as (ramp, step); unknown colours are mid grey.
+Ink3 resolveInk(String c) {
+  final s = c.trim().toLowerCase();
+  final m = RegExp(r'^([a-z]+)\.(\d+)$').firstMatch(s);
+  if (m != null && ramps.containsKey(m.group(1))) {
+    final r = ramps[m.group(1)]!;
+    return (m.group(1)!, int.parse(m.group(2)!).clamp(0, r.length - 1));
+  }
+  final v = parseColour(s);
+  if (v == null) return ('grey', 6);
+  final name = colourName(nearest(v));
+  final n = RegExp(r'^([a-z]+)\.(\d+)$').firstMatch(name);
+  return n == null ? ('grey', 6) : (n.group(1)!, int.parse(n.group(2)!));
+}
+
+bool _isColour(String s) {
+  final t = s.trim().toLowerCase();
+  if (RegExp(r'^#[0-9a-f]{6}$').hasMatch(t)) return true;
+  final m = RegExp(r'^([a-z]+)\.(\d+)$').firstMatch(t);
+  return m != null && ramps.containsKey(m.group(1)) && int.parse(m.group(2)!) < ramps[m.group(1)]!.length;
+}
+
+V3? _v3(Object? l) => l is List && l.length == 3 && l.every((x) => x is num && x.isFinite)
+    ? ((l[0] as num).toDouble(), (l[1] as num).toDouble(), (l[2] as num).toDouble())
+    : null;
+
+num _n(double v) {
+  final x = (v * 10).roundToDouble() / 10;
+  return x == x.roundToDouble() ? x.round() : x;
+}
+
+/// Largest shape side, mm (a 4 m wardrobe is fine, a 40 m one a typo).
+const shapeMaxMm = 6000.0;
+const shapeMaxParts = 64;
+
+/// Every reason [j] is not a valid shape, as short sentences; empty when it
+/// is. Meant to be shown to whoever wrote it (a person or a model), so each
+/// sentence names the field and what is allowed.
+List<String> validateShape(Object? j) {
+  final out = <String>[];
+  if (j is! Map) return ['A shape is a JSON object.'];
+  void unknown(Map m, Set<String> keys, String where) {
+    for (final k in m.keys) {
+      if (k is! String || (!keys.contains(k) && !k.startsWith('x-'))) out.add('$where: unknown field "$k" (allowed: ${keys.join(', ')}).');
+    }
+  }
+
+  unknown(j, ShapeDef._keys, 'shape');
+  if (j['v'] != null && j['v'] != 1) out.add('v must be 1.');
+  final id = j['id'];
+  if (id is! String || !validModelId(id)) out.add('id must be lowercase letters, digits, "-", "_" or ".", at most 64 (e.g. "yamaha-hs5").');
+  if (j['name'] is! String || (j['name'] as String).trim().isEmpty || (j['name'] as String).length > 80) out.add('name must be 1-80 characters.');
+  if (j['kind'] is! String || !RegExp(r'^[a-z][a-z0-9-]{0,31}$').hasMatch(j['kind'] as String)) out.add('kind must be one lowercase word like "speaker" or "nas".');
+  final size = _v3(j['size']);
+  if (size == null || [size.$1, size.$2, size.$3].any((x) => x <= 0 || x > shapeMaxMm)) out.add('size must be [w, d, h] in mm, each above 0 and at most ${shapeMaxMm.round()}.');
+  if (j['basis'] != null && !shapeBases.contains(j['basis'])) out.add('basis must be one of ${shapeBases.join(', ')}.');
+  if (j['state'] != null && !const {'active', 'retired'}.contains(j['state'])) out.add('state must be active or retired.');
+  for (final k in ['maker', 'model', 'product', 'by']) {
+    if (j[k] != null && (j[k] is! String || (j[k] as String).length > 120)) out.add('$k must be text (at most 120).');
+  }
+  if (j['product'] is String && !validModelId(j['product'] as String)) out.add('product must be a product id.');
+  if (j['rev'] != null && j['rev'] is! int) out.add('rev must be a whole number.');
+  if (j['t'] != null && j['t'] is! num) out.add('t must be seconds since 1970.');
+  if (j['tags'] != null && (j['tags'] is! List || (j['tags'] as List).any((t) => t is! String || t.length > 32) || (j['tags'] as List).length > 16)) {
+    out.add('tags must be at most 16 short words.');
+  }
+
+  final sources = j['sources'];
+  if (sources != null) {
+    if (sources is! List || sources.length > 12) {
+      out.add('sources must be a list (at most 12).');
+    } else {
+      for (final (i, s) in sources.indexed) {
+        if (s is! Map) {
+          out.add('sources[$i] must be an object.');
+          continue;
+        }
+        unknown(s, ShapeSource._keys, 'sources[$i]');
+        final url = s['url'];
+        if (url != null && (url is! String || !RegExp(r'^https?://[^\s]+$').hasMatch(url) || url.length > 500)) out.add('sources[$i].url must be an http(s) link.');
+        if (url == null && s['note'] is! String) out.add('sources[$i] needs a url or a note.');
+        for (final k in ['what', 'note']) {
+          if (s[k] != null && (s[k] is! String || (s[k] as String).length > 300)) out.add('sources[$i].$k must be text (at most 300).');
+        }
+        if (s['seen'] != null && (s['seen'] is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(s['seen'] as String))) out.add('sources[$i].seen must be yyyy-mm-dd.');
+      }
+    }
+  }
+  if (j['basis'] == 'spec' && (sources is! List || !sources.any((s) => s is Map && s['url'] is String))) {
+    out.add('basis "spec" needs at least one source with a url (the spec sheet).');
+  }
+
+  final palette = j['palette'];
+  final names = <String>{};
+  if (palette != null) {
+    if (palette is! Map || palette.length > 16) {
+      out.add('palette must map up to 16 names to colours.');
+    } else {
+      for (final e in palette.entries) {
+        if (e.key is! String || !RegExp(r'^[a-z][a-z0-9-]{0,23}$').hasMatch(e.key as String)) out.add('palette name "${e.key}" must be one lowercase word.');
+        if (e.value is! String || !_isColour(e.value as String)) out.add('palette "${e.key}" must be "ramp.step" (ramps: ${ramps.keys.join(', ')}) or "#rrggbb".');
+        if (e.key is String) names.add(e.key as String);
+      }
+    }
+  }
+
+  final parts = j['parts'];
+  if (parts is! List || parts.isEmpty || parts.length > shapeMaxParts) {
+    out.add('parts must list 1 to $shapeMaxParts parts.');
+  } else {
+    final ids = <String>{};
+    for (final (i, q) in parts.indexed) {
+      if (q is! Map) {
+        out.add('parts[$i] must be an object.');
+        continue;
+      }
+      final where = 'part ${q['id'] is String ? '"${q['id']}"' : i}';
+      unknown(q, ShapePart._keys, where);
+      if (q['id'] is! String || !RegExp(r'^[a-z][a-z0-9-]{0,31}$').hasMatch(q['id'] as String)) {
+        out.add('$where: id must be one lowercase word like "body" or "screen".');
+      } else if (!ids.add(q['id'] as String)) {
+        out.add('$where: id is used twice.');
+      }
+      final prim = q['shape'];
+      if (!shapePrims.contains(prim)) out.add('$where: shape must be one of ${shapePrims.join(', ')}.');
+      final at = _v3(q['at']), ps = _v3(q['size']);
+      if (at == null) out.add('$where: at must be [x, y, z] in mm (centre of its bottom).');
+      if (ps == null || [ps.$1, ps.$2, ps.$3].any((x) => x <= 0 || x > shapeMaxMm)) out.add('$where: size must be [w, d, h] in mm, each above 0.');
+      if (q['rot'] != null && (q['rot'] is! num || (q['rot'] as num).abs() > 360)) out.add('$where: rot must be degrees (-360 to 360).');
+      final col = q['color'];
+      if (col != null && (col is! String || (!names.contains(col) && !_isColour(col)))) {
+        out.add('$where: color "$col" must be a palette name (${names.isEmpty ? 'none defined' : names.join(', ')}), "ramp.step" or "#rrggbb".');
+      }
+      if (col == null && !names.contains('body')) out.add('$where: color is missing (or define "body" in palette).');
+      final faces = q['faces'];
+      if (faces != null) {
+        if (faces is! Map) {
+          out.add('$where: faces must map face names to decorations.');
+        } else {
+          for (final e in faces.entries) {
+            if (!shapeSides.contains(e.key)) out.add('$where: face "${e.key}" must be one of ${shapeSides.join(', ')}.');
+            final d = e.value;
+            final ok = d is String && (shapeDecor.containsKey(d) || RegExp(r'^panel:[a-z0-9_-][a-z0-9._-]{0,63}$').hasMatch(d));
+            if (!ok) out.add('$where: decoration "$d" must be one of ${shapeDecor.keys.join(', ')}, or panel:<name>.');
+            if (e.key == 'side' && prim != 'cylinder') out.add('$where: only a cylinder has a "side" face.');
+          }
+        }
+      }
+      if (q['r'] != null && (prim != 'rbox' || q['r'] is! num || (q['r'] as num) < 0)) out.add('$where: r is the corner radius of an rbox (mm, 0 or more).');
+      if (ps != null && prim == 'rbox' && q['r'] is num && (q['r'] as num) * 2 > math.min(ps.$1, ps.$2)) out.add('$where: r must be at most half its width and depth.');
+      if (q['sides'] != null && (prim != 'cylinder' || q['sides'] is! int || (q['sides'] as int) < 6 || (q['sides'] as int) > 24)) out.add('$where: sides is for a cylinder, 6 to 24.');
+      if (q['low'] != null && (prim != 'wedge' || q['low'] is! num || (q['low'] as num) < 0 || (q['low'] as num) > 1)) out.add('$where: low is for a wedge, 0 to 1.');
+      // Inside the shape's own size (1 mm slack for rounding).
+      if (size != null && at != null && ps != null) {
+        final rot = ((q['rot'] as num?) ?? 0).toDouble() * math.pi / 180;
+        final c = math.cos(rot).abs(), s = math.sin(rot).abs();
+        final hx = (ps.$1 * c + ps.$2 * s) / 2, hy = (ps.$1 * s + ps.$2 * c) / 2;
+        if (at.$1 - hx < -size.$1 / 2 - 1 || at.$1 + hx > size.$1 / 2 + 1 || at.$2 - hy < -size.$2 / 2 - 1 || at.$2 + hy > size.$2 / 2 + 1 || at.$3 < -1 || at.$3 + ps.$3 > size.$3 + 1) {
+          out.add('$where: reaches outside the shape\'s size (x ±${_n(size.$1 / 2)}, y ±${_n(size.$2 / 2)}, z 0..${_n(size.$3)}).');
+        }
+      }
+    }
+  }
+
+  final snaps = j['snaps'];
+  if (snaps != null) {
+    if (snaps is! List || snaps.length > 16) {
+      out.add('snaps must be a list (at most 16).');
+    } else {
+      for (final (i, s) in snaps.indexed) {
+        if (s is! Map) {
+          out.add('snaps[$i] must be an object.');
+          continue;
+        }
+        unknown(s, ShapeSnap._keys, 'snaps[$i]');
+        if (s['id'] is! String || (s['id'] as String).isEmpty) out.add('snaps[$i]: id is missing.');
+        if (!snapKinds.contains(s['kind'])) out.add('snaps[$i]: kind must be one of ${snapKinds.join(', ')}.');
+        final at = _v3(s['at']);
+        if (at == null) out.add('snaps[$i]: at must be [x, y, z] in mm.');
+        if (size != null && at != null && (at.$1.abs() > size.$1 / 2 + 1 || at.$2.abs() > size.$2 / 2 + 1 || at.$3 < -1 || at.$3 > size.$3 + 1)) {
+          out.add('snaps[$i]: is outside the shape\'s size.');
+        }
+        final ss = s['size'];
+        if (ss != null && (ss is! List || ss.length != 2 || ss.any((x) => x is! num || x <= 0))) out.add('snaps[$i]: size must be [w, d] in mm.');
+      }
+    }
+  }
+  return out;
+}
+
+// ---- built-in shapes: the furniture and everyday things ----
+
+Map<String, Object?> _part(String id, String shape, List<num> at, List<num> size, {String color = 'body', Map<String, String>? faces, num? r, num? rot, num? low, int? sides}) => {
+      'id': id,
+      'shape': shape,
+      'at': at,
+      'size': size,
+      if (rot != null) 'rot': rot,
+      'color': color,
+      if (faces != null) 'faces': faces,
+      if (r != null) 'r': r,
+      if (low != null) 'low': low,
+      if (sides != null) 'sides': sides,
+    };
+
+Map<String, Object?> _surface(String id, List<num> at, List<num> size) => {'id': id, 'kind': 'surface', 'at': at, 'size': size};
+
+/// The built-in shapes as JSON (lite/shapes/builtin.json holds the same, a
+/// test keeps them equal). These are also the templates a bulk import
+/// resizes: a spec sheet's "nas, 166 x 223 x 199 mm" becomes the `nas`
+/// shape at that size.
+final List<Map<String, Object?>> builtinShapeJson = [
+  {
+    'v': 1, 'id': 'rack', 'name': 'Rack', 'kind': 'rack', 'size': [600, 600, 640], 'basis': 'estimated',
+    'palette': {'body': 'grey.3'},
+    'parts': [
+      _part('body', 'box', [0, 0, 0], [600, 600, 640], faces: {'front': 'rack', 'back': 'rack-rear'}),
+    ],
+    'snaps': [
+      {'id': 'rails', 'kind': 'rack', 'at': [0, 300, 60]},
+      _surface('top', [0, 0, 640], [600, 600]),
+    ],
+  },
+  {
+    'v': 1, 'id': 'desk', 'name': 'Desk', 'kind': 'desk', 'size': [1400, 700, 740], 'basis': 'estimated',
+    'palette': {'top': 'warm.3', 'legs': 'grey.4'},
+    'parts': [
+      _part('leg-left', 'box', [-680, 0, 0], [40, 680, 710], color: 'legs'),
+      _part('leg-right', 'box', [680, 0, 0], [40, 680, 710], color: 'legs'),
+      _part('top', 'box', [0, 0, 710], [1400, 700, 30], color: 'top', faces: {'top': 'wood'}),
+    ],
+    'snaps': [_surface('top', [0, 0, 740], [1400, 700])],
+  },
+  {
+    'v': 1, 'id': 'table', 'name': 'Table', 'kind': 'table', 'size': [1200, 600, 740], 'basis': 'estimated',
+    'palette': {'top': 'warm.3', 'legs': 'grey.4'},
+    'parts': [
+      _part('leg-left', 'box', [-580, 0, 0], [40, 580, 710], color: 'legs'),
+      _part('leg-right', 'box', [580, 0, 0], [40, 580, 710], color: 'legs'),
+      _part('top', 'box', [0, 0, 710], [1200, 600, 30], color: 'top', faces: {'top': 'wood'}),
+    ],
+    'snaps': [_surface('top', [0, 0, 740], [1200, 600])],
+  },
+  {
+    // An L along its back and its right side as you face it: set in the
+    // corner with rot 0, that is along both walls.
+    'v': 1, 'id': 'corner-desk', 'name': 'Corner desk', 'kind': 'corner-desk', 'size': [1600, 1600, 740], 'basis': 'estimated',
+    'palette': {'top': 'warm.3', 'legs': 'grey.4'},
+    'parts': [
+      _part('leg-left', 'box', [-770, -450, 0], [40, 680, 710], color: 'legs'),
+      _part('leg-front', 'box', [450, 770, 0], [680, 40, 710], color: 'legs'),
+      _part('leg-corner', 'box', [770, -770, 0], [40, 40, 710], color: 'legs'),
+      _part('top', 'box', [0, -450, 710], [1600, 700, 30], color: 'top', faces: {'top': 'wood'}),
+      _part('arm', 'box', [450, 350, 710], [700, 900, 30], color: 'top', faces: {'top': 'wood'}),
+    ],
+    'snaps': [_surface('top', [0, -450, 740], [1600, 700]), _surface('arm', [450, 350, 740], [700, 900])],
+  },
+  {
+    'v': 1, 'id': 'shelf', 'name': 'Shelf', 'kind': 'shelf', 'size': [800, 300, 1800], 'basis': 'estimated',
+    'palette': {'body': 'warm.3'},
+    'parts': [
+      _part('side-left', 'box', [-390, 0, 0], [20, 300, 1800]),
+      _part('side-right', 'box', [390, 0, 0], [20, 300, 1800]),
+      for (var i = 0; i < 5; i++) _part('board-${i + 1}', 'box', [0, 0, i * 445], [760, 300, 20]),
+    ],
+    'snaps': [for (var i = 0; i < 5; i++) _surface('board-${i + 1}', [0, 0, i * 445 + 20], [760, 300])],
+  },
+  {
+    'v': 1, 'id': 'monitor', 'name': 'Monitor', 'kind': 'monitor', 'size': [610, 180, 420], 'basis': 'estimated',
+    'palette': {'body': 'grey.3', 'screen': 'grey.2'},
+    'parts': [
+      _part('foot', 'box', [0, -50, 0], [214, 80, 10]),
+      _part('neck', 'box', [0, -50, 0], [50, 25, 130]),
+      _part('screen', 'box', [0, 75, 120], [610, 30, 300], color: 'screen', faces: {'front': 'screen'}),
+    ],
+  },
+  {
+    'v': 1, 'id': 'tower', 'name': 'Computer', 'kind': 'tower', 'size': [210, 450, 460], 'basis': 'estimated',
+    'palette': {'body': 'grey.3'},
+    'parts': [
+      _part('body', 'box', [0, 0, 0], [210, 450, 460], faces: {'front': 'tower'}),
+    ],
+    'snaps': [_surface('top', [0, 0, 460], [210, 450])],
+  },
+  {
+    'v': 1, 'id': 'laptop', 'name': 'Laptop', 'kind': 'laptop', 'size': [330, 230, 220], 'basis': 'estimated',
+    'palette': {'body': 'grey.7', 'lid': 'grey.6'},
+    'parts': [
+      _part('base', 'box', [0, 0, 0], [330, 230, 14], faces: {'top': 'keys', 'front': 'led'}),
+      _part('screen', 'box', [0, -110, 14], [330, 8, 206], color: 'lid', faces: {'front': 'glass'}),
+    ],
+  },
+  {
+    'v': 1, 'id': 'phone', 'name': 'Phone', 'kind': 'phone', 'size': [80, 165, 10], 'basis': 'estimated',
+    'palette': {'body': 'grey.2'},
+    'parts': [
+      _part('body', 'rbox', [0, 0, 0], [80, 165, 10], r: 8, faces: {'top': 'glass'}),
+    ],
+  },
+  {
+    'v': 1, 'id': 'tablet', 'name': 'Tablet', 'kind': 'tablet', 'size': [250, 165, 8], 'basis': 'estimated',
+    'palette': {'body': 'grey.2'},
+    'parts': [
+      _part('body', 'rbox', [0, 0, 0], [250, 165, 8], r: 10, faces: {'top': 'glass'}),
+    ],
+  },
+  {
+    'v': 1, 'id': 'speaker', 'name': 'Speaker', 'kind': 'speaker', 'size': [180, 250, 300], 'basis': 'estimated',
+    'palette': {'body': 'grey.2'},
+    'parts': [
+      _part('body', 'box', [0, 0, 0], [180, 250, 300], faces: {'front': 'cone'}),
+    ],
+    'snaps': [_surface('top', [0, 0, 300], [180, 250])],
+  },
+  {
+    'v': 1, 'id': 'box', 'name': 'Box', 'kind': 'box', 'size': [300, 300, 300], 'basis': 'guess',
+    'palette': {'body': 'grey.6'},
+    'parts': [_part('body', 'box', [0, 0, 0], [300, 300, 300])],
+    'snaps': [_surface('top', [0, 0, 300], [300, 300]), {'id': 'stack', 'kind': 'stack', 'at': [0, 0, 300]}],
+  },
+  // Templates for equipment (bulk import resizes these to spec sheets).
+  {
+    'v': 1, 'id': 'nas', 'name': 'NAS', 'kind': 'nas', 'size': [170, 230, 200], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.1', 'front': 'grey.2'},
+    'parts': [
+      _part('body', 'rbox', [0, -5, 0], [170, 220, 200], r: 6),
+      _part('front', 'panel', [0, 110, 0], [170, 10, 200], color: 'front', faces: {'front': 'bays'}),
+    ],
+    'snaps': [_surface('top', [0, -5, 200], [170, 220])],
+  },
+  {
+    'v': 1, 'id': 'mini-pc', 'name': 'Mini PC', 'kind': 'mini-pc', 'size': [180, 180, 40], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.2'},
+    'parts': [_part('body', 'rbox', [0, 0, 0], [180, 180, 40], r: 10, faces: {'front': 'led', 'top': 'vent'})],
+    'snaps': [_surface('top', [0, 0, 40], [180, 180])],
+  },
+  {
+    'v': 1, 'id': 'switch', 'name': 'Network switch', 'kind': 'switch', 'size': [250, 120, 30], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.4'},
+    'parts': [_part('body', 'box', [0, 0, 0], [250, 120, 30], faces: {'front': 'ports'})],
+    'snaps': [_surface('top', [0, 0, 30], [250, 120])],
+  },
+  {
+    'v': 1, 'id': 'router', 'name': 'Router', 'kind': 'router', 'size': [220, 150, 40], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.11'},
+    'parts': [_part('body', 'rbox', [0, 0, 0], [220, 150, 40], r: 12, faces: {'front': 'led', 'top': 'vent'})],
+  },
+  {
+    'v': 1, 'id': 'ups', 'name': 'UPS', 'kind': 'ups', 'size': [100, 280, 160], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.1'},
+    'parts': [_part('body', 'box', [0, 0, 0], [100, 280, 160], faces: {'front': 'knobs'})],
+  },
+  {
+    'v': 1, 'id': 'audio-interface', 'name': 'Audio interface', 'kind': 'audio-interface', 'size': [190, 110, 50], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.2'},
+    'parts': [_part('body', 'box', [0, 0, 0], [190, 110, 50], faces: {'front': 'knobs'})],
+  },
+  {
+    'v': 1, 'id': 'keyboard', 'name': 'Keyboard', 'kind': 'keyboard', 'size': [440, 140, 30], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.2'},
+    'parts': [_part('body', 'wedge', [0, 0, 0], [440, 140, 30], low: 0.6, faces: {'top': 'keys'})],
+  },
+  {
+    'v': 1, 'id': 'studio-monitor', 'name': 'Studio monitor', 'kind': 'speaker', 'size': [170, 230, 285], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.1', 'baffle': 'grey.2'},
+    'parts': [
+      _part('body', 'box', [0, -5, 0], [170, 220, 285]),
+      _part('baffle', 'panel', [0, 110, 0], [170, 10, 285], color: 'baffle', faces: {'front': 'cone'}),
+    ],
+  },
+  {
+    'v': 1, 'id': 'single-board', 'name': 'Single-board computer', 'kind': 'sbc', 'size': [95, 65, 30], 'basis': 'guess', 'tags': ['template'],
+    'palette': {'body': 'grey.2'},
+    'parts': [_part('body', 'rbox', [0, 0, 0], [95, 65, 30], r: 4, faces: {'front': 'ports', 'top': 'vent'})],
+  },
+  {
+    'v': 1, 'id': 'lamp', 'name': 'Lamp', 'kind': 'lamp', 'size': [200, 200, 450], 'basis': 'guess',
+    'palette': {'body': 'grey.3', 'shade': 'warm.4'},
+    'parts': [
+      _part('base', 'cylinder', [0, 0, 0], [160, 160, 20]),
+      _part('pole', 'cylinder', [0, 0, 20], [16, 16, 330], sides: 6),
+      _part('shade', 'cylinder', [0, 0, 300], [200, 200, 150], color: 'shade'),
+    ],
+  },
+];
+
+final Map<String, ShapeDef> builtinShapes = {
+  for (final j in builtinShapeJson) (j['id'] as String): ShapeDef.parse(j)!,
+};
+
+/// Every shape the room view can use: built-ins, then bundled equipment
+/// sets, then the shared folder's own (each later one wins by id).
+class ShapeLibrary {
+  ShapeLibrary([Map<String, ShapeDef>? shapes]) : shapes = {...builtinShapes, ...?shapes};
+  final Map<String, ShapeDef> shapes;
+
+  ShapeDef? operator [](String id) => shapes[id];
+
+  /// The shape an object is drawn with: its own, else its kind's, else a
+  /// plain box.
+  ShapeDef forObject(String? shape, String kind) => (shape == null ? null : shapes[shape]) ?? shapes[kind] ?? builtinShapes['box']!;
+
+  void addAll(Iterable<ShapeDef> defs) {
+    for (final d in defs) {
+      if (d.state == 'active') shapes[d.id] = d;
+    }
+  }
+
+  static final ShapeLibrary builtin = ShapeLibrary();
+
+  /// The library rooms use when they were given none: the app replaces it
+  /// with built-ins + equipment sets + the shared folder's shapes.
+  static ShapeLibrary active = builtin;
+}
+
+/// Shapes in the shared folder: `model/shapes/<id>/shape.json`.
+class ShapeStore extends VersionedStore<ShapeDef> {
+  ShapeStore(String root, String deviceId)
+      : super(root, deviceId, collection: 'shapes', fileBase: 'shape', parse: (j) => ShapeDef.parse(j), validate: (s) {
+          final p = validateShape(s.toJson());
+          if (p.isNotEmpty) throw ArgumentError(p.join(' '));
+        });
+}
+
+/// A file of many shapes (an equipment set): `{"set": id, "name",
+/// "shapes": [...]}` or a bare list. Returns the good ones, and the
+/// problems of the rest by index and id.
+(List<ShapeDef>, List<String>) parseShapeSet(Object? j) {
+  final list = j is Map && j['shapes'] is List ? j['shapes'] as List : (j is List ? j : null);
+  if (list == null) {
+    final p = <String>[];
+    final one = ShapeDef.parse(j, p);
+    return one == null ? (<ShapeDef>[], p) : ([one], <String>[]);
+  }
+  final good = <ShapeDef>[], bad = <String>[];
+  final seen = <String>{};
+  for (final (i, s) in list.indexed) {
+    final p = <String>[];
+    final d = ShapeDef.parse(s, p);
+    final label = s is Map && s['id'] is String ? '"${s['id']}"' : '#${i + 1}';
+    if (d == null) {
+      bad.addAll(p.map((x) => '$label: $x'));
+    } else if (!seen.add(d.id)) {
+      bad.add('$label: the id is used twice in this set.');
+    } else {
+      good.add(d);
+    }
+  }
+  return (good, bad);
+}
+
+/// One line of a spec list for a bulk import: what a spec sheet says.
+class ShapeSpec {
+  ShapeSpec({required this.id, required this.name, required this.template, required this.size, this.maker, this.model, this.kind, this.color, this.url, this.seen, this.basis = 'spec', this.note});
+  final String id, name, template;
+  final V3 size;
+  final String? maker, model, kind, color, url, seen, note;
+  final String basis;
+
+  static const header = ['id', 'name', 'template', 'w', 'd', 'h', 'maker', 'model', 'kind', 'color', 'url', 'seen', 'basis', 'note'];
+}
+
+/// Shapes from a spec list ([ShapeSpec.header] columns, comma separated,
+/// quotes allowed): each line resizes its template to the published size,
+/// colours it, and records the spec sheet as its source. Lines that don't
+/// make a valid shape come back as problems, never half made.
+(List<ShapeDef>, List<String>) shapesFromSpecs(String csv, {ShapeLibrary? library}) {
+  final lib = library ?? ShapeLibrary.builtin;
+  final rows = _csv(csv);
+  if (rows.isEmpty) return (<ShapeDef>[], ['The spec list is empty.']);
+  final head = [for (final h in rows.first) h.trim().toLowerCase()];
+  for (final need in ['id', 'name', 'template', 'w', 'd', 'h']) {
+    if (!head.contains(need)) return (<ShapeDef>[], ['The spec list needs a "$need" column (columns: ${ShapeSpec.header.join(', ')}).']);
+  }
+  final good = <ShapeDef>[], bad = <String>[];
+  for (final (i, row) in rows.skip(1).indexed) {
+    if (row.every((c) => c.trim().isEmpty)) continue;
+    String? col(String k) {
+      final at = head.indexOf(k);
+      if (at < 0 || at >= row.length) return null;
+      final v = row[at].trim();
+      return v.isEmpty ? null : v;
+    }
+
+    final line = 'line ${i + 2}${col('id') == null ? '' : ' "${col('id')}"'}';
+    final tpl = lib[col('template') ?? ''];
+    if (tpl == null) {
+      bad.add('$line: template "${col('template')}" is not a shape (try ${lib.shapes.values.where((s) => s.tags.contains('template')).map((s) => s.id).join(', ')}).');
+      continue;
+    }
+    final w = double.tryParse(col('w') ?? ''), d = double.tryParse(col('d') ?? ''), h = double.tryParse(col('h') ?? '');
+    if (w == null || d == null || h == null) {
+      bad.add('$line: w, d and h must be numbers in mm.');
+      continue;
+    }
+    final url = col('url');
+    final draft = tpl.resized(
+      id: col('id') ?? '',
+      name: col('name') ?? '',
+      size: (w, d, h),
+      kind: col('kind'),
+      basis: col('basis') ?? (url == null ? 'estimated' : 'spec'),
+      sources: [
+        if (url != null || col('note') != null) ShapeSource(url: url, what: 'dimensions', seen: col('seen'), note: col('note')),
+      ],
+      maker: col('maker'),
+      model: col('model'),
+      palette: col('color') == null ? null : {'body': col('color')!},
+      tags: [...tpl.tags.where((t) => t != 'template'), if (col('maker') != null) col('maker')!.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]+'), '-')],
+    );
+    final p = <String>[];
+    final s = ShapeDef.parse(draft.toJson(), p);
+    if (s == null) {
+      bad.addAll(p.map((x) => '$line: $x'));
+    } else {
+      good.add(s);
+    }
+  }
+  return (good, bad);
+}
+
+List<List<String>> _csv(String text) {
+  final rows = <List<String>>[];
+  var row = <String>[];
+  final cell = StringBuffer();
+  var quoted = false;
+  for (var i = 0; i < text.length; i++) {
+    final ch = text[i];
+    if (quoted) {
+      if (ch == '"') {
+        if (i + 1 < text.length && text[i + 1] == '"') {
+          cell.write('"');
+          i++;
+        } else {
+          quoted = false;
+        }
+      } else {
+        cell.write(ch);
+      }
+    } else if (ch == '"') {
+      quoted = true;
+    } else if (ch == ',') {
+      row.add(cell.toString());
+      cell.clear();
+    } else if (ch == '\n' || ch == '\r') {
+      if (ch == '\r' && i + 1 < text.length && text[i + 1] == '\n') i++;
+      row.add(cell.toString());
+      cell.clear();
+      if (!(row.length == 1 && row.first.isEmpty) && !row.first.trimLeft().startsWith('#')) rows.add(row);
+      row = <String>[];
+    } else {
+      cell.write(ch);
+    }
+  }
+  if (cell.isNotEmpty || row.isNotEmpty) {
+    row.add(cell.toString());
+    if (!row.first.trimLeft().startsWith('#')) rows.add(row);
+  }
+  return rows;
+}
+
+/// Takes in every file in `<root>/shapes/inbox/`: a shape, a set, or a
+/// spec list (.csv). Good shapes go to the [ShapeStore]; a file with any
+/// bad shape keeps its good ones and is moved to `shapes/inbox/rejected/`
+/// with `<name>.problems.txt` beside it, one reason per line. Returns
+/// log lines.
+List<String> takeInShapes(String root, String deviceId, {DateTime? now}) {
+  final log = <String>[];
+  final inbox = Directory('$root/shapes/inbox');
+  if (!inbox.existsSync()) return log;
+  final store = ShapeStore(root, deviceId);
+  for (final f in inbox.listSync().whereType<File>()) {
+    final name = f.uri.pathSegments.last;
+    if (name.startsWith('.') || name.contains('.syncthing.') || name.endsWith('.tmp')) continue;
+    final csv = name.endsWith('.csv');
+    if (!csv && !name.endsWith('.json')) continue;
+    // Still being written (Syncthing or a person saving): next time.
+    try {
+      if (DateTime.now().difference(f.lastModifiedSync()).inSeconds < 5 && now == null) continue;
+    } catch (_) {
+      continue;
+    }
+    List<ShapeDef> good;
+    List<String> bad;
+    try {
+      final text = f.readAsStringSync();
+      (good, bad) = csv ? shapesFromSpecs(text) : parseShapeSet(jsonDecode(text));
+    } catch (e) {
+      (good, bad) = (<ShapeDef>[], ['Not readable as ${csv ? 'a spec list' : 'JSON'}: $e']);
+    }
+    for (final s in good) {
+      try {
+        store.put(s, now: now);
+      } catch (e) {
+        bad.add('"${s.id}": $e');
+      }
+    }
+    if (bad.isEmpty) {
+      f.deleteSync();
+      log.add('shapes: took in ${good.length} from $name');
+    } else {
+      final out = Directory('${inbox.path}/rejected')..createSync(recursive: true);
+      f.renameSync('${out.path}/$name');
+      File('${out.path}/$name.problems.txt').writeAsStringSync('${good.isEmpty ? 'Nothing taken in.' : 'Took in ${good.length}: ${good.map((s) => s.id).join(', ')}.'}\n${bad.join('\n')}\n');
+      log.add('shapes: $name had ${bad.length} problem(s), took in ${good.length}');
+    }
+  }
+  return log;
+}
+
+/// The prompt that asks a language model for one shape from a written
+/// description (a spec sheet, a measurement, what a photo shows).
+String shapePrompt(String description, {List<String> problems = const []}) {
+  final ex = jsonEncode(builtinShapeJson.firstWhere((j) => j['id'] == 'studio-monitor'));
+  return '''You write one JSON object describing how a real thing looks, for a pixel-art room. Answer with the JSON only.
+
+Frame: millimetres. x across the front (left to right as you face it), y from the back toward the front, z up from the bottom. "size" [w, d, h] is the box it fits in, centred on x and y, from z 0. Each part's "at" is the centre of the part's bottom.
+Fields: id (lowercase-with-dashes), name, kind (one word: speaker, nas, monitor, tower, switch ...), size, basis ("spec" if from a spec sheet with a url, "measured", "estimated" or "guess"), sources [{url, what, seen}], maker, model, palette {name: "ramp.step"}, parts, snaps.
+Part: id, shape (box | rbox | cylinder | wedge | panel), at [x, y, z], size [w, d, h], color (a palette name), optional rot (degrees about z), faces {front|back|left|right|top|bottom|side|all: decoration}, r (rbox corner radius), sides (cylinder, 6-24), low (wedge front height 0-1).
+Decorations: ${shapeDecor.keys.join(', ')}.
+Ramps: ${ramps.entries.map((e) => '${e.key} 0-${e.value.length - 1}').join(', ')} (0 darkest).
+Keep it to the few parts that make it recognisable (1-12). Every part must fit inside size. Use only sizes the description gives or you are sure of; say "estimated" otherwise.
+
+Example:
+$ex
+
+Description:
+$description
+${problems.isEmpty ? '' : '\nYour last answer was refused for these reasons; fix them:\n${problems.join('\n')}\n'}''';
+}
+
+/// Pulls the first JSON object out of a model's answer (models like to
+/// wrap it in prose or code fences).
+Object? jsonInAnswer(String text) {
+  final start = text.indexOf('{'), end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) return null;
+  try {
+    return jsonDecode(text.substring(start, end + 1));
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Shape JSON for people to read: indented, with number lists on one line.
+String prettyShapeJson(Object? j) => const JsonEncoder.withIndent('  ')
+    .convert(j)
+    .replaceAllMapped(RegExp(r'\[\s*(-?[\d.]+(?:,\s*-?[\d.]+)*)\s*\]'), (m) => '[${m.group(1)!.split(RegExp(r',\s*')).join(', ')}]');
