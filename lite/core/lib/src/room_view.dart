@@ -485,10 +485,67 @@ List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const
   }
 
   objs.sort((x, y) => key(y).compareTo(key(x)));
-  return [
-    for (final o in objs)
-      ...partOrder(boxesOf(room, o, open: open?.call(o) ?? false), cam)
-  ];
+  // Every part of every object ordered together: a chair under a desk, a
+  // rack beside a cabinet, a pillow on a bed are drawn by where they really
+  // are, not by their objects' centres (Wilson 2026-12-01: "sometimes
+  // things are rendered over other things even though they are behind").
+  return partOrder([
+    for (final o in objs) ...boxesOf(room, o, open: open?.call(o) ?? false)
+  ], cam);
+}
+
+/// True when [a] and [b] really cover each other as [cam] sees them.
+bool coverOnScreen(SceneBox a, SceneBox b, RoomCamera cam) {
+  List<(double, double)> h(SceneBox x) => _hull([for (final f in x.faces()) for (final c in f.corners) if (cam.project(c) case (final px, final py, _)) (px, py)]);
+  return _cover(h(a), h(b));
+}
+
+/// The convex outline of [pts] (counter-clockwise).
+List<(double, double)> _hull(List<(double, double)> pts) {
+  final p = [...pts]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+  if (p.length < 3) return p;
+  double cross((double, double) o, (double, double) a, (double, double) b) => (a.$1 - o.$1) * (b.$2 - o.$2) - (a.$2 - o.$2) * (b.$1 - o.$1);
+  final lower = <(double, double)>[], upper = <(double, double)>[];
+  for (final q in p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower.last, q) <= 1e-9) {
+      lower.removeLast();
+    }
+    lower.add(q);
+  }
+  for (final q in p.reversed) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper.last, q) <= 1e-9) {
+      upper.removeLast();
+    }
+    upper.add(q);
+  }
+  return [...lower.sublist(0, lower.length - 1), ...upper.sublist(0, upper.length - 1)];
+}
+
+/// True when two convex outlines overlap by more than a hair (sharing an
+/// edge is not covering).
+bool _cover(List<(double, double)> p, List<(double, double)> q) {
+  if (p.length < 3 || q.length < 3) return false;
+  for (final poly in [p, q]) {
+    for (var i = 0; i < poly.length; i++) {
+      final a = poly[i], b = poly[(i + 1) % poly.length];
+      final nx = b.$2 - a.$2, ny = a.$1 - b.$1;
+      final len = math.sqrt(nx * nx + ny * ny);
+      if (len < 1e-9) continue;
+      var minP = double.infinity, maxP = -double.infinity, minQ = double.infinity, maxQ = -double.infinity;
+      for (final (x, y) in p) {
+        final v = (x * nx + y * ny) / len;
+        minP = math.min(minP, v);
+        maxP = math.max(maxP, v);
+      }
+      for (final (x, y) in q) {
+        final v = (x * nx + y * ny) / len;
+        minQ = math.min(minQ, v);
+        maxQ = math.max(maxQ, v);
+      }
+      if (maxP <= minQ + 0.05 || maxQ <= minP + 0.05) return false;
+    }
+  }
+  return true;
 }
 
 /// Left, top, right, bottom on screen.
@@ -502,10 +559,11 @@ List<SceneBox> partOrder(List<SceneBox> boxes, RoomCamera cam) {
   final n = boxes.length;
   final depth = [for (final b in boxes) cam.project(b.centre).$3];
   final idx = List.generate(n, (i) => i)..sort((x, y) => depth[y].compareTo(depth[x]));
-  if (n < 2 || n > 160) return [for (final i in idx) boxes[i]];
+  if (n < 2 || n > 2000) return [for (final i in idx) boxes[i]];
   final look = cam.look;
   final bounds = <(List<double>, List<double>)>[];
   final screen = <Rect2>[];
+  final hulls = <List<(double, double)>>[];
   for (final b in boxes) {
     var r = (double.infinity, double.infinity, -double.infinity, -double.infinity);
     for (final f in b.faces()) {
@@ -515,6 +573,7 @@ List<SceneBox> partOrder(List<SceneBox> boxes, RoomCamera cam) {
       }
     }
     screen.add(r);
+    hulls.add(_hull([for (final f in b.faces()) for (final c in f.corners) if (cam.project(c) case (final x, final y, _)) (x, y)]));
     final lo = [double.infinity, double.infinity, double.infinity], hi = [-double.infinity, -double.infinity, -double.infinity];
     for (final f in b.faces()) {
       for (final c in f.corners) {
@@ -528,18 +587,28 @@ List<SceneBox> partOrder(List<SceneBox> boxes, RoomCamera cam) {
     bounds.add((lo, hi));
   }
   final lk = [look.$1, look.$2, look.$3];
-  // before[i]: the parts that must be drawn before i (behind it).
-  final before = List.generate(n, (_) => <int>{});
+  // after[i]: the parts that must be drawn after i (in front of it).
+  final after = List.generate(n, (_) => <int>[]);
+  final waiting = List.filled(n, 0);
+  void behind(int far, int near) {
+    after[far].add(near);
+    waiting[near]++;
+  }
+
   for (var i = 0; i < n; i++) {
+    final si = screen[i];
+    final (li, hi) = bounds[i];
     for (var j = i + 1; j < n; j++) {
       // Only parts that cover each other on screen need an order; ordering
       // the rest too can only make loops.
-      final (si, sj) = (screen[i], screen[j]);
+      final sj = screen[j];
       if (si.$3 <= sj.$1 + 0.01 || sj.$3 <= si.$1 + 0.01 || si.$4 <= sj.$2 + 0.01 || sj.$4 <= si.$2 + 0.01) continue;
-      final (li, hi) = bounds[i];
+      // Their outlines must really cover each other, not just their
+      // rectangles: two planes can disagree about parts that never touch,
+      // and those disagreements are what make loops.
+      if (!_cover(hulls[i], hulls[j])) continue;
       final (lj, hj) = bounds[j];
-      // The axis that separates them best, in the direction the camera
-      // looks most along.
+      // A plane between them, across the axis the camera looks most along.
       var best = -1;
       var score = 0.0;
       for (var k = 0; k < 3; k++) {
@@ -555,27 +624,34 @@ List<SceneBox> partOrder(List<SceneBox> boxes, RoomCamera cam) {
       final iLow = hi[best] <= lj[best] + 0.5;
       // Looking toward +axis: the higher one is further.
       final iFurther = lk[best] > 0 ? !iLow : iLow;
-      if (iFurther) {
-        before[j].add(i);
-      } else {
-        before[i].add(j);
-      }
+      iFurther ? behind(i, j) : behind(j, i);
     }
+  }
+  // Furthest ready part first; on a loop, the furthest left.
+  final rank = List.filled(n, 0);
+  for (final (r, i) in idx.indexed) {
+    rank[i] = r;
   }
   final out = <SceneBox>[];
   final done = List.filled(n, false);
+  final ready = <int>{for (var i = 0; i < n; i++) if (waiting[i] == 0) i};
+  var cursor = 0;
   while (out.length < n) {
-    var picked = -1;
-    for (final i in idx) {
-      if (!done[i] && before[i].every((j) => done[j])) {
-        picked = i;
-        break;
+    int picked;
+    if (ready.isNotEmpty) {
+      picked = ready.reduce((x, y) => rank[x] < rank[y] ? x : y);
+      ready.remove(picked);
+    } else {
+      while (done[idx[cursor]]) {
+        cursor++;
       }
+      picked = idx[cursor];
     }
-    // A cycle: the furthest left.
-    if (picked < 0) picked = idx.firstWhere((i) => !done[i]);
     done[picked] = true;
     out.add(boxes[picked]);
+    for (final j in after[picked]) {
+      if (--waiting[j] == 0 && !done[j]) ready.add(j);
+    }
   }
   return out;
 }
