@@ -54,15 +54,24 @@ void main() {
     expect(pod.parts.where((part) => part.id.endsWith('-switch') && part.id != 'power-switch'), hasLength(8));
     final chassis = pod.parts.singleWhere((part) => part.id == 'chassis');
     final pivot = pod.parts.singleWhere((part) => part.id == 'treadle-pivot-carrier');
-    final heel = pod.parts.singleWhere((part) => part.id == 'narrow-treadle');
+    final heel = pod.parts.singleWhere((part) => part.id == 'heel-treadle');
+    final middle = pod.parts.singleWhere((part) => part.id == 'narrow-treadle');
     final toe = pod.parts.singleWhere((part) => part.id == 'wide-treadle');
-    final deckHeight = chassis.at.$3 + chassis.size.$3;
-    expect([toe.at.$3, heel.at.$3], everyElement(greaterThan(deckHeight)));
-    expect(pivot.at.$3, deckHeight);
-    expect(pivot.at.$3 + pivot.size.$3, greaterThanOrEqualTo(heel.at.$3));
+    expect(chassis.at.$3, 0);
+    final rearDeckHeight = chassis.at.$3 + chassis.size.$3;
+    expect([toe.at.$3, middle.at.$3, heel.at.$3], everyElement(greaterThan(rearDeckHeight)));
+    for (final (rear, front) in [(toe, middle), (middle, heel)]) {
+      expect(rear.at.$2 + rear.size.$2 / 2, greaterThan(front.at.$2 - front.size.$2 / 2));
+      final seamHeight = rear.at.$3 + rear.size.$3 * rear.low;
+      expect(seamHeight, closeTo(front.at.$3 + front.size.$3, 1));
+    }
+    final deckAtPivot = rearDeckHeight - (1 - chassis.low) * chassis.size.$3 *
+        (pivot.at.$2 + chassis.size.$2 / 2) / chassis.size.$2;
+    expect(pivot.at.$3, lessThan(deckAtPivot));
+    expect(pivot.at.$3 + pivot.size.$3, greaterThan(heel.at.$3));
     expect(pivot.size.$2, lessThan(heel.size.$2));
-    for (final part in pod.parts.where((part) => part.faces.containsKey('top'))) {
-      final face = part.faces['top']!;
+    expect(chassis.faces['back'], 'panel:line-6-pod-go-rear');
+    for (final face in pod.parts.expand((part) => part.faces.values)) {
       expect(Textures.shapeFace(face.substring('panel:'.length)), isNotNull, reason: 'Missing bundled texture $face');
     }
     expect(File('${inbox.path}/mine.json').existsSync(), isFalse);

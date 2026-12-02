@@ -375,3 +375,4 @@ This file records completed user-visible, operational, architectural, packaging,
 - Shape previews and the room editor show fractional millimetres. Editing a placement preserves its exact dimensions and flags invalid values before saving.
 - The Modelled catalog includes hand-built instruments and device models. The POD Go has a pixel-painted deck, display, and two-section expression treadle registered to the manufacturer's straight-on photo.
 - The POD Go treadle sits on a separate pivot with visible space for travel above the chassis.
+- The POD Go has a joined treadle, a pivot seated in the sloped case, and rear jacks drawn flush to the back panel.

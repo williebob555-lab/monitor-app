@@ -132,5 +132,6 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Preserve fractional millimetres when displaying or editing modeled objects and flag invalid placement dimensions before saving.
 - [x] Add detailed models of the POD Go, Stiletto Studio-5, tenor trombone, euphonium, Pixel 9 Pro XL, Galaxy Tab S9 FE+, two HP laptops, and Yamaha AG06MK2.
 - [x] Model clearance under the POD Go treadle with a separate pivot and heel stop.
+- [x] Join the POD Go treadle sections and seat the rear details on the case.
 - [ ] Confirm the brass instrument makes and models, case and finish variants, desktop chassis, monitor models, and audio peripherals before matching the remaining shapes to owned equipment.
 - [ ] Implement plug-to-port room cable editing and elastic routing over bridges. The proposed scene and core contract is in `docs/ARCHITECTURE.md` under Room cable routing proposal.

@@ -27,7 +27,12 @@
       "url": "https://shop.sg.yamaha.com/products/pod-go.html",
       "what": "Side-profile reference for the treadle and pivot",
       "seen": "2026-12-02",
-      "note": "The gap, bracket, and pivot dimensions are estimated from the side photograph. The model depicts the treadle at rest."
+      "note": "The treadle and pivot are a simplified resting pose estimated from the side photo."
+    },
+    {
+      "url": "https://line6.com/podgo/",
+      "what": "Rear panel connector order",
+      "seen": "2026-12-02"
     }
   ],
   "maker": "Line 6",
@@ -36,45 +41,28 @@
     "body": "grey.2",
     "rubber": "grey.1",
     "metal": "grey.9",
-    "knob": "grey.3",
-    "port": "grey.0",
-    "jack": "grey.7"
+    "knob": "grey.3"
   },
   "parts": [
     {
       "id": "chassis",
-      "shape": "rbox",
-      "at": [0, 0, 3],
-      "size": [358.14, 231.14, 31],
+      "shape": "wedge",
+      "at": [0, 0, 0],
+      "size": [358.14, 231.14, 54],
       "color": "body",
-      "r": 5,
       "faces": {
-        "top": "panel:line-6-pod-go-deck"
-      }
-    },
-    {
-      "id": "front-foot",
-      "shape": "rbox",
-      "at": [0, 91, 0],
-      "size": [312, 10, 3],
-      "color": "rubber",
-      "r": 3
-    },
-    {
-      "id": "rear-foot",
-      "shape": "rbox",
-      "at": [0, -92, 0],
-      "size": [312, 10, 3],
-      "color": "rubber",
-      "r": 3
+        "top": "panel:line-6-pod-go-deck",
+        "back": "panel:line-6-pod-go-rear"
+      },
+      "low": 0.7544444444444445
     },
     {
       "id": "wide-treadle",
       "shape": "wedge",
-      "at": [138.7, -37.8, 69],
-      "size": [80.6, 63, 19.9],
+      "at": [138.7, -37.5, 73],
+      "size": [80.6, 63.6, 15.9],
       "color": "rubber",
-      "low": 0.64,
+      "low": 0.55,
       "faces": {
         "top": "panel:line-6-pod-go-treadle-wide"
       }
@@ -82,49 +70,54 @@
     {
       "id": "narrow-treadle",
       "shape": "wedge",
-      "at": [150, 54.6, 61],
-      "size": [58, 122, 20.8],
+      "at": [150, 27.5, 65.3],
+      "size": [58, 68, 16.7],
       "color": "rubber",
-      "low": 0.38,
+      "low": 0.58,
       "faces": {
         "top": "panel:line-6-pod-go-treadle-narrow"
       }
     },
     {
+      "id": "heel-treadle",
+      "shape": "wedge",
+      "at": [150, 88.1, 59],
+      "size": [58, 55, 16],
+      "color": "rubber",
+      "low": 0.6,
+      "faces": {
+        "top": "panel:line-6-pod-go-treadle-heel"
+      }
+    },
+    {
       "id": "treadle-pivot-carrier",
       "shape": "rbox",
-      "at": [150, 70, 34],
-      "size": [42, 27, 29],
+      "at": [149, 72, 41.9],
+      "size": [37, 30, 18],
       "color": "knob",
       "r": 4
     },
     {
       "id": "treadle-pivot-pin",
       "shape": "box",
-      "at": [150, 70, 55],
-      "size": [53, 8, 8],
-      "color": "jack"
+      "at": [150.5, 72, 53.4],
+      "size": [52.4, 6, 6.2],
+      "color": "knob"
     },
     {
       "id": "treadle-pivot-cap",
-      "shape": "rbox",
-      "at": [177, 70, 54],
-      "size": [3.2, 10, 10],
-      "color": "metal",
-      "r": 1.5
-    },
-    {
-      "id": "treadle-heel-stop",
-      "shape": "rbox",
-      "at": [150, 103, 34],
-      "size": [28, 12, 7],
-      "color": "rubber",
-      "r": 3
+      "shape": "box",
+      "at": [176.7, 72, 52.8],
+      "size": [3.2, 8, 8],
+      "color": "knob",
+      "faces": {
+        "right": "panel:line-6-pod-go-pivot"
+      }
     },
     {
       "id": "upper-encoder",
       "shape": "cylinder",
-      "at": [7.5, -91.8, 34],
+      "at": [7.5, -91.8, 51.5],
       "size": [12, 12, 6],
       "color": "knob",
       "sides": 12
@@ -132,7 +125,7 @@
     {
       "id": "lower-encoder",
       "shape": "cylinder",
-      "at": [7.5, -59.5, 34],
+      "at": [7.5, -59.5, 49.7],
       "size": [12, 12, 6],
       "color": "knob",
       "sides": 12
@@ -140,7 +133,7 @@
     {
       "id": "volume-knob",
       "shape": "cylinder",
-      "at": [56, -92.5, 34],
+      "at": [56, -92.5, 51.6],
       "size": [20, 20, 10],
       "color": "knob",
       "sides": 12
@@ -148,7 +141,7 @@
     {
       "id": "parameter-knob-1",
       "shape": "cylinder",
-      "at": [-131.9, -30.1, 34],
+      "at": [-131.9, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
       "sides": 12
@@ -156,7 +149,7 @@
     {
       "id": "parameter-knob-2",
       "shape": "cylinder",
-      "at": [-107.3, -30.1, 34],
+      "at": [-107.3, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
       "sides": 12
@@ -164,7 +157,7 @@
     {
       "id": "parameter-knob-3",
       "shape": "cylinder",
-      "at": [-82.7, -30.1, 34],
+      "at": [-82.7, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
       "sides": 12
@@ -172,7 +165,7 @@
     {
       "id": "parameter-knob-4",
       "shape": "cylinder",
-      "at": [-58.1, -30.1, 34],
+      "at": [-58.1, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
       "sides": 12
@@ -180,7 +173,7 @@
     {
       "id": "parameter-knob-5",
       "shape": "cylinder",
-      "at": [-33.5, -30.1, 34],
+      "at": [-33.5, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
       "sides": 12
@@ -188,7 +181,7 @@
     {
       "id": "bank-up-switch",
       "shape": "cylinder",
-      "at": [-152.4, 16.8, 34],
+      "at": [-152.4, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
@@ -196,7 +189,7 @@
     {
       "id": "switch-c-switch",
       "shape": "cylinder",
-      "at": [-82.7, 16.8, 34],
+      "at": [-82.7, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
@@ -204,7 +197,7 @@
     {
       "id": "switch-d-switch",
       "shape": "cylinder",
-      "at": [-12.3, 16.8, 34],
+      "at": [-12.3, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
@@ -212,7 +205,7 @@
     {
       "id": "mode-switch",
       "shape": "cylinder",
-      "at": [57.4, 16.8, 34],
+      "at": [57.4, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
@@ -220,7 +213,7 @@
     {
       "id": "bank-down-switch",
       "shape": "cylinder",
-      "at": [-150.4, 87.6, 34],
+      "at": [-150.4, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
@@ -228,7 +221,7 @@
     {
       "id": "switch-a-switch",
       "shape": "cylinder",
-      "at": [-82, 87.6, 34],
+      "at": [-82, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
@@ -236,7 +229,7 @@
     {
       "id": "switch-b-switch",
       "shape": "cylinder",
-      "at": [-12.3, 87.6, 34],
+      "at": [-12.3, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
@@ -244,151 +237,10 @@
     {
       "id": "tap-switch",
       "shape": "cylinder",
-      "at": [57.4, 87.6, 34],
+      "at": [57.4, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
       "sides": 12
-    },
-    {
-      "id": "rear-jack-1",
-      "shape": "rbox",
-      "at": [-150, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-1",
-      "shape": "box",
-      "at": [-150, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "rear-jack-2",
-      "shape": "rbox",
-      "at": [-126, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-2",
-      "shape": "box",
-      "at": [-126, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "rear-jack-3",
-      "shape": "rbox",
-      "at": [-102, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-3",
-      "shape": "box",
-      "at": [-102, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "rear-jack-4",
-      "shape": "rbox",
-      "at": [-78, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-4",
-      "shape": "box",
-      "at": [-78, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "rear-jack-5",
-      "shape": "rbox",
-      "at": [-54, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-5",
-      "shape": "box",
-      "at": [-54, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "rear-jack-6",
-      "shape": "rbox",
-      "at": [-30, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-6",
-      "shape": "box",
-      "at": [-30, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "rear-jack-7",
-      "shape": "rbox",
-      "at": [-6, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-7",
-      "shape": "box",
-      "at": [-6, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "rear-jack-8",
-      "shape": "rbox",
-      "at": [18, -114.6, 13],
-      "size": [11, 2.1, 11],
-      "color": "jack",
-      "r": 1
-    },
-    {
-      "id": "rear-jack-center-8",
-      "shape": "box",
-      "at": [18, -115.3, 15],
-      "size": [6, 1.2, 6],
-      "color": "port"
-    },
-    {
-      "id": "usb-port",
-      "shape": "box",
-      "at": [45, -115.2, 15],
-      "size": [16, 1.3, 9],
-      "color": "port"
-    },
-    {
-      "id": "dc-in",
-      "shape": "box",
-      "at": [76, -115.2, 14],
-      "size": [10, 1.3, 9],
-      "color": "jack"
-    },
-    {
-      "id": "power-switch",
-      "shape": "box",
-      "at": [104, -115.2, 13],
-      "size": [14, 1.3, 11],
-      "color": "port"
     }
   ],
   "tags": [

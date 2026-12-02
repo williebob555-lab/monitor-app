@@ -518,6 +518,6 @@ The cable case loads declared physical and wireless links through `SyncFolder` a
 
 Set `SHAPE_SHEET` to a PNG path and run `flutter test test/shape_sheet_test.dart` from `lite/app` to render the catalog. Set `SHAPE_SHEET_IDS` to comma-separated shape IDs for larger previews. Set `SHAPE_SHEET_TOP=1` to compare a straight-down view with a manufacturer's top photo, then render again at an angle to check for hidden controls and misplaced textures.
 
-With `SHAPE_SHEET_IDS=line-6-pod-go`, set `SHAPE_SHEET_SIDE=1` to inspect the open gap and pivot under the treadle. The catalog test checks that the treadle sections clear the deck and that the shorter pivot carrier reaches the heel section.
+With `SHAPE_SHEET_IDS=line-6-pod-go`, set `SHAPE_SHEET_SIDE=1` to inspect the gap and pivot from the side. Set `SHAPE_SHEET_YAW=75` for a rear view. The catalog test checks that the chassis rests on the floor, the treadle sections join at their seams, the carrier meets both the deck and the heel section, and the rear jack artwork is attached to the chassis.
 
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.
