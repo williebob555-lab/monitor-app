@@ -23,6 +23,7 @@ void main() {
   final out = Platform.environment['SHAPE_SHEET'];
   final selected = Platform.environment['SHAPE_SHEET_IDS']?.split(',').toSet();
   final topDown = Platform.environment['SHAPE_SHEET_TOP'] == '1';
+  final sideOn = Platform.environment['SHAPE_SHEET_SIDE'] == '1';
   testWidgets('shape contact sheet', skip: out == null, (tester) async {
     final loader = FontLoader('Inter');
     for (final w in ['Regular']) {
@@ -61,8 +62,8 @@ void main() {
       final flat = s.size.$3 < s.size.$2 / 2;
       final cam = objectViewpointFrom(
         room, room.objects.single, cw, ch - 40,
-        yaw: topDown ? 270 : (selected != null && flat ? 292 : 240),
-        pitch: topDown ? 90 : (selected != null && flat ? 53 : 22),
+        yaw: sideOn ? 338 : (topDown ? 270 : (selected != null && flat ? 292 : 240)),
+        pitch: sideOn ? 14 : (topDown ? 90 : (selected != null && flat ? 53 : 22)),
       );
       return SizedBox(
         width: cw,

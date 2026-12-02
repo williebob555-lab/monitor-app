@@ -1783,6 +1783,12 @@
           "url": "https://line6.com/data/6/0a020a412510634dd998e32d5/image/jpeg",
           "what": "Straight-on layout reference",
           "seen": "2026-12-02"
+        },
+        {
+          "url": "https://shop.sg.yamaha.com/products/pod-go.html",
+          "what": "Side-profile reference for the treadle and pivot",
+          "note": "The gap, bracket, and pivot dimensions are estimated from the side photograph. The model depicts the treadle at rest.",
+          "seen": "2026-12-02"
         }
       ],
       "maker": "Line 6",
@@ -1826,24 +1832,55 @@
         {
           "id": "wide-treadle",
           "shape": "wedge",
-          "at": [138.7, -37.8, 34],
-          "size": [80.6, 63, 54.9],
+          "at": [138.7, -37.8, 69],
+          "size": [80.6, 63, 19.9],
           "color": "rubber",
           "faces": {
             "top": "panel:line-6-pod-go-treadle-wide"
           },
-          "low": 0.87
+          "low": 0.64
         },
         {
           "id": "narrow-treadle",
           "shape": "wedge",
-          "at": [150, 54.6, 34],
-          "size": [58, 122, 47.8],
+          "at": [150, 54.6, 61],
+          "size": [58, 122, 20.8],
           "color": "rubber",
           "faces": {
             "top": "panel:line-6-pod-go-treadle-narrow"
           },
-          "low": 0.73
+          "low": 0.38
+        },
+        {
+          "id": "treadle-pivot-carrier",
+          "shape": "rbox",
+          "at": [150, 70, 34],
+          "size": [42, 27, 29],
+          "color": "knob",
+          "r": 4
+        },
+        {
+          "id": "treadle-pivot-pin",
+          "shape": "box",
+          "at": [150, 70, 55],
+          "size": [53, 8, 8],
+          "color": "jack"
+        },
+        {
+          "id": "treadle-pivot-cap",
+          "shape": "rbox",
+          "at": [177, 70, 54],
+          "size": [3.2, 10, 10],
+          "color": "metal",
+          "r": 1.5
+        },
+        {
+          "id": "treadle-heel-stop",
+          "shape": "rbox",
+          "at": [150, 103, 34],
+          "size": [28, 12, 7],
+          "color": "rubber",
+          "r": 3
         },
         {
           "id": "upper-encoder",

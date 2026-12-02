@@ -52,6 +52,15 @@ void main() {
     final pod = c.library['line-6-pod-go']!;
     expect(pod.parts.where((part) => part.id.startsWith('parameter-knob-')), hasLength(5));
     expect(pod.parts.where((part) => part.id.endsWith('-switch') && part.id != 'power-switch'), hasLength(8));
+    final chassis = pod.parts.singleWhere((part) => part.id == 'chassis');
+    final pivot = pod.parts.singleWhere((part) => part.id == 'treadle-pivot-carrier');
+    final heel = pod.parts.singleWhere((part) => part.id == 'narrow-treadle');
+    final toe = pod.parts.singleWhere((part) => part.id == 'wide-treadle');
+    final deckHeight = chassis.at.$3 + chassis.size.$3;
+    expect([toe.at.$3, heel.at.$3], everyElement(greaterThan(deckHeight)));
+    expect(pivot.at.$3, deckHeight);
+    expect(pivot.at.$3 + pivot.size.$3, greaterThanOrEqualTo(heel.at.$3));
+    expect(pivot.size.$2, lessThan(heel.size.$2));
     for (final part in pod.parts.where((part) => part.faces.containsKey('top'))) {
       final face = part.faces['top']!;
       expect(Textures.shapeFace(face.substring('panel:'.length)), isNotNull, reason: 'Missing bundled texture $face');
