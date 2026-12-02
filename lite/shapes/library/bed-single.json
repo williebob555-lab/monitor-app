@@ -1,0 +1,131 @@
+{
+ "v": 1,
+ "id": "bed-single",
+ "name": "Single bed",
+ "kind": "bed",
+ "size": [
+  1000,
+  2050,
+  900
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "frame": "warm.3",
+  "mattress": "grey.12",
+  "blanket": "blue.3",
+  "pillow": "grey.13"
+ },
+ "parts": [
+  {
+   "id": "frame",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    1000,
+    2050,
+    280
+   ],
+   "color": "frame",
+   "faces": {
+    "left": "wood",
+    "right": "wood",
+    "front": "wood"
+   }
+  },
+  {
+   "id": "head",
+   "shape": "rbox",
+   "at": [
+    0,
+    -1000,
+    0
+   ],
+   "size": [
+    1000,
+    50,
+    900
+   ],
+   "color": "frame",
+   "r": 20,
+   "faces": {
+    "front": "wood"
+   }
+  },
+  {
+   "id": "mattress",
+   "shape": "rbox",
+   "at": [
+    0,
+    25,
+    280
+   ],
+   "size": [
+    960,
+    1990,
+    180
+   ],
+   "color": "mattress",
+   "r": 40
+  },
+  {
+   "id": "blanket",
+   "shape": "rbox",
+   "at": [
+    0,
+    260,
+    460
+   ],
+   "size": [
+    980,
+    1420,
+    40
+   ],
+   "color": "blanket",
+   "r": 30,
+   "faces": {
+    "top": "stripes"
+   }
+  },
+  {
+   "id": "pillow",
+   "shape": "rbox",
+   "at": [
+    0,
+    -780,
+    460
+   ],
+   "size": [
+    700,
+    340,
+    120
+   ],
+   "color": "pillow",
+   "r": 50
+  }
+ ],
+ "snaps": [
+  {
+   "id": "top",
+   "kind": "surface",
+   "at": [
+    0,
+    0,
+    500
+   ],
+   "size": [
+    960,
+    1990
+   ]
+  }
+ ]
+}

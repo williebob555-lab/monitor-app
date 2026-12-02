@@ -38,7 +38,13 @@ Format reference: lite/FORMAT.md "Shapes". Code: `lite/core/lib/src/shape.dart`.
   `cylinder` (`sides` 6-24, an ellipse in w x d), `wedge` (top slopes down
   to the front; `low` is the front's height as a fraction of the back's),
   `panel` (a thin box, for fronts that carry a decoration). `rot` turns a
-  part about z.
+  part about z. `taper` (box, rbox, cylinder) sizes the top as a fraction
+  of the bottom: 0.3 makes a cone-ish lamp shade or tree, 1.25 a pot wider
+  at the top, 0.25 a pedestal foot. Taper, curves and many small parts
+  make things look like themselves instead of like boxes (Wilson
+  2026-12-01: "they are all just boxes"). The cozy set in
+  `lite/shapes/library/` shows how: chairs, rugs, a bed, plants, a lamp,
+  a clock, a plush.
 * **Colour** (`color`): a name from the shape's `palette`, or directly
   `ramp.step` from the style kit (lite/style/palette.json: grey 0-13, warm,
   blue, cyan, green, lime, amber, orange, red, violet, pink; 0 darkest), or
@@ -52,7 +58,10 @@ Format reference: lite/FORMAT.md "Shapes". Code: `lite/core/lib/src/shape.dart`.
   power light), `led` (status light of the linked device), `keys`,
   `grille`, `mesh`, `vent`, `cone` (woofer and tweeter), `ports` (network
   ports with link lights), `bays` (drive bays), `knobs` (knobs and a small
-  display), `wood`, `label` (its name), and `panel:<name>`: pixel-art
+  display), `wood`, `label` (its name), `rug`, `books` (a row of spines),
+  `picture` (a framed landscape), `face` (eyes and a smile), `clock` (the
+  real time), `stripes`, `poster` (a computer's containers as shipping
+  containers), `drawers` (a file service's cabinet), and `panel:<name>`: pixel-art
   panel from the panel pipeline (`panels/<name>/`), the faithful way to
   draw a real front.
 * **Snaps**: `surface` (things stand here: shelves, desk tops; `at` and
@@ -124,6 +133,55 @@ A room file has `layout`: `corner` (two walls, the main room) or `open`
 (floor only: a project area, a workbench). The space switcher is the
 room's name at the top; "New project space" makes an open one. Spaces are
 separate files in `model/rooms/`, the corner room listed first.
+
+## Checking and seeing a shape without the app
+
+```
+cd lite/core
+dart run bin/shape_check.dart ../shapes/library/desk-plant.json --svg /tmp/shapes
+```
+
+It checks a shape, a set or a spec list (.csv), or every one in a folder,
+exactly as the app does. It prints one `OK` line per good shape and one
+sentence per problem, and exits 1 when anything is wrong. With `--svg` it
+draws each good shape twice, from the front left (`<id>.svg`) and straight
+on (`<id>-front.svg`): faces in their palette colours, lit like the room
+view, with each decoration's name written on the face it is on (the app
+draws the decorations themselves). Open the SVG in any browser.
+
+## Adding a modelled shape to the app
+
+One shape per file in `lite/shapes/library/<id>.json`, named by its id
+(not a built-in id). Then bundle them:
+
+```
+cd lite/core
+UPDATE_SHAPES=1 dart test test/shape_test.dart
+```
+
+That writes `lite/app/assets/shapes/library.json`, which shows in the
+room editor's tray as "Modelled". The test fails while a file is invalid
+or the bundle is out of date, so CI catches both.
+`lite/shapes/library/desk-plant.json` is a worked example (cylinders, a
+wedge, its own palette, `basis: guess`).
+
+Recipe for a real product:
+
+1. Find the maker's spec page. Read `size [w, d, h]` off it: w across the
+   front, d front to back, h up. Write the page in `sources` with `what`
+   and the date in `seen`, and set `basis: spec`. With no page, use
+   `estimated` and say how you estimated in a source `note`. Never take a
+   size from memory.
+2. Build it from parts from the bottom up. Each part's `at` is the centre
+   of its bottom, and everything must fit inside `size`. Use `panel` for a
+   front that carries a decoration.
+3. Name the colours in `palette` (`ramp.step`, or `#hex` snapped to the
+   palette) and give each part one.
+4. Put decorations on faces (`front: ports`, `front: bays`, `top: keys`,
+   ...) and add `snaps` where things stand on it (`surface`) or where it
+   hangs (`wall`).
+5. Run `shape_check` with `--svg`, look at the pictures, and fix what's
+   wrong. Then bundle with `UPDATE_SHAPES=1`.
 
 ## Asking Claude for a set
 

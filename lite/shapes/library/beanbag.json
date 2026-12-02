@@ -1,0 +1,58 @@
+{
+ "v": 1,
+ "id": "beanbag",
+ "name": "Beanbag",
+ "kind": "seat",
+ "size": [
+  800,
+  800,
+  600
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "bag": "violet.3",
+  "top": "violet.4"
+ },
+ "parts": [
+  {
+   "id": "bag",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    800,
+    800,
+    380
+   ],
+   "color": "bag",
+   "sides": 14,
+   "taper": 0.85
+  },
+  {
+   "id": "top",
+   "shape": "cylinder",
+   "at": [
+    0,
+    -60,
+    380
+   ],
+   "size": [
+    640,
+    560,
+    220
+   ],
+   "color": "top",
+   "sides": 14,
+   "taper": 0.55
+  }
+ ]
+}

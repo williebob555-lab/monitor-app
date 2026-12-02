@@ -46,7 +46,40 @@ RoomLive liveFrom(AppState st) => RoomLive(
       value: (id, key) => st.statusOf(id)?.fresh == true
           ? readValue(st.reports[id] ?? st.things[id]?.report, key)
           : null,
+      services: (id) => servicesOf(st, id),
     );
+
+/// Containers on device [id] (directly, or in its Compose projects), by
+/// name, for the service lights on the unit.
+List<String> servicesOf(AppState st, String id) {
+  final projects = {for (final t in st.things.values) if (t.report.node?.type == 'compose-project' && t.report.node?.parent == id) t.id};
+  final out = [
+    for (final t in st.things.values)
+      if (t.report.node?.type == 'container' && (t.report.node?.parent == id || projects.contains(t.report.node?.parent))) t,
+  ]..sort((a, b) => a.report.name.compareTo(b.report.name));
+  return [for (final t in out) t.id];
+}
+
+/// A reading by key, or a field by path, with the percentages the room
+/// view shows worked out (mem.pct, disk.pct, ups.onBattery).
+Object? readValue(Report? r, String key) {
+  if (r == null) return null;
+  switch (key) {
+    case 'mem.pct':
+      return r.memUsed != null && (r.memTotal ?? 0) > 0 ? r.memUsed! * 100 / r.memTotal! : null;
+    case 'disk.pct':
+      return r.diskUsed != null && (r.diskTotal ?? 0) > 0 ? r.diskUsed! * 100 / r.diskTotal! : null;
+    case 'cpu.pct':
+      return r.cpuPct;
+    case 'ups.onBattery':
+      final s = readValue(r, 'ups.status');
+      return s is String ? s.startsWith('battery') : null;
+  }
+  for (final x in r.readings) {
+    if (x.key == key) return x.value;
+  }
+  return r.field(key);
+}
 
 class RoomPage extends StatefulWidget {
   const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts});

@@ -1,0 +1,127 @@
+{
+ "v": 1,
+ "id": "floor-plant",
+ "name": "Floor plant",
+ "kind": "plant",
+ "size": [
+  520,
+  520,
+  1300
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "pot": "orange.2",
+  "soil": "warm.1",
+  "leaf": "green.3",
+  "leaf2": "lime.2",
+  "leaf3": "green.2"
+ },
+ "parts": [
+  {
+   "id": "pot",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    300,
+    300,
+    340
+   ],
+   "color": "pot",
+   "sides": 12,
+   "taper": 1.25
+  },
+  {
+   "id": "soil",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    330
+   ],
+   "size": [
+    340,
+    340,
+    10
+   ],
+   "color": "soil",
+   "sides": 12
+  },
+  {
+   "id": "stem",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    340
+   ],
+   "size": [
+    30,
+    30,
+    500
+   ],
+   "color": "leaf3",
+   "sides": 6
+  },
+  {
+   "id": "leaves-low",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    560
+   ],
+   "size": [
+    520,
+    520,
+    300
+   ],
+   "color": "leaf",
+   "sides": 8,
+   "taper": 0.45
+  },
+  {
+   "id": "leaves-mid",
+   "shape": "cylinder",
+   "at": [
+    30,
+    20,
+    800
+   ],
+   "size": [
+    400,
+    400,
+    280
+   ],
+   "color": "leaf2",
+   "sides": 8,
+   "taper": 0.4
+  },
+  {
+   "id": "leaves-top",
+   "shape": "cylinder",
+   "at": [
+    -20,
+    -10,
+    1040
+   ],
+   "size": [
+    260,
+    260,
+    260
+   ],
+   "color": "leaf",
+   "sides": 8,
+   "taper": 0.2
+  }
+ ]
+}

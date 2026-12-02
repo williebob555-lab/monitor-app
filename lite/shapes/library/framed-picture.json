@@ -1,0 +1,52 @@
+{
+ "v": 1,
+ "id": "framed-picture",
+ "name": "Framed picture",
+ "kind": "picture",
+ "size": [
+  500,
+  30,
+  400
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "frame": "warm.4"
+ },
+ "parts": [
+  {
+   "id": "frame",
+   "shape": "panel",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    500,
+    30,
+    400
+   ],
+   "color": "frame",
+   "faces": {
+    "front": "picture"
+   }
+  }
+ ],
+ "snaps": [
+  {
+   "id": "wall",
+   "kind": "wall",
+   "at": [
+    0,
+    -15,
+    0
+   ]
+  }
+ ]
+}

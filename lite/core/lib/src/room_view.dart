@@ -168,6 +168,7 @@ class SceneBox {
     this.r = 0,
     this.sides = 12,
     this.low = 0,
+    this.taper = 1,
   });
   final RoomObject object;
 
@@ -186,6 +187,9 @@ class SceneBox {
   /// Face name -> decoration (the shape file's `faces`).
   final Map<String, String> decor;
   final double r, low;
+
+  /// The top's size as a fraction of the bottom's (1 straight).
+  final double taper;
   final int sides;
 
   P3 get centre => (a, b, z + h / 2);
@@ -209,6 +213,7 @@ class SceneBox {
         'wedge' => _wedge(),
         'cylinder' => _prism(_ellipse()),
         'rbox' when r >= 1 => _prism(_rounded()),
+        'box' || 'rbox' || 'panel' when (taper - 1).abs() > 1e-3 => _prism([(w / 2, d / 2), (-w / 2, d / 2), (-w / 2, -d / 2), (w / 2, -d / 2)]),
         _ => _box(),
       };
 
@@ -265,6 +270,28 @@ class SceneBox {
     return out;
   }
 
+  /// One side of a prism between outline points [p] and [q]: a rectangle,
+  /// or with a [taper] a trapezoid (its top edge scaled about the centre)
+  /// inside the rectangle of its longer edge.
+  Face _side(String side, (double, double) p, (double, double) q) {
+    final t = taper;
+    final t0 = _at(p.$1 * t, p.$2 * t, h), t1 = _at(q.$1 * t, q.$2 * t, h);
+    final b0 = _at(p.$1, p.$2, 0), b1 = _at(q.$1, q.$2, 0);
+    if ((t - 1).abs() < 1e-3) return Face(side, t0, _sub(t1, t0), _sub(b0, t0));
+    // Down: from the top edge's line to the bottom edge's, square to them.
+    final along = _sub(b1, b0);
+    final u = _scale(along, 1 / math.max(1e-9, _len(along)));
+    final tb = _sub(b0, t0);
+    final down = _sub(tb, _scale(u, _dot(tb, u)));
+    final poly = [t0, t1, b1, b0];
+    if (t <= 1) {
+      // The bottom is the wider edge: the rectangle over it.
+      return Face(side, _sub(b0, down), along, down, poly: poly);
+    }
+    final top = _sub(t1, t0);
+    return Face(side, t0, top, down, poly: poly);
+  }
+
   List<Face> _prism(List<(double, double)> outline) {
     final hw = w / 2, hd = d / 2;
     final out = <Face>[];
@@ -287,16 +314,17 @@ class SceneBox {
                       : (p.$1 - q.$1).abs() < 0.01 && (mx - hw).abs() < 0.01
                           ? 'right'
                           : 'edge';
-      var f = Face(side, _at(p.$1, p.$2, h), _sub(_at(q.$1, q.$2, h), _at(p.$1, p.$2, h)), (0, 0, -h));
+      var f = _side(side, p, q);
       if (_dot(f.normal, _sub(_at(mx, my, h / 2), centre)) < 0) {
         (p, q) = (q, p);
-        f = Face(side, _at(p.$1, p.$2, h), _sub(_at(q.$1, q.$2, h), _at(p.$1, p.$2, h)), (0, 0, -h));
+        f = _side(side, p, q);
       }
       out.add(f);
     }
-    final blt = _at(-hw, -hd, h), brt = _at(hw, -hd, h), flt = _at(-hw, hd, h);
+    final t = taper;
+    final blt = _at(-hw * t, -hd * t, h), brt = _at(hw * t, -hd * t, h), flt = _at(-hw * t, hd * t, h);
     final flb = _at(-hw, hd, 0), frb = _at(hw, hd, 0), blb = _at(-hw, -hd, 0);
-    out.add(Face('top', blt, _sub(brt, blt), _sub(flt, blt), poly: [for (final (x, y) in outline) _at(x, y, h)]));
+    out.add(Face('top', blt, _sub(brt, blt), _sub(flt, blt), poly: [for (final (x, y) in outline) _at(x * t, y * t, h)]));
     out.add(Face('bottom', flb, _sub(frb, flb), _sub(blb, flb), poly: [for (final (x, y) in outline) _at(x, y, 0)]));
     return out;
   }
@@ -348,6 +376,7 @@ List<SceneBox> boxesOf(Room room, RoomObject o) {
           r: p.r,
           sides: p.sides,
           low: p.low,
+          taper: p.taper,
         )
   ];
 }

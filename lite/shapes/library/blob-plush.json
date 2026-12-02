@@ -1,0 +1,79 @@
+{
+ "v": 1,
+ "id": "blob-plush",
+ "name": "Blob plush",
+ "kind": "plush",
+ "size": [
+  260,
+  220,
+  260
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "fur": "lime.3",
+  "belly": "lime.2",
+  "ear": "green.3"
+ },
+ "parts": [
+  {
+   "id": "body",
+   "shape": "rbox",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    240,
+    200,
+    200
+   ],
+   "color": "fur",
+   "r": 80,
+   "taper": 0.8,
+   "faces": {
+    "front": "face"
+   }
+  },
+  {
+   "id": "ear-left",
+   "shape": "cylinder",
+   "at": [
+    -70,
+    0,
+    200
+   ],
+   "size": [
+    50,
+    50,
+    60
+   ],
+   "color": "ear",
+   "sides": 6,
+   "taper": 0.2
+  },
+  {
+   "id": "ear-right",
+   "shape": "cylinder",
+   "at": [
+    70,
+    0,
+    200
+   ],
+   "size": [
+    50,
+    50,
+    60
+   ],
+   "color": "ear",
+   "sides": 6,
+   "taper": 0.2
+  }
+ ]
+}

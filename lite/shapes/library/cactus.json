@@ -1,0 +1,107 @@
+{
+ "v": 1,
+ "id": "cactus",
+ "name": "Cactus",
+ "kind": "plant",
+ "size": [
+  200,
+  200,
+  330
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a typical one"
+  }
+ ],
+ "palette": {
+  "pot": "red.3",
+  "cactus": "green.3",
+  "flower": "pink.3"
+ },
+ "parts": [
+  {
+   "id": "pot",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    130,
+    130,
+    110
+   ],
+   "color": "pot",
+   "sides": 10,
+   "taper": 1.2
+  },
+  {
+   "id": "body",
+   "shape": "rbox",
+   "at": [
+    0,
+    0,
+    110
+   ],
+   "size": [
+    80,
+    80,
+    190
+   ],
+   "color": "cactus",
+   "r": 30
+  },
+  {
+   "id": "arm-left",
+   "shape": "rbox",
+   "at": [
+    -70,
+    0,
+    180
+   ],
+   "size": [
+    50,
+    50,
+    90
+   ],
+   "color": "cactus",
+   "r": 20
+  },
+  {
+   "id": "arm-right",
+   "shape": "rbox",
+   "at": [
+    70,
+    0,
+    220
+   ],
+   "size": [
+    50,
+    50,
+    70
+   ],
+   "color": "cactus",
+   "r": 20
+  },
+  {
+   "id": "flower",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    300
+   ],
+   "size": [
+    50,
+    50,
+    30
+   ],
+   "color": "flower",
+   "sides": 6,
+   "taper": 1.4
+  }
+ ]
+}
