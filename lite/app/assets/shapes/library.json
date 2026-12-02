@@ -330,6 +330,477 @@
     },
     {
       "v": 1,
+      "id": "brass-euphonium",
+      "name": "Euphonium (4 top valves)",
+      "kind": "euphonium",
+      "size": [340, 282, 664],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://usa.yamaha.com/musical-instruments/brass-woodwinds/products/euphoniums/yep-321/specs.html",
+          "what": "Reference height, bell and valve layout",
+          "note": "664 mm height and 280 mm bell based on the YEP-321. Width, depth, and bends are estimated. Reference design for an unconfirmed instrument.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "palette": {
+        "body": "warm.3",
+        "brass": "amber.2",
+        "gold": "amber.3",
+        "shine": "amber.4",
+        "shadow": "warm.1",
+        "bore": "warm.0",
+        "steel": "grey.10",
+        "felt": "red.1"
+      },
+      "parts": [
+        {
+          "id": "main-bow",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [260, 73, 59],
+          "color": "brass",
+          "r": 33
+        },
+        {
+          "id": "bow-inner",
+          "shape": "rbox",
+          "at": [0, 24, 38],
+          "size": [182, 34, 29],
+          "color": "gold",
+          "r": 16
+        },
+        {
+          "id": "bell-throat",
+          "shape": "cylinder",
+          "at": [-25, -1, 45],
+          "size": [78, 78, 394],
+          "color": "brass",
+          "sides": 14,
+          "taper": 1.1
+        },
+        {
+          "id": "bell-lower",
+          "shape": "cylinder",
+          "at": [-25, -1, 437],
+          "size": [82, 82, 129],
+          "color": "gold",
+          "sides": 16,
+          "taper": 1.5
+        },
+        {
+          "id": "bell-flare",
+          "shape": "cylinder",
+          "at": [-25, -1, 562],
+          "size": [124, 124, 94],
+          "color": "gold",
+          "sides": 20,
+          "taper": 2.2
+        },
+        {
+          "id": "bell-rim",
+          "shape": "cylinder",
+          "at": [-25, -1, 652],
+          "size": [280, 280, 8],
+          "color": "shine",
+          "sides": 20
+        },
+        {
+          "id": "bell-interior",
+          "shape": "cylinder",
+          "at": [-25, -1, 660],
+          "size": [263, 263, 3],
+          "color": "shadow",
+          "sides": 20
+        },
+        {
+          "id": "bell-bore",
+          "shape": "cylinder",
+          "at": [-25, -1, 663],
+          "size": [137, 137, 1],
+          "color": "bore",
+          "sides": 16
+        },
+        {
+          "id": "outer-tube",
+          "shape": "cylinder",
+          "at": [101, -5, 43],
+          "size": [59, 59, 416],
+          "color": "brass"
+        },
+        {
+          "id": "lower-loop",
+          "shape": "rbox",
+          "at": [28, 58, 91],
+          "size": [216, 43, 45],
+          "color": "gold",
+          "r": 19
+        },
+        {
+          "id": "middle-loop",
+          "shape": "rbox",
+          "at": [27, 81, 197],
+          "size": [175, 42, 41],
+          "color": "gold",
+          "r": 19
+        },
+        {
+          "id": "lower-return",
+          "shape": "cylinder",
+          "at": [-59, 57, 114],
+          "size": [30, 30, 162],
+          "color": "brass",
+          "sides": 10
+        },
+        {
+          "id": "outer-return",
+          "shape": "cylinder",
+          "at": [121, 60, 112],
+          "size": [32, 32, 199],
+          "color": "brass",
+          "sides": 10
+        },
+        {
+          "id": "upper-bow",
+          "shape": "rbox",
+          "at": [87, -2, 423],
+          "size": [96, 56, 42],
+          "color": "gold",
+          "r": 26
+        },
+        {
+          "id": "leadpipe",
+          "shape": "rbox",
+          "at": [94, 27, 465],
+          "size": [105, 24, 25],
+          "color": "gold",
+          "r": 11
+        },
+        {
+          "id": "mouthpiece-stem",
+          "shape": "cylinder",
+          "at": [142, 27, 480],
+          "size": [14, 14, 46],
+          "color": "steel",
+          "sides": 10,
+          "taper": 1.4
+        },
+        {
+          "id": "mouthpiece-cup",
+          "shape": "cylinder",
+          "at": [142, 27, 524],
+          "size": [20, 20, 24],
+          "color": "steel",
+          "taper": 1.4
+        },
+        {
+          "id": "valve-1",
+          "shape": "cylinder",
+          "at": [-48, 80, 258],
+          "size": [32, 32, 133],
+          "color": "brass"
+        },
+        {
+          "id": "valve-cap-1",
+          "shape": "cylinder",
+          "at": [-48, 80, 382],
+          "size": [37, 37, 12],
+          "color": "shine"
+        },
+        {
+          "id": "valve-stem-1",
+          "shape": "cylinder",
+          "at": [-48, 80, 393],
+          "size": [9, 9, 32],
+          "color": "steel",
+          "sides": 8
+        },
+        {
+          "id": "valve-button-1",
+          "shape": "cylinder",
+          "at": [-48, 80, 422],
+          "size": [22, 22, 7],
+          "color": "steel",
+          "sides": 10
+        },
+        {
+          "id": "valve-2",
+          "shape": "cylinder",
+          "at": [-4, 80, 258],
+          "size": [32, 32, 133],
+          "color": "brass"
+        },
+        {
+          "id": "valve-cap-2",
+          "shape": "cylinder",
+          "at": [-4, 80, 382],
+          "size": [37, 37, 12],
+          "color": "shine"
+        },
+        {
+          "id": "valve-stem-2",
+          "shape": "cylinder",
+          "at": [-4, 80, 393],
+          "size": [9, 9, 32],
+          "color": "steel",
+          "sides": 8
+        },
+        {
+          "id": "valve-button-2",
+          "shape": "cylinder",
+          "at": [-4, 80, 422],
+          "size": [22, 22, 7],
+          "color": "steel",
+          "sides": 10
+        },
+        {
+          "id": "valve-3",
+          "shape": "cylinder",
+          "at": [40, 80, 258],
+          "size": [32, 32, 133],
+          "color": "brass"
+        },
+        {
+          "id": "valve-cap-3",
+          "shape": "cylinder",
+          "at": [40, 80, 382],
+          "size": [37, 37, 12],
+          "color": "shine"
+        },
+        {
+          "id": "valve-stem-3",
+          "shape": "cylinder",
+          "at": [40, 80, 393],
+          "size": [9, 9, 32],
+          "color": "steel",
+          "sides": 8
+        },
+        {
+          "id": "valve-button-3",
+          "shape": "cylinder",
+          "at": [40, 80, 422],
+          "size": [22, 22, 7],
+          "color": "steel",
+          "sides": 10
+        },
+        {
+          "id": "valve-4",
+          "shape": "cylinder",
+          "at": [84, 80, 258],
+          "size": [32, 32, 133],
+          "color": "brass"
+        },
+        {
+          "id": "valve-cap-4",
+          "shape": "cylinder",
+          "at": [84, 80, 382],
+          "size": [37, 37, 12],
+          "color": "shine"
+        },
+        {
+          "id": "valve-stem-4",
+          "shape": "cylinder",
+          "at": [84, 80, 393],
+          "size": [9, 9, 32],
+          "color": "steel",
+          "sides": 8
+        },
+        {
+          "id": "valve-button-4",
+          "shape": "cylinder",
+          "at": [84, 80, 422],
+          "size": [22, 22, 7],
+          "color": "steel",
+          "sides": 10
+        }
+      ],
+      "tags": [
+        "brass",
+        "instrument",
+        "euphonium"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "brass-tenor-trombone",
+      "name": "Tenor slide trombone",
+      "kind": "trombone",
+      "size": [260, 207, 1115],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://usa.yamaha.com/products/musical_instruments/winds/trombones/ysl-354/specs.html",
+          "what": "Reference bell and bore",
+          "note": "204.4 mm bell and 12.7 mm bore from the YSL-354. Overall size, storage orientation and slide geometry are estimated for an unconfirmed instrument.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "palette": {
+        "body": "warm.3",
+        "brass": "amber.2",
+        "gold": "amber.3",
+        "shine": "amber.4",
+        "shadow": "warm.1",
+        "bore": "warm.0",
+        "steel": "grey.10",
+        "felt": "red.1"
+      },
+      "parts": [
+        {
+          "id": "slide-crook",
+          "shape": "rbox",
+          "at": [38, 69, 0],
+          "size": [132, 31, 31],
+          "color": "gold",
+          "r": 15
+        },
+        {
+          "id": "slide-left",
+          "shape": "cylinder",
+          "at": [-20, 69, 17],
+          "size": [15, 15, 733],
+          "color": "brass",
+          "sides": 10
+        },
+        {
+          "id": "slide-right",
+          "shape": "cylinder",
+          "at": [96, 69, 17],
+          "size": [15, 15, 751],
+          "color": "brass",
+          "sides": 10
+        },
+        {
+          "id": "inner-slide-left",
+          "shape": "cylinder",
+          "at": [-20, 69, 704],
+          "size": [12, 12, 156],
+          "color": "steel",
+          "sides": 10
+        },
+        {
+          "id": "inner-slide-right",
+          "shape": "cylinder",
+          "at": [96, 69, 717],
+          "size": [12, 12, 157],
+          "color": "steel",
+          "sides": 10
+        },
+        {
+          "id": "slide-handle",
+          "shape": "rbox",
+          "at": [38, 69, 600],
+          "size": [123, 16, 15],
+          "color": "steel",
+          "r": 6
+        },
+        {
+          "id": "brace",
+          "shape": "rbox",
+          "at": [38, 69, 740],
+          "size": [126, 15, 12],
+          "color": "gold",
+          "r": 5
+        },
+        {
+          "id": "slide-lock",
+          "shape": "cylinder",
+          "at": [96, 69, 749],
+          "size": [25, 25, 18],
+          "color": "gold"
+        },
+        {
+          "id": "tuning-bow",
+          "shape": "rbox",
+          "at": [11, 14, 735],
+          "size": [182, 75, 33],
+          "color": "brass",
+          "r": 27
+        },
+        {
+          "id": "stay",
+          "shape": "rbox",
+          "at": [16, 32, 803],
+          "size": [167, 12, 14],
+          "color": "gold",
+          "r": 5
+        },
+        {
+          "id": "bell-tube",
+          "shape": "cylinder",
+          "at": [-22, -1, 750],
+          "size": [32, 32, 182],
+          "color": "brass",
+          "taper": 1.4
+        },
+        {
+          "id": "bell-throat",
+          "shape": "cylinder",
+          "at": [-22, -1, 930],
+          "size": [44, 44, 115],
+          "color": "gold",
+          "sides": 16,
+          "taper": 1.8
+        },
+        {
+          "id": "bell-flare",
+          "shape": "cylinder",
+          "at": [-22, -1, 1042],
+          "size": [79, 79, 65],
+          "color": "gold",
+          "sides": 18,
+          "taper": 2.5
+        },
+        {
+          "id": "bell-rim",
+          "shape": "cylinder",
+          "at": [-22, -1, 1104],
+          "size": [204.4, 204.4, 8],
+          "color": "shine",
+          "sides": 20
+        },
+        {
+          "id": "bell-interior",
+          "shape": "cylinder",
+          "at": [-22, -1, 1112],
+          "size": [189, 189, 2],
+          "color": "shadow",
+          "sides": 20
+        },
+        {
+          "id": "bell-bore",
+          "shape": "cylinder",
+          "at": [-22, -1, 1114],
+          "size": [95, 95, 1],
+          "color": "bore",
+          "sides": 16
+        },
+        {
+          "id": "receiver",
+          "shape": "cylinder",
+          "at": [96, 69, 850],
+          "size": [22, 22, 42],
+          "color": "brass",
+          "sides": 10
+        },
+        {
+          "id": "mouthpiece",
+          "shape": "cylinder",
+          "at": [96, 69, 888],
+          "size": [15, 15, 29],
+          "color": "steel",
+          "sides": 10,
+          "taper": 1.9
+        }
+      ],
+      "tags": [
+        "brass",
+        "instrument",
+        "trombone"
+      ]
+    },
+    {
+      "v": 1,
       "id": "cactus",
       "name": "Cactus",
       "kind": "plant",
@@ -624,6 +1095,173 @@
     },
     {
       "v": 1,
+      "id": "google-pixel-9-pro-xl",
+      "name": "Google Pixel 9 Pro XL",
+      "kind": "phone",
+      "size": [76.6, 162.8, 8.5],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://store.google.com/jp/magazine/introducing-google-pixel-9-pro?hl=ja",
+          "what": "Published phone dimensions",
+          "note": "Screen-up placement. Reference dark frame finish, with approximate camera and button positions.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "maker": "Google",
+      "model": "Pixel 9 Pro XL",
+      "palette": {
+        "body": "grey.4",
+        "metal": "grey.8",
+        "bezel": "grey.1",
+        "glass": "blue.0",
+        "accent": "blue.2",
+        "lens": "violet.0"
+      },
+      "parts": [
+        {
+          "id": "frame",
+          "shape": "rbox",
+          "at": [0, 0, 1.6],
+          "size": [76.6, 162.8, 6.1],
+          "color": "metal",
+          "r": 9
+        },
+        {
+          "id": "back",
+          "shape": "rbox",
+          "at": [0, 0, 1.3],
+          "size": [73, 159, 1.6],
+          "color": "body",
+          "r": 8
+        },
+        {
+          "id": "glass-face",
+          "shape": "rbox",
+          "at": [0, 0, 7.6],
+          "size": [74, 160, 0.9],
+          "color": "glass",
+          "faces": {
+            "top": "glass"
+          },
+          "r": 8
+        },
+        {
+          "id": "selfie-camera",
+          "shape": "cylinder",
+          "at": [0, -72, 8.3],
+          "size": [3, 3, 0.2],
+          "color": "lens",
+          "sides": 10
+        },
+        {
+          "id": "camera-bar",
+          "shape": "rbox",
+          "at": [0, -53, 0],
+          "size": [68, 23, 2.5],
+          "color": "metal",
+          "faces": {
+            "bottom": "stripes"
+          },
+          "r": 10
+        },
+        {
+          "id": "rear-lens-1",
+          "shape": "cylinder",
+          "at": [-21, -53, 0],
+          "size": [11, 11, 0.9],
+          "color": "lens"
+        },
+        {
+          "id": "rear-lens-2",
+          "shape": "cylinder",
+          "at": [-5, -53, 0],
+          "size": [11, 11, 0.9],
+          "color": "lens"
+        },
+        {
+          "id": "rear-lens-3",
+          "shape": "cylinder",
+          "at": [11, -53, 0],
+          "size": [11, 11, 0.9],
+          "color": "lens"
+        },
+        {
+          "id": "camera-flash",
+          "shape": "cylinder",
+          "at": [25, -53, 0],
+          "size": [5, 5, 0.9],
+          "color": "amber.4",
+          "sides": 10
+        },
+        {
+          "id": "volume",
+          "shape": "rbox",
+          "at": [37.1, -20, 3],
+          "size": [2.5, 20, 1.4],
+          "color": "body",
+          "r": 1.1
+        },
+        {
+          "id": "power",
+          "shape": "rbox",
+          "at": [37.1, -41, 3],
+          "size": [2.5, 12, 1.4],
+          "color": "body",
+          "r": 1.1
+        },
+        {
+          "id": "usb",
+          "shape": "rbox",
+          "at": [0, 80.6, 3],
+          "size": [9, 1.6, 2.1],
+          "color": "bezel",
+          "r": 0.7
+        },
+        {
+          "id": "bottom-speaker-1",
+          "shape": "box",
+          "at": [8, 80.7, 3.8],
+          "size": [1.4, 1.3, 1.3],
+          "color": "bezel"
+        },
+        {
+          "id": "bottom-speaker-2",
+          "shape": "box",
+          "at": [11, 80.7, 3.8],
+          "size": [1.4, 1.3, 1.3],
+          "color": "bezel"
+        },
+        {
+          "id": "bottom-speaker-3",
+          "shape": "box",
+          "at": [14, 80.7, 3.8],
+          "size": [1.4, 1.3, 1.3],
+          "color": "bezel"
+        },
+        {
+          "id": "bottom-speaker-4",
+          "shape": "box",
+          "at": [17, 80.7, 3.8],
+          "size": [1.4, 1.3, 1.3],
+          "color": "bezel"
+        },
+        {
+          "id": "bottom-speaker-5",
+          "shape": "box",
+          "at": [20, 80.7, 3.8],
+          "size": [1.4, 1.3, 1.3],
+          "color": "bezel"
+        }
+      ],
+      "tags": [
+        "phone",
+        "android",
+        "pixel"
+      ]
+    },
+    {
+      "v": 1,
       "id": "headphones-stand",
       "name": "Headphones on a stand",
       "kind": "headphones",
@@ -694,6 +1332,778 @@
           "size": [12, 30, 30],
           "color": "phones"
         }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "hp-elitebook-840-g7",
+      "name": "HP EliteBook 840 G7",
+      "kind": "laptop",
+      "size": [323.6, 214.6, 217],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://support.hp.com/ec-es/document/c06692748",
+          "what": "Published footprint and chassis configuration",
+          "note": "HP specifies 323.6 × 214.6 mm. The open lid height is estimated. The 17.8 mm non-touch closed variant is used as a reference for base thickness.",
+          "seen": "2026-12-02"
+        },
+        {
+          "what": "Pixel model details",
+          "note": "Silver chassis reference. Keyboard, ports and hinge positions are stylized."
+        }
+      ],
+      "maker": "HP",
+      "model": "EliteBook 840 G7",
+      "palette": {
+        "body": "grey.9",
+        "edge": "grey.10",
+        "keyboard": "grey.4",
+        "hinge": "grey.5",
+        "screen": "blue.0",
+        "detail": "blue.2",
+        "bezel": "grey.1",
+        "port": "grey.0"
+      },
+      "parts": [
+        {
+          "id": "lower-case",
+          "shape": "rbox",
+          "at": [0, 0, 1],
+          "size": [323.6, 214.6, 12],
+          "color": "body",
+          "r": 5
+        },
+        {
+          "id": "front-edge",
+          "shape": "rbox",
+          "at": [0, 104.3, 3],
+          "size": [311.6, 6, 9],
+          "color": "edge",
+          "r": 2
+        },
+        {
+          "id": "back-foot",
+          "shape": "rbox",
+          "at": [0, -94.3, 0],
+          "size": [279.6, 5, 2],
+          "color": "bezel",
+          "r": 2
+        },
+        {
+          "id": "front-foot",
+          "shape": "rbox",
+          "at": [0, 91.3, 0],
+          "size": [279.6, 5, 2],
+          "color": "bezel",
+          "r": 2
+        },
+        {
+          "id": "lid",
+          "shape": "rbox",
+          "at": [0, -99.3, 13],
+          "size": [323.6, 9, 204],
+          "color": "edge",
+          "r": 4
+        },
+        {
+          "id": "inner-frame",
+          "shape": "rbox",
+          "at": [0, -95.1, 18],
+          "size": [311.6, 4, 196],
+          "color": "bezel",
+          "r": 1.5
+        },
+        {
+          "id": "display",
+          "shape": "panel",
+          "at": [0, -92.9, 25],
+          "size": [302.6, 1.7, 179],
+          "color": "screen",
+          "faces": {
+            "front": "glass"
+          }
+        },
+        {
+          "id": "webcam",
+          "shape": "box",
+          "at": [0, -91.6, 209],
+          "size": [6, 1.5, 4],
+          "color": "port"
+        },
+        {
+          "id": "webcam-glint",
+          "shape": "box",
+          "at": [0, -90.9, 210],
+          "size": [2, 1.3, 1.7],
+          "color": "detail"
+        },
+        {
+          "id": "hinge-1",
+          "shape": "rbox",
+          "at": [-127.8, -92.3, 12],
+          "size": [39, 14, 9],
+          "color": "hinge",
+          "r": 4
+        },
+        {
+          "id": "hinge-2",
+          "shape": "rbox",
+          "at": [127.8, -92.3, 12],
+          "size": [39, 14, 9],
+          "color": "hinge",
+          "r": 4
+        },
+        {
+          "id": "keyboard-deck",
+          "shape": "rbox",
+          "at": [0, -18, 12.7],
+          "size": [288.6, 102, 2],
+          "color": "keyboard",
+          "faces": {
+            "top": "keys"
+          },
+          "r": 3
+        },
+        {
+          "id": "trackpad-border",
+          "shape": "rbox",
+          "at": [0, 62, 13],
+          "size": [122, 65, 1.2],
+          "color": "hinge",
+          "r": 3
+        },
+        {
+          "id": "trackpad",
+          "shape": "rbox",
+          "at": [0, 62, 14],
+          "size": [119, 62, 1.2],
+          "color": "body",
+          "r": 3
+        },
+        {
+          "id": "speaker-bar",
+          "shape": "rbox",
+          "at": [0, -79, 13],
+          "size": [234, 10, 1.5],
+          "color": "body",
+          "faces": {
+            "top": "grille"
+          },
+          "r": 3
+        },
+        {
+          "id": "pointer",
+          "shape": "cylinder",
+          "at": [0, -18, 15],
+          "size": [5, 5, 2],
+          "color": "detail",
+          "sides": 10
+        },
+        {
+          "id": "touchpad-button-left",
+          "shape": "box",
+          "at": [-29, 29, 14.5],
+          "size": [53, 6, 1.3],
+          "color": "edge"
+        },
+        {
+          "id": "touchpad-button-right",
+          "shape": "box",
+          "at": [29, 29, 14.5],
+          "size": [53, 6, 1.3],
+          "color": "edge"
+        },
+        {
+          "id": "usb-a-left",
+          "shape": "box",
+          "at": [-161.5, -70, 4],
+          "size": [1.5, 12, 4],
+          "color": "port"
+        },
+        {
+          "id": "usb-a-front",
+          "shape": "box",
+          "at": [-161.5, -44, 4],
+          "size": [1.5, 12, 4],
+          "color": "port"
+        },
+        {
+          "id": "audio",
+          "shape": "box",
+          "at": [-161.5, -18, 4],
+          "size": [1.5, 4, 3.5],
+          "color": "port"
+        },
+        {
+          "id": "usb-c-1",
+          "shape": "box",
+          "at": [161.5, -81, 4],
+          "size": [1.5, 9, 3],
+          "color": "port"
+        },
+        {
+          "id": "usb-c-2",
+          "shape": "box",
+          "at": [161.5, -66, 4],
+          "size": [1.5, 9, 3],
+          "color": "port"
+        },
+        {
+          "id": "hdmi",
+          "shape": "box",
+          "at": [161.5, -48, 4],
+          "size": [1.5, 15, 5],
+          "color": "port"
+        },
+        {
+          "id": "status-light",
+          "shape": "box",
+          "at": [139.8, 107, 5],
+          "size": [3, 1.3, 1.6],
+          "color": "detail"
+        }
+      ],
+      "tags": [
+        "computer",
+        "laptop",
+        "notebook"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "hp-omnibook-ultra-flip-14-fh0",
+      "name": "HP OmniBook Ultra Flip 14-fh0",
+      "kind": "laptop",
+      "size": [313.7, 216.2, 218],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://support.hp.com/ro-en/document/ish_11131832-11131912-16",
+          "what": "Published footprint and chassis configuration",
+          "note": "HP specifies 313.7 × 216.2 mm and 14.9 mm closed thickness. This model is open upright, so lid height is estimated.",
+          "seen": "2026-12-02"
+        },
+        {
+          "what": "Pixel model details",
+          "note": "Atmospheric Blue reference. Keyboard, ports and hinge positions are stylized."
+        }
+      ],
+      "maker": "HP",
+      "model": "OmniBook Ultra Flip 14-fh0xxx",
+      "palette": {
+        "body": "blue.0",
+        "edge": "blue.1",
+        "keyboard": "blue.1",
+        "hinge": "grey.7",
+        "screen": "blue.0",
+        "detail": "cyan.2",
+        "bezel": "grey.1",
+        "port": "grey.0"
+      },
+      "parts": [
+        {
+          "id": "lower-case",
+          "shape": "rbox",
+          "at": [0, 0, 1],
+          "size": [313.7, 216.2, 9],
+          "color": "body",
+          "r": 5
+        },
+        {
+          "id": "front-edge",
+          "shape": "rbox",
+          "at": [0, 105.1, 3],
+          "size": [301.7, 6, 6],
+          "color": "edge",
+          "r": 2
+        },
+        {
+          "id": "back-foot",
+          "shape": "rbox",
+          "at": [0, -95.1, 0],
+          "size": [269.7, 5, 2],
+          "color": "bezel",
+          "r": 2
+        },
+        {
+          "id": "front-foot",
+          "shape": "rbox",
+          "at": [0, 92.1, 0],
+          "size": [269.7, 5, 2],
+          "color": "bezel",
+          "r": 2
+        },
+        {
+          "id": "lid",
+          "shape": "rbox",
+          "at": [0, -100.1, 10],
+          "size": [313.7, 9, 208],
+          "color": "edge",
+          "r": 4
+        },
+        {
+          "id": "inner-frame",
+          "shape": "rbox",
+          "at": [0, -95.9, 15],
+          "size": [301.7, 4, 200],
+          "color": "bezel",
+          "r": 1.5
+        },
+        {
+          "id": "display",
+          "shape": "panel",
+          "at": [0, -93.7, 22],
+          "size": [292.7, 1.7, 183],
+          "color": "screen",
+          "faces": {
+            "front": "glass"
+          }
+        },
+        {
+          "id": "webcam",
+          "shape": "box",
+          "at": [0, -92.4, 210],
+          "size": [6, 1.5, 4],
+          "color": "port"
+        },
+        {
+          "id": "webcam-glint",
+          "shape": "box",
+          "at": [0, -91.7, 211],
+          "size": [2, 1.3, 1.7],
+          "color": "detail"
+        },
+        {
+          "id": "hinge-1",
+          "shape": "rbox",
+          "at": [-122.9, -93.1, 9],
+          "size": [31, 14, 9],
+          "color": "hinge",
+          "r": 4
+        },
+        {
+          "id": "hinge-2",
+          "shape": "rbox",
+          "at": [122.9, -93.1, 9],
+          "size": [31, 14, 9],
+          "color": "hinge",
+          "r": 4
+        },
+        {
+          "id": "keyboard-deck",
+          "shape": "rbox",
+          "at": [0, -18, 9.7],
+          "size": [278.7, 102, 2],
+          "color": "keyboard",
+          "faces": {
+            "top": "keys"
+          },
+          "r": 3
+        },
+        {
+          "id": "trackpad-border",
+          "shape": "rbox",
+          "at": [0, 62, 10],
+          "size": [130, 65, 1.2],
+          "color": "hinge",
+          "r": 3
+        },
+        {
+          "id": "trackpad",
+          "shape": "rbox",
+          "at": [0, 62, 11],
+          "size": [127, 62, 1.2],
+          "color": "body",
+          "r": 3
+        },
+        {
+          "id": "usb-a",
+          "shape": "box",
+          "at": [-156.5, -60, 4],
+          "size": [1.5, 12, 4],
+          "color": "port"
+        },
+        {
+          "id": "audio",
+          "shape": "box",
+          "at": [-156.5, -37, 4],
+          "size": [1.5, 4, 3.5],
+          "color": "port"
+        },
+        {
+          "id": "thunderbolt-1",
+          "shape": "box",
+          "at": [156.5, -83, 4],
+          "size": [1.5, 9, 3],
+          "color": "port"
+        },
+        {
+          "id": "thunderbolt-2",
+          "shape": "box",
+          "at": [156.5, -60, 4],
+          "size": [1.5, 9, 3],
+          "color": "port"
+        },
+        {
+          "id": "status-light",
+          "shape": "box",
+          "at": [134.9, 107.8, 5],
+          "size": [3, 1.3, 1.6],
+          "color": "detail"
+        }
+      ],
+      "tags": [
+        "computer",
+        "laptop",
+        "notebook"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "line-6-pod-go",
+      "name": "Line 6 POD Go",
+      "kind": "multi-effects",
+      "size": [358.1, 231.1, 88.9],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://kb.line6.com/pod-go-faq",
+          "what": "Overall dimensions",
+          "note": "14.1 × 9.1 × 3.5 in converted to millimetres.",
+          "seen": "2026-12-02"
+        },
+        {
+          "url": "https://line6.com/podgo/",
+          "what": "Straight-on product image and control layout",
+          "note": "Control centers and treadle outline mapped from the official image. The display and colored rings show an illustrative preset.",
+          "seen": "2026-12-02"
+        },
+        {
+          "url": "https://line6.com/data/6/0a020a412510634dd998e32d5/image/jpeg",
+          "what": "Straight-on layout reference",
+          "seen": "2026-12-02"
+        }
+      ],
+      "maker": "Line 6",
+      "model": "POD Go",
+      "palette": {
+        "body": "grey.2",
+        "rubber": "grey.1",
+        "metal": "grey.9",
+        "knob": "grey.3",
+        "port": "grey.0",
+        "jack": "grey.7"
+      },
+      "parts": [
+        {
+          "id": "chassis",
+          "shape": "rbox",
+          "at": [0, 0, 3],
+          "size": [358.1, 231.1, 31],
+          "color": "body",
+          "faces": {
+            "top": "panel:line-6-pod-go-deck"
+          },
+          "r": 5
+        },
+        {
+          "id": "front-foot",
+          "shape": "rbox",
+          "at": [0, 91, 0],
+          "size": [312, 10, 3],
+          "color": "rubber",
+          "r": 3
+        },
+        {
+          "id": "rear-foot",
+          "shape": "rbox",
+          "at": [0, -92, 0],
+          "size": [312, 10, 3],
+          "color": "rubber",
+          "r": 3
+        },
+        {
+          "id": "wide-treadle",
+          "shape": "wedge",
+          "at": [138.7, -37.8, 34],
+          "size": [80.6, 63, 54.9],
+          "color": "rubber",
+          "faces": {
+            "top": "panel:line-6-pod-go-treadle-wide"
+          },
+          "low": 0.87
+        },
+        {
+          "id": "narrow-treadle",
+          "shape": "wedge",
+          "at": [150, 54.6, 34],
+          "size": [58, 122, 47.8],
+          "color": "rubber",
+          "faces": {
+            "top": "panel:line-6-pod-go-treadle-narrow"
+          },
+          "low": 0.73
+        },
+        {
+          "id": "upper-encoder",
+          "shape": "cylinder",
+          "at": [7.5, -91.8, 34],
+          "size": [12, 12, 6],
+          "color": "knob"
+        },
+        {
+          "id": "lower-encoder",
+          "shape": "cylinder",
+          "at": [7.5, -59.5, 34],
+          "size": [12, 12, 6],
+          "color": "knob"
+        },
+        {
+          "id": "volume-knob",
+          "shape": "cylinder",
+          "at": [56, -92.5, 34],
+          "size": [20, 20, 10],
+          "color": "knob"
+        },
+        {
+          "id": "parameter-knob-1",
+          "shape": "cylinder",
+          "at": [-131.9, -30.1, 34],
+          "size": [11.5, 11.5, 5],
+          "color": "knob"
+        },
+        {
+          "id": "parameter-knob-2",
+          "shape": "cylinder",
+          "at": [-107.3, -30.1, 34],
+          "size": [11.5, 11.5, 5],
+          "color": "knob"
+        },
+        {
+          "id": "parameter-knob-3",
+          "shape": "cylinder",
+          "at": [-82.7, -30.1, 34],
+          "size": [11.5, 11.5, 5],
+          "color": "knob"
+        },
+        {
+          "id": "parameter-knob-4",
+          "shape": "cylinder",
+          "at": [-58.1, -30.1, 34],
+          "size": [11.5, 11.5, 5],
+          "color": "knob"
+        },
+        {
+          "id": "parameter-knob-5",
+          "shape": "cylinder",
+          "at": [-33.5, -30.1, 34],
+          "size": [11.5, 11.5, 5],
+          "color": "knob"
+        },
+        {
+          "id": "bank-up-switch",
+          "shape": "cylinder",
+          "at": [-152.4, 16.8, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "switch-c-switch",
+          "shape": "cylinder",
+          "at": [-82.7, 16.8, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "switch-d-switch",
+          "shape": "cylinder",
+          "at": [-12.3, 16.8, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "mode-switch",
+          "shape": "cylinder",
+          "at": [57.4, 16.8, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "bank-down-switch",
+          "shape": "cylinder",
+          "at": [-150.4, 87.6, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "switch-a-switch",
+          "shape": "cylinder",
+          "at": [-82, 87.6, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "switch-b-switch",
+          "shape": "cylinder",
+          "at": [-12.3, 87.6, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "tap-switch",
+          "shape": "cylinder",
+          "at": [57.4, 87.6, 34],
+          "size": [9, 9, 7],
+          "color": "metal"
+        },
+        {
+          "id": "rear-jack-1",
+          "shape": "rbox",
+          "at": [-150, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-1",
+          "shape": "box",
+          "at": [-150, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "rear-jack-2",
+          "shape": "rbox",
+          "at": [-126, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-2",
+          "shape": "box",
+          "at": [-126, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "rear-jack-3",
+          "shape": "rbox",
+          "at": [-102, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-3",
+          "shape": "box",
+          "at": [-102, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "rear-jack-4",
+          "shape": "rbox",
+          "at": [-78, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-4",
+          "shape": "box",
+          "at": [-78, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "rear-jack-5",
+          "shape": "rbox",
+          "at": [-54, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-5",
+          "shape": "box",
+          "at": [-54, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "rear-jack-6",
+          "shape": "rbox",
+          "at": [-30, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-6",
+          "shape": "box",
+          "at": [-30, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "rear-jack-7",
+          "shape": "rbox",
+          "at": [-6, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-7",
+          "shape": "box",
+          "at": [-6, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "rear-jack-8",
+          "shape": "rbox",
+          "at": [18, -114.6, 13],
+          "size": [11, 2.1, 11],
+          "color": "jack",
+          "r": 1
+        },
+        {
+          "id": "rear-jack-center-8",
+          "shape": "box",
+          "at": [18, -115.3, 15],
+          "size": [6, 1.2, 6],
+          "color": "port"
+        },
+        {
+          "id": "usb-port",
+          "shape": "box",
+          "at": [45, -115.2, 15],
+          "size": [16, 1.3, 9],
+          "color": "port"
+        },
+        {
+          "id": "dc-in",
+          "shape": "box",
+          "at": [76, -115.2, 14],
+          "size": [10, 1.3, 9],
+          "color": "jack"
+        },
+        {
+          "id": "power-switch",
+          "shape": "box",
+          "at": [104, -115.2, 13],
+          "size": [14, 1.3, 11],
+          "color": "port"
+        }
+      ],
+      "tags": [
+        "pedalboard",
+        "guitar",
+        "bass",
+        "floor processor"
       ]
     },
     {
@@ -928,6 +2338,739 @@
     },
     {
       "v": 1,
+      "id": "samsung-galaxy-tab-s9-fe-plus",
+      "name": "Samsung Galaxy Tab S9 FE+ (SM-X610)",
+      "kind": "tablet",
+      "size": [285.4, 185.4, 6.5],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.samsung.com/ph/tablets/galaxy-tab-s/galaxy-tab-s9-fe-plus-wifi-gray-128gb-sm-x610nzaaxtc/",
+          "what": "SM-X610 Wi-Fi dimensions and exterior",
+          "note": "Landscape with screen up. Case finish is represented as Samsung Gray; lens positions and edge details are approximate.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "maker": "Samsung",
+      "model": "SM-X610",
+      "palette": {
+        "body": "grey.5",
+        "metal": "grey.8",
+        "glass": "blue.0",
+        "dark": "grey.0",
+        "contact": "amber.2"
+      },
+      "parts": [
+        {
+          "id": "aluminum-body",
+          "shape": "rbox",
+          "at": [0, 0, 1.2],
+          "size": [285.4, 185.4, 4.7],
+          "color": "body",
+          "r": 9
+        },
+        {
+          "id": "anodized-edge",
+          "shape": "rbox",
+          "at": [0, 0, 4.6],
+          "size": [285, 185, 1.3],
+          "color": "metal",
+          "r": 9
+        },
+        {
+          "id": "glass-face",
+          "shape": "rbox",
+          "at": [0, 0, 5.8],
+          "size": [282.6, 182.6, 0.7],
+          "color": "glass",
+          "faces": {
+            "top": "glass"
+          },
+          "r": 8
+        },
+        {
+          "id": "front-camera",
+          "shape": "cylinder",
+          "at": [0, -86.5, 6.4],
+          "size": [3.6, 3.6, 0.2],
+          "color": "dark",
+          "sides": 10
+        },
+        {
+          "id": "rear-camera-ring-1",
+          "shape": "cylinder",
+          "at": [-125, -72, 0.1],
+          "size": [13, 13, 1.6],
+          "color": "metal",
+          "sides": 14
+        },
+        {
+          "id": "rear-camera-lens-1",
+          "shape": "cylinder",
+          "at": [-125, -72, 0],
+          "size": [9, 9, 0.6],
+          "color": "dark"
+        },
+        {
+          "id": "rear-camera-ring-2",
+          "shape": "cylinder",
+          "at": [-107, -72, 0.1],
+          "size": [13, 13, 1.6],
+          "color": "metal",
+          "sides": 14
+        },
+        {
+          "id": "rear-camera-lens-2",
+          "shape": "cylinder",
+          "at": [-107, -72, 0],
+          "size": [9, 9, 0.6],
+          "color": "dark"
+        },
+        {
+          "id": "volume",
+          "shape": "rbox",
+          "at": [-80, -91.8, 3],
+          "size": [22, 2, 1.5],
+          "color": "metal",
+          "r": 0.8
+        },
+        {
+          "id": "power",
+          "shape": "rbox",
+          "at": [-102, -91.8, 3],
+          "size": [12, 2, 1.5],
+          "color": "metal",
+          "r": 0.8
+        },
+        {
+          "id": "usb",
+          "shape": "box",
+          "at": [141.7, 0, 2.3],
+          "size": [2, 12, 2.6],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-1",
+          "shape": "box",
+          "at": [141.7, -53, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-2",
+          "shape": "box",
+          "at": [141.7, -50, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-3",
+          "shape": "box",
+          "at": [141.7, -47, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-4",
+          "shape": "box",
+          "at": [141.7, -44, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-5",
+          "shape": "box",
+          "at": [141.7, -41, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-6",
+          "shape": "box",
+          "at": [141.7, 41, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-7",
+          "shape": "box",
+          "at": [141.7, 44, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-8",
+          "shape": "box",
+          "at": [141.7, 47, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-9",
+          "shape": "box",
+          "at": [141.7, 50, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "speaker-10",
+          "shape": "box",
+          "at": [141.7, 53, 3.1],
+          "size": [1.6, 1.7, 1.3],
+          "color": "dark"
+        },
+        {
+          "id": "dock-contact-1",
+          "shape": "box",
+          "at": [-4, 92, 2.6],
+          "size": [2.2, 1.4, 1.4],
+          "color": "contact"
+        },
+        {
+          "id": "dock-contact-2",
+          "shape": "box",
+          "at": [0, 92, 2.6],
+          "size": [2.2, 1.4, 1.4],
+          "color": "contact"
+        },
+        {
+          "id": "dock-contact-3",
+          "shape": "box",
+          "at": [4, 92, 2.6],
+          "size": [2.2, 1.4, 1.4],
+          "color": "contact"
+        }
+      ],
+      "tags": [
+        "tablet",
+        "android",
+        "s9 fe plus",
+        "tab"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "schecter-stiletto-studio-5",
+      "name": "Schecter Stiletto Studio-5 (Honey Satin)",
+      "kind": "bass",
+      "size": [350, 83, 1185],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://www.schecterguitars.com/Stiletto-Studio-5",
+          "what": "35-inch scale, nut width, hardware and Honey Satin reference",
+          "note": "Verified 889 mm scale and 45 mm nut. Body envelope estimated from the manufacturer reference. Colorway selected for this model.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "maker": "Schecter",
+      "model": "Stiletto Studio-5",
+      "palette": {
+        "body": "warm.3",
+        "edge": "orange.1",
+        "figured": "orange.2",
+        "maple": "warm.5",
+        "neck": "warm.4",
+        "board": "warm.1",
+        "metal": "amber.3",
+        "steel": "grey.10",
+        "pickup": "grey.1",
+        "dot": "cyan.4"
+      },
+      "parts": [
+        {
+          "id": "lower-bout",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [292, 47, 260],
+          "color": "body",
+          "faces": {
+            "front": "wood"
+          },
+          "r": 20
+        },
+        {
+          "id": "lower-bout-cap",
+          "shape": "rbox",
+          "at": [0, 23, 17],
+          "size": [286, 8, 237],
+          "color": "figured",
+          "faces": {
+            "front": "wood"
+          },
+          "r": 4
+        },
+        {
+          "id": "waist",
+          "shape": "rbox",
+          "at": [0, 0, 204],
+          "size": [238, 46, 161],
+          "color": "body",
+          "faces": {
+            "front": "wood"
+          },
+          "r": 19
+        },
+        {
+          "id": "upper-bout",
+          "shape": "rbox",
+          "at": [-11, 1, 289],
+          "size": [270, 46, 120],
+          "color": "body",
+          "faces": {
+            "front": "wood"
+          },
+          "r": 18
+        },
+        {
+          "id": "upper-horn",
+          "shape": "rbox",
+          "at": [-91, 4, 366],
+          "size": [66, 41, 142],
+          "rot": 9,
+          "color": "figured",
+          "faces": {
+            "front": "wood"
+          },
+          "r": 17
+        },
+        {
+          "id": "short-horn",
+          "shape": "rbox",
+          "at": [88, 6, 340],
+          "size": [61, 37, 91],
+          "rot": -14,
+          "color": "figured",
+          "faces": {
+            "front": "wood"
+          },
+          "r": 15
+        },
+        {
+          "id": "neck-spine",
+          "shape": "rbox",
+          "at": [0, 4, 127],
+          "size": [56, 35, 872],
+          "color": "neck",
+          "r": 10,
+          "taper": 0.8
+        },
+        {
+          "id": "neck-stripe",
+          "shape": "box",
+          "at": [0, 24, 29],
+          "size": [14, 3, 336],
+          "color": "maple"
+        },
+        {
+          "id": "fingerboard",
+          "shape": "rbox",
+          "at": [0, 24, 327],
+          "size": [64, 9, 672],
+          "color": "board",
+          "r": 4,
+          "taper": 0.7
+        },
+        {
+          "id": "headstock",
+          "shape": "rbox",
+          "at": [8, 3, 984],
+          "size": [91, 31, 194],
+          "rot": -9,
+          "color": "figured",
+          "faces": {
+            "front": "wood"
+          },
+          "r": 13,
+          "taper": 0.7
+        },
+        {
+          "id": "nut",
+          "shape": "box",
+          "at": [0, 30, 997],
+          "size": [45, 6, 4],
+          "color": "pickup"
+        },
+        {
+          "id": "bridge-plate",
+          "shape": "rbox",
+          "at": [0, 29, 92],
+          "size": [99, 19, 38],
+          "color": "metal",
+          "r": 5
+        },
+        {
+          "id": "pickup-1",
+          "shape": "rbox",
+          "at": [0, 28, 197],
+          "size": [88, 16, 30],
+          "color": "pickup",
+          "r": 5
+        },
+        {
+          "id": "pickup-2",
+          "shape": "rbox",
+          "at": [0, 28, 273],
+          "size": [88, 16, 30],
+          "color": "pickup",
+          "r": 5
+        },
+        {
+          "id": "knob-1",
+          "shape": "rbox",
+          "at": [80, 30, 204],
+          "size": [17, 16, 18],
+          "color": "metal",
+          "r": 4
+        },
+        {
+          "id": "knob-2",
+          "shape": "rbox",
+          "at": [101, 30, 160],
+          "size": [17, 16, 18],
+          "color": "metal",
+          "r": 4
+        },
+        {
+          "id": "knob-3",
+          "shape": "rbox",
+          "at": [83, 30, 118],
+          "size": [17, 16, 18],
+          "color": "metal",
+          "r": 4
+        },
+        {
+          "id": "knob-4",
+          "shape": "rbox",
+          "at": [104, 30, 86],
+          "size": [17, 16, 18],
+          "color": "metal",
+          "r": 4
+        },
+        {
+          "id": "knob-5",
+          "shape": "rbox",
+          "at": [67, 30, 72],
+          "size": [17, 16, 18],
+          "color": "metal",
+          "r": 4
+        },
+        {
+          "id": "fret-1",
+          "shape": "box",
+          "at": [0, 29, 949.1],
+          "size": [46.4, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-2",
+          "shape": "box",
+          "at": [0, 29, 902],
+          "size": [47.7, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-3",
+          "shape": "box",
+          "at": [0, 29, 857.6],
+          "size": [49, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-4",
+          "shape": "box",
+          "at": [0, 29, 815.6],
+          "size": [50.2, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-5",
+          "shape": "box",
+          "at": [0, 29, 776],
+          "size": [51.3, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-6",
+          "shape": "box",
+          "at": [0, 29, 738.6],
+          "size": [52.4, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-7",
+          "shape": "box",
+          "at": [0, 29, 703.3],
+          "size": [53.4, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-8",
+          "shape": "box",
+          "at": [0, 29, 670],
+          "size": [54.3, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-9",
+          "shape": "box",
+          "at": [0, 29, 638.6],
+          "size": [55.2, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-10",
+          "shape": "box",
+          "at": [0, 29, 608.9],
+          "size": [56, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-11",
+          "shape": "box",
+          "at": [0, 29, 580.9],
+          "size": [56.8, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-12",
+          "shape": "box",
+          "at": [0, 29, 554.5],
+          "size": [57.6, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-13",
+          "shape": "box",
+          "at": [0, 29, 529.6],
+          "size": [58.3, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-14",
+          "shape": "box",
+          "at": [0, 29, 506],
+          "size": [58.9, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-15",
+          "shape": "box",
+          "at": [0, 29, 483.8],
+          "size": [59.6, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-16",
+          "shape": "box",
+          "at": [0, 29, 462.8],
+          "size": [60.2, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-17",
+          "shape": "box",
+          "at": [0, 29, 443],
+          "size": [60.7, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-18",
+          "shape": "box",
+          "at": [0, 29, 424.3],
+          "size": [61.2, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-19",
+          "shape": "box",
+          "at": [0, 29, 406.7],
+          "size": [61.7, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-20",
+          "shape": "box",
+          "at": [0, 29, 390],
+          "size": [62.2, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-21",
+          "shape": "box",
+          "at": [0, 29, 374.3],
+          "size": [62.7, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-22",
+          "shape": "box",
+          "at": [0, 29, 359.5],
+          "size": [63.1, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-23",
+          "shape": "box",
+          "at": [0, 29, 345.5],
+          "size": [63.5, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "fret-24",
+          "shape": "box",
+          "at": [0, 29, 332.3],
+          "size": [63.9, 2.3, 1.9],
+          "color": "steel"
+        },
+        {
+          "id": "string-1",
+          "shape": "box",
+          "at": [-16, 32.3, 110],
+          "size": [1.8, 2.2, 892],
+          "color": "steel"
+        },
+        {
+          "id": "string-2",
+          "shape": "box",
+          "at": [-8, 32.3, 110],
+          "size": [1.8, 2.2, 892],
+          "color": "steel"
+        },
+        {
+          "id": "string-3",
+          "shape": "box",
+          "at": [0, 32.3, 110],
+          "size": [1.8, 2.2, 892],
+          "color": "steel"
+        },
+        {
+          "id": "string-4",
+          "shape": "box",
+          "at": [8, 32.3, 110],
+          "size": [1.8, 2.2, 892],
+          "color": "steel"
+        },
+        {
+          "id": "string-5",
+          "shape": "box",
+          "at": [16, 32.3, 110],
+          "size": [1.8, 2.2, 892],
+          "color": "steel"
+        },
+        {
+          "id": "tuner-1",
+          "shape": "rbox",
+          "at": [-35, 4, 1024],
+          "size": [24, 23, 17],
+          "color": "metal",
+          "r": 6
+        },
+        {
+          "id": "tuner-2",
+          "shape": "rbox",
+          "at": [-35, 4, 1070],
+          "size": [24, 23, 17],
+          "color": "metal",
+          "r": 6
+        },
+        {
+          "id": "tuner-3",
+          "shape": "rbox",
+          "at": [-29, 4, 1123],
+          "size": [24, 23, 17],
+          "color": "metal",
+          "r": 6
+        },
+        {
+          "id": "tuner-4",
+          "shape": "rbox",
+          "at": [48, 4, 1105],
+          "size": [24, 23, 17],
+          "color": "metal",
+          "r": 6
+        },
+        {
+          "id": "tuner-5",
+          "shape": "rbox",
+          "at": [47, 4, 1053],
+          "size": [24, 23, 17],
+          "color": "metal",
+          "r": 6
+        },
+        {
+          "id": "inlay-1",
+          "shape": "box",
+          "at": [-15, 30, 855],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-2",
+          "shape": "box",
+          "at": [-15, 30, 776],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-3",
+          "shape": "box",
+          "at": [-15, 30, 700],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-4",
+          "shape": "box",
+          "at": [-15, 30, 635],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-5",
+          "shape": "box",
+          "at": [-15, 30, 557],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-6",
+          "shape": "box",
+          "at": [-15, 30, 508],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-7",
+          "shape": "box",
+          "at": [-15, 30, 455],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-8",
+          "shape": "box",
+          "at": [-15, 30, 406],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        },
+        {
+          "id": "inlay-9",
+          "shape": "box",
+          "at": [-15, 30, 358],
+          "size": [3.5, 1.8, 4],
+          "color": "dot"
+        }
+      ],
+      "tags": [
+        "bass",
+        "instrument",
+        "five string",
+        "studio 5"
+      ]
+    },
+    {
+      "v": 1,
       "id": "side-table",
       "name": "Round side table",
       "kind": "table",
@@ -1070,6 +3213,471 @@
           "kind": "wall",
           "at": [0, -20, 0]
         }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "yamaha-ag06mk2-white",
+      "name": "Yamaha AG06MK2 (White)",
+      "kind": "audio-interface",
+      "size": [152, 201, 63],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://usa.yamaha.com/products/proaudio/live_streaming_gaming/ag/ag06mk2/specs.html",
+          "what": "Published width, depth and height",
+          "seen": "2026-12-02"
+        },
+        {
+          "url": "https://usa.yamaha.com/business/audio/products/mixers/ag/ag06mk2/",
+          "what": "Top and rear control layout",
+          "note": "White catalog finish, with visual estimates for control positions. Colored markings do not show live mixer state.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "maker": "Yamaha",
+      "model": "AG06MK2",
+      "palette": {
+        "body": "grey.7",
+        "deck": "grey.11",
+        "stripe": "cyan.1",
+        "port": "grey.2",
+        "ring": "grey.9",
+        "switch": "grey.6",
+        "knob": "grey.3",
+        "print": "grey.5",
+        "accent": "cyan.3"
+      },
+      "parts": [
+        {
+          "id": "rear-body",
+          "shape": "rbox",
+          "at": [0, -44, 4],
+          "size": [152, 113, 38],
+          "color": "body",
+          "r": 5
+        },
+        {
+          "id": "front-body",
+          "shape": "rbox",
+          "at": [0, 56.5, 4],
+          "size": [152, 88, 30],
+          "color": "body",
+          "r": 5
+        },
+        {
+          "id": "input-plate",
+          "shape": "rbox",
+          "at": [0, -45, 40],
+          "size": [147, 107, 4],
+          "color": "deck",
+          "r": 4
+        },
+        {
+          "id": "mix-plate",
+          "shape": "rbox",
+          "at": [0, 55, 33],
+          "size": [146, 87, 4],
+          "color": "deck",
+          "r": 4
+        },
+        {
+          "id": "monitor-strip",
+          "shape": "box",
+          "at": [52, 53, 37],
+          "size": [42, 83, 1],
+          "color": "stripe"
+        },
+        {
+          "id": "rubber-foot-front",
+          "shape": "rbox",
+          "at": [0, 83, 0],
+          "size": [128, 12, 5],
+          "color": "port",
+          "r": 4
+        },
+        {
+          "id": "rubber-foot-back",
+          "shape": "rbox",
+          "at": [0, -85, 0],
+          "size": [128, 12, 5],
+          "color": "port",
+          "r": 4
+        },
+        {
+          "id": "combo-ring-1",
+          "shape": "cylinder",
+          "at": [-51, -71, 44],
+          "size": [28, 28, 4],
+          "color": "ring",
+          "sides": 14
+        },
+        {
+          "id": "combo-center-1",
+          "shape": "cylinder",
+          "at": [-51, -71, 47],
+          "size": [21, 21, 2],
+          "color": "port",
+          "sides": 14
+        },
+        {
+          "id": "combo-1-slot-1",
+          "shape": "box",
+          "at": [-51, -76, 49],
+          "size": [3, 3, 1],
+          "color": "print"
+        },
+        {
+          "id": "combo-1-slot-2",
+          "shape": "box",
+          "at": [-56, -68, 49],
+          "size": [3, 3, 1],
+          "color": "print"
+        },
+        {
+          "id": "combo-1-slot-3",
+          "shape": "box",
+          "at": [-46, -68, 49],
+          "size": [3, 3, 1],
+          "color": "print"
+        },
+        {
+          "id": "gain-1",
+          "shape": "cylinder",
+          "at": [-51, -31, 44],
+          "size": [19, 19, 19],
+          "color": "knob",
+          "sides": 16
+        },
+        {
+          "id": "gain-index-1",
+          "shape": "box",
+          "at": [-51, -34, 62],
+          "size": [2.5, 6, 1],
+          "color": "deck"
+        },
+        {
+          "id": "combo-ring-2",
+          "shape": "cylinder",
+          "at": [-12, -71, 44],
+          "size": [28, 28, 4],
+          "color": "ring",
+          "sides": 14
+        },
+        {
+          "id": "combo-center-2",
+          "shape": "cylinder",
+          "at": [-12, -71, 47],
+          "size": [21, 21, 2],
+          "color": "port",
+          "sides": 14
+        },
+        {
+          "id": "combo-2-slot-1",
+          "shape": "box",
+          "at": [-12, -76, 49],
+          "size": [3, 3, 1],
+          "color": "print"
+        },
+        {
+          "id": "combo-2-slot-2",
+          "shape": "box",
+          "at": [-17, -68, 49],
+          "size": [3, 3, 1],
+          "color": "print"
+        },
+        {
+          "id": "combo-2-slot-3",
+          "shape": "box",
+          "at": [-7, -68, 49],
+          "size": [3, 3, 1],
+          "color": "print"
+        },
+        {
+          "id": "gain-2",
+          "shape": "cylinder",
+          "at": [-12, -31, 44],
+          "size": [19, 19, 19],
+          "color": "knob",
+          "sides": 16
+        },
+        {
+          "id": "gain-index-2",
+          "shape": "box",
+          "at": [-12, -34, 62],
+          "size": [2.5, 6, 1],
+          "color": "deck"
+        },
+        {
+          "id": "jack-ring-1",
+          "shape": "cylinder",
+          "at": [23, -82, 44],
+          "size": [13, 13, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-1",
+          "shape": "cylinder",
+          "at": [23, -82, 46],
+          "size": [8.2, 8.2, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "jack-ring-2",
+          "shape": "cylinder",
+          "at": [43, -82, 44],
+          "size": [13, 13, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-2",
+          "shape": "cylinder",
+          "at": [43, -82, 46],
+          "size": [8.2, 8.2, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "jack-ring-3",
+          "shape": "cylinder",
+          "at": [23, -59, 44],
+          "size": [13, 13, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-3",
+          "shape": "cylinder",
+          "at": [23, -59, 46],
+          "size": [8.2, 8.2, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "jack-ring-4",
+          "shape": "cylinder",
+          "at": [43, -59, 44],
+          "size": [13, 13, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-4",
+          "shape": "cylinder",
+          "at": [43, -59, 46],
+          "size": [8.2, 8.2, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "jack-ring-5",
+          "shape": "cylinder",
+          "at": [23, -35, 44],
+          "size": [11, 11, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-5",
+          "shape": "cylinder",
+          "at": [23, -35, 46],
+          "size": [6.9, 6.9, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "jack-ring-6",
+          "shape": "cylinder",
+          "at": [43, -35, 44],
+          "size": [11, 11, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-6",
+          "shape": "cylinder",
+          "at": [43, -35, 46],
+          "size": [6.9, 6.9, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "jack-ring-7",
+          "shape": "cylinder",
+          "at": [62, -82, 44],
+          "size": [10, 10, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-7",
+          "shape": "cylinder",
+          "at": [62, -82, 46],
+          "size": [6.3, 6.3, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "jack-ring-8",
+          "shape": "cylinder",
+          "at": [62, -59, 44],
+          "size": [10, 10, 2],
+          "color": "ring"
+        },
+        {
+          "id": "jack-center-8",
+          "shape": "cylinder",
+          "at": [62, -59, 46],
+          "size": [6.3, 6.3, 1],
+          "color": "port",
+          "sides": 10
+        },
+        {
+          "id": "phantom-button",
+          "shape": "rbox",
+          "at": [-51, -10, 44],
+          "size": [12, 9, 4],
+          "color": "red.3",
+          "r": 2
+        },
+        {
+          "id": "pad-button",
+          "shape": "rbox",
+          "at": [-13, -10, 44],
+          "size": [12, 9, 4],
+          "color": "switch",
+          "r": 2
+        },
+        {
+          "id": "compressor-button",
+          "shape": "rbox",
+          "at": [-51, 15, 37],
+          "size": [12, 9, 4],
+          "color": "amber.3",
+          "r": 2
+        },
+        {
+          "id": "sim-button",
+          "shape": "rbox",
+          "at": [-14, 15, 37],
+          "size": [12, 9, 4],
+          "color": "switch",
+          "r": 2
+        },
+        {
+          "id": "reverb-button",
+          "shape": "rbox",
+          "at": [-51, 35, 37],
+          "size": [12, 9, 4],
+          "color": "blue.3",
+          "r": 2
+        },
+        {
+          "id": "mute-button",
+          "shape": "rbox",
+          "at": [-14, 35, 37],
+          "size": [12, 9, 4],
+          "color": "red.3",
+          "r": 2
+        },
+        {
+          "id": "channel-1-knob",
+          "shape": "cylinder",
+          "at": [-50, 68, 38],
+          "size": [22, 22, 13],
+          "color": "accent",
+          "sides": 16
+        },
+        {
+          "id": "channel-1-index",
+          "shape": "box",
+          "at": [-50, 65, 51],
+          "size": [2.5, 6, 1],
+          "color": "deck"
+        },
+        {
+          "id": "channel-2-knob",
+          "shape": "cylinder",
+          "at": [-13, 68, 38],
+          "size": [22, 22, 13],
+          "color": "accent",
+          "sides": 16
+        },
+        {
+          "id": "channel-2-index",
+          "shape": "box",
+          "at": [-13, 65, 51],
+          "size": [2.5, 6, 1],
+          "color": "deck"
+        },
+        {
+          "id": "stereo-knob",
+          "shape": "cylinder",
+          "at": [17, 68, 38],
+          "size": [19, 19, 13],
+          "color": "switch",
+          "sides": 16
+        },
+        {
+          "id": "stereo-index",
+          "shape": "box",
+          "at": [17, 65, 51],
+          "size": [2.5, 6, 1],
+          "color": "deck"
+        },
+        {
+          "id": "headphones-knob",
+          "shape": "cylinder",
+          "at": [53, 39, 38],
+          "size": [19, 19, 13],
+          "color": "knob",
+          "sides": 16
+        },
+        {
+          "id": "headphones-index",
+          "shape": "box",
+          "at": [53, 36, 51],
+          "size": [2.5, 6, 1],
+          "color": "deck"
+        },
+        {
+          "id": "monitor-knob",
+          "shape": "cylinder",
+          "at": [53, 74, 38],
+          "size": [23, 23, 13],
+          "color": "knob",
+          "sides": 16
+        },
+        {
+          "id": "monitor-index",
+          "shape": "box",
+          "at": [53, 71, 51],
+          "size": [2.5, 6, 1],
+          "color": "deck"
+        },
+        {
+          "id": "usb-data",
+          "shape": "box",
+          "at": [-39, -99.5, 21],
+          "size": [13, 2, 5],
+          "color": "port"
+        },
+        {
+          "id": "usb-power",
+          "shape": "box",
+          "at": [-13, -99.5, 21],
+          "size": [13, 2, 5],
+          "color": "port"
+        },
+        {
+          "id": "power-switch",
+          "shape": "box",
+          "at": [17, -99.5, 18],
+          "size": [12, 2, 9],
+          "color": "port"
+        }
+      ],
+      "tags": [
+        "mixer",
+        "audio",
+        "studio",
+        "usb"
       ]
     }
   ]

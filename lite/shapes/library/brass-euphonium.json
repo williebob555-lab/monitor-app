@@ -1,0 +1,302 @@
+{
+  "v": 1,
+  "id": "brass-euphonium",
+  "name": "Euphonium (4 top valves)",
+  "kind": "euphonium",
+  "size": [340, 282, 664],
+  "basis": "estimated",
+  "sources": [
+    {
+      "url": "https://usa.yamaha.com/musical-instruments/brass-woodwinds/products/euphoniums/yep-321/specs.html",
+      "what": "Reference height, bell and valve layout",
+      "seen": "2026-12-02",
+      "note": "664 mm height and 280 mm bell based on the YEP-321. Width, depth, and bends are estimated. Reference design for an unconfirmed instrument."
+    }
+  ],
+  "palette": {
+    "body": "warm.3",
+    "brass": "amber.2",
+    "gold": "amber.3",
+    "shine": "amber.4",
+    "shadow": "warm.1",
+    "bore": "warm.0",
+    "steel": "grey.10",
+    "felt": "red.1"
+  },
+  "parts": [
+    {
+      "id": "main-bow",
+      "shape": "rbox",
+      "at": [0, 0, 0],
+      "size": [260, 73, 59],
+      "color": "brass",
+      "r": 33
+    },
+    {
+      "id": "bow-inner",
+      "shape": "rbox",
+      "at": [0, 24, 38],
+      "size": [182, 34, 29],
+      "color": "gold",
+      "r": 16
+    },
+    {
+      "id": "bell-throat",
+      "shape": "cylinder",
+      "at": [-25, -1, 45],
+      "size": [78, 78, 394],
+      "color": "brass",
+      "sides": 14,
+      "taper": 1.06
+    },
+    {
+      "id": "bell-lower",
+      "shape": "cylinder",
+      "at": [-25, -1, 437],
+      "size": [82, 82, 129],
+      "color": "gold",
+      "sides": 16,
+      "taper": 1.52
+    },
+    {
+      "id": "bell-flare",
+      "shape": "cylinder",
+      "at": [-25, -1, 562],
+      "size": [124, 124, 94],
+      "color": "gold",
+      "sides": 20,
+      "taper": 2.22
+    },
+    {
+      "id": "bell-rim",
+      "shape": "cylinder",
+      "at": [-25, -1, 652],
+      "size": [280, 280, 8],
+      "color": "shine",
+      "sides": 20
+    },
+    {
+      "id": "bell-interior",
+      "shape": "cylinder",
+      "at": [-25, -1, 660],
+      "size": [263, 263, 3],
+      "color": "shadow",
+      "sides": 20
+    },
+    {
+      "id": "bell-bore",
+      "shape": "cylinder",
+      "at": [-25, -1, 663],
+      "size": [137, 137, 1],
+      "color": "bore",
+      "sides": 16
+    },
+    {
+      "id": "outer-tube",
+      "shape": "cylinder",
+      "at": [101, -5, 43],
+      "size": [59, 59, 416],
+      "color": "brass",
+      "sides": 12
+    },
+    {
+      "id": "lower-loop",
+      "shape": "rbox",
+      "at": [28, 58, 91],
+      "size": [216, 43, 45],
+      "color": "gold",
+      "r": 19
+    },
+    {
+      "id": "middle-loop",
+      "shape": "rbox",
+      "at": [27, 81, 197],
+      "size": [175, 42, 41],
+      "color": "gold",
+      "r": 19
+    },
+    {
+      "id": "lower-return",
+      "shape": "cylinder",
+      "at": [-59, 57, 114],
+      "size": [30, 30, 162],
+      "color": "brass",
+      "sides": 10
+    },
+    {
+      "id": "outer-return",
+      "shape": "cylinder",
+      "at": [121, 60, 112],
+      "size": [32, 32, 199],
+      "color": "brass",
+      "sides": 10
+    },
+    {
+      "id": "upper-bow",
+      "shape": "rbox",
+      "at": [87, -2, 423],
+      "size": [96, 56, 42],
+      "color": "gold",
+      "r": 26
+    },
+    {
+      "id": "leadpipe",
+      "shape": "rbox",
+      "at": [94, 27, 465],
+      "size": [105, 24, 25],
+      "color": "gold",
+      "r": 11
+    },
+    {
+      "id": "mouthpiece-stem",
+      "shape": "cylinder",
+      "at": [142, 27, 480],
+      "size": [14, 14, 46],
+      "color": "steel",
+      "sides": 10,
+      "taper": 1.36
+    },
+    {
+      "id": "mouthpiece-cup",
+      "shape": "cylinder",
+      "at": [142, 27, 524],
+      "size": [20, 20, 24],
+      "color": "steel",
+      "sides": 12,
+      "taper": 1.43
+    },
+    {
+      "id": "valve-1",
+      "shape": "cylinder",
+      "at": [-48, 80, 258],
+      "size": [32, 32, 133],
+      "color": "brass",
+      "sides": 12
+    },
+    {
+      "id": "valve-cap-1",
+      "shape": "cylinder",
+      "at": [-48, 80, 382],
+      "size": [37, 37, 12],
+      "color": "shine",
+      "sides": 12
+    },
+    {
+      "id": "valve-stem-1",
+      "shape": "cylinder",
+      "at": [-48, 80, 393],
+      "size": [9, 9, 32],
+      "color": "steel",
+      "sides": 8
+    },
+    {
+      "id": "valve-button-1",
+      "shape": "cylinder",
+      "at": [-48, 80, 422],
+      "size": [22, 22, 7],
+      "color": "steel",
+      "sides": 10
+    },
+    {
+      "id": "valve-2",
+      "shape": "cylinder",
+      "at": [-4, 80, 258],
+      "size": [32, 32, 133],
+      "color": "brass",
+      "sides": 12
+    },
+    {
+      "id": "valve-cap-2",
+      "shape": "cylinder",
+      "at": [-4, 80, 382],
+      "size": [37, 37, 12],
+      "color": "shine",
+      "sides": 12
+    },
+    {
+      "id": "valve-stem-2",
+      "shape": "cylinder",
+      "at": [-4, 80, 393],
+      "size": [9, 9, 32],
+      "color": "steel",
+      "sides": 8
+    },
+    {
+      "id": "valve-button-2",
+      "shape": "cylinder",
+      "at": [-4, 80, 422],
+      "size": [22, 22, 7],
+      "color": "steel",
+      "sides": 10
+    },
+    {
+      "id": "valve-3",
+      "shape": "cylinder",
+      "at": [40, 80, 258],
+      "size": [32, 32, 133],
+      "color": "brass",
+      "sides": 12
+    },
+    {
+      "id": "valve-cap-3",
+      "shape": "cylinder",
+      "at": [40, 80, 382],
+      "size": [37, 37, 12],
+      "color": "shine",
+      "sides": 12
+    },
+    {
+      "id": "valve-stem-3",
+      "shape": "cylinder",
+      "at": [40, 80, 393],
+      "size": [9, 9, 32],
+      "color": "steel",
+      "sides": 8
+    },
+    {
+      "id": "valve-button-3",
+      "shape": "cylinder",
+      "at": [40, 80, 422],
+      "size": [22, 22, 7],
+      "color": "steel",
+      "sides": 10
+    },
+    {
+      "id": "valve-4",
+      "shape": "cylinder",
+      "at": [84, 80, 258],
+      "size": [32, 32, 133],
+      "color": "brass",
+      "sides": 12
+    },
+    {
+      "id": "valve-cap-4",
+      "shape": "cylinder",
+      "at": [84, 80, 382],
+      "size": [37, 37, 12],
+      "color": "shine",
+      "sides": 12
+    },
+    {
+      "id": "valve-stem-4",
+      "shape": "cylinder",
+      "at": [84, 80, 393],
+      "size": [9, 9, 32],
+      "color": "steel",
+      "sides": 8
+    },
+    {
+      "id": "valve-button-4",
+      "shape": "cylinder",
+      "at": [84, 80, 422],
+      "size": [22, 22, 7],
+      "color": "steel",
+      "sides": 10
+    }
+  ],
+  "tags": [
+    "brass",
+    "instrument",
+    "euphonium"
+  ]
+}

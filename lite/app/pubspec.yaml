@@ -26,6 +26,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/shapes/
+    - assets/shape_faces/
   fonts:
     - family: MonitorPixel3x5
       fonts:

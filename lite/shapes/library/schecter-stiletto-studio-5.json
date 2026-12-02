@@ -1,0 +1,521 @@
+{
+  "v": 1,
+  "id": "schecter-stiletto-studio-5",
+  "name": "Schecter Stiletto Studio-5 (Honey Satin)",
+  "kind": "bass",
+  "size": [350, 83, 1185],
+  "basis": "estimated",
+  "sources": [
+    {
+      "url": "https://www.schecterguitars.com/Stiletto-Studio-5",
+      "what": "35-inch scale, nut width, hardware and Honey Satin reference",
+      "seen": "2026-12-02",
+      "note": "Verified 889 mm scale and 45 mm nut. Body envelope estimated from the manufacturer reference. Colorway selected for this model."
+    }
+  ],
+  "palette": {
+    "body": "warm.3",
+    "edge": "orange.1",
+    "figured": "orange.2",
+    "maple": "warm.5",
+    "neck": "warm.4",
+    "board": "warm.1",
+    "metal": "amber.3",
+    "steel": "grey.10",
+    "pickup": "grey.1",
+    "dot": "cyan.4"
+  },
+  "parts": [
+    {
+      "id": "lower-bout",
+      "shape": "rbox",
+      "at": [0, 0, 0],
+      "size": [292, 47, 260],
+      "color": "body",
+      "r": 20,
+      "faces": {
+        "front": "wood"
+      }
+    },
+    {
+      "id": "lower-bout-cap",
+      "shape": "rbox",
+      "at": [0, 23, 17],
+      "size": [286, 8, 237],
+      "color": "figured",
+      "r": 4,
+      "faces": {
+        "front": "wood"
+      }
+    },
+    {
+      "id": "waist",
+      "shape": "rbox",
+      "at": [0, 0, 204],
+      "size": [238, 46, 161],
+      "color": "body",
+      "r": 19,
+      "faces": {
+        "front": "wood"
+      }
+    },
+    {
+      "id": "upper-bout",
+      "shape": "rbox",
+      "at": [-11, 1, 289],
+      "size": [270, 46, 120],
+      "color": "body",
+      "r": 18,
+      "faces": {
+        "front": "wood"
+      }
+    },
+    {
+      "id": "upper-horn",
+      "shape": "rbox",
+      "at": [-91, 4, 366],
+      "size": [66, 41, 142],
+      "color": "figured",
+      "r": 17,
+      "rot": 9,
+      "faces": {
+        "front": "wood"
+      }
+    },
+    {
+      "id": "short-horn",
+      "shape": "rbox",
+      "at": [88, 6, 340],
+      "size": [61, 37, 91],
+      "color": "figured",
+      "r": 15,
+      "rot": -14,
+      "faces": {
+        "front": "wood"
+      }
+    },
+    {
+      "id": "neck-spine",
+      "shape": "rbox",
+      "at": [0, 4, 127],
+      "size": [56, 35, 872],
+      "color": "neck",
+      "r": 10,
+      "taper": 0.8
+    },
+    {
+      "id": "neck-stripe",
+      "shape": "box",
+      "at": [0, 24, 29],
+      "size": [14, 3, 336],
+      "color": "maple"
+    },
+    {
+      "id": "fingerboard",
+      "shape": "rbox",
+      "at": [0, 24, 327],
+      "size": [64, 9, 672],
+      "color": "board",
+      "r": 4,
+      "taper": 0.704
+    },
+    {
+      "id": "headstock",
+      "shape": "rbox",
+      "at": [8, 3, 984],
+      "size": [91, 31, 194],
+      "color": "figured",
+      "r": 13,
+      "rot": -9,
+      "taper": 0.7,
+      "faces": {
+        "front": "wood"
+      }
+    },
+    {
+      "id": "nut",
+      "shape": "box",
+      "at": [0, 30, 997],
+      "size": [45, 6, 4],
+      "color": "pickup"
+    },
+    {
+      "id": "bridge-plate",
+      "shape": "rbox",
+      "at": [0, 29, 92],
+      "size": [99, 19, 38],
+      "color": "metal",
+      "r": 5
+    },
+    {
+      "id": "pickup-1",
+      "shape": "rbox",
+      "at": [0, 28, 197],
+      "size": [88, 16, 30],
+      "color": "pickup",
+      "r": 5
+    },
+    {
+      "id": "pickup-2",
+      "shape": "rbox",
+      "at": [0, 28, 273],
+      "size": [88, 16, 30],
+      "color": "pickup",
+      "r": 5
+    },
+    {
+      "id": "knob-1",
+      "shape": "rbox",
+      "at": [80, 30, 204],
+      "size": [17, 16, 18],
+      "color": "metal",
+      "r": 4
+    },
+    {
+      "id": "knob-2",
+      "shape": "rbox",
+      "at": [101, 30, 160],
+      "size": [17, 16, 18],
+      "color": "metal",
+      "r": 4
+    },
+    {
+      "id": "knob-3",
+      "shape": "rbox",
+      "at": [83, 30, 118],
+      "size": [17, 16, 18],
+      "color": "metal",
+      "r": 4
+    },
+    {
+      "id": "knob-4",
+      "shape": "rbox",
+      "at": [104, 30, 86],
+      "size": [17, 16, 18],
+      "color": "metal",
+      "r": 4
+    },
+    {
+      "id": "knob-5",
+      "shape": "rbox",
+      "at": [67, 30, 72],
+      "size": [17, 16, 18],
+      "color": "metal",
+      "r": 4
+    },
+    {
+      "id": "fret-1",
+      "shape": "box",
+      "at": [0, 29, 949.1],
+      "size": [46.41074253644868, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-2",
+      "shape": "box",
+      "at": [0, 29, 902],
+      "size": [47.74230617841001, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-3",
+      "shape": "box",
+      "at": [0, 29, 857.6],
+      "size": [48.999134895758196, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-4",
+      "shape": "box",
+      "at": [0, 29, 815.6],
+      "size": [50.18542323750383, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-5",
+      "shape": "box",
+      "at": [0, 29, 776],
+      "size": [51.30513033071129, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-6",
+      "shape": "box",
+      "at": [0, 29, 738.6],
+      "size": [52.3619930937173, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-7",
+      "shape": "box",
+      "at": [0, 29, 703.3],
+      "size": [53.35953870774847, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-8",
+      "shape": "box",
+      "at": [0, 29, 670],
+      "size": [54.30109638856079, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-9",
+      "shape": "box",
+      "at": [0, 29, 638.6],
+      "size": [55.18980849738767, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-10",
+      "shape": "box",
+      "at": [0, 29, 608.9],
+      "size": [56.02864102827856, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-11",
+      "shape": "box",
+      "at": [0, 29, 580.9],
+      "size": [56.82039350682823, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-12",
+      "shape": "box",
+      "at": [0, 29, 554.5],
+      "size": [57.567708333333336, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-13",
+      "shape": "box",
+      "at": [0, 29, 529.6],
+      "size": [58.273079601557676, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-14",
+      "shape": "box",
+      "at": [0, 29, 506],
+      "size": [58.93886142253834, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-15",
+      "shape": "box",
+      "at": [0, 29, 483.8],
+      "size": [59.56727578121243, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-16",
+      "shape": "box",
+      "at": [0, 29, 462.8],
+      "size": [60.16041995208525, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-17",
+      "shape": "box",
+      "at": [0, 29, 443],
+      "size": [60.72027349868898, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-18",
+      "shape": "box",
+      "at": [0, 29, 424.3],
+      "size": [61.24870488019198, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-19",
+      "shape": "box",
+      "at": [0, 29, 406.7],
+      "size": [61.74747768720757, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-20",
+      "shape": "box",
+      "at": [0, 29, 390],
+      "size": [62.218256527613725, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-21",
+      "shape": "box",
+      "at": [0, 29, 374.3],
+      "size": [62.66261258202717, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-22",
+      "shape": "box",
+      "at": [0, 29, 359.5],
+      "size": [63.082028847472614, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-23",
+      "shape": "box",
+      "at": [0, 29, 345.5],
+      "size": [63.47790508674745, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "fret-24",
+      "shape": "box",
+      "at": [0, 29, 332.3],
+      "size": [63.8515625, 2.3, 1.9],
+      "color": "steel"
+    },
+    {
+      "id": "string-1",
+      "shape": "box",
+      "at": [-16, 32.3, 110],
+      "size": [1.75, 2.2, 892],
+      "color": "steel"
+    },
+    {
+      "id": "string-2",
+      "shape": "box",
+      "at": [-8, 32.3, 110],
+      "size": [1.75, 2.2, 892],
+      "color": "steel"
+    },
+    {
+      "id": "string-3",
+      "shape": "box",
+      "at": [0, 32.3, 110],
+      "size": [1.75, 2.2, 892],
+      "color": "steel"
+    },
+    {
+      "id": "string-4",
+      "shape": "box",
+      "at": [8, 32.3, 110],
+      "size": [1.75, 2.2, 892],
+      "color": "steel"
+    },
+    {
+      "id": "string-5",
+      "shape": "box",
+      "at": [16, 32.3, 110],
+      "size": [1.75, 2.2, 892],
+      "color": "steel"
+    },
+    {
+      "id": "tuner-1",
+      "shape": "rbox",
+      "at": [-35, 4, 1024],
+      "size": [24, 23, 17],
+      "color": "metal",
+      "r": 6
+    },
+    {
+      "id": "tuner-2",
+      "shape": "rbox",
+      "at": [-35, 4, 1070],
+      "size": [24, 23, 17],
+      "color": "metal",
+      "r": 6
+    },
+    {
+      "id": "tuner-3",
+      "shape": "rbox",
+      "at": [-29, 4, 1123],
+      "size": [24, 23, 17],
+      "color": "metal",
+      "r": 6
+    },
+    {
+      "id": "tuner-4",
+      "shape": "rbox",
+      "at": [48, 4, 1105],
+      "size": [24, 23, 17],
+      "color": "metal",
+      "r": 6
+    },
+    {
+      "id": "tuner-5",
+      "shape": "rbox",
+      "at": [47, 4, 1053],
+      "size": [24, 23, 17],
+      "color": "metal",
+      "r": 6
+    },
+    {
+      "id": "inlay-1",
+      "shape": "box",
+      "at": [-15, 30, 855],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-2",
+      "shape": "box",
+      "at": [-15, 30, 776],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-3",
+      "shape": "box",
+      "at": [-15, 30, 700],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-4",
+      "shape": "box",
+      "at": [-15, 30, 635],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-5",
+      "shape": "box",
+      "at": [-15, 30, 557],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-6",
+      "shape": "box",
+      "at": [-15, 30, 508],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-7",
+      "shape": "box",
+      "at": [-15, 30, 455],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-8",
+      "shape": "box",
+      "at": [-15, 30, 406],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    },
+    {
+      "id": "inlay-9",
+      "shape": "box",
+      "at": [-15, 30, 358],
+      "size": [3.5, 1.8, 4],
+      "color": "dot"
+    }
+  ],
+  "maker": "Schecter",
+  "model": "Stiletto Studio-5",
+  "tags": [
+    "bass",
+    "instrument",
+    "five string",
+    "studio 5"
+  ]
+}

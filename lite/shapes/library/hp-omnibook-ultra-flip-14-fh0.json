@@ -1,0 +1,189 @@
+{
+  "v": 1,
+  "id": "hp-omnibook-ultra-flip-14-fh0",
+  "name": "HP OmniBook Ultra Flip 14-fh0",
+  "kind": "laptop",
+  "size": [313.7, 216.2, 218],
+  "basis": "estimated",
+  "sources": [
+    {
+      "url": "https://support.hp.com/ro-en/document/ish_11131832-11131912-16",
+      "what": "Published footprint and chassis configuration",
+      "seen": "2026-12-02",
+      "note": "HP specifies 313.7 × 216.2 mm and 14.9 mm closed thickness. This model is open upright, so lid height is estimated."
+    },
+    {
+      "what": "Pixel model details",
+      "note": "Atmospheric Blue reference. Keyboard, ports and hinge positions are stylized."
+    }
+  ],
+  "maker": "HP",
+  "model": "OmniBook Ultra Flip 14-fh0xxx",
+  "tags": [
+    "computer",
+    "laptop",
+    "notebook"
+  ],
+  "palette": {
+    "body": "blue.0",
+    "edge": "blue.1",
+    "keyboard": "blue.1",
+    "hinge": "grey.7",
+    "screen": "blue.0",
+    "detail": "cyan.2",
+    "bezel": "grey.1",
+    "port": "grey.0"
+  },
+  "parts": [
+    {
+      "id": "lower-case",
+      "shape": "rbox",
+      "at": [0, 0, 1],
+      "size": [313.7, 216.2, 9],
+      "color": "body",
+      "r": 5
+    },
+    {
+      "id": "front-edge",
+      "shape": "rbox",
+      "at": [0, 105.1, 3],
+      "size": [301.7, 6, 6],
+      "color": "edge",
+      "r": 2
+    },
+    {
+      "id": "back-foot",
+      "shape": "rbox",
+      "at": [0, -95.1, 0],
+      "size": [269.7, 5, 2],
+      "color": "bezel",
+      "r": 2
+    },
+    {
+      "id": "front-foot",
+      "shape": "rbox",
+      "at": [0, 92.1, 0],
+      "size": [269.7, 5, 2],
+      "color": "bezel",
+      "r": 2
+    },
+    {
+      "id": "lid",
+      "shape": "rbox",
+      "at": [0, -100.1, 10],
+      "size": [313.7, 9, 208],
+      "color": "edge",
+      "r": 4
+    },
+    {
+      "id": "inner-frame",
+      "shape": "rbox",
+      "at": [0, -95.85, 15],
+      "size": [301.7, 4, 200],
+      "color": "bezel",
+      "r": 1.5
+    },
+    {
+      "id": "display",
+      "shape": "panel",
+      "at": [0, -93.69999999999999, 22],
+      "size": [292.7, 1.7, 183],
+      "color": "screen",
+      "faces": {
+        "front": "glass"
+      }
+    },
+    {
+      "id": "webcam",
+      "shape": "box",
+      "at": [0, -92.39999999999999, 210],
+      "size": [6, 1.5, 4],
+      "color": "port"
+    },
+    {
+      "id": "webcam-glint",
+      "shape": "box",
+      "at": [0, -91.69999999999999, 211],
+      "size": [2, 1.3, 1.7],
+      "color": "detail"
+    },
+    {
+      "id": "hinge-1",
+      "shape": "rbox",
+      "at": [-122.85, -93.1, 9],
+      "size": [31, 14, 9],
+      "color": "hinge",
+      "r": 4
+    },
+    {
+      "id": "hinge-2",
+      "shape": "rbox",
+      "at": [122.85, -93.1, 9],
+      "size": [31, 14, 9],
+      "color": "hinge",
+      "r": 4
+    },
+    {
+      "id": "keyboard-deck",
+      "shape": "rbox",
+      "at": [0, -18, 9.7],
+      "size": [278.7, 102, 2],
+      "color": "keyboard",
+      "r": 3,
+      "faces": {
+        "top": "keys"
+      }
+    },
+    {
+      "id": "trackpad-border",
+      "shape": "rbox",
+      "at": [0, 62, 10],
+      "size": [130, 65, 1.2],
+      "color": "hinge",
+      "r": 3
+    },
+    {
+      "id": "trackpad",
+      "shape": "rbox",
+      "at": [0, 62, 11],
+      "size": [127, 62, 1.2],
+      "color": "body",
+      "r": 3
+    },
+    {
+      "id": "usb-a",
+      "shape": "box",
+      "at": [-156.54999999999998, -60, 4],
+      "size": [1.5, 12, 4],
+      "color": "port"
+    },
+    {
+      "id": "audio",
+      "shape": "box",
+      "at": [-156.54999999999998, -37, 4],
+      "size": [1.5, 4, 3.5],
+      "color": "port"
+    },
+    {
+      "id": "thunderbolt-1",
+      "shape": "box",
+      "at": [156.54999999999998, -83, 4],
+      "size": [1.5, 9, 3],
+      "color": "port"
+    },
+    {
+      "id": "thunderbolt-2",
+      "shape": "box",
+      "at": [156.54999999999998, -60, 4],
+      "size": [1.5, 9, 3],
+      "color": "port"
+    },
+    {
+      "id": "status-light",
+      "shape": "box",
+      "at": [134.85, 107.8, 5],
+      "size": [3, 1.3, 1.6],
+      "color": "detail"
+    }
+  ]
+}

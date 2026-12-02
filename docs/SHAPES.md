@@ -183,6 +183,14 @@ Recipe for a real product:
 5. Run `shape_check` with `--svg`, look at the pictures, and fix what's
    wrong. Then bundle with `UPDATE_SHAPES=1`.
 
+For a control-heavy device, use a straight-on manufacturer photo of the
+exact model to map the centers of the display, knobs, buttons, and jacks.
+Check the count and placement against the reference before reviewing an
+angled render. A `panel:<name>` face can also use a bundled static PNG in
+`lite/app/assets/shape_faces/<name>.png`. The app draws it without
+smoothing. Use the shared palette for the art and name any sample display
+or indicator state in the shape's source note.
+
 ## Asking Claude for a set
 
 "Make shapes for <products>" means: find each maker's spec page, read the

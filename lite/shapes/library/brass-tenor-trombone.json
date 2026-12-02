@@ -1,0 +1,181 @@
+{
+  "v": 1,
+  "id": "brass-tenor-trombone",
+  "name": "Tenor slide trombone",
+  "kind": "trombone",
+  "size": [260, 207, 1115],
+  "basis": "estimated",
+  "sources": [
+    {
+      "url": "https://usa.yamaha.com/products/musical_instruments/winds/trombones/ysl-354/specs.html",
+      "what": "Reference bell and bore",
+      "seen": "2026-12-02",
+      "note": "204.4 mm bell and 12.7 mm bore from the YSL-354. Overall size, storage orientation and slide geometry are estimated for an unconfirmed instrument."
+    }
+  ],
+  "palette": {
+    "body": "warm.3",
+    "brass": "amber.2",
+    "gold": "amber.3",
+    "shine": "amber.4",
+    "shadow": "warm.1",
+    "bore": "warm.0",
+    "steel": "grey.10",
+    "felt": "red.1"
+  },
+  "parts": [
+    {
+      "id": "slide-crook",
+      "shape": "rbox",
+      "at": [38, 69, 0],
+      "size": [132, 31, 31],
+      "color": "gold",
+      "r": 15
+    },
+    {
+      "id": "slide-left",
+      "shape": "cylinder",
+      "at": [-20, 69, 17],
+      "size": [15, 15, 733],
+      "color": "brass",
+      "sides": 10
+    },
+    {
+      "id": "slide-right",
+      "shape": "cylinder",
+      "at": [96, 69, 17],
+      "size": [15, 15, 751],
+      "color": "brass",
+      "sides": 10
+    },
+    {
+      "id": "inner-slide-left",
+      "shape": "cylinder",
+      "at": [-20, 69, 704],
+      "size": [12, 12, 156],
+      "color": "steel",
+      "sides": 10
+    },
+    {
+      "id": "inner-slide-right",
+      "shape": "cylinder",
+      "at": [96, 69, 717],
+      "size": [12, 12, 157],
+      "color": "steel",
+      "sides": 10
+    },
+    {
+      "id": "slide-handle",
+      "shape": "rbox",
+      "at": [38, 69, 600],
+      "size": [123, 16, 15],
+      "color": "steel",
+      "r": 6
+    },
+    {
+      "id": "brace",
+      "shape": "rbox",
+      "at": [38, 69, 740],
+      "size": [126, 15, 12],
+      "color": "gold",
+      "r": 5
+    },
+    {
+      "id": "slide-lock",
+      "shape": "cylinder",
+      "at": [96, 69, 749],
+      "size": [25, 25, 18],
+      "color": "gold",
+      "sides": 12
+    },
+    {
+      "id": "tuning-bow",
+      "shape": "rbox",
+      "at": [11, 14, 735],
+      "size": [182, 75, 33],
+      "color": "brass",
+      "r": 27
+    },
+    {
+      "id": "stay",
+      "shape": "rbox",
+      "at": [16, 32, 803],
+      "size": [167, 12, 14],
+      "color": "gold",
+      "r": 5
+    },
+    {
+      "id": "bell-tube",
+      "shape": "cylinder",
+      "at": [-22, -1, 750],
+      "size": [32, 32, 182],
+      "color": "brass",
+      "sides": 12,
+      "taper": 1.4
+    },
+    {
+      "id": "bell-throat",
+      "shape": "cylinder",
+      "at": [-22, -1, 930],
+      "size": [44, 44, 115],
+      "color": "gold",
+      "sides": 16,
+      "taper": 1.83
+    },
+    {
+      "id": "bell-flare",
+      "shape": "cylinder",
+      "at": [-22, -1, 1042],
+      "size": [79, 79, 65],
+      "color": "gold",
+      "sides": 18,
+      "taper": 2.54
+    },
+    {
+      "id": "bell-rim",
+      "shape": "cylinder",
+      "at": [-22, -1, 1104],
+      "size": [204.4, 204.4, 8],
+      "color": "shine",
+      "sides": 20
+    },
+    {
+      "id": "bell-interior",
+      "shape": "cylinder",
+      "at": [-22, -1, 1112],
+      "size": [189, 189, 2],
+      "color": "shadow",
+      "sides": 20
+    },
+    {
+      "id": "bell-bore",
+      "shape": "cylinder",
+      "at": [-22, -1, 1114],
+      "size": [95, 95, 1],
+      "color": "bore",
+      "sides": 16
+    },
+    {
+      "id": "receiver",
+      "shape": "cylinder",
+      "at": [96, 69, 850],
+      "size": [22, 22, 42],
+      "color": "brass",
+      "sides": 10
+    },
+    {
+      "id": "mouthpiece",
+      "shape": "cylinder",
+      "at": [96, 69, 888],
+      "size": [15, 15, 29],
+      "color": "steel",
+      "sides": 10,
+      "taper": 1.92
+    }
+  ],
+  "tags": [
+    "brass",
+    "instrument",
+    "trombone"
+  ]
+}

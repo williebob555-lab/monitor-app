@@ -42,6 +42,7 @@ Future<ShapeCatalog> loadShapes(String? root, String me) async {
       lib.addAll(good);
       groups.add((j is Map && j['name'] is String ? j['name'] as String : a.split('/').last, good));
     }
+    await Textures.loadShapeFaces();
   } catch (_) {
     // No bundled sets (tests, or a build without them): built-ins only.
   }

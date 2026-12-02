@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
@@ -104,13 +105,37 @@ class Textures {
   static final _images = <String, ui.Image>{};
   static final _making = <String, Future<ui.Image>>{};
   static ui.Image? _wood;
+  static final _shapeFaces = <String, ui.Image>{};
 
   /// The finish's picture if it has been made (starts making it if not).
   static ui.Image? floor(String id) => _get('floor:$id', floorPattern(id));
   static ui.Image? wall(String id) => _get('wall:$id', wallPattern(id));
   static ui.Image? get wood => _wood;
+  static ui.Image? shapeFace(String name) => _shapeFaces[name];
   static double floorMm(String id) => floorPattern(id).$3;
   static double wallMm(String id) => wallPattern(id).$3;
+
+  static Future<void> loadShapeFaces() async {
+    const prefix = 'assets/shape_faces/';
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    for (final asset in manifest.listAssets()) {
+      if (!asset.startsWith(prefix) || !asset.endsWith('.png')) continue;
+      final name = asset.substring(prefix.length, asset.length - 4);
+      if (_shapeFaces.containsKey(name)) continue;
+      final data = await rootBundle.load(asset);
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      try {
+        final frame = await codec.getNextFrame();
+        if (_shapeFaces.containsKey(name)) {
+          frame.image.dispose();
+        } else {
+          _shapeFaces[name] = frame.image;
+        }
+      } finally {
+        codec.dispose();
+      }
+    }
+  }
 
   static ui.Image? _get(String key, Pattern p) {
     final img = _images[key];

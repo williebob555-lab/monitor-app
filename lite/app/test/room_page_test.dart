@@ -13,6 +13,7 @@ import 'package:monitor_lite/src/host.dart';
 import 'package:monitor_lite/src/map_view.dart' show NetworkMap;
 import 'package:monitor_lite/src/room/panel_art.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
+import 'package:monitor_lite/src/room/scene.dart';
 import 'package:monitor_lite/src/setup_page.dart';
 import 'package:monitor_lite/src/state.dart';
 import 'package:monitor_lite/src/theme.dart';
@@ -352,35 +353,15 @@ void main() {
     expect(find.text('Opened in the browser.'), findsOneWidget);
   });
 
-  testWidgets('physical cables can be inspected from a rack and its linked unit', (tester) async {
+  testWidgets('declared physical cables are provided to the room painter only while arranging', (tester) async {
     final st = fixture(tester, withCables: true);
     await open(tester, st);
-    final s = page(tester);
-    final rack = s.room.object('rack-left')!;
-    await tester.tapAt(at(tester, (rack.a, rack.b + rack.d / 2, rack.h * 0.6)));
+    RoomPainter painter() => tester.widget<CustomPaint>(find.byKey(RoomPage.sceneKey)).painter! as RoomPainter;
+    expect(painter().cables, isEmpty);
+    await tester.tap(find.byTooltip('Edit the room'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Cables (2)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cables · Left rack'), findsOneWidget);
-    expect(find.text('USB'), findsOneWidget);
-    expect(find.text('Power'), findsOneWidget);
-    expect(find.text('UPS data lead'), findsOneWidget);
-    expect(find.text('CPS UPS OR500 (Left rack, U1)'), findsNWidgets(2));
-    expect(find.text('Reported unplugged'), findsNWidgets(2));
-    await tester.tap(find.text('Close'));
-    await tester.pumpAndSettle();
-
-    final q = slotQuad(s.room, rack, rack.slots.single)!;
-    final mid = (
-      (q[0].$1 + q[2].$1) / 2,
-      (q[0].$2 + q[2].$2) / 2,
-      (q[0].$3 + q[2].$3) / 2,
-    );
-    await tester.tapAt(at(tester, mid));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Cables (2)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Cables · CPS UPS OR500'), findsOneWidget);
+    expect(painter().cables.map((cable) => cable.via), unorderedEquals(['usb', 'power']));
+    expect(painter().cables.every((cable) => !cable.live), isTrue);
   });
 
   testWidgets('editing: drag a thing on the floor plan and it is saved where it was dropped', (tester) async {

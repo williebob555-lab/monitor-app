@@ -380,10 +380,14 @@ class RoomPainter extends CustomPainter {
         pixelText(c, o.name.toUpperCase(), (w - pixelTextWidth(o.name.toUpperCase(), dot)) / 2, (h - 7 * dot) / 2, dot, light);
       default:
         if (d.startsWith('panel:')) {
-          final art = faceArt[d.substring(6)];
+          final name = d.substring(6);
+          final art = faceArt[name];
+          final bounds = Rect.fromLTWH(0, 0, w, h);
           if (art != null) {
             final id = live.running(o.ids);
-            art.paint(c, Rect.fromLTWH(0, 0, w, h), level: lvl, read: id == null ? null : (key) => live.value(id, key));
+            art.paint(c, bounds, level: lvl, read: id == null ? null : (key) => live.value(id, key));
+          } else if (Textures.shapeFace(name) case final image?) {
+            c.drawImageRect(image, Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()), bounds, fill(Colors.white)..filterQuality = FilterQuality.none);
           }
         }
     }

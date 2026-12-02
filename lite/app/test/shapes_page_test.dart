@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/shapes.dart';
 import 'package:monitor_lite/src/theme.dart';
 
@@ -48,6 +49,13 @@ void main() {
     expect(c.library['yamaha-hs5']!.basis, 'spec');
     expect(c.library['my-speaker']!.name, 'My speaker');
     expect(ShapeLibrary.active['dell-u2723qe'], isNotNull);
+    final pod = c.library['line-6-pod-go']!;
+    expect(pod.parts.where((part) => part.id.startsWith('parameter-knob-')), hasLength(5));
+    expect(pod.parts.where((part) => part.id.endsWith('-switch') && part.id != 'power-switch'), hasLength(8));
+    for (final part in pod.parts.where((part) => part.faces.containsKey('top'))) {
+      final face = part.faces['top']!;
+      expect(Textures.shapeFace(face.substring('panel:'.length)), isNotNull, reason: 'Missing bundled texture $face');
+    }
     expect(File('${inbox.path}/mine.json').existsSync(), isFalse);
   });
 

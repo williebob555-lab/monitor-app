@@ -60,27 +60,6 @@ List<String> servicesOf(AppState st, String id) {
   return [for (final t in out) t.id];
 }
 
-/// A reading by key, or a field by path, with the percentages the room
-/// view shows worked out (mem.pct, disk.pct, ups.onBattery).
-Object? readValue(Report? r, String key) {
-  if (r == null) return null;
-  switch (key) {
-    case 'mem.pct':
-      return r.memUsed != null && (r.memTotal ?? 0) > 0 ? r.memUsed! * 100 / r.memTotal! : null;
-    case 'disk.pct':
-      return r.diskUsed != null && (r.diskTotal ?? 0) > 0 ? r.diskUsed! * 100 / r.diskTotal! : null;
-    case 'cpu.pct':
-      return r.cpuPct;
-    case 'ups.onBattery':
-      final s = readValue(r, 'ups.status');
-      return s is String ? s.startsWith('battery') : null;
-  }
-  for (final x in r.readings) {
-    if (x.key == key) return x.value;
-  }
-  return r.field(key);
-}
-
 class RoomPage extends StatefulWidget {
   const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts});
   final AppState state;
@@ -814,7 +793,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
             _size = size;
             if (!_glide.isAnimating) cam = viewFor(focus);
           }
-          final roomLinks = cables;
+          final roomLinks = editing ? cables : const <RoomCable>[];
           return Stack(children: [
             Positioned.fill(
               child: GestureDetector(
@@ -894,7 +873,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                 ),
               )
             else if (!editing && o != null)
-              Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f, cables: roomLinks)),
+              Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
           ]);
         });
 }
@@ -993,11 +972,10 @@ class _EditBar extends StatelessWidget {
 
 /// What the camera is looking at, in words, with the way in.
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.page, required this.object, required this.focus, required this.cables});
+  const _InfoCard({required this.page, required this.object, required this.focus});
   final RoomPageState page;
   final RoomObject object;
   final RoomFocus focus;
-  final List<RoomCable> cables;
 
   @override
   Widget build(BuildContext context) {
@@ -1016,12 +994,6 @@ class _InfoCard extends StatelessWidget {
       title = object.name;
     }
     final status = id == null ? null : st.statusOf(id);
-    bool isEndpoint(RoomObject end, RackSlot? endSlot) => end.id == object.id && (slot == null || endSlot == slot);
-    final links = [
-      if (!focus.screen)
-        for (final cable in cables)
-          if (isEndpoint(cable.from, cable.fromSlot) || isEndpoint(cable.to, cable.toSlot)) cable,
-    ];
     final lines = <String>[
       if (status != null) '${status.title}. ${status.detail}',
       if (object.kind == 'rack' && slot == null)
@@ -1047,14 +1019,6 @@ class _InfoCard extends StatelessWidget {
           width: double.infinity,
           child: Wrap(alignment: WrapAlignment.end, children: [
             TextButton(onPressed: page.back, child: const Text('Back')),
-            if (links.isNotEmpty)
-              TextButton(
-                onPressed: () => showDialog<void>(
-                  context: context,
-                  builder: (context) => _CableList(title: title, links: links, names: st.names),
-                ),
-                child: Text('Cables (${links.length})'),
-              ),
             if (focus.screen && page.remoteFor(object).$1 != null)
               TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
             if (focus.screen && page.hasDesktop(object))
@@ -1066,69 +1030,4 @@ class _InfoCard extends StatelessWidget {
       ]),
     );
   }
-}
-
-class _CableList extends StatelessWidget {
-  const _CableList({required this.title, required this.links, required this.names});
-  final String title;
-  final List<RoomCable> links;
-  final Map<String, String> names;
-
-  String _end(RoomObject object, RackSlot? slot, String id) {
-    if (slot == null) return object.name;
-    final (bottom, top) = slot.u;
-    final units = bottom == top ? 'U$bottom' : 'U$bottom–U$top';
-    final position = slot.face == 'rear' ? '$units rear' : units;
-    return '${slot.name ?? names[id] ?? id} (${object.name}, $position)';
-  }
-
-  static String _kind(String via) => switch (via) {
-        'usb' => 'USB',
-        'power' => 'Power',
-        'audio' => 'Audio',
-        'network' => 'Network cable',
-        'thunderbolt' => 'Thunderbolt',
-        'serial' => 'Serial',
-        _ => via,
-      };
-
-  Widget _row(RoomCable cable) {
-    final (ramp, step) = RoomPainter.cableInk(cable.via);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(children: [
-          Container(
-            width: 18,
-            height: 6,
-            decoration: BoxDecoration(color: px(ramp, step), border: Border.all(color: C.edge)),
-          ),
-          const SizedBox(width: 8),
-          Expanded(child: Text(_kind(cable.via), style: pixelLabel)),
-        ]),
-        Text(_end(cable.from, cable.fromSlot, cable.fromId)),
-        Text(_end(cable.to, cable.toSlot, cable.toId)),
-        if (cable.detail case final detail? when detail.isNotEmpty)
-          Text(detail, style: const TextStyle(color: C.muted)),
-        if (!cable.live) const Text('Reported unplugged', style: TextStyle(color: C.warn)),
-      ],
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        scrollable: true,
-        title: Text('Cables · $title'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (final cable in links) ...[
-              _row(cable),
-              if (cable != links.last) const Divider(height: 20),
-            ],
-          ],
-        ),
-        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
-      );
 }

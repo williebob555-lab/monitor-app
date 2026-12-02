@@ -514,6 +514,8 @@ Run `flutter test --concurrency=1 test/remote_session_test.dart test/remote_term
 
 `room_page_test.dart` checks that tapping an eligible monitor's glass opens its SSH confirmation and that cancelling leaves the session closed. Its Desktop case uses a simulated gateway response and browser launcher to check the unavailable message, gateway address, cancellation, and the browser URL after confirmation.
 
-The cable case loads declared physical and wireless links through `SyncFolder`. It checks which cables appear when focusing a rack and its linked unit, including the rack position and the reported unplugged state. `shapes_page_test.dart` checks the precision of a catalog object's dimensions after editing and reloading, conversion from centimetres, and rejection of a zero dimension.
+The cable case loads declared physical and wireless links through `SyncFolder` and checks that the painter receives only physical links while arranging the room. `shapes_page_test.dart` checks the precision of a catalog object's dimensions after editing and reloading, conversion from centimetres, and rejection of a zero dimension.
+
+Set `SHAPE_SHEET` to a PNG path and run `flutter test test/shape_sheet_test.dart` from `lite/app` to render the catalog. Set `SHAPE_SHEET_IDS` to comma-separated shape IDs for larger previews. Set `SHAPE_SHEET_TOP=1` to compare a straight-down view with a manufacturer's top photo, then render again at an angle to check for hidden controls and misplaced textures.
 
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.

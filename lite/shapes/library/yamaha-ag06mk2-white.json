@@ -1,0 +1,473 @@
+{
+  "v": 1,
+  "id": "yamaha-ag06mk2-white",
+  "name": "Yamaha AG06MK2 (White)",
+  "kind": "audio-interface",
+  "size": [152, 201, 63],
+  "basis": "spec",
+  "sources": [
+    {
+      "url": "https://usa.yamaha.com/products/proaudio/live_streaming_gaming/ag/ag06mk2/specs.html",
+      "what": "Published width, depth and height",
+      "seen": "2026-12-02"
+    },
+    {
+      "url": "https://usa.yamaha.com/business/audio/products/mixers/ag/ag06mk2/",
+      "what": "Top and rear control layout",
+      "seen": "2026-12-02",
+      "note": "White catalog finish, with visual estimates for control positions. Colored markings do not show live mixer state."
+    }
+  ],
+  "maker": "Yamaha",
+  "model": "AG06MK2",
+  "tags": [
+    "mixer",
+    "audio",
+    "studio",
+    "usb"
+  ],
+  "palette": {
+    "body": "grey.7",
+    "deck": "grey.11",
+    "stripe": "cyan.1",
+    "port": "grey.2",
+    "ring": "grey.9",
+    "switch": "grey.6",
+    "knob": "grey.3",
+    "print": "grey.5",
+    "accent": "cyan.3"
+  },
+  "parts": [
+    {
+      "id": "rear-body",
+      "shape": "rbox",
+      "at": [0, -44, 4],
+      "size": [152, 113, 38],
+      "color": "body",
+      "r": 5
+    },
+    {
+      "id": "front-body",
+      "shape": "rbox",
+      "at": [0, 56.5, 4],
+      "size": [152, 88, 30],
+      "color": "body",
+      "r": 5
+    },
+    {
+      "id": "input-plate",
+      "shape": "rbox",
+      "at": [0, -45, 40],
+      "size": [147, 107, 4],
+      "color": "deck",
+      "r": 4
+    },
+    {
+      "id": "mix-plate",
+      "shape": "rbox",
+      "at": [0, 55, 33],
+      "size": [146, 87, 4],
+      "color": "deck",
+      "r": 4
+    },
+    {
+      "id": "monitor-strip",
+      "shape": "box",
+      "at": [52, 53, 37],
+      "size": [42, 83, 1],
+      "color": "stripe"
+    },
+    {
+      "id": "rubber-foot-front",
+      "shape": "rbox",
+      "at": [0, 83, 0],
+      "size": [128, 12, 5],
+      "color": "port",
+      "r": 4
+    },
+    {
+      "id": "rubber-foot-back",
+      "shape": "rbox",
+      "at": [0, -85, 0],
+      "size": [128, 12, 5],
+      "color": "port",
+      "r": 4
+    },
+    {
+      "id": "combo-ring-1",
+      "shape": "cylinder",
+      "at": [-51, -71, 44],
+      "size": [28, 28, 4],
+      "color": "ring",
+      "sides": 14
+    },
+    {
+      "id": "combo-center-1",
+      "shape": "cylinder",
+      "at": [-51, -71, 47],
+      "size": [21, 21, 2],
+      "color": "port",
+      "sides": 14
+    },
+    {
+      "id": "combo-1-slot-1",
+      "shape": "box",
+      "at": [-51, -76, 49],
+      "size": [3, 3, 1],
+      "color": "print"
+    },
+    {
+      "id": "combo-1-slot-2",
+      "shape": "box",
+      "at": [-56, -68, 49],
+      "size": [3, 3, 1],
+      "color": "print"
+    },
+    {
+      "id": "combo-1-slot-3",
+      "shape": "box",
+      "at": [-46, -68, 49],
+      "size": [3, 3, 1],
+      "color": "print"
+    },
+    {
+      "id": "gain-1",
+      "shape": "cylinder",
+      "at": [-51, -31, 44],
+      "size": [19, 19, 19],
+      "color": "knob",
+      "sides": 16
+    },
+    {
+      "id": "gain-index-1",
+      "shape": "box",
+      "at": [-51, -34, 62],
+      "size": [2.5, 6, 1],
+      "color": "deck"
+    },
+    {
+      "id": "combo-ring-2",
+      "shape": "cylinder",
+      "at": [-12, -71, 44],
+      "size": [28, 28, 4],
+      "color": "ring",
+      "sides": 14
+    },
+    {
+      "id": "combo-center-2",
+      "shape": "cylinder",
+      "at": [-12, -71, 47],
+      "size": [21, 21, 2],
+      "color": "port",
+      "sides": 14
+    },
+    {
+      "id": "combo-2-slot-1",
+      "shape": "box",
+      "at": [-12, -76, 49],
+      "size": [3, 3, 1],
+      "color": "print"
+    },
+    {
+      "id": "combo-2-slot-2",
+      "shape": "box",
+      "at": [-17, -68, 49],
+      "size": [3, 3, 1],
+      "color": "print"
+    },
+    {
+      "id": "combo-2-slot-3",
+      "shape": "box",
+      "at": [-7, -68, 49],
+      "size": [3, 3, 1],
+      "color": "print"
+    },
+    {
+      "id": "gain-2",
+      "shape": "cylinder",
+      "at": [-12, -31, 44],
+      "size": [19, 19, 19],
+      "color": "knob",
+      "sides": 16
+    },
+    {
+      "id": "gain-index-2",
+      "shape": "box",
+      "at": [-12, -34, 62],
+      "size": [2.5, 6, 1],
+      "color": "deck"
+    },
+    {
+      "id": "jack-ring-1",
+      "shape": "cylinder",
+      "at": [23, -82, 44],
+      "size": [13, 13, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-1",
+      "shape": "cylinder",
+      "at": [23, -82, 46],
+      "size": [8.19, 8.19, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "jack-ring-2",
+      "shape": "cylinder",
+      "at": [43, -82, 44],
+      "size": [13, 13, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-2",
+      "shape": "cylinder",
+      "at": [43, -82, 46],
+      "size": [8.19, 8.19, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "jack-ring-3",
+      "shape": "cylinder",
+      "at": [23, -59, 44],
+      "size": [13, 13, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-3",
+      "shape": "cylinder",
+      "at": [23, -59, 46],
+      "size": [8.19, 8.19, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "jack-ring-4",
+      "shape": "cylinder",
+      "at": [43, -59, 44],
+      "size": [13, 13, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-4",
+      "shape": "cylinder",
+      "at": [43, -59, 46],
+      "size": [8.19, 8.19, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "jack-ring-5",
+      "shape": "cylinder",
+      "at": [23, -35, 44],
+      "size": [11, 11, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-5",
+      "shape": "cylinder",
+      "at": [23, -35, 46],
+      "size": [6.93, 6.93, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "jack-ring-6",
+      "shape": "cylinder",
+      "at": [43, -35, 44],
+      "size": [11, 11, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-6",
+      "shape": "cylinder",
+      "at": [43, -35, 46],
+      "size": [6.93, 6.93, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "jack-ring-7",
+      "shape": "cylinder",
+      "at": [62, -82, 44],
+      "size": [10, 10, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-7",
+      "shape": "cylinder",
+      "at": [62, -82, 46],
+      "size": [6.3, 6.3, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "jack-ring-8",
+      "shape": "cylinder",
+      "at": [62, -59, 44],
+      "size": [10, 10, 2],
+      "color": "ring",
+      "sides": 12
+    },
+    {
+      "id": "jack-center-8",
+      "shape": "cylinder",
+      "at": [62, -59, 46],
+      "size": [6.3, 6.3, 1],
+      "color": "port",
+      "sides": 10
+    },
+    {
+      "id": "phantom-button",
+      "shape": "rbox",
+      "at": [-51, -10, 44],
+      "size": [12, 9, 4],
+      "color": "red.3",
+      "r": 2
+    },
+    {
+      "id": "pad-button",
+      "shape": "rbox",
+      "at": [-13, -10, 44],
+      "size": [12, 9, 4],
+      "color": "switch",
+      "r": 2
+    },
+    {
+      "id": "compressor-button",
+      "shape": "rbox",
+      "at": [-51, 15, 37],
+      "size": [12, 9, 4],
+      "color": "amber.3",
+      "r": 2
+    },
+    {
+      "id": "sim-button",
+      "shape": "rbox",
+      "at": [-14, 15, 37],
+      "size": [12, 9, 4],
+      "color": "switch",
+      "r": 2
+    },
+    {
+      "id": "reverb-button",
+      "shape": "rbox",
+      "at": [-51, 35, 37],
+      "size": [12, 9, 4],
+      "color": "blue.3",
+      "r": 2
+    },
+    {
+      "id": "mute-button",
+      "shape": "rbox",
+      "at": [-14, 35, 37],
+      "size": [12, 9, 4],
+      "color": "red.3",
+      "r": 2
+    },
+    {
+      "id": "channel-1-knob",
+      "shape": "cylinder",
+      "at": [-50, 68, 38],
+      "size": [22, 22, 13],
+      "color": "accent",
+      "sides": 16
+    },
+    {
+      "id": "channel-1-index",
+      "shape": "box",
+      "at": [-50, 65, 51],
+      "size": [2.5, 6, 1],
+      "color": "deck"
+    },
+    {
+      "id": "channel-2-knob",
+      "shape": "cylinder",
+      "at": [-13, 68, 38],
+      "size": [22, 22, 13],
+      "color": "accent",
+      "sides": 16
+    },
+    {
+      "id": "channel-2-index",
+      "shape": "box",
+      "at": [-13, 65, 51],
+      "size": [2.5, 6, 1],
+      "color": "deck"
+    },
+    {
+      "id": "stereo-knob",
+      "shape": "cylinder",
+      "at": [17, 68, 38],
+      "size": [19, 19, 13],
+      "color": "switch",
+      "sides": 16
+    },
+    {
+      "id": "stereo-index",
+      "shape": "box",
+      "at": [17, 65, 51],
+      "size": [2.5, 6, 1],
+      "color": "deck"
+    },
+    {
+      "id": "headphones-knob",
+      "shape": "cylinder",
+      "at": [53, 39, 38],
+      "size": [19, 19, 13],
+      "color": "knob",
+      "sides": 16
+    },
+    {
+      "id": "headphones-index",
+      "shape": "box",
+      "at": [53, 36, 51],
+      "size": [2.5, 6, 1],
+      "color": "deck"
+    },
+    {
+      "id": "monitor-knob",
+      "shape": "cylinder",
+      "at": [53, 74, 38],
+      "size": [23, 23, 13],
+      "color": "knob",
+      "sides": 16
+    },
+    {
+      "id": "monitor-index",
+      "shape": "box",
+      "at": [53, 71, 51],
+      "size": [2.5, 6, 1],
+      "color": "deck"
+    },
+    {
+      "id": "usb-data",
+      "shape": "box",
+      "at": [-39, -99.5, 21],
+      "size": [13, 2, 5],
+      "color": "port"
+    },
+    {
+      "id": "usb-power",
+      "shape": "box",
+      "at": [-13, -99.5, 21],
+      "size": [13, 2, 5],
+      "color": "port"
+    },
+    {
+      "id": "power-switch",
+      "shape": "box",
+      "at": [17, -99.5, 18],
+      "size": [12, 2, 9],
+      "color": "port"
+    }
+  ]
+}
