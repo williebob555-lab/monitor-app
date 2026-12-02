@@ -13,9 +13,9 @@ String kindLabel(String kind) => switch (kind) {
 /// The room's name and size. True when changed.
 Future<bool?> editRoom(BuildContext context, Room room) {
   final name = TextEditingController(text: room.name);
-  final left = TextEditingController(text: room.left.round().toString());
-  final right = TextEditingController(text: room.right.round().toString());
-  final height = TextEditingController(text: room.height.round().toString());
+  final left = TextEditingController(text: _mmText(room.left));
+  final right = TextEditingController(text: _mmText(room.right));
+  final height = TextEditingController(text: _mmText(room.height));
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -51,15 +51,21 @@ Future<bool?> editRoom(BuildContext context, Room room) {
   );
 }
 
-Widget _mm(TextEditingController c, String label) => TextField(
+String _mmText(double value) => value.toString().replaceFirst(RegExp(r'\.0$'), '');
+
+String roomDimensions(double width, double depth, double height) =>
+    '${_mmText(width)} × ${_mmText(depth)} × ${_mmText(height)} mm';
+
+Widget _mm(TextEditingController c, String label, {bool validate = false}) => TextFormField(
   controller: c,
   keyboardType: const TextInputType.numberWithOptions(decimal: true),
   decoration: InputDecoration(labelText: label, suffixText: 'mm'),
+  validator: validate ? (value) => _num(value ?? '') == null ? 'Enter a size above zero' : null : null,
 );
 
 /// Millimetres from what was typed: "600", "60 cm", "0.6 m", "24 in", "2 ft".
 double? _num(String s) {
-  final m = RegExp(r'^\s*([0-9]+(?:[.,][0-9]+)?)\s*(mm|cm|m|in|"|ft)?\s*$').firstMatch(s);
+  final m = RegExp(r'^\s*([0-9]+(?:[.,][0-9]+)?(?:[eE][+-]?[0-9]+)?)\s*(mm|cm|m|in|"|ft)?\s*$').firstMatch(s);
   if (m == null) return null;
   final v = double.parse(m.group(1)!.replaceAll(',', '.'));
   final mm = switch (m.group(2)) {
@@ -69,7 +75,7 @@ double? _num(String s) {
     'ft' => v * 304.8,
     _ => v,
   };
-  return mm > 0 ? mm : null;
+  return mm.isFinite && mm > 0 ? mm : null;
 }
 
 /// Edits [o]. Returns null when cancelled, an empty list when deleted, or
@@ -95,11 +101,20 @@ class _ObjectForm extends StatefulWidget {
 
 class _ObjectFormState extends State<_ObjectForm> {
   RoomObject get o => widget.object;
+  final dimensions = GlobalKey<FormState>();
   late final name = TextEditingController(text: o.name);
-  late final w = TextEditingController(text: o.w.round().toString());
-  late final d = TextEditingController(text: o.d.round().toString());
-  late final h = TextEditingController(text: o.h.round().toString());
+  late final w = TextEditingController(text: _mmText(o.w));
+  late final d = TextEditingController(text: _mmText(o.d));
+  late final h = TextEditingController(text: _mmText(o.h));
   late final units = TextEditingController(text: '${o.units ?? 12}');
+
+  @override
+  void dispose() {
+    for (final controller in [name, w, d, h, units]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
 
   Widget _device(String label, String? value, ValueChanged<String?> set) {
     final ids = widget.names.keys.toList()..sort((a, b) => widget.names[a]!.toLowerCase().compareTo(widget.names[b]!.toLowerCase()));
@@ -136,22 +151,27 @@ class _ObjectFormState extends State<_ObjectForm> {
               controller: name,
               decoration: const InputDecoration(labelText: 'Name'),
             ),
-            Row(
-              children: [
-                Expanded(child: _mm(w, 'Width')),
-                const SizedBox(width: 8),
-                Expanded(child: _mm(d, 'Depth')),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: rack
-                      ? TextField(
-                          controller: units,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Units', suffixText: 'U'),
-                        )
-                      : _mm(h, 'Height'),
-                ),
-              ],
+            Form(
+              key: dimensions,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _mm(w, 'Width', validate: true)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _mm(d, 'Depth', validate: true)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: rack
+                        ? TextFormField(
+                            controller: units,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(labelText: 'Units', suffixText: 'U'),
+                            validator: (value) => (int.tryParse(value?.trim() ?? '') ?? 0) > 0 ? null : 'Enter at least 1 U',
+                          )
+                        : _mm(h, 'Height', validate: true),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
             const Text('Front faces', style: pixelLabel),
@@ -246,17 +266,18 @@ class _ObjectFormState extends State<_ObjectForm> {
   );
 
   void _save() {
+    if (!dimensions.currentState!.validate()) return;
     o.name = name.text.trim().isEmpty ? o.name : name.text.trim();
-    o.w = _num(w.text) ?? o.w;
-    o.d = _num(d.text) ?? o.d;
+    o.w = _num(w.text)!;
+    o.d = _num(d.text)!;
     if (o.kind == 'rack') {
-      final n = int.tryParse(units.text.trim());
-      if (n != null && n > 0) {
+      final n = int.parse(units.text.trim());
+      if (n != o.units) {
         o.units = n;
         o.h = rackHeightMm(n);
       }
     } else {
-      o.h = _num(h.text) ?? o.h;
+      o.h = _num(h.text)!;
     }
     Navigator.pop(context, [o]);
   }

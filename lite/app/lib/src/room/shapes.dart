@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../theme.dart';
 import '../widgets.dart';
+import 'editor.dart' show roomDimensions;
 import 'panel_art.dart';
 import 'pixels.dart';
 import 'scene.dart';
@@ -275,7 +276,7 @@ class ShapePageState extends State<ShapePage> {
         Text(model, style: pixelLabel),
         const SizedBox(height: 6),
       ],
-      Text('${s.size.$1.round()} x ${s.size.$2.round()} x ${s.size.$3.round()} mm (w x d x h), ${s.parts.length} part${s.parts.length == 1 ? '' : 's'}', style: t),
+      Text('${roomDimensions(s.size.$1, s.size.$2, s.size.$3)} (w × d × h), ${s.parts.length} part${s.parts.length == 1 ? '' : 's'}', style: t),
       Text(basis, style: TextStyle(color: s.basis == 'measured' || s.basis == 'spec' ? px('green', 3) : px('amber', 3), fontSize: 13)),
       for (final src in s.sources) _source(src),
     ];

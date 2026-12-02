@@ -127,3 +127,6 @@ This file contains active and near-term tasks only. Read it with the required do
 - [ ] Verify SSH on Wilson's laptop and tablet over the tailnet.
 - [ ] Add the panel photo inbox and product-linked artwork after core exposes the required calls.
 - [ ] Verify room navigation and layout on an installed phone and tablet.
+- [x] Show reported cables for an object, rack, or rack unit with endpoint labels, rack positions, and reported unplugged state.
+- [x] Confirm the browser handoff for Guacamole with the gateway address and a clear cancel action.
+- [x] Preserve fractional millimetres when displaying or editing modeled objects and flag invalid placement dimensions before saving.

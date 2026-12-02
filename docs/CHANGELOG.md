@@ -370,3 +370,6 @@ This file records completed user-visible, operational, architectural, packaging,
 - The shape browser and project-space switcher use the room's pixel style. Shape previews group dimensions with their source, and a search with no matches explains the empty list.
 - The room editor previews wallpaper and flooring as you browse. Apply saves the chosen finish. You can apply one finish to both walls or cancel without saving.
 - The SSH terminal uses a case-sensitive pixel font, 44-pixel touch keys, and connection notices on the glass. The room toolbar closes the session without covering terminal text.
+- Focus an object, rack, or rack unit and open Cables to see the reported physical links, their endpoints and rack positions, and any reported unplugged state.
+- The Desktop confirmation shows the Guacamole gateway and asks before handing the session to the browser.
+- Shape previews and the room editor show fractional millimetres. Editing a placement preserves its exact dimensions and flags invalid values before saving.

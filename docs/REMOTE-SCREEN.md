@@ -21,12 +21,18 @@ once and pinned on this device. Code: `lite/core/lib/src/remote.dart`
 (rules), `lite/app/lib/src/remote/` (keys, pins, connection, terminal,
 confirm). Tested against a real SSH server (paramiko) for sign-in, the
 shell, the first-key prompt, a changed key, a declined key, an unknown
-client key, and leaving the app. **Next:** Guacamole on wc-beta (steps in
-`lite/packaging/guacamole/README.md`, for Wilson to read and run), then the
-Desktop button. Open point for that button: Flutter has a web view on
-Android (the tablet) but not on Linux; on the laptop the desktop may open
-in the browser instead of on the glass, or the app speaks Guacamole's
-own protocol to draw it on the glass. To decide when building it.
+client key, and leaving the app. **Desktop button (built, waiting for Guacamole):** on wc-desktop's
+monitor the card offers "Desktop". The app looks for Guacamole at
+`http://<wc-beta's tailnet address>:8085/guacamole/` (or
+`model/remote.json` `"guacamole"`, tailnet addresses only). While nothing
+answers there it says "The desktop isn't set up yet" with where the steps
+are (`lite/packaging/guacamole/README.md`), and opens nothing. Once
+Guacamole runs, it asks in the app, then opens that computer's
+connection (`#/client/...`, named like the computer in user-mapping.xml)
+in the browser. Guacamole asks for its own sign-in. Wilson 2026-12-01: he
+won't set Guacamole up soon, so the button waits. Opening in the browser
+on every device for now: Flutter has no web view on Linux. Drawing it on
+the glass (Guacamole's own protocol) is a later step.
 
 ## What Wilson gets
 

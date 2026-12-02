@@ -51,7 +51,7 @@ void main() {
     expect(File('${inbox.path}/mine.json').existsSync(), isFalse);
   });
 
-  testWidgets('a shape from the catalog goes into the room at its published size', (tester) async {
+  testWidgets('editing a catalog shape keeps its precise dimensions and checks changed sizes', (tester) async {
     final st = fixture(tester);
     await open(tester, st);
     final c = (await tester.runAsync(() => loadShapes(st.folder.root, st.host.id)))!;
@@ -63,6 +63,30 @@ void main() {
     expect(boxesOf(s.room, o).map((b) => b.prim), ['rbox', 'panel']);
     // Saved, and the shape id is in the room file.
     expect(RoomStore(st.folder.root, 'laptop').list().single.objects.last.shape, 'synology-ds224plus');
+
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('108 × 232.2 × 165 mm'), findsOneWidget);
+    await tester.tap(find.byTooltip('Change'));
+    await tester.pumpAndSettle();
+    final depth = find.widgetWithText(TextField, 'Depth');
+    final width = find.widgetWithText(TextField, 'Width');
+    final save = find.widgetWithText(FilledButton, 'Save');
+    expect(tester.widget<TextField>(depth).controller!.text, '232.2');
+    await tester.enterText(width, '0');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pump();
+    expect(find.text('Enter a size above zero'), findsOneWidget);
+    expect(RoomStore(st.folder.root, 'laptop').list().single.objects.last.w, 108);
+
+    await tester.ensureVisible(width);
+    await tester.enterText(width, '12.5 cm');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    final saved = RoomStore(st.folder.root, 'laptop').list().single.objects.last;
+    expect((saved.w, saved.d, saved.h), (125, 232.2, 165));
   });
 
   testWidgets('a project space is a separate open floor, and the switcher goes back to the room', (tester) async {

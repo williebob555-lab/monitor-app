@@ -39,7 +39,7 @@ class _Host extends Fake implements LocalHost {
 
 /// A desktop with a UPS, a server and a phone, written as real device files
 /// in a temporary Monitor folder and read back the way the app reads them.
-AppState fixture(WidgetTester tester, {bool android = false}) {
+AppState fixture(WidgetTester tester, {bool android = false, bool withCables = false}) {
   final root = Directory.systemTemp.createTempSync('room-page');
   addTearDown(() => root.deleteSync(recursive: true));
   final now = DateTime.now().toUtc();
@@ -61,8 +61,17 @@ AppState fixture(WidgetTester tester, {bool android = false}) {
   final ups = '${f.deviceDir('alpha')}/things/usb-0764-0601-port15';
   Directory(ups).createSync(recursive: true);
   File('$ups/now.json').writeAsStringSync(jsonEncode({
-    'v': 1, 'id': 'usb-0764-0601-port15', 'name': 'CPS UPS OR500', 'kind': 'thing', 't': now.millisecondsSinceEpoch / 1000, 'connected': true,
-    'node': {'id': 'usb-0764-0601-port15', 'type': 'ups', 'parent': 'alpha', 'children': [], 'links': []},
+    'v': 1, 'id': 'usb-0764-0601-port15', 'name': 'CPS UPS OR500', 'kind': 'thing', 't': now.millisecondsSinceEpoch / 1000, 'connected': !withCables,
+    'node': {
+      'id': 'usb-0764-0601-port15', 'type': 'ups', 'parent': 'alpha', 'children': [],
+      'links': [
+        if (withCables) ...[
+          {'to': 'alpha', 'via': 'usb', 'dir': 'both', 'detail': 'UPS data lead'},
+          {'to': 'alpha', 'via': 'power', 'dir': 'out'},
+          {'to': 'beta', 'via': 'bluetooth', 'dir': 'both'},
+        ],
+      ],
+    },
     'readings': [
       {'key': 'ups.status', 'value': 'mains', 'src': 'measured'},
       {'key': 'ups.charge', 'value': 100, 'unit': '%', 'src': 'measured'},
@@ -299,6 +308,79 @@ void main() {
     await tester.pumpAndSettle();
     expect(s.focus.screen, isTrue);
     expect(s.terminal, isNull);
+
+    // No Desktop for wc-alpha by default (only wc-desktop has one).
+    expect(find.widgetWithText(TextButton, 'Desktop'), findsNothing);
+    File('${st.folder.root}/model/remote.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync('{"desktops": ["wc-alpha"]}');
+    final b = File('${st.folder.deviceDir('beta')}/now.json');
+    b.writeAsStringSync(jsonEncode({...jsonDecode(b.readAsStringSync()) as Map<String, Object?>, 'ts': {'ip': '100.101.2.9'}}));
+    st.reports = st.folder.readReports();
+    st.notifyListeners();
+    await tester.pump();
+    final probed = <Uri>[], launched = <Uri>[];
+    var answers = false;
+    page(tester).probeGuacamole = (u) async {
+      probed.add(u);
+      return answers;
+    };
+    page(tester).launch = (u) async {
+      launched.add(u);
+      return true;
+    };
+    // Guacamole not running yet: says so, opens nothing.
+    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.pump();
+    expect(probed.single.toString(), 'http://100.101.2.9:8085/guacamole/');
+    expect(find.textContaining('isn\'t set up yet'), findsOneWidget);
+    expect(launched, isEmpty);
+    // Running: asks first, then opens the browser at that computer's connection.
+    answers = true;
+    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open wc-alpha\'s desktop?'), findsOneWidget);
+    expect(find.text('100.101.2.9:8085', findRichText: true), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(launched, isEmpty);
+    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open in browser'));
+    await tester.pumpAndSettle();
+    expect(launched.single.toString(), startsWith('http://100.101.2.9:8085/guacamole/#/client/'));
+    expect(find.text('Opened in the browser.'), findsOneWidget);
+  });
+
+  testWidgets('physical cables can be inspected from a rack and its linked unit', (tester) async {
+    final st = fixture(tester, withCables: true);
+    await open(tester, st);
+    final s = page(tester);
+    final rack = s.room.object('rack-left')!;
+    await tester.tapAt(at(tester, (rack.a, rack.b + rack.d / 2, rack.h * 0.6)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cables (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cables · Left rack'), findsOneWidget);
+    expect(find.text('USB'), findsOneWidget);
+    expect(find.text('Power'), findsOneWidget);
+    expect(find.text('UPS data lead'), findsOneWidget);
+    expect(find.text('CPS UPS OR500 (Left rack, U1)'), findsNWidgets(2));
+    expect(find.text('Reported unplugged'), findsNWidgets(2));
+    await tester.tap(find.text('Close'));
+    await tester.pumpAndSettle();
+
+    final q = slotQuad(s.room, rack, rack.slots.single)!;
+    final mid = (
+      (q[0].$1 + q[2].$1) / 2,
+      (q[0].$2 + q[2].$2) / 2,
+      (q[0].$3 + q[2].$3) / 2,
+    );
+    await tester.tapAt(at(tester, mid));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cables (2)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cables · CPS UPS OR500'), findsOneWidget);
   });
 
   testWidgets('editing: drag a thing on the floor plan and it is saved where it was dropped', (tester) async {

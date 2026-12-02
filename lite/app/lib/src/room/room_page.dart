@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../device_page.dart';
 import '../remote/open.dart';
@@ -208,6 +209,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     _glide.forward(from: 0);
   }
 
+  /// Cables between things, from the device files' declared links.
+  List<RoomCable> get cables => roomCables(room, [...st.reports.values, for (final t in st.things.values) t.report]);
+
   // ---- remote screen (docs/REMOTE-SCREEN.md) ----
 
   /// The terminal open on the focused monitor's glass, if any.
@@ -248,6 +252,89 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     } on RemoteRefused catch (e) {
       setState(() => remoteNote = e.message);
     }
+  }
+
+  /// Whether something answers at Guacamole's address (tests replace it).
+  Future<bool> Function(Uri) probeGuacamole = (u) async {
+    try {
+      final s = await Socket.connect(u.host, u.port, timeout: const Duration(seconds: 3));
+      s.destroy();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  };
+
+  /// Opens the browser at the page (tests replace it).
+  Future<bool> Function(Uri) launch = (u) => launchUrl(u, mode: LaunchMode.externalApplication);
+
+  /// Whether [monitor]'s computer has a desktop to open (wc-desktop).
+  bool hasDesktop(RoomObject monitor) {
+    final t = remoteFor(monitor).$1;
+    return t != null && whyNoDesktop(t.name, desktopNames(st.folder.exists ? st.folder.root : null)) == null;
+  }
+
+  /// The computer's desktop through Guacamole on wc-beta, in the browser
+  /// (Flutter has no web view on Linux; docs/REMOTE-SCREEN.md). Until
+  /// Guacamole runs, says so on the card and opens nothing.
+  Future<void> openDesktop(RoomObject monitor) async {
+    final (t, why) = remoteFor(monitor);
+    final root = st.folder.exists ? st.folder.root : null;
+    final no = t == null ? why : whyNoDesktop(t.name, desktopNames(root));
+    if (no != null) {
+      setState(() => remoteNote = no);
+      return;
+    }
+    final host = st.reports.values.where((r) => r.name == guacamoleHost).firstOrNull;
+    final (base, bad) = guacamoleBase(setting: guacamoleSetting(root), hostIp: host?.tailscaleIp);
+    if (base == null) {
+      setState(() => remoteNote = bad);
+      return;
+    }
+    setState(() => remoteNote = 'Looking for Guacamole on $guacamoleHost…');
+    if (!await probeGuacamole(base)) {
+      if (mounted) setState(() => remoteNote = desktopNotSetUp('${base.host}:${base.port}'));
+      return;
+    }
+    if (!mounted) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text('Open ${t!.name}\'s desktop?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(color: C.bg, border: panelBorder),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Guacamole on $guacamoleHost', style: pixelLabel),
+                  const SizedBox(height: 4),
+                  SelectableText('${base.host}:${base.port}', style: const TextStyle(fontFamily: 'monospace', color: C.flow)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text('Your browser opens this desktop over the tailnet. Sign in to Guacamole in the browser.'),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Open in browser')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) {
+      if (mounted) setState(() => remoteNote = null);
+      return;
+    }
+    final opened = await launch(guacamoleClientUrl(base, t!.name));
+    if (mounted) setState(() => remoteNote = opened ? 'Opened in the browser.' : 'The browser did not open ${base.host}:${base.port}.');
   }
 
   void closeTerminal([String? why]) {
@@ -694,6 +781,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
             _size = size;
             if (!_glide.isAnimating) cam = viewFor(focus);
           }
+          final roomLinks = cables;
           return Stack(children: [
             Positioned.fill(
               child: GestureDetector(
@@ -716,6 +804,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             live: live,
                             panels: panels,
                             faceArt: faceArt,
+                            cables: roomLinks,
                             focus: editing ? null : f.object,
                             selected: selected,
                             editing: editing,
@@ -772,7 +861,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                 ),
               )
             else if (!editing && o != null)
-              Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
+              Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f, cables: roomLinks)),
           ]);
         });
 }
@@ -857,7 +946,7 @@ class _EditBar extends StatelessWidget {
         else
           Row(children: [
             Expanded(
-              child: Text('${s.name}${s.guess ? ' (guessed)' : ''}\n${s.w.round()} x ${s.d.round()} x ${s.h.round()} mm',
+              child: Text('${s.name}${s.guess ? ' (guessed)' : ''}\n${roomDimensions(s.w, s.d, s.h)}',
                   style: TextStyle(color: px('grey', 11), fontSize: 13)),
             ),
             IconButton(tooltip: 'Turn', onPressed: onTurn, icon: const Icon(Icons.rotate_90_degrees_cw_outlined)),
@@ -871,10 +960,11 @@ class _EditBar extends StatelessWidget {
 
 /// What the camera is looking at, in words, with the way in.
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({required this.page, required this.object, required this.focus});
+  const _InfoCard({required this.page, required this.object, required this.focus, required this.cables});
   final RoomPageState page;
   final RoomObject object;
   final RoomFocus focus;
+  final List<RoomCable> cables;
 
   @override
   Widget build(BuildContext context) {
@@ -893,6 +983,12 @@ class _InfoCard extends StatelessWidget {
       title = object.name;
     }
     final status = id == null ? null : st.statusOf(id);
+    bool isEndpoint(RoomObject end, RackSlot? endSlot) => end.id == object.id && (slot == null || endSlot == slot);
+    final links = [
+      if (!focus.screen)
+        for (final cable in cables)
+          if (isEndpoint(cable.from, cable.fromSlot) || isEndpoint(cable.to, cable.toSlot)) cable,
+    ];
     final lines = <String>[
       if (status != null) '${status.title}. ${status.detail}',
       if (object.kind == 'rack' && slot == null)
@@ -913,15 +1009,93 @@ class _InfoCard extends StatelessWidget {
           Expanded(child: Text(title, style: pixelTitle)),
         ]),
         for (final l in lines) Text(l, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 10), fontSize: 13)),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: page.back, child: const Text('Back')),
-          if (focus.screen && page.remoteFor(object).$1 != null)
-            TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
-          if (id != null && (st.reports[id] != null || st.things[id] != null))
-            TextButton(onPressed: () => page._openDetails(id), child: const Text('Details')),
-        ]),
+        // Wraps on a phone: Back, Terminal, Desktop and Details don't fit one row.
+        SizedBox(
+          width: double.infinity,
+          child: Wrap(alignment: WrapAlignment.end, children: [
+            TextButton(onPressed: page.back, child: const Text('Back')),
+            if (links.isNotEmpty)
+              TextButton(
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (context) => _CableList(title: title, links: links, names: st.names),
+                ),
+                child: Text('Cables (${links.length})'),
+              ),
+            if (focus.screen && page.remoteFor(object).$1 != null)
+              TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
+            if (focus.screen && page.hasDesktop(object))
+              TextButton(onPressed: () => page.openDesktop(object), child: const Text('Desktop')),
+            if (id != null && (st.reports[id] != null || st.things[id] != null))
+              TextButton(onPressed: () => page._openDetails(id), child: const Text('Details')),
+          ]),
+        ),
       ]),
     );
   }
+}
 
+class _CableList extends StatelessWidget {
+  const _CableList({required this.title, required this.links, required this.names});
+  final String title;
+  final List<RoomCable> links;
+  final Map<String, String> names;
+
+  String _end(RoomObject object, RackSlot? slot, String id) {
+    if (slot == null) return object.name;
+    final (bottom, top) = slot.u;
+    final units = bottom == top ? 'U$bottom' : 'U$bottom–U$top';
+    final position = slot.face == 'rear' ? '$units rear' : units;
+    return '${slot.name ?? names[id] ?? id} (${object.name}, $position)';
+  }
+
+  static String _kind(String via) => switch (via) {
+        'usb' => 'USB',
+        'power' => 'Power',
+        'audio' => 'Audio',
+        'network' => 'Network cable',
+        'thunderbolt' => 'Thunderbolt',
+        'serial' => 'Serial',
+        _ => via,
+      };
+
+  Widget _row(RoomCable cable) {
+    final (ramp, step) = RoomPainter.cableInk(cable.via);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(children: [
+          Container(
+            width: 18,
+            height: 6,
+            decoration: BoxDecoration(color: px(ramp, step), border: Border.all(color: C.edge)),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(_kind(cable.via), style: pixelLabel)),
+        ]),
+        Text(_end(cable.from, cable.fromSlot, cable.fromId)),
+        Text(_end(cable.to, cable.toSlot, cable.toId)),
+        if (cable.detail case final detail? when detail.isNotEmpty)
+          Text(detail, style: const TextStyle(color: C.muted)),
+        if (!cable.live) const Text('Reported unplugged', style: TextStyle(color: C.warn)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text('Cables · $title'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final cable in links) ...[
+              _row(cable),
+              if (cable != links.last) const Divider(height: 20),
+            ],
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Close'))],
+      );
 }
