@@ -8,7 +8,7 @@ import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/shapes.dart';
 import 'package:monitor_lite/src/theme.dart';
 
-import 'room_page_test.dart' show fixture, open, page;
+import 'room_page_test.dart' show at, fixture, open, page;
 
 void main() {
   tearDown(() => ShapeLibrary.active = ShapeLibrary.builtin);
@@ -132,6 +132,38 @@ void main() {
     await tester.tap(find.text(spaces.first.name));
     await tester.pumpAndSettle();
     expect(s.room.id, main);
+  });
+
+  testWidgets('replacing a room rack with the Tecmojo frame keeps its placed equipment', (tester) async {
+    final st = fixture(tester);
+    final catalog = (await tester.runAsync(() => loadShapes(st.folder.root, st.host.id)))!;
+    final frame = catalog.library['tecmojo-11120102-16u']!;
+    final shelf = catalog.library['tecmojo-11120102-shelf']!;
+    expect(frame.size, (519.9, 511.8, 712.0));
+    expect(shelf.snaps.singleWhere((snap) => snap.kind == 'rack').id, 'rack-ears');
+    expect(frame.parts.any((part) => part.id.contains('shelf')), isFalse);
+    await open(tester, st);
+    final rack = page(tester).room.object('rack-left')!;
+    final savedSlot = rack.slots.single.toJson();
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    await tester.tapAt(at(tester, (rack.a, rack.b + rack.d / 2, rack.h * .6)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Change'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Generic rack'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(frame.name).last);
+    await tester.pumpAndSettle();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    final saved = RoomStore(st.folder.root, st.host.id).get('room')!.object(rack.id)!;
+    expect((saved.shape, saved.w, saved.d, saved.h, saved.units), (frame.id, 519.9, 511.8, 712.0, 16));
+    expect((saved.a, saved.b, saved.rot), (rack.a, rack.b, rack.rot));
+    expect(saved.slots.single.toJson(), savedSlot);
   });
 
   testWidgets('making a shape: checked as you type, previewed when valid, saved to the folder', (tester) async {

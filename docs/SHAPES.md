@@ -191,6 +191,15 @@ angled render. A `panel:<name>` face can also use a bundled static PNG in
 smoothing. Use the shared palette for the art and name any sample display
 or indicator state in the shape's source note.
 
+For a modeled rack, set `kind: rack` and include its published unit count as
+a tag such as `16u`. The room editor's **Rack model** field applies the
+model at its catalog dimensions and preserves the rack's ID and slots. An
+`open-frame` rack draws its structural pieces directly. Its part with the
+`rack` and `rack-rear` decorations still carries the installed faceplates.
+The current slot geometry uses a common rack offset. The Tecmojo frame and
+its removable 1U shelf are separate catalog shapes with rack snap points.
+Mounting the shelf's full tray as a slot still needs core accessory support.
+
 ## Asking Claude for a set
 
 "Make shapes for <products>" means: find each maker's spec page, read the

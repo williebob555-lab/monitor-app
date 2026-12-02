@@ -3008,6 +3008,341 @@
     },
     {
       "v": 1,
+      "id": "tecmojo-11120102-16u",
+      "name": "Tecmojo 11120102 · 16U open frame",
+      "kind": "rack",
+      "size": [519.9, 511.8, 712],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://tecmojo.com/products/16u-open-frame-network-rack-19-inch-server-rack",
+          "what": "Published outer size and product photos",
+          "note": "20.47 × 20.15 × 28.03 in. Black floor-standing configuration, with the removable shelves modeled separately.",
+          "seen": "2026-12-02"
+        },
+        {
+          "url": "https://cdn.shopify.com/s/files/1/0923/0001/7947/files/AV_-_-11120101_11120102_11120103.pdf?v=1759800997",
+          "what": "16U model, beams, top cover and feet",
+          "note": "Upright cross-sections and offsets estimated from the product photos. The assembly manual lists leveling feet and a separate top cover.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "maker": "Tecmojo",
+      "model": "11120102",
+      "palette": {
+        "body": "grey.2",
+        "rail": "grey.3",
+        "edge": "grey.4",
+        "cover": "grey.5",
+        "rubber": "grey.0"
+      },
+      "parts": [
+        {
+          "id": "front-left-upright",
+          "shape": "box",
+          "at": [-246, 240.8, 9],
+          "size": [27.9, 30.2, 701],
+          "color": "rail",
+          "faces": {
+            "front": "panel:tecmojo-16u-upright"
+          }
+        },
+        {
+          "id": "front-left-foot",
+          "shape": "cylinder",
+          "at": [-246, 240.8, 0],
+          "size": [26, 28, 12],
+          "color": "rubber"
+        },
+        {
+          "id": "front-right-upright",
+          "shape": "box",
+          "at": [246, 240.8, 9],
+          "size": [27.9, 30.2, 701],
+          "color": "rail",
+          "faces": {
+            "front": "panel:tecmojo-16u-upright"
+          }
+        },
+        {
+          "id": "front-right-foot",
+          "shape": "cylinder",
+          "at": [246, 240.8, 0],
+          "size": [26, 28, 12],
+          "color": "rubber"
+        },
+        {
+          "id": "rear-left-upright",
+          "shape": "box",
+          "at": [-246, -240.8, 9],
+          "size": [27.9, 30.2, 701],
+          "color": "rail",
+          "faces": {
+            "back": "panel:tecmojo-16u-upright"
+          }
+        },
+        {
+          "id": "rear-left-foot",
+          "shape": "cylinder",
+          "at": [-246, -240.8, 0],
+          "size": [26, 28, 12],
+          "color": "rubber"
+        },
+        {
+          "id": "rear-right-upright",
+          "shape": "box",
+          "at": [246, -240.8, 9],
+          "size": [27.9, 30.2, 701],
+          "color": "rail",
+          "faces": {
+            "back": "panel:tecmojo-16u-upright"
+          }
+        },
+        {
+          "id": "rear-right-foot",
+          "shape": "cylinder",
+          "at": [246, -240.8, 0],
+          "size": [26, 28, 12],
+          "color": "rubber"
+        },
+        {
+          "id": "lower-left-rail",
+          "shape": "box",
+          "at": [-246, 0, 14],
+          "size": [24, 470, 28],
+          "color": "rail"
+        },
+        {
+          "id": "upper-left-rail",
+          "shape": "box",
+          "at": [-246, 0, 669],
+          "size": [24, 470, 34],
+          "color": "edge"
+        },
+        {
+          "id": "lower-right-rail",
+          "shape": "box",
+          "at": [246, 0, 14],
+          "size": [24, 470, 28],
+          "color": "rail"
+        },
+        {
+          "id": "upper-right-rail",
+          "shape": "box",
+          "at": [246, 0, 669],
+          "size": [24, 470, 34],
+          "color": "edge"
+        },
+        {
+          "id": "top-front-beam",
+          "shape": "box",
+          "at": [0, 242, 670],
+          "size": [466, 25, 31],
+          "color": "body",
+          "faces": {
+            "front": "panel:tecmojo-16u-header"
+          }
+        },
+        {
+          "id": "bottom-front-beam",
+          "shape": "box",
+          "at": [0, 242, 13],
+          "size": [466, 25, 31],
+          "color": "body",
+          "faces": {
+            "front": "panel:tecmojo-16u-lower"
+          }
+        },
+        {
+          "id": "upper-rear-beam",
+          "shape": "box",
+          "at": [0, -242, 673],
+          "size": [468, 25, 26],
+          "color": "edge",
+          "faces": {
+            "back": "vent"
+          }
+        },
+        {
+          "id": "lower-rear-beam",
+          "shape": "box",
+          "at": [0, -242, 17],
+          "size": [468, 25, 25],
+          "color": "edge",
+          "faces": {
+            "back": "vent"
+          }
+        },
+        {
+          "id": "top-cover",
+          "shape": "box",
+          "at": [0, 0, 695],
+          "size": [484, 478, 17],
+          "color": "cover",
+          "faces": {
+            "top": "panel:tecmojo-16u-cover"
+          }
+        },
+        {
+          "id": "mounting-plane",
+          "shape": "panel",
+          "at": [0, 0, 0],
+          "size": [519.9, 511.8, 712],
+          "color": "body",
+          "faces": {
+            "front": "rack",
+            "back": "rack-rear"
+          }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "rails",
+          "kind": "rack",
+          "at": [0, 255.9, 0.4]
+        },
+        {
+          "id": "top",
+          "kind": "surface",
+          "at": [0, 0, 712],
+          "size": [508, 498]
+        }
+      ],
+      "tags": [
+        "16u",
+        "open-frame",
+        "19-inch",
+        "network rack"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "tecmojo-11120102-shelf",
+      "name": "Tecmojo vented rack shelf · 1U",
+      "kind": "rack-shelf",
+      "size": [482.6, 355.6, 44.5],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://cdn.shopify.com/s/files/1/0923/0001/7947/files/AV_-_-11120101_11120102_11120103.pdf?v=1759800997",
+          "what": "Separate 19-inch 1U × 14-inch shelf",
+          "note": "Nominal mounting envelope. Vent pattern, ear profile, and retaining tabs are simplified from the product photos.",
+          "seen": "2026-12-02"
+        }
+      ],
+      "maker": "Tecmojo",
+      "model": "1U × 14-inch shelf for SKU 11120102",
+      "palette": {
+        "body": "grey.3",
+        "rail": "grey.4",
+        "edge": "grey.5"
+      },
+      "parts": [
+        {
+          "id": "vented-tray",
+          "shape": "panel",
+          "at": [0, 0, 0],
+          "size": [440, 350, 4.6],
+          "color": "body",
+          "faces": {
+            "top": "panel:tecmojo-16u-shelf-tray",
+            "bottom": "panel:tecmojo-16u-shelf-tray"
+          }
+        },
+        {
+          "id": "left-sidewall",
+          "shape": "box",
+          "at": [-219, 0, 0],
+          "size": [9, 355.6, 30],
+          "color": "rail",
+          "faces": {
+            "left": "vent"
+          }
+        },
+        {
+          "id": "left-ear",
+          "shape": "box",
+          "at": [-229.5, 175.4, 0],
+          "size": [23.6, 4.8, 44.5],
+          "color": "body",
+          "faces": {
+            "front": "panel:tecmojo-16u-shelf-ear"
+          }
+        },
+        {
+          "id": "right-sidewall",
+          "shape": "box",
+          "at": [219, 0, 0],
+          "size": [9, 355.6, 30],
+          "color": "rail",
+          "faces": {
+            "right": "vent"
+          }
+        },
+        {
+          "id": "right-ear",
+          "shape": "box",
+          "at": [229.5, 175.4, 0],
+          "size": [23.6, 4.8, 44.5],
+          "color": "body",
+          "faces": {
+            "front": "panel:tecmojo-16u-shelf-ear"
+          }
+        },
+        {
+          "id": "rear-lip",
+          "shape": "box",
+          "at": [0, -174, 0],
+          "size": [443, 7.6, 8],
+          "color": "edge"
+        },
+        {
+          "id": "front-lip",
+          "shape": "box",
+          "at": [0, 174, 0],
+          "size": [443, 7.6, 8],
+          "color": "edge"
+        },
+        {
+          "id": "left-stop",
+          "shape": "rbox",
+          "at": [-112, -92, 4.6],
+          "size": [17, 14, 21],
+          "color": "rail",
+          "r": 2
+        },
+        {
+          "id": "right-stop",
+          "shape": "rbox",
+          "at": [112, -92, 4.6],
+          "size": [17, 14, 21],
+          "color": "rail",
+          "r": 2
+        }
+      ],
+      "snaps": [
+        {
+          "id": "rack-ears",
+          "kind": "rack",
+          "at": [0, 177.8, 0]
+        },
+        {
+          "id": "tray",
+          "kind": "surface",
+          "at": [0, 0, 5],
+          "size": [432, 333]
+        }
+      ],
+      "tags": [
+        "1u",
+        "rack shelf",
+        "19-inch",
+        "vented shelf",
+        "perforated"
+      ]
+    },
+    {
+      "v": 1,
       "id": "tripod-camera",
       "name": "Camera on a tripod",
       "kind": "camera",

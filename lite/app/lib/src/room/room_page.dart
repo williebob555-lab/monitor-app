@@ -582,7 +582,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
       d: def.size.$2,
       h: def.size.$3,
       shape: def.id == def.kind ? null : def.id,
-      units: def.kind == 'rack' ? ((def.size.$3 - 107) / rackUnitMm).floor().clamp(1, 60) : null,
+      units: def.kind == 'rack' ? rackModelUnits(def) : null,
     );
     setState(() {
       room.objects.add(o);

@@ -56,6 +56,15 @@ String _mmText(double value) => value.toString().replaceFirst(RegExp(r'\.0$'), '
 String roomDimensions(double width, double depth, double height) =>
     '${_mmText(width)} × ${_mmText(depth)} × ${_mmText(height)} mm';
 
+int rackModelUnits(ShapeDef shape) {
+  if (shape.id == 'rack') return 12;
+  for (final tag in shape.tags) {
+    final match = RegExp(r'^([1-9]\d?)u$').firstMatch(tag.toLowerCase());
+    if (match != null) return int.parse(match.group(1)!);
+  }
+  return ((shape.size.$3 - rackHeightMm(0)) / rackUnitMm).floor().clamp(1, 60);
+}
+
 Widget _mm(TextEditingController c, String label, {bool validate = false}) => TextFormField(
   controller: c,
   keyboardType: const TextInputType.numberWithOptions(decimal: true),
@@ -134,9 +143,26 @@ class _ObjectFormState extends State<_ObjectForm> {
     );
   }
 
+  void _selectRackModel(ShapeDef shape) {
+    setState(() {
+      final (width, depth, height) = shape.size;
+      final capacity = rackModelUnits(shape);
+      o.shape = shape.id == 'rack' ? null : shape.id;
+      o.units = capacity;
+      o.h = height;
+      w.text = _mmText(width);
+      d.text = _mmText(depth);
+      units.text = '$capacity';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final rack = o.kind == 'rack';
+    final rackModels = rack
+        ? widget.room.library.shapes.values.where((s) => s.kind == 'rack').toList()
+        : const <ShapeDef>[];
+    final namedRack = rack && rackModels.any((s) => s.id != 'rack' && s.id == o.shape);
     // Anything whose shape has a surface to stand on.
     final surfaces = widget.room.objects.where((x) => x.id != o.id && widget.room.library.forObject(x.shape, x.kind).surfaces.isNotEmpty).toList();
     return SafeArea(
@@ -151,6 +177,20 @@ class _ObjectFormState extends State<_ObjectForm> {
               controller: name,
               decoration: const InputDecoration(labelText: 'Name'),
             ),
+            if (rackModels.length > 1) ...[
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: namedRack ? o.shape : 'rack',
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Rack model'),
+                items: [
+                  for (final model in rackModels)
+                    DropdownMenuItem(value: model.id, child: Text(model.id == 'rack' ? 'Generic rack' : model.name, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (id) => _selectRackModel(rackModels.firstWhere((s) => s.id == id)),
+              ),
+              const SizedBox(height: 8),
+            ],
             Form(
               key: dimensions,
               child: Row(
@@ -165,6 +205,7 @@ class _ObjectFormState extends State<_ObjectForm> {
                         ? TextFormField(
                             controller: units,
                             keyboardType: TextInputType.number,
+                            readOnly: namedRack,
                             decoration: const InputDecoration(labelText: 'Units', suffixText: 'U'),
                             validator: (value) => (int.tryParse(value?.trim() ?? '') ?? 0) > 0 ? null : 'Enter at least 1 U',
                           )

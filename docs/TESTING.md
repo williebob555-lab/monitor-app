@@ -520,4 +520,6 @@ Set `SHAPE_SHEET` to a PNG path and run `flutter test test/shape_sheet_test.dart
 
 With `SHAPE_SHEET_IDS=line-6-pod-go`, set `SHAPE_SHEET_SIDE=1` to inspect the gap and pivot from the side. Set `SHAPE_SHEET_YAW=75` for a rear view. The catalog test checks that the chassis rests on the floor, the treadle sections join at their seams, the carrier meets both the deck and the heel section, and the rear jack artwork is attached to the chassis.
 
+The Tecmojo catalog test replaces a starter rack through **Rack model**, reloads through `RoomStore`, and checks the 16U capacity, published dimensions, position, and preserved slot. Render `SHAPE_SHEET_IDS=tecmojo-11120102-16u,tecmojo-11120102-shelf` to inspect the open frame and the independent shelf.
+
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.

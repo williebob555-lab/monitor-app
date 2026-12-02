@@ -234,6 +234,15 @@ class RoomPainter extends CustomPainter {
 
   void _box(Canvas c, SceneBox b) {
     final o = b.object;
+    if (o.kind == 'rack' && b.decor.containsValue('rack') &&
+        room.library.forObject(o.shape, o.kind).tags.contains('open-frame')) {
+      for (final face in b.visibleFaces(cam)) {
+        if (face.side == 'front' || face.side == 'back') {
+          _face(c, face, (c, w, h) => _rackFront(c, o, w, h, face.side == 'front' ? 'front' : 'rear', drawFrame: false));
+        }
+      }
+      return;
+    }
     final (ramp, step) = b.ink;
     final dim = focus != null && focus != o.id && !_onFocus(o);
     final lvl = o.ids.isEmpty ? null : live.levelOfAll(o.ids);
@@ -248,9 +257,12 @@ class RoomPainter extends CustomPainter {
       final pts = [for (final p in f.corners) cam.project(p)];
       final path = Path()..addPolygon([for (final p in pts) Offset(p.$1, p.$2)], true);
       final decor = b.decorOn(f.side);
+      final cutout = b.prim == 'panel' && decor != null && decor.startsWith('panel:') &&
+          Textures.shapeFace(decor.substring(6)) != null &&
+          room.library.forObject(o.shape, o.kind).tags.contains('perforated');
       if (decor == 'wood' && Textures.wood != null) {
         _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(Textures.wood!, 12)));
-      } else {
+      } else if (!cutout) {
         c.drawPath(path, fill(base));
       }
       if (decor != null && decor != 'wood') _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade));
@@ -634,24 +646,26 @@ class RoomPainter extends CustomPainter {
 
   // ---- racks ----
 
-  void _rackFront(Canvas c, RoomObject rack, double w, double h, String face) {
+  void _rackFront(Canvas c, RoomObject rack, double w, double h, String face, {bool drawFrame = true}) {
     const foot = 60.0, cap = 40.0;
-    // Cabinet: dark inside, posts with a hole per unit third.
-    c.drawRect(Rect.fromLTWH(0, 0, w, h), fill(px('grey', 1)));
-    c.drawRect(Rect.fromLTWH(0, 0, w, cap), fill(px('grey', 4)));
-    c.drawRect(Rect.fromLTWH(0, h - foot, w, foot), fill(px('grey', 3)));
     final pw = math.min(482.6, w - 20), x0 = (w - pw) / 2;
-    final units = rack.units ?? ((h - foot - cap) / rackUnitMm).floor();
-    final post = stroke(px('grey', 0), 1);
-    for (final px0 in [x0, x0 + pw - 16]) {
-      c.drawRect(Rect.fromLTWH(px0, cap, 16, h - foot - cap), fill(px('grey', 5)));
-      for (var u = 0; u < units; u++) {
-        final yb = h - foot - u * rackUnitMm;
-        for (final k in const [6.35, 22.225, 38.1]) {
-          c.drawRect(Rect.fromLTWH(px0 + 5, yb - k - 2, 6, 4), fill(px('grey', 1)));
+    if (drawFrame) {
+      // The generic cabinet includes a backing surface and painted posts.
+      c.drawRect(Rect.fromLTWH(0, 0, w, h), fill(px('grey', 1)));
+      c.drawRect(Rect.fromLTWH(0, 0, w, cap), fill(px('grey', 4)));
+      c.drawRect(Rect.fromLTWH(0, h - foot, w, foot), fill(px('grey', 3)));
+      final units = rack.units ?? ((h - foot - cap) / rackUnitMm).floor();
+      final post = stroke(px('grey', 0), 1);
+      for (final px0 in [x0, x0 + pw - 16]) {
+        c.drawRect(Rect.fromLTWH(px0, cap, 16, h - foot - cap), fill(px('grey', 5)));
+        for (var u = 0; u < units; u++) {
+          final yb = h - foot - u * rackUnitMm;
+          for (final k in const [6.35, 22.225, 38.1]) {
+            c.drawRect(Rect.fromLTWH(px0 + 5, yb - k - 2, 6, 4), fill(px('grey', 1)));
+          }
         }
+        c.drawLine(Offset(px0, cap), Offset(px0, h - foot), post);
       }
-      c.drawLine(Offset(px0, cap), Offset(px0, h - foot), post);
     }
     for (final s in rack.slots.where((s) => s.face == face)) {
       final (top, bottom) = slotSpan(rack, s);

@@ -135,3 +135,5 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Join the POD Go treadle sections and seat the rear details on the case.
 - [ ] Confirm the brass instrument makes and models, case and finish variants, desktop chassis, monitor models, and audio peripherals before matching the remaining shapes to owned equipment.
 - [ ] Implement plug-to-port room cable editing and elastic routing over bridges. The proposed scene and core contract is in `docs/ARCHITECTURE.md` under Room cable routing proposal.
+- [x] Author the Tecmojo 11120102 open frame and its separate 1U vented shelf. Allow replacing an existing room rack's model while keeping its placements.
+- [ ] Have core use each rack shape's mounting datum for slot projection and support mounting separate accessory shapes by rack unit. Cover the Tecmojo frame's upper units and independently mounted shelves.
