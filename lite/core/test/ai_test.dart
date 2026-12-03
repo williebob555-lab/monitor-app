@@ -96,4 +96,34 @@ void main() {
     expect((a['problems'] as List).join(' '), contains('id must be'));
     expect(a['draft'], {'id': 'Thing'});
   });
+
+  test('a local model can supply measurements for a validated socket assembly', () async {
+    final alpha = pc('d8fea3c0a082', 'wc-alpha', models: 'llama3.1:8b');
+    final id = requestAi(root.path, alpha.id, 'shape', text: 'Black enclosure with one recessed socket', now: now);
+    var calls = 0;
+    Future<(int, String)> fake(String method, Uri uri, Map<String, String> headers, String? body) async {
+      final prompt = (jsonDecode(body!) as Map)['prompt'] as String;
+      expect(prompt, contains('recessed-socket'));
+      if (calls++ == 1) expect(prompt, contains('must fit within the face'));
+      return (200, jsonEncode({'response': jsonEncode({
+        'assembly': 'recessed-socket',
+        'id': 'socket-box',
+        'name': 'Socket box',
+        'size': [110, 80, 40],
+        'material': 'black-metal',
+        'socket': {'face': 'back', 'at': [40, 14], 'diameter': 10, 'depth': calls == 1 ? 80 : 12},
+      })}));
+    }
+
+    await answerAiRequests(root.path, alpha.id, {alpha.id: alpha}, ['llama3.1:8b'], now, http: fake);
+    expect(calls, 2);
+    final answer = aiAnswer(root.path, id)!;
+    expect(answer['problems'], isNull);
+    final problems = <String>[];
+    final shape = ShapeDef.parse(answer['shape'], problems)!;
+    expect(problems, isEmpty);
+    expect(shape.parts.map((p) => p.id), ['enclosure', 'socket-liner']);
+    expect(shapePorts(shape), isEmpty);
+  });
+
 }

@@ -297,6 +297,11 @@ hardware and surface details. The shared engine still owns picking
 and physical placement. The legacy room traces still use the positions
 supplied by core.
 
+Reusable authoring assemblies are compiled by `monitor_core` from either
+the shape form or the existing local-model shape reply. Both paths produce
+a version-1 shape with the usual parts, validated geometry and ports.
+The room renderer and storage read the expanded shape.
+
 ## Room cable routing proposal
 
 The room editor lets the user select a cable, plug one end into a named port, and take the free end to another port. Either end can be unplugged and rerouted. A routing handle can guide the cable over a bridge or through a clip. A bridge supports the cable where it makes contact. A clip holds a chosen point on the cable. Moving a device or bridge settles the affected spans in the same view. Use the connector library and existing connection checks for fit and signal compatibility.
@@ -443,3 +448,5 @@ Windows and Linux peers run as a system service. `Program.cs` parses `NodeOption
 - Local-AI model/runtime selection and resource budgets.
 - Advanced retention rollups.
 - Final rendering technology and game-like polish.
+
+The inventory stockroom projects items from `ModelStore` into a browsing room. The orthographic camera faces the storage wall and pans in its plane. Wire shelves, cable boards and rack bays repeat across the wall. Only bays near the view contribute geometry. Fixture positions and display rack slots are for navigation. Owned equipment remains linked to stored room placements by item or observation identity. Cable records use the existing item ports for connector type and gender, `props.length` for unit-bearing length and provenance, and `props.jacket.color` for color. Cable assignments to room routes remain a separate step.

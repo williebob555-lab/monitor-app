@@ -140,6 +140,27 @@ surface it is on. Every model part must touch another part or the ground.
   gesture for plugging and clipping.
 - **3 and 5** are next.
 
+### ChatGPT continuation (2026-12-03, chatgpt/room-authoring)
+
+Wilson handed the room work back after Claude's engine pass. This branch
+takes item 3 first, beginning with a measure-to-shape assembly for a
+recessed round socket. The manual editor and local model use the same
+builder and shape validator. Review the shared builder and local-model
+path as part of the follow-up to PR #135.
+
+### Inventory menu continuation (2026-12-03, chatgpt/room-authoring)
+
+Wilson asked for the inventory menu after Claude's handoff. Use the shared
+item store. Bring it within reach of the room and show cable stock on
+holders, with filtering by connector. Use the holder and actual room
+models for visual orientation. Keep connector type, length evidence,
+ownership and location available as readable text. The stockroom faces the storage wall directly. Drag or use the direction
+buttons to pan while the 3D models stay in the same orientation. Use wire
+shelves for loose gear, pegs for cables, and display racks for inventory
+with a known rack height. Repeat bays as stock grows and render the bays
+near the current view. Verify installed-device behavior and complete
+cable assignment separately.
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated

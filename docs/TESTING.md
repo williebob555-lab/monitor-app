@@ -526,4 +526,12 @@ Run `flutter test test/solid_art_test.dart test/shapes_page_test.dart` from `lit
 
 Set `SHAPE_SHEET_DETAIL=1` for a larger capture. Set `SHAPE_SHEET_PITCH` to a negative angle to inspect the bottom, and change `SHAPE_SHEET_YAW` to check the rear. Judge each new model with the same room painter, at room distance and close up.
 
+From `lite/core`, run `dart test test/shape_assemblies_test.dart test/ai_test.dart`.
+The assembly tests probe the opening through both faces and check the typed
+port and socket depth. The AI request test exercises a rejected measurement
+and retry through the normal request/answer path. The app's `shapes_page_test.dart`
+checks preview, rotation, and saving from the measured form at phone width.
+
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.
+
+Run `flutter test test/inventory_stockroom_test.dart test/inventory_page_test.dart` from `lite/app`. The stockroom test taps a rendered fixture, filters stored cables by connector and opens a rack unit. The large-stock fixture pans across 12 bays and reaches the last item while keeping the wall straight on. It also saves a cable through the form and reads it from a second store. Set `STOCKROOM_SHOTS_DIR` to an existing directory for preview PNGs.

@@ -45,6 +45,7 @@ export 'src/panelart/panelart.dart' show PanelSpec, Panel, Feature, renderPanel,
 export 'src/room.dart';
 export 'src/room_view.dart';
 export 'src/shape.dart';
+export 'src/shape_assemblies.dart' show compileShapeAssembly, shapeAssemblyFinishes;
 export 'src/solids.dart';
 export 'src/cables.dart';
 export 'src/shape_svg.dart';
