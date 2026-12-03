@@ -267,8 +267,9 @@ class _StockroomViewState extends State<StockroomView>
                           at.dx,
                           at.dy,
                         );
-                        if (slot?.extra['inventoryItem'] case final String id)
+                        if (slot?.extra['inventoryItem'] case final String id) {
                           widget.openItem(id);
+                        }
                       }
                     },
                     child: ClipRect(
