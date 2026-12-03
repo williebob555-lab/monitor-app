@@ -5,6 +5,7 @@ import 'events.dart';
 import 'fetch.dart' show Http, realHttp;
 import 'report.dart';
 import 'shape.dart';
+import 'shape_assemblies.dart';
 import 'status.dart' show freshLimit;
 
 /// Optional intelligence (roadmap row 37). Never required: everything else
@@ -136,7 +137,12 @@ Future<List<String>> answerAiRequests(String root, String me, Map<String, Report
           Object? shape;
           for (var attempt = 0; attempt < 2; attempt++) {
             shape = jsonInAnswer(await ask(attempt == 0 ? prompt : shapePrompt(text!, problems: problems), json: true));
-            problems = shape == null ? ['The answer was not one JSON object.'] : validateShape(shape);
+            if (shape case final Map<Object?, Object?> draft when draft.containsKey('assembly')) {
+              problems = [];
+              shape = compileShapeAssembly(draft, problems) ?? draft;
+            } else {
+              problems = shape == null ? ['The answer was not one JSON object.'] : validateShape(shape);
+            }
             if (problems.isEmpty) break;
           }
           if (problems.isEmpty) {

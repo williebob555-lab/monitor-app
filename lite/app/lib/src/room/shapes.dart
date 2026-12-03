@@ -14,6 +14,7 @@ import 'panel_art.dart';
 import 'pixel_profiles.dart';
 import 'pixels.dart';
 import 'scene.dart';
+import 'socket_enclosure_form.dart';
 
 /// Every shape the room view can draw, grouped for the tray: the built-in
 /// furniture, the bundled equipment sets (assets/shapes/*.json, made from
@@ -224,6 +225,13 @@ Mark dimensions estimated when you have no measurements.
     check();
   }
 
+  Future<void> startWithSocket() async {
+    final draft = await buildSocketEnclosure(context);
+    if (draft == null || !mounted) return;
+    text.text = prettyShapeJson(draft);
+    check();
+  }
+
   void save() {
     final root = widget.root, s = shape;
     if (root == null || s == null || problems.isNotEmpty) return;
@@ -267,6 +275,13 @@ Mark dimensions estimated when you have no measurements.
               alignment: Alignment.centerLeft,
               child: TextButton.icon(
                 onPressed: trace, icon: const Icon(Icons.gesture), label: const Text('Start from an outline'),
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: startWithSocket, icon: const Icon(Icons.settings_input_component),
+                label: const Text('Start with a recessed socket'),
               ),
             ),
             if (widget.root != null)

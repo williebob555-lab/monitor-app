@@ -46,6 +46,32 @@ the contour instructions. A model can draft the shape file directly
 with the recipe below. It can use the existing panel textures by name.
 New painted PNGs can be added to the app's shape-face assets.
 
+### Reuse a recessed socket assembly
+
+Choose **Make one → Start with a recessed socket** for a rectangular
+enclosure with one round front or back recess. Set the enclosure size,
+finish, socket center, opening diameter and depth in millimetres.
+Measure the center from the front-facing left edge and from the bottom
+even when the socket is on the back. Select a cable port when you know
+the connector kind. Rotate the result and save it like any other shape.
+
+The local model can supply these same measurements through **Describe it**.
+
+```json
+{
+  "assembly": "recessed-socket",
+  "id": "input-box", "name": "Input box", "size": [100, 60, 35],
+  "basis": "estimated", "material": "black-metal",
+  "socket": {"face": "front", "at": [35, 17], "diameter": 6.35, "depth": 9, "kind": "jack-635"}
+}
+```
+
+The builder makes the actual opening, bevel and seated liner, checks
+clearance and port direction, and produces an ordinary shape. Its parts,
+meshes and port are available in the shape editor after preview. Only
+the expanded shape is saved. Materials are `black-metal`, `dark-plastic`,
+and `brushed-metal`. Keep `kind` inside `socket` optional.
+
 ### Solid artwork in a shape file
 
 Each extension names one of the shape's existing parts, which gives its

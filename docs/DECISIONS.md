@@ -774,3 +774,11 @@ With the shared planning contract available, an explicit save writes a project r
 Use published views to fix the silhouette and visible hardware before detailing a product. Keep part dimensions and placement in millimetres. Use authored pixel faces for identifying details and material textures, and draw a shared outer outline for compound shapes with a continuous surface.
 
 Render the scene on one high-definition pixel grid. Keep one piece of geometry through the zoom and filter surface detail gradually as it becomes smaller. Existing visual extensions carry contours, rods and closed meshes. Resolve visibility per pixel among those surfaces, and reuse the same painter for authoring previews and the room. Review the silhouette, contact shadows, material clusters and legibility at room distance and in close-ups, including on a phone and tablet.
+
+### Reusable assemblies compile into ordinary shapes
+
+A form and a local model can author in measured assembly parameters.
+One core builder expands those parameters into ordinary shape parts,
+solids, and optional typed ports. Use the existing shape validator and
+room painter for the result. Store the expanded version-1 shape so
+rooms need no separate assembly reader.

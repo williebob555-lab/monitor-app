@@ -131,6 +131,14 @@ engine changes on a Claude branch.
   gesture for plugging and clipping.
 - **3 and 5** are next.
 
+### ChatGPT continuation (2026-12-03, chatgpt/room-authoring)
+
+Wilson handed the room work back after Claude's engine pass. This branch
+takes item 3 first, beginning with a measure-to-shape assembly for a
+recessed round socket. The manual editor and local model use the same
+builder and shape validator. Review the shared builder and local-model
+path as part of the follow-up to PR #135.
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated

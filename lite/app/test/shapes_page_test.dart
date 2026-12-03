@@ -260,6 +260,58 @@ void main() {
     expect(ShapeStore(st.folder.root, 'laptop').get(shape.id)!.extra, shape.extra);
   });
 
+  testWidgets('a measured socket enclosure previews and saves without JSON editing', (tester) async {
+    final st = fixture(tester);
+    await tester.binding.setSurfaceSize(const Size(420, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: ShapePage(root: st.folder.root, me: 'laptop', edit: true),
+    ));
+    final start = find.text('Start with a recessed socket');
+    await tester.ensureVisible(start);
+    await tester.tap(start);
+    await tester.pumpAndSettle();
+    Future<void> enter(String label, String value) async {
+      final field = find.widgetWithText(TextField, label);
+      await tester.ensureVisible(field);
+      await tester.enterText(field, value);
+    }
+
+    for (final (label, value) in [
+      ('Name', 'Input enclosure'),
+      ('Width', '90'),
+      ('Depth', '55'),
+      ('Height', '30'),
+      ('From left edge', '61'),
+      ('From bottom', '14'),
+      ('Opening diameter', '6.35'),
+      ('Recess depth', '70'),
+    ]) {
+      await enter(label, value);
+    }
+    final preview = find.widgetWithText(FilledButton, 'Preview in 3D');
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('leave material behind'), findsOneWidget);
+    await enter('Recess depth', '7.5');
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(find.byType(ShapeView), findsOneWidget);
+    final editor = tester.state<ShapePageState>(find.byType(ShapePage));
+    expect(editor.problems, isEmpty);
+    final shape = editor.shape!;
+    expect((shape.id, shape.size), ('input-enclosure', (90.0, 55.0, 30.0)));
+    expect(ShapeSolids.of(shape).parts, {'enclosure', 'socket-liner'});
+    await tester.drag(find.byType(ShapeView), const Offset(70, -25));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Save to my shapes'));
+    await tester.pump();
+    final saved = ShapeStore(st.folder.root, 'laptop').get(shape.id)!;
+    expect(saved.extra, shape.extra);
+    expect(editor.note, 'Saved to your shapes.');
+  });
+
   testWidgets('replacing a room rack with the Tecmojo frame keeps its placed equipment', (tester) async {
     final st = fixture(tester);
     final catalog = (await tester.runAsync(() => loadShapes(st.folder.root, st.host.id)))!;

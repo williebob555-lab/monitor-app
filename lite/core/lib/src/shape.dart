@@ -6,6 +6,7 @@ import 'model.dart';
 import 'panelart/palette.dart';
 import 'cables.dart';
 import 'solids.dart';
+import 'shape_assemblies.dart' show shapeAssemblyPrompt;
 
 /// Shapes (FORMAT.md "Shapes", docs/SHAPES.md): what a thing in the room
 /// view looks like, as data. A shape is a short list of primitives (box,
@@ -1147,7 +1148,8 @@ Decorations: ${shapeDecor.keys.join(', ')}.
 Ramps: ${ramps.entries.map((e) => '${e.key} 0-${e.value.length - 1}').join(', ')} (0 darkest).
 Keep it to the few parts that make it recognisable (1-12). Every part must fit inside size. Use only sizes the description gives or you are sure of; say "estimated" otherwise.
 
-Example:
+$shapeAssemblyPrompt
+Example using individual parts:
 $ex
 
 Description:

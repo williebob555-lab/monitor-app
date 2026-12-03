@@ -142,6 +142,8 @@ This file contains active and near-term tasks only. Read it with the required do
 - [ ] Test a consistent scene pixel grid and material style across a furnished room at phone and tablet sizes before changing the default view.
 - [ ] Add owned cable entry and match the three music setup links to available stock by connector ends and routed length. Persist each assignment and show missing or unknown requirements.
 - [x] Add a reusable solid geometry workflow for pixel art, use depth-tested hardware in the Studio-5, and let people trace a shape and the local model draft it from the same format.
+- [x] Reuse the same measured round socket enclosure in the manual shape editor and the local-model authoring path.
+- [ ] Expand reusable assemblies to other enclosure profiles, knobs, supports, tubing and shareable surface artwork.
 - [ ] Reauthor the remaining catalog in the new art style and inspect each model's silhouette, ports, supports and surface materials at room distance and close up.
 - [ ] Benchmark the new room image and verify continuous camera motion and readability on Wilson's installed phone and tablet.
 - [x] Record the confirmed visual system direction and the approved Studio-5 image in the collaboration handoff for Claude.

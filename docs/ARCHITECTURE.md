@@ -297,6 +297,11 @@ hardware and surface details. The shared engine still owns picking
 and physical placement. The legacy room traces still use the positions
 supplied by core.
 
+Reusable authoring assemblies are compiled by `monitor_core` from either
+the shape form or the existing local-model shape reply. Both paths produce
+a version-1 shape with the usual parts, validated geometry and ports.
+The room renderer and storage read the expanded shape.
+
 ## Room cable routing proposal
 
 The room editor lets the user select a cable, plug one end into a named port, and take the free end to another port. Either end can be unplugged and rerouted. A routing handle can guide the cable over a bridge or through a clip. A bridge supports the cable where it makes contact. A clip holds a chosen point on the cable. Moving a device or bridge settles the affected spans in the same view. Use the connector library and existing connection checks for fit and signal compatibility.
