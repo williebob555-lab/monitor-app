@@ -541,6 +541,87 @@ bool moveClear(Room room, RoomObject o, double a, double b) {
   return x != a0 || y != b0;
 }
 
+/// Everything standing on [o], and on those, all the way up.
+List<RoomObject> riders(Room room, RoomObject o) {
+  final out = <RoomObject>[];
+  final ids = {o.id};
+  var grew = true;
+  while (grew) {
+    grew = false;
+    for (final x in room.objects) {
+      if (x.on != null && ids.contains(x.on) && ids.add(x.id)) {
+        out.add(x);
+        grew = true;
+      }
+    }
+  }
+  return out;
+}
+
+/// Moves what stands on [o] along with it: by ([da], [db]) mm, and turned
+/// by [turn] degrees about [o]'s centre (Wilson 2026-12-03: moving the desk
+/// left its monitors in the air).
+void carryRiders(Room room, RoomObject o, double da, double db, {double turn = 0}) {
+  final t = turn * math.pi / 180;
+  for (final x in riders(room, o)) {
+    var (ra, rb) = (x.a + da - o.a, x.b + db - o.b);
+    if (turn != 0) {
+      (ra, rb) = (ra * math.cos(t) + rb * math.sin(t), -ra * math.sin(t) + rb * math.cos(t));
+      x.rot = (x.rot + turn) % 360;
+    }
+    x.a = o.a + ra;
+    x.b = o.b + rb;
+  }
+}
+
+bool _insidePoly(List<(double, double)> poly, double x, double y) {
+  var inside = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    final (xi, yi) = poly[i];
+    final (xj, yj) = poly[j];
+    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const _floorOnly = {'rack', 'shelf', 'desk', 'corner-desk', 'table', 'file-cabinet', 'cabinet', 'bookcase', 'wardrobe', 'chair', 'sofa', 'bed'};
+
+/// What [o] would stand on where it is now: the highest surface (a desk's
+/// top, a shelf, a rack's top) under its centre that it fits on, or null
+/// for the floor. Never itself or anything standing on it.
+RoomObject? surfaceUnder(Room room, RoomObject o) {
+  if (const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(o.kind)) return null;
+  // Furniture stands on the floor: a shelf dragged across the desk is on
+  // its way to a wall, not climbing onto the desk.
+  if (_floorOnly.contains(o.kind) || o.h >= 900) return null;
+  final mine = {o.id, for (final r in riders(room, o)) r.id};
+  RoomObject? best;
+  var top = -1.0;
+  for (final x in room.objects) {
+    if (mine.contains(x.id) || const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind)) continue;
+    if (room.library.forObject(x.shape, x.kind).surfaces.isEmpty) continue;
+    // It has to fit: smaller than what it stands on.
+    if (o.w * o.d >= x.w * x.d) continue;
+    if (!_insidePoly(x.footprint(), o.a, o.b)) continue;
+    final h = room.baseOf(x) + room.topOf(x);
+    if (h > top) {
+      top = h;
+      best = x;
+    }
+  }
+  return best;
+}
+
+/// Sets [o] on whatever is under it now (or the floor), keeping it where
+/// it is on the plan. Says whether that changed.
+bool landOn(Room room, RoomObject o) {
+  final under = surfaceUnder(room, o)?.id;
+  if (under == o.on) return false;
+  o.on = under;
+  o.z = 0;
+  return true;
+}
+
 /// Pulls [o] flush against a neighbour whose side is within [reach] mm, so
 /// things line up the way they would in a real room.
 void snapToNeighbours(Room room, RoomObject o, {double reach = 60}) {

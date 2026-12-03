@@ -16,6 +16,7 @@ import '../theme.dart';
 import 'editor.dart';
 import 'finish_picker.dart';
 import 'panel_art.dart';
+import 'palette.dart';
 import 'pixels.dart';
 import 'room_icon.dart';
 import 'scene.dart';
@@ -147,6 +148,98 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       }
       cam = viewFor(focus);
     });
+  }
+
+  final _paletteKey = GlobalKey();
+  final _sceneBox = GlobalKey();
+
+  /// A thing from the room is over the palette.
+  bool _overPalette = false;
+
+  bool _overPaletteAt(Offset global) {
+    final box = _paletteKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return false;
+    return (box.localToGlobal(Offset.zero) & box.size).inflate(8).contains(global);
+  }
+
+  /// The thing being dragged in from the palette, while it is over the room.
+  String? _incoming;
+
+  /// A picture from the palette over the room at [global]: the thing is in
+  /// the room already, under the finger, standing where it would land.
+  void _incomingMove(ShapeDef def, Offset global) {
+    final c = cam;
+    final box = context.findRenderObject() as RenderBox?;
+    final scene = _sceneBox.currentContext?.findRenderObject() as RenderBox?;
+    if (c == null || box == null || scene == null) return;
+    final local = scene.globalToLocal(global);
+    final (a, b) = floorAt(c, local.dx - _size.width / 2, local.dy - _size.height / 2);
+    setState(() {
+      var o = _incoming == null ? null : room.object(_incoming!);
+      if (o == null) {
+        o = _newFrom(def, a, b);
+        room.objects.add(o);
+        _incoming = o.id;
+        selected = o.id;
+      }
+      o.on = null;
+      moveClear(room, o, (a / 10).roundToDouble() * 10, (b / 10).roundToDouble() * 10);
+      landOn(room, o);
+    });
+  }
+
+  void _incomingLeave() {
+    if (_incoming == null) return;
+    setState(() {
+      room.objects.removeWhere((x) => x.id == _incoming);
+      if (selected == _incoming) selected = null;
+      _incoming = null;
+    });
+  }
+
+  void _incomingDrop() {
+    final o = _incoming == null ? null : room.object(_incoming!);
+    _incoming = null;
+    if (o == null) return;
+    setState(() {
+      settle(room, o);
+      if (collisions(room, o).isNotEmpty) _clearSpot(o);
+      snapToNeighbours(room, o);
+      o.guess = false;
+      selected = o.id;
+    });
+    _loadPanels();
+    save();
+  }
+
+  /// A new object for [def] at (a, b), at the shape's own size.
+  RoomObject _newFrom(ShapeDef def, double a, double b) => RoomObject(
+        id: roomObjectId(room, def.id),
+        kind: def.kind,
+        name: def.name,
+        a: a,
+        b: b,
+        w: def.size.$1,
+        d: def.size.$2,
+        h: def.size.$3,
+        shape: def.id == def.kind ? null : def.id,
+        units: def.kind == 'rack' ? rackModelUnits(def) : null,
+      );
+
+  /// Moves [o] to the nearest free spot of floor, looking outward from
+  /// where it is in rings of 100 mm.
+  void _clearSpot(RoomObject o) {
+    final (a0, b0) = (o.a, o.b);
+    for (var r = 100.0; r < 4000; r += 100) {
+      for (var k = 0; k < 16; k++) {
+        final t = k * math.pi / 8;
+        o.a = (a0 + r * math.cos(t)).clamp(o.w / 2, math.max(o.w / 2, room.left - o.w / 2));
+        o.b = (b0 + r * math.sin(t)).clamp(o.d / 2, math.max(o.d / 2, room.right - o.d / 2));
+        if (collisions(room, o).isEmpty) return;
+      }
+    }
+    o.a = a0;
+    o.b = b0;
   }
 
   /// Fingers on the glass, for pinching.
@@ -527,9 +620,14 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         setState(() => selected = o.id);
         return;
       }
-      // An empty wall or the floor: change its finish.
+      // Off everything: a tap with something picked just lets go of it
+      // (2.9.0 opened the wall menu on a slightly missed tap); with
+      // nothing picked, an empty wall or the floor offers its finish.
+      if (selected != null) {
+        setState(() => selected = null);
+        return;
+      }
       final surface = pickSurface(room, c, x, y);
-      setState(() => selected = null);
       if (surface != null) chooseFinish(surface);
       return;
     }
@@ -599,9 +697,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     }
   }
 
-  void _dragUpdate(Offset p, Offset delta) {
+  void _dragUpdate(Offset p, Offset delta, {Offset? global}) {
     final c = cam;
     if (c == null) return;
+    // A thing dragged over the palette goes back in it when let go.
+    final over = _dragging != null && global != null && _overPaletteAt(global);
+    if (over != _overPalette) setState(() => _overPalette = over);
     if (_dragging == null && roomLevel && _zoom > 1.0001 && !_glide.isAnimating) {
       // Zoomed in: the finger slides the view along the floor.
       final (da, db) = floorDelta(c, delta.dx, delta.dy);
@@ -615,7 +716,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       // Turn the corner view a little; never far enough to lose the walls.
       if (stack.length == 1 && !_glide.isAnimating && !plan) {
         setState(() {
-          _orbit = (_orbit - delta.dx * 0.25).clamp(-35.0, 35.0);
+          // Gently, and only as far as both walls stay in view (2.9.0
+          // turned 35 degrees and lost a wall).
+          _orbit = (_orbit - delta.dx * 0.15).clamp(-22.0, 22.0);
           cam = viewFor(focus);
         });
       }
@@ -629,13 +732,44 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     // Pushed like furniture: it slides along what it meets and never
     // passes into it (Wilson 2026-12-01: "it lets me clip things into
     // other things").
-    setState(() => moveClear(room, o, ((_objStart.$1 + da) / 10).roundToDouble() * 10, ((_objStart.$2 + db) / 10).roundToDouble() * 10));
+    setState(() {
+      final (a0, b0) = (o.a, o.b);
+      moveClear(room, o, ((_objStart.$1 + da) / 10).roundToDouble() * 10, ((_objStart.$2 + db) / 10).roundToDouble() * 10);
+      // What stands on it comes along (Wilson 2026-12-03: the desk left
+      // its monitors in the air), and it rises onto a desk or drops to
+      // the floor as it passes over them (the laptop floated off the desk).
+      carryRiders(room, o, o.a - a0, o.b - b0);
+      landOn(room, o);
+    });
+  }
+
+  /// Turns [o] a quarter, and what stands on it with it.
+  void turnObject(RoomObject o) {
+    setState(() {
+      final before = (o.a, o.b, o.rot);
+      o.rot = (o.rot + 90) % 360;
+      o.guess = false;
+      settle(room, o);
+      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: 90);
+    });
+    save();
   }
 
   void _dragEnd() {
     final o = _dragging == null ? null : room.object(_dragging!);
     _dragging = null;
     if (o == null) return;
+    if (_overPalette) {
+      setState(() => _overPalette = false);
+      // Back where it was picked up, so Undo puts it there.
+      final (a0, b0) = (o.a, o.b);
+      o.a = _objStart.$1;
+      o.b = _objStart.$2;
+      carryRiders(room, o, o.a - a0, o.b - b0);
+      landOn(room, o);
+      removeObject(o);
+      return;
+    }
     // Back against a wall when dropped near one, and inside the room; but
     // never into something else.
     setState(() {
@@ -648,6 +782,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         o.rot = before.$3;
       }
       snapToNeighbours(room, o);
+      var turn = (o.rot - before.$3) % 360;
+      if (turn > 180) turn -= 360;
+      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: turn);
     });
     o.guess = false;
     save();
@@ -738,22 +875,13 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     save();
   }
 
-  /// Puts [def] in the middle of the floor at its own size, selected.
+  /// Puts [def] at its own size in the free spot nearest the middle of the
+  /// floor, selected (2.9.0 dropped it into whatever was there).
   void addShape(ShapeDef def) {
-    final o = RoomObject(
-      id: roomObjectId(room, def.id),
-      kind: def.kind,
-      name: def.name,
-      a: room.left / 2,
-      b: room.right / 2,
-      w: def.size.$1,
-      d: def.size.$2,
-      h: def.size.$3,
-      shape: def.id == def.kind ? null : def.id,
-      units: def.kind == 'rack' ? rackModelUnits(def) : null,
-    );
+    final o = _newFrom(def, room.left / 2, room.right / 2);
     setState(() {
       room.objects.add(o);
+      if (collisions(room, o).isNotEmpty) _clearSpot(o);
       selected = o.id;
     });
     _loadPanels();
@@ -945,6 +1073,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 onPressed: () {
                   setState(() {
                     editing = true;
+                    _orbit = 0;
                     stack.removeRange(1, stack.length);
                   });
                   _retarget();
@@ -994,7 +1123,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
           final roomLinks = editing ? cables : const <RoomCable>[];
           return Stack(children: [
             Positioned.fill(
-              child: Listener(
+              child: DragTarget<ShapeDef>(
+              onWillAcceptWithDetails: (_) => editing,
+              onMove: (d) => _incomingMove(d.data, d.offset + const Offset(42, 46)),
+              onLeave: (_) => _incomingLeave(),
+              onAcceptWithDetails: (_) => _incomingDrop(),
+              builder: (context, _, _) => Listener(
               onPointerDown: (e) => _finger(e.pointer, e.localPosition),
               onPointerMove: (e) => _finger(e.pointer, e.localPosition),
               onPointerUp: (e) => _finger(e.pointer, null),
@@ -1010,10 +1144,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 // One finger drags (a thing, or the view); two pinch to zoom
                 // (the Listener above), and then the drag stands still.
                 onPanStart: (d) => _fingers.length > 1 ? null : _dragStartAt(d.localPosition),
-                onPanUpdate: (d) => _fingers.length > 1 ? null : _dragUpdate(d.localPosition, d.delta),
+                onPanUpdate: (d) => _fingers.length > 1 ? null : _dragUpdate(d.localPosition, d.delta, global: d.globalPosition),
                 onPanEnd: (_) => _dragEnd(),
                 onDoubleTap: editing && selected != null ? () => editObject(room.object(selected!)!) : null,
                 child: RepaintBoundary(
+                  key: _sceneBox,
                   child: CustomPaint(
                     key: RoomPage.sceneKey,
                     painter: cam == null
@@ -1037,6 +1172,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 ),
               ),
               ),
+            ),
             ),
             if ((starter && !editing && stack.length == 1) || saveError != null)
               Positioned(left: 12, right: 12, top: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -1071,17 +1207,14 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                   problems: problems,
                   onAdd: addObject,
                   onMore: browseShapes,
+                  catalog: catalog,
+                  onPick: (d) => addShape(d),
+                  paletteKey: _paletteKey,
+                  putAway: _overPalette,
+                  root: st.folder.exists ? st.folder.root : null,
                   onEdit: () => editObject(room.object(selected!)!),
                   onRemove: () => removeObject(room.object(selected!)!),
-                  onTurn: () {
-                    final s = room.object(selected!)!;
-                    setState(() {
-                      s.rot = (s.rot + 90) % 360;
-                      s.guess = false;
-                      settle(room, s);
-                    });
-                    save();
-                  },
+                  onTurn: () => turnObject(room.object(selected!)!),
                 ),
               ),
             if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
@@ -1138,10 +1271,28 @@ class _StarterNote extends StatelessWidget {
 }
 
 class _EditBar extends StatelessWidget {
-  const _EditBar({required this.selected, required this.problems, required this.onAdd, required this.onMore, required this.onEdit, required this.onTurn, required this.onRemove});
+  const _EditBar({
+    required this.selected,
+    required this.problems,
+    required this.onAdd,
+    required this.onMore,
+    required this.onEdit,
+    required this.onTurn,
+    required this.onRemove,
+    required this.catalog,
+    required this.onPick,
+    required this.paletteKey,
+    this.putAway = false,
+    this.root,
+  });
   final RoomObject? selected;
   final List<String> problems;
   final ValueChanged<String> onAdd;
+  final ShapeCatalog catalog;
+  final ValueChanged<ShapeDef> onPick;
+  final GlobalKey paletteKey;
+  final bool putAway;
+  final String? root;
   final VoidCallback onMore, onEdit, onTurn, onRemove;
   @override
   Widget build(BuildContext context) {
@@ -1150,33 +1301,9 @@ class _EditBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
       decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        // The tray: tap a thing to put it in the room, then drag it.
-        SizedBox(
-          height: 40,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ActionChip(
-                  avatar: const Icon(Icons.search, size: 16),
-                  label: const Text('More things', style: pixelLabel),
-                  shape: const RoundedRectangleBorder(),
-                  onPressed: onMore,
-                ),
-              ),
-              for (final k in roomKinds)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    label: Text(kindLabel(k), style: pixelLabel),
-                    shape: const RoundedRectangleBorder(),
-                    onPressed: () => onAdd(k),
-                  ),
-                ),
-            ]),
-          ),
-        ),
+        // The palette: pictures of things to drag into the room, and the
+        // place to drag them back to.
+        RoomPalette(key: paletteKey, catalog: catalog, onTap: onPick, onMore: onMore, putAway: putAway, root: root, onDoor: () => onAdd('door'), onWindow: () => onAdd('window')),
         const SizedBox(height: 6),
         if (s == null)
           Text('Drag things to move them; near a wall they back onto it. Tap a wall or the floor to change it.',

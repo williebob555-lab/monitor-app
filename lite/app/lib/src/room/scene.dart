@@ -68,6 +68,7 @@ class RoomPainter extends CustomPainter {
     this.pixel = 0,
     this.openAll = false,
     this.hits,
+    this.thumb = false,
   });
 
   final Room room;
@@ -104,6 +105,8 @@ class RoomPainter extends CustomPainter {
 
   /// Filled in on every paint with what was drawn where, for picking.
   final RoomHits? hits;
+  /// Just the thing, on nothing (the palette's pictures).
+  final bool thumb;
 
   /// Open (drawers out) while the service it stands for is at work.
   bool _isOpen(RoomObject o) {
@@ -163,14 +166,14 @@ class RoomPainter extends CustomPainter {
 
   void _paintRoom(Canvas canvas, Size size) {
     _corner = null;
-    canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
+    if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     final surfaces = <SceneSurface>[];
     // Drawn after the depth pass, over it: an open-frame rack's faceplates
     // and see-through panels have holes, so they hide nothing.
     final overlays = <void Function()>[];
-    if (shell) _shell(canvas, surfaces, overlays);
+    if (shell && !thumb) _shell(canvas, surfaces, overlays);
     final objects = <RoomObject, List<SceneBox>>{};
     for (final box in sceneOrder(room, cam, open: _isOpen)) {
       (objects[box.object] ??= []).add(box);
@@ -209,7 +212,7 @@ class RoomPainter extends CustomPainter {
     final hits = paintScene(canvas, size, cam, surfaces,
         edge: (owner) => owner < 0 ? null : edges[owner],
         between: (c, region) {
-          if (!shell) return;
+          if (!shell || thumb) return;
           // Contact shadows fall on the floor only, under whatever stands.
           c.save();
           c.clipPath(region((s) => s.owner == -1 && s.look.geometry.side == 'floor'), doAntiAlias: false);
