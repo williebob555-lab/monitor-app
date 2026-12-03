@@ -66,6 +66,9 @@ void main() {
     final newest = st.reports.values.map((r) => r.time).reduce((a, b) => a.isAfter(b) ? a : b);
     st.assessment = assess(st.reports, myId: 'shots', now: newest.add(const Duration(seconds: 30)));
     await tester.runAsync(Textures.loadAll);
+    // The catalog (bundled sets and the folder's own shapes), so modelled
+    // things are drawn as themselves from the first picture.
+    await tester.runAsync(() => loadShapes(root.path, 'shots'));
 
     final key = GlobalKey();
     await tester.pumpWidget(RepaintBoundary(key: key, child: MonitorApp(st)));

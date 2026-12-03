@@ -260,4 +260,41 @@ void main() {
       expect(rear, isNot(contains(0x1c1f24ff)));
     },
   );
+
+  test('the whole room shares one depth buffer: the nearer object wins, is outlined, and is what a tap finds', () async {
+    const size = ui.Size(80, 80);
+    const camera = RoomCamera(target: (0, 0, 0), yaw: 270, pitch: 0, zoom: 1);
+    SolidFace surface(double depth, double top, double height, int ink) => (
+      geometry: Face('front', (30, depth, top), (-60, 0, 0), (0, 0, -height)),
+      colour: ui.Color(ink),
+      artwork: null,
+      grain: false,
+      hairline: false,
+      glass: null,
+    );
+    // A wall (owner -1, never outlined) behind object 0, with object 1 in front.
+    final wall = SceneSurface(surface(-20, 40, 80, 0xff445566), -1);
+    final back = SceneSurface(surface(0, 38, 60, 0xff2349bb), 0);
+    final front = SceneSurface(surface(10, 4, 8, 0xffdc9c38), 1);
+    for (final order in [
+      [wall, back, front],
+      [front, back, wall],
+    ]) {
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder)..translate(40, 40);
+      final hits = paintScene(canvas, size, camera, order, edge: (owner) => 0xff17131f);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(80, 80);
+      final pixels = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
+      expect(pixels.getUint32((40 * 80 + 40) * 4), 0xdc9c38ff);
+      expect(pixels.getUint32((28 * 80 + 40) * 4), 0x2349bbff);
+      // The front object's edge against the one behind it is outlined.
+      expect(pixels.getUint32((36 * 80 + 40) * 4), 0x17131fff);
+      expect(hits.at(0, 0), 1);
+      expect(hits.at(0, -12), 0);
+      expect(hits.at(0, -39), -1);
+      image.dispose();
+      picture.dispose();
+    }
+  });
 }

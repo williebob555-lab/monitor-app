@@ -67,6 +67,7 @@ class RoomPainter extends CustomPainter {
     this.spin = 0,
     this.pixel = 0,
     this.openAll = false,
+    this.hits,
   });
 
   final Room room;
@@ -100,6 +101,9 @@ class RoomPainter extends CustomPainter {
 
   /// Draws drawers and trays pulled out (previews), not only while busy.
   final bool openAll;
+
+  /// Filled in on every paint with what was drawn where, for picking.
+  final RoomHits? hits;
 
   /// Open (drawers out) while the service it stands for is at work.
   bool _isOpen(RoomObject o) {
@@ -155,20 +159,24 @@ class RoomPainter extends CustomPainter {
     ..isAntiAlias = false
     ..filterQuality = FilterQuality.none;
 
+  (Offset, Offset)? _corner;
+
   void _paintRoom(Canvas canvas, Size size) {
+    _corner = null;
     canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    if (shell) {
-      _shell(canvas);
-      _contactShadows(canvas);
-    }
-    _cables(canvas);
+    final surfaces = <SceneSurface>[];
+    // Drawn after the depth pass, over it: an open-frame rack's faceplates
+    // and see-through panels have holes, so they hide nothing.
+    final overlays = <void Function()>[];
+    if (shell) _shell(canvas, surfaces, overlays);
     final objects = <RoomObject, List<SceneBox>>{};
     for (final box in sceneOrder(room, cam, open: _isOpen)) {
       (objects[box.object] ??= []).add(box);
     }
-    for (final MapEntry(key: object, value: parts) in objects.entries) {
+    final owners = objects.keys.toList();
+    for (final (owner, MapEntry(key: object, value: parts)) in objects.entries.indexed) {
       final shape = room.library.forObject(object.shape, object.kind);
       final profiles = PixelProfiles.of(shape);
       final fineDetail = !profiles.isEmpty || shape.tags.contains('fine detail');
@@ -176,33 +184,48 @@ class RoomPainter extends CustomPainter {
       final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
           d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
       if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
-        paintSolidArt(canvas, size, cam, [
-          for (final (i, part) in parts.indexed)
-            for (final face in faces[i])
-              _solidFace(part, face),
-        ]);
-        if (editing && selected == object.id) {
-          final ink = stroke(px('cyan', 3), onePx * 2);
-          for (final piece in faces) {
-            for (final face in piece) {
-              canvas.drawPath(_facePath(face), ink);
-            }
+        for (final (i, part) in parts.indexed) {
+          for (final face in faces[i]) {
+            surfaces.add(SceneSurface(_solidFace(part, face), owner));
           }
         }
         continue;
       }
-      if (fineDetail) {
-        // Paint the outer ink before the surfaces fill in the interior edges.
-        final ink = stroke(px('grey', 0), onePx * 3)..strokeJoin = StrokeJoin.round;
-        for (final piece in faces) {
-          for (final face in piece) {
-            canvas.drawPath(_facePath(face), ink);
-          }
-        }
-      }
       for (final (i, part) in parts.indexed) {
-        _box(canvas, part, faces[i], fineDetail: fineDetail);
+        _box(canvas, part, faces[i], owner, surfaces, overlays);
       }
+    }
+    final edges = [
+      for (final o in owners)
+        if (editing && selected == o.id)
+          px('cyan', 3).toARGB32()
+        else
+          switch (o.ids.isEmpty ? null : live.levelOfAll(o.ids)) {
+            Level.warn => px('amber', 3).toARGB32(),
+            Level.fault => px('red', 3).toARGB32(),
+            _ => 0xff17131f,
+          },
+    ];
+    final hits = paintScene(canvas, size, cam, surfaces,
+        edge: (owner) => owner < 0 ? null : edges[owner],
+        between: (c, region) {
+          if (!shell) return;
+          // Contact shadows fall on the floor only, under whatever stands.
+          c.save();
+          c.clipPath(region((s) => s.owner == -1 && s.look.geometry.side == 'floor'), doAntiAlias: false);
+          _contactShadows(c);
+          c.restore();
+          // The corner edge, only where the walls show.
+          if (_corner case (final a, final b)) {
+            c.save();
+            c.clipPath(region((s) => s.owner == -1 && s.look.geometry.side.endsWith('wall')), doAntiAlias: false);
+            c.drawLine(a, b, stroke(px('grey', 4), onePx * 3));
+            c.restore();
+          }
+        });
+    this.hits?.update(hits, owners, cam);
+    for (final draw in overlays) {
+      draw();
     }
     _cables(canvas, over: true);
     if (!editing) _alerts(canvas);
@@ -227,10 +250,12 @@ class RoomPainter extends CustomPainter {
     }
   }
 
-  void _shell(Canvas c) {
+  /// The floor and walls as surfaces of the depth pass ([owner] -1), their
+  /// finishes drawn with the canvas where they show.
+  void _shell(Canvas c, List<SceneSurface> surfaces, List<void Function()> overlays) {
     final (floor, lw, rw) = roomShell(room);
     final fl = Textures.floor(room.floor);
-    _face(c, floor, (c, w, h) {
+    surfaces.add(_flat(floor, fl == null ? px('warm', 2) : px('warm', 1), -1, (c) => _face(c, floor, (c, w, h) {
       c.drawRect(Rect.fromLTWH(0, 0, w, h), fl == null ? fill(px('warm', 2)) : Textures.tiled(fl, Textures.floorMm(room.floor)));
       if (editing) {
         // A 500 mm grid on the plan, for placing things.
@@ -242,19 +267,19 @@ class RoomPainter extends CustomPainter {
           c.drawLine(Offset(0, y), Offset(w, y), g);
         }
       }
-    });
+    })));
     for (final wall in [lw, rw]) {
       if (!room.walled) break;
       if (cam.pitch > 80) {
         // Seen from above: the wall is a thick line on the plan.
         final a = cam.project(wall.origin), b = cam.project(_plus(wall.origin, wall.right));
-        c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 7), math.max(3, 120 * cam.zoom)));
+        overlays.add(() => c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 7), math.max(3, 120 * cam.zoom))));
         continue;
       }
       if (!wall.visibleFor(cam)) continue;
       final finish = wall.side == 'left-wall' ? room.wallLeft : room.wallRight;
       final wi = Textures.wall(finish);
-      _face(c, wall, (c, w, h) {
+      surfaces.add(_flat(wall, px('grey', 6), -1, (c) => _face(c, wall, (c, w, h) {
         final wallpaper = wi == null ? fill(px('grey', 6)) : Textures.tiled(wi, Textures.wallMm(finish));
         if (wall.side == 'right-wall' && finish == 'paint-grey') {
           wallpaper.colorFilter = ColorFilter.mode(px('grey', 5), BlendMode.darken);
@@ -282,11 +307,11 @@ class RoomPainter extends CustomPainter {
             c.drawRect(Rect.fromLTWH(r.center.dx - 10, r.top + 40, 20, r.height - 80), fill(px('grey', 9)));
           }
         }
-      });
+      })));
     }
     // The corner edge.
     final a = cam.project((0, 0, 0)), b = cam.project((0, 0, room.height));
-    if (cam.pitch <= 80 && room.walled) c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 4), onePx * 3));
+    if (cam.pitch <= 80 && room.walled) _corner = (Offset(a.$1, a.$2), Offset(b.$1, b.$2));
   }
 
   /// Screen px per mm along a face, roughly (for line widths in face space).
@@ -420,13 +445,20 @@ class RoomPainter extends CustomPainter {
     return Color.lerp(px(ramp, tone), px(ramp, tone + diffuse.sign.toInt()), diffuse.abs() * .45)!;
   }
 
-  void _box(Canvas c, SceneBox b, List<Face> faces, {required bool fineDetail}) {
+  /// A flat-coloured surface of the depth pass, with optional canvas detail.
+  SceneSurface _flat(Face f, Color colour, int owner, [void Function(Canvas c)? draw]) => SceneSurface(
+        (geometry: f, colour: colour, artwork: null, hairline: false, grain: false, glass: null),
+        owner,
+        draw: draw,
+      );
+
+  void _box(Canvas c, SceneBox b, List<Face> faces, int owner, List<SceneSurface> surfaces, List<void Function()> overlays) {
     final o = b.object;
     if (o.kind == 'rack' && b.decor.containsValue('rack') &&
         room.library.forObject(o.shape, o.kind).tags.contains('open-frame')) {
       for (final face in faces) {
         if (face.side == 'front' || face.side == 'back') {
-          _face(c, face, (c, w, h) => _rackFront(c, o, w, h, face.side == 'front' ? 'front' : 'rear', drawFrame: false));
+          overlays.add(() => _face(c, face, (c, w, h) => _rackFront(c, o, w, h, face.side == 'front' ? 'front' : 'rear', drawFrame: false)));
         }
       }
       return;
@@ -445,37 +477,30 @@ class RoomPainter extends CustomPainter {
               _ => _turnedLeft(f) ? 1 : -1,
             };
       final base = px(ramp, step + shade - (dim ? 1 : 0));
-      final path = _facePath(f);
       final decor = b.decorOn(f.side);
       final cutout = b.prim == 'panel' && decor != null && decor.startsWith('panel:') &&
           Textures.shapeFace(decor.substring(6)) != null &&
           room.library.forObject(o.shape, o.kind).tags.contains('perforated');
-      if (decor == 'wood' && Textures.wood != null) {
-        _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(Textures.wood!, 12)));
-      } else if (!cutout) {
-        c.drawPath(path, fill(base));
+      if (cutout) {
+        overlays.add(() => _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade)));
+        continue;
       }
-      if (decor != null && decor != 'wood') _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade));
-      // Outline: dark, or the status colour where something needs attention.
-      final edge = switch (lvl) {
-        Level.warn => px('amber', 3),
-        Level.fault => px('red', 3),
-        // Chunky and dark, in the darkest step of its own colour.
-        _ => px(ramp, 0),
-      };
-      if (lvl == Level.warn || lvl == Level.fault || !fineDetail) {
-        c.drawPath(path, stroke(edge, (lvl == Level.warn || lvl == Level.fault) ? onePx * 4 : onePx * 3)..strokeJoin = StrokeJoin.round);
-      }
-      if (editing && selected == o.id) c.drawPath(path, stroke(px('cyan', 3), onePx * 4));
-      if (editing && o.guess && f.side == 'top') {
-        // Guessed positions are hatched on the plan until someone checks them.
-        _face(c, f, (c, w, h) {
-          final p = stroke(px('amber', 2), math.max(4, w / 60));
-          for (var x = -h; x < w; x += math.max(40, w / 8)) {
-            c.drawLine(Offset(x, h), Offset(x + h, 0), p);
-          }
-        });
-      }
+      final hatch = editing && o.guess && f.side == 'top';
+      final wood = decor == 'wood' && Textures.wood != null;
+      final detail = wood || hatch || (decor != null && decor != 'wood');
+      surfaces.add(_flat(f, base, owner, !detail ? null : (c) {
+        if (wood) _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(Textures.wood!, 12)));
+        if (decor != null && decor != 'wood') _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade));
+        if (hatch) {
+          // Guessed positions are hatched on the plan until someone checks them.
+          _face(c, f, (c, w, h) {
+            final p = stroke(px('amber', 2), math.max(4, w / 60));
+            for (var x = -h; x < w; x += math.max(40, w / 8)) {
+              c.drawLine(Offset(x, h), Offset(x + h, 0), p);
+            }
+          });
+        }
+      }));
     }
   }
 
@@ -1066,4 +1091,35 @@ List<(RoomObject, Level)> alertsIn(Room room, RoomLive live) {
     if (l != null) out.add((o, l));
   }
   return out;
+}
+
+
+/// What the last paint drew under each pixel, for picking the thing a
+/// finger is on with exactly the geometry on screen (a bass string, the
+/// front of a rack), not its bounding box.
+class RoomHits {
+  SceneHits? _hits;
+  List<RoomObject> _owners = const [];
+
+  RoomCamera? _cam;
+
+  void update(SceneHits hits, List<RoomObject> owners, RoomCamera cam) {
+    _hits = hits;
+    _owners = owners;
+    _cam = cam;
+  }
+
+  /// Whether the last picture was taken with [cam] (else what is on screen
+  /// is not known here, and the caller picks by the shapes' boxes).
+  bool sees(RoomCamera cam) => _hits != null && _cam != null &&
+      _cam!.target == cam.target && _cam!.yaw == cam.yaw && _cam!.pitch == cam.pitch && _cam!.zoom == cam.zoom;
+
+  /// The object under [x], [y] (logical px from the centre of the view),
+  /// or null; within a few pixels of a thin thing counts.
+  RoomObject? objectAt(double x, double y) {
+    final h = _hits;
+    if (h == null) return null;
+    final o = h.near(x, y);
+    return o >= 0 && o < _owners.length ? _owners[o] : null;
+  }
 }

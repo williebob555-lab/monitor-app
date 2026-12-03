@@ -564,6 +564,9 @@ void main() {
     rack.b -= 400;
     final b0 = rack.b;
     expect(collisions(s.room, rack), isEmpty);
+    // Taps land on what is on screen, so show the rack where it now is.
+    s.setState(() {});
+    await tester.pump();
     final from = at(tester, (rack.a, rack.b, rack.h));
     final to = at(tester, (rack.a, cab.b, rack.h));
     final g = await tester.startGesture(from);

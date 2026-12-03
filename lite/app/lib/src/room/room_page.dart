@@ -511,12 +511,18 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     _glide.forward(from: 0);
   }
 
+  /// What was drawn on screen at the last paint: taps land on the thing
+  /// that is visibly there (a bass string, not the air around it).
+  final hits = RoomHits();
+
+  RoomObject? _pick(RoomCamera c, double x, double y) => hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y);
+
   void _tap(Offset p) {
     final x = p.dx - _size.width / 2, y = p.dy - _size.height / 2;
     final c = cam;
     if (c == null || _glide.isAnimating) return;
     if (editing) {
-      final o = pick(room, c, x, y);
+      final o = _pick(c, x, y);
       if (o != null) {
         setState(() => selected = o.id);
         return;
@@ -547,7 +553,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         return;
       }
     }
-    final o = pick(room, c, x, y);
+    final o = _pick(c, x, y);
     if (o == null) {
       back();
       return;
@@ -584,7 +590,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       _dragging = null;
       return;
     }
-    final o = pick(room, c, p.dx - _size.width / 2, p.dy - _size.height / 2);
+    final o = _pick(c, p.dx - _size.width / 2, p.dy - _size.height / 2);
     _dragging = o?.id;
     if (o != null) {
       _dragStart = p;
@@ -1025,6 +1031,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                             dpr: _dpr,
                             spin: spin,
                             pixel: RoomPainter.pixelFor(size, close: !editing && f.object != null),
+                            hits: hits,
                           ),
                   ),
                 ),

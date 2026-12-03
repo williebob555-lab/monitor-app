@@ -178,7 +178,7 @@ class _ProjectedFace {
     return hits..sort();
   }
 
-  void sample(int x, int y, int at, Uint32List words, Float64List depths) {
+  void sample(int x, int y, int at, Uint32List words, Float64List depths, [Int32List? ids, int id = 0]) {
     final dx = x + .5 - origin.$1, dy = y + .5 - origin.$2;
     final s = (dx * v.$2 - dy * v.$1) / det;
     final t = (u.$1 * dy - u.$2 * dx) / det;
@@ -193,6 +193,7 @@ class _ProjectedFace {
           : _texture(art, s, t, base);
     }
     depths[at] = depth;
+    if (ids != null) ids[at] = id;
   }
 
   int _glass(double s, double t, int base, Color panel, Color light) {
@@ -246,3 +247,184 @@ class _ProjectedFace {
 
 P3 _sum(P3 a, P3 b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
 P3 _sub(P3 a, P3 b) => (a.$1 - b.$1, a.$2 - b.$2, a.$3 - b.$3);
+
+
+// ---- the whole room on one depth buffer ----
+
+/// One surface of the room for [paintScene]: how it looks ([look]), whose
+/// it is ([owner]: an object's index, or -1 for walls and floor, which get
+/// no outline), and, for surfaces whose detail is drawn with the canvas
+/// (rack panels, screens, posters, wallpaper), [draw], called in the face's
+/// own millimetres and clipped to exactly the pixels where this surface is
+/// the nearest thing.
+class SceneSurface {
+  SceneSurface(this.look, this.owner, {this.draw});
+  final SolidFace look;
+  final int owner;
+  final void Function(Canvas canvas)? draw;
+}
+
+/// What was drawn where, for picking with the same geometry the eye sees:
+/// the owner of the nearest surface under each art pixel.
+class SceneHits {
+  SceneHits(this.left, this.top, this.width, this.height, this.owners);
+  final int left, top, width, height;
+  final Int32List owners;
+
+  /// The owner at [x], [y] (art pixels from the centre), or -1.
+  int at(double x, double y) {
+    final i = x.floor() - left, j = y.floor() - top;
+    if (i < 0 || j < 0 || i >= width || j >= height) return -1;
+    return owners[j * width + i];
+  }
+
+  /// The owner at [x], [y], or the nearest one within [reach] pixels
+  /// (fingers are wider than strings).
+  int near(double x, double y, {int reach = 6}) {
+    final hit = at(x, y);
+    if (hit >= 0) return hit;
+    for (var r = 1; r <= reach; r++) {
+      for (var d = -r; d <= r; d++) {
+        for (final (dx, dy) in [(d, -r), (d, r), (-r, d), (r, d)]) {
+          final o = at(x + dx, y + dy);
+          if (o >= 0) return o;
+        }
+      }
+    }
+    return -1;
+  }
+}
+
+/// Draws every surface of the room on one art grid with one depth buffer,
+/// so a desk, a rack, a bass and the wall behind them hide each other per
+/// pixel, whatever order they come in. Then the canvas detail of each
+/// surface that has some, clipped to where that surface won; then a one
+/// pixel outline where an object meets something farther away, in
+/// [edge]'s colour for that owner (null: no outline).
+SceneHits paintScene(
+  Canvas canvas,
+  Size viewport,
+  RoomCamera camera,
+  List<SceneSurface> surfaces, {
+  required int? Function(int owner) edge,
+  void Function(Canvas canvas, Path Function(bool Function(SceneSurface s) which) region)? between,
+}) {
+  final left = (-viewport.width / 2).floor(), top = (-viewport.height / 2).floor();
+  final width = viewport.width.ceil() + 1, height = viewport.height.ceil() + 1;
+  final right = left + width, bottom = top + height;
+  final words = Uint32List(width * height);
+  final depths = Float64List(words.length)..fillRange(0, words.length, double.infinity);
+  final ids = Int32List(words.length)..fillRange(0, words.length, -1);
+
+  for (final (index, surface) in surfaces.indexed) {
+    final face = _ProjectedFace.make(surface.look, camera);
+    if (face == null) continue;
+    if (face.bounds.right < left || face.bounds.left > right || face.bounds.bottom < top || face.bounds.top > bottom) continue;
+    final y0 = math.max(top, face.bounds.top.floor());
+    final y1 = math.min(bottom, face.bounds.bottom.ceil());
+    for (var y = y0; y < y1; y++) {
+      final row = (y - top) * width;
+      final crossings = face.crossings(y + .5);
+      for (var i = 0; i + 1 < crossings.length; i += 2) {
+        final start = crossings[i], end = crossings[i + 1];
+        final x0 = math.max(left, (start - .5).ceil());
+        final x1 = math.min(right, (end - .5).ceil());
+        if (x1 > x0) {
+          for (var x = x0; x < x1; x++) {
+            face.sample(x, y, row + x - left, words, depths, ids, index);
+          }
+        } else if (surface.look.hairline) {
+          final x = ((start + end) / 2).floor();
+          if (x >= left && x < right) face.sample(x, y, row + x - left, words, depths, ids, index);
+        }
+      }
+    }
+  }
+
+  // Owners per pixel, and the outline where an object meets something
+  // farther away (or nothing).
+  final owners = Int32List(words.length)..fillRange(0, words.length, -1);
+  for (var i = 0; i < ids.length; i++) {
+    if (ids[i] >= 0) owners[i] = surfaces[ids[i]].owner;
+  }
+  for (var y = 0; y < height; y++) {
+    for (var x = 0; x < width; x++) {
+      final i = y * width + x, o = owners[i];
+      if (o < 0) continue;
+      final ink = edge(o);
+      if (ink == null) continue;
+      bool farther(int j) => owners[j] != o && (ids[j] < 0 || depths[j] > depths[i]);
+      if ((x > 0 && farther(i - 1)) || (x + 1 < width && farther(i + 1)) || (y > 0 && farther(i - width)) || (y + 1 < height && farther(i + width))) {
+        words[i] = ink;
+        ids[i] = -2 - ids[i]; // still this surface's, but drawn as outline
+      }
+    }
+  }
+
+  Path runsWhere(bool Function(int i) take) {
+    final path = Path();
+    for (var y = 0; y < height; y++) {
+      final row = y * width;
+      var x = 0;
+      while (x < width) {
+        if (!take(row + x)) {
+          x++;
+          continue;
+        }
+        final x0 = x;
+        while (x < width && take(row + x)) {
+          x++;
+        }
+        path.addRect(Rect.fromLTWH((left + x0).toDouble(), (top + y).toDouble(), (x - x0).toDouble(), 1));
+      }
+    }
+    return path;
+  }
+
+  // Flat colours, one path per colour.
+  final runs = <int, Path>{};
+  for (var y = 0; y < height; y++) {
+    final row = y * width;
+    var at = 0;
+    while (at < width) {
+      final x0 = at;
+      final colour = words[row + at++];
+      while (at < width && words[row + at] == colour) {
+        at++;
+      }
+      if (colour != 0) {
+        (runs[colour] ??= Path()).addRect(Rect.fromLTWH((left + x0).toDouble(), (top + y).toDouble(), (at - x0).toDouble(), 1));
+      }
+    }
+  }
+  for (final MapEntry(key: ink, value: path) in runs.entries) {
+    canvas.drawPath(path, fill(Color(ink)));
+  }
+
+  // Detail drawn with the canvas, only where its surface is in front.
+  final drawn = <int>{for (var i = 0; i < ids.length; i++) if (ids[i] >= 0 && surfaces[ids[i]].draw != null) ids[i]};
+  for (final index in drawn.toList()..sort()) {
+    canvas.save();
+    canvas.clipPath(runsWhere((i) => ids[i] == index), doAntiAlias: false);
+    surfaces[index].draw!(canvas);
+    canvas.restore();
+  }
+  between?.call(canvas, (which) {
+    final hit = [for (final s in surfaces) which(s)];
+    return runsWhere((i) => ids[i] >= 0 && hit[ids[i]]);
+  });
+  // Outlines last, over any detail.
+  final inks = <int, Path>{};
+  for (var y = 0; y < height; y++) {
+    final row = y * width;
+    for (var x = 0; x < width; x++) {
+      final i = row + x;
+      if (ids[i] > -2) continue;
+      (inks[words[i]] ??= Path()).addRect(Rect.fromLTWH((left + x).toDouble(), (top + y).toDouble(), 1, 1));
+    }
+  }
+  for (final MapEntry(key: ink, value: path) in inks.entries) {
+    canvas.drawPath(path, fill(Color(ink)));
+  }
+  return SceneHits(left, top, width, height, owners);
+}
