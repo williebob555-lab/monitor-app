@@ -118,9 +118,10 @@ Future<void> search(WidgetTester tester, String name) async {
   await tester.pump();
 }
 
-/// The room keeps the object rules after a gesture: nothing inside
-/// anything else (Room.check's overlap rule, the editor's collisions).
-void keepsRules(WidgetTester tester) => expect(page(tester).room.check().where((x) => x.contains('overlap')), isEmpty);
+/// The room keeps the object rules (docs/OBJECT-RULES.md) after a
+/// gesture: nothing inside anything else, nothing floating, things on
+/// walls on a wall, cables only between sockets they fit.
+void keepsRules(WidgetTester tester) => expect(checkRoomReality(page(tester).room).map((p) => '$p'), isEmpty);
 
 Future<void> tapTile(WidgetTester tester, String name) async {
   await search(tester, name);
@@ -702,5 +703,21 @@ void main() {
       expect(o.b, closeTo(b + db, 1));
     }
     keepsRules(tester);
+  });
+
+  testWidgets('editing: turning things keeps them out of each other and on what they stand on', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    for (final id in [for (final o in s.room.objects) if (o.kind != 'door' && o.kind != 'window') o.id]) {
+      // ignore: invalid_use_of_protected_member
+      s.setState(() => s.selected = id);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Turn'));
+      await tester.pump();
+      keepsRules(tester);
+    }
   });
 }
