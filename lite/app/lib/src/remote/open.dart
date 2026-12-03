@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import '../theme.dart';
 import 'session.dart';
 
 /// What the person agreed to: who to sign in as, with which key.
@@ -37,30 +38,82 @@ Future<OpenRequest?> confirmOpen(BuildContext context, RemoteTarget t, {required
     builder: (context) => AlertDialog(
       title: Text('Open a terminal on ${t.name}?'),
       content: SingleChildScrollView(
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Over the tailnet to ${t.ip}. It closes after ${remoteIdle.inMinutes} minutes without typing and when you leave the app.'),
-          TextField(controller: user, decoration: const InputDecoration(labelText: 'Sign in as')),
-          const SizedBox(height: 8),
-          if (shared != null) Text('With your shared key, ${shared.source}, read where it is.'),
-          if (needs != null) ...[
-            Text('With your shared key, $needs. It has a passphrase; it is used for this session and not kept.'),
-            TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Key passphrase')),
-          ],
-          if (own != null) ...[
-            const Text('With this device\'s own key. If you haven\'t yet, add this line to ~/.ssh/authorized_keys on the computer (it only works from the tailnet):'),
-            const SizedBox(height: 4),
-            SelectableText(authorizedKeysLine(own.publicLine!, keys.deviceName), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
-            TextButton.icon(
-              onPressed: () => Clipboard.setData(ClipboardData(text: authorizedKeysLine(own.publicLine!, keys.deviceName))),
-              icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Copy the line'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(color: C.bg, border: panelBorder),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Tailnet address', style: pixelLabel),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    t.ip,
+                    style: const TextStyle(
+                      fontFamily: 'monospace',
+                      color: C.flow,
+                    ),
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(height: 10),
+            Text(
+              'The session closes after ${remoteIdle.inMinutes} minutes without input or when you leave the app.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: user,
+              decoration: const InputDecoration(labelText: 'Sign in as'),
+            ),
+            const SizedBox(height: 8),
+            if (shared != null)
+              Text('With your shared key, ${shared.source}, read where it is.'),
+            if (needs != null) ...[
+              Text(
+                'With your shared key, $needs. It has a passphrase; it is used for this session and not kept.',
+              ),
+              TextField(
+                controller: pass,
+                obscureText: true,
+                decoration: const InputDecoration(labelText: 'Key passphrase'),
+              ),
+            ],
+            if (own != null) ...[
+              const Text(
+                'With this device\'s own key. If you haven\'t yet, add this line to ~/.ssh/authorized_keys on the computer (it only works from the tailnet):',
+              ),
+              const SizedBox(height: 4),
+              SelectableText(
+                authorizedKeysLine(own.publicLine!, keys.deviceName),
+                style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
+              ),
+              TextButton.icon(
+                onPressed: () => Clipboard.setData(
+                  ClipboardData(
+                    text: authorizedKeysLine(own.publicLine!, keys.deviceName),
+                  ),
+                ),
+                icon: const Icon(Icons.copy, size: 16),
+                label: const Text('Copy the line'),
+              ),
+            ],
           ],
-        ]),
+        ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Open')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Open'),
+        ),
       ],
     ),
   );

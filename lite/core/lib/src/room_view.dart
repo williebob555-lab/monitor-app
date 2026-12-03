@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'cables.dart';
 import 'report.dart';
 import 'room.dart';
 import 'shape.dart';
@@ -831,11 +832,12 @@ P3 _cross(P3 p, P3 q) => (p.$2 * q.$3 - p.$3 * q.$2, p.$3 * q.$1 - p.$1 * q.$3, 
 /// one; reachability (`peers`) never is.
 const cableVias = {'usb', 'power', 'audio', 'network', 'thunderbolt', 'serial'};
 
-/// One cable in the room, from a device file's `node.links`: nothing is
-/// guessed. [path] runs from the back of one end down to the floor, along
-/// the floor, and up the back of the other.
+/// One cable in the room: declared in the room file (`cables`, with its
+/// ports, length and clips) or reported by a device file's `node.links`
+/// (nothing guessed but its route). [path] is where it settles, hanging
+/// from its plugs ([settleCable]).
 class RoomCable {
-  RoomCable({required this.fromId, required this.toId, required this.via, this.detail, required this.from, required this.to, this.fromSlot, this.toSlot, required this.path, required this.live});
+  RoomCable({required this.fromId, required this.toId, required this.via, this.detail, required this.from, required this.to, this.fromSlot, this.toSlot, required this.path, required this.live, this.id, this.fromPort, this.toPort, this.route, this.reported = true});
   final String fromId, toId, via;
   final String? detail;
   final RoomObject from, to;
@@ -844,11 +846,26 @@ class RoomCable {
 
   /// False when either end says it is unplugged (`connected: false`).
   final bool live;
+
+  /// The declared cable's id (null for one only reported).
+  final String? id;
+
+  /// The ports it is plugged into, when declared.
+  final String? fromPort, toPort;
+
+  /// Its length, where that came from, and whether it is too short.
+  final CableRoute? route;
+
+  /// True when a device reports this link; false for one only planned in
+  /// the room file.
+  final bool reported;
 }
 
-/// The cables between objects in [room], from the `node.links` of
-/// [reports] (devices and things). A link whose ends aren't both in the
-/// room is left out; a link declared from both ends is drawn once.
+/// The cables between objects in [room]: every cable the room file
+/// declares, and every physical link in the `node.links` of [reports]
+/// (devices and things) that no declared cable already covers. A link
+/// whose ends aren't both in the room is left out; a link declared from
+/// both ends is drawn once.
 List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
   final byId = {for (final r in reports) r.id: r};
   (RoomObject, RackSlot?)? locate(String id) {
@@ -861,9 +878,62 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
     return null;
   }
 
+  String end((RoomObject, RackSlot?) e) => '${e.$1.id}/${e.$2?.u.$1 ?? '-'}/${e.$2?.face ?? '-'}';
   final seen = <String>{};
   final out = <RoomCable>[];
   final perPair = <String, int>{};
+  int lane(RoomObject a, RoomObject b) {
+    final pair = ([a.id, b.id]..sort()).join('|');
+    return perPair[pair] = (perPair[pair] ?? -1) + 1;
+  }
+
+  (P3, P3, PlugSize) plug((RoomObject, RackSlot?) e, String? port, double off) {
+    if (port != null && e.$2 == null) {
+      final p = portInRoom(room, e.$1, port);
+      final kind = shapePorts(room.library.forObject(e.$1.shape, e.$1.kind)).where((q) => q.id == port).firstOrNull?.kind;
+      if (p != null) return (p.$1, p.$2, plugSize(kind));
+    }
+    final at = _cableEnd(room, e.$1, e.$2, off);
+    final (fa, fb) = e.$1.front;
+    return (at, (-fa, -fb, 0.0), plugSize(null));
+  }
+
+  // Each socket takes one plug.
+  final taken = <String, Set<String>>{};
+  final problems = cableProblems(room);
+  for (final c in roomCableDecls(room)) {
+    final ao = room.object(c.from.object), bo = room.object(c.to.object);
+    if (ao == null || bo == null) continue;
+    // A cable that can't physically be there isn't drawn
+    // ([cableProblems] says why).
+    if (problems.containsKey(c.id)) continue;
+    for (final e in [c.from, c.to]) {
+      if (e.port != null) (taken[e.object] ??= {}).add(e.port!);
+    }
+    final a = (ao, null as RackSlot?), b = (bo, null as RackSlot?);
+    final n = lane(ao, bo);
+    final (pa, da, sa) = plug(a, c.from.port, n * 25.0);
+    final (pb, db, sb) = plug(b, c.to.port, n * 25.0);
+    final route = settleCable(room, pa, da, pb, db, length: c.length, lengthSrc: c.lengthSrc, clips: c.clips, radius: (c.diameter ?? 6) / 2, aPlug: sa, bPlug: sb);
+    final ends = [end(a), end(b)]..sort();
+    seen.add('${ends[0]}|${ends[1]}|${c.via}');
+    final reportFrom = byId[ao.observes ?? ''], reportTo = byId[bo.observes ?? ''];
+    out.add(RoomCable(
+      id: c.id,
+      fromId: ao.observes ?? ao.id,
+      toId: bo.observes ?? bo.id,
+      via: c.via,
+      from: ao,
+      to: bo,
+      fromPort: c.from.port,
+      toPort: c.to.port,
+      path: route.points,
+      route: route,
+      live: reportFrom?.connected != false && reportTo?.connected != false,
+      reported: false,
+    ));
+  }
+
   for (final r in reports) {
     for (final l in r.node?.links ?? const <NodeLink>[]) {
       if (!cableVias.contains(l.via)) continue;
@@ -872,13 +942,23 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
       if (a.$1.id == b.$1.id && a.$2 == b.$2) continue;
       // Once per pair of room ends: both systems of a dual-boot machine
       // declare the same UPS cable, and so do both ends of a link.
-      String end((RoomObject, RackSlot?) e) => '${e.$1.id}/${e.$2?.u.$1 ?? '-'}/${e.$2?.face ?? '-'}';
       final ends = [end(a), end(b)]..sort();
       if (!seen.add('${ends[0]}|${ends[1]}|${l.via}')) continue;
-      // Side by side, not on top of each other, when two ends share several.
-      final pair = ([a.$1.id, b.$1.id]..sort()).join('|');
-      final n = perPair[pair] = (perPair[pair] ?? -1) + 1;
+      final n = lane(a.$1, b.$1);
       final live = r.connected != false && byId[l.to]?.connected != false;
+      // A reported cable goes into a free socket that takes it, when the
+      // shape has one.
+      String? pick((RoomObject, RackSlot?) e) {
+        if (e.$2 != null) return null;
+        final p = portFor(room.library.forObject(e.$1.shape, e.$1.kind), l.via, taken[e.$1.id] ?? const {});
+        if (p != null) (taken[e.$1.id] ??= {}).add(p.id);
+        return p?.id;
+      }
+
+      final portA = pick(a), portB = pick(b);
+      final (pa, da, sa) = plug(a, portA, n * 25.0);
+      final (pb, db, sb) = plug(b, portB, n * 25.0);
+      final route = settleCable(room, pa, da, pb, db, radius: 3, aPlug: sa, bPlug: sb);
       out.add(RoomCable(
         fromId: r.id,
         toId: l.to,
@@ -888,7 +968,10 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
         to: b.$1,
         fromSlot: a.$2,
         toSlot: b.$2,
-        path: _cablePath(room, a, b, n * 25.0),
+        fromPort: portA,
+        toPort: portB,
+        path: route.points,
+        route: route,
         live: live,
       ));
     }
@@ -914,11 +997,3 @@ P3 _cableEnd(Room room, RoomObject o, RackSlot? s, double off) {
   return (a, b, z);
 }
 
-List<P3> _cablePath(Room room, (RoomObject, RackSlot?) a, (RoomObject, RackSlot?) b, double off) {
-  final p = _cableEnd(room, a.$1, a.$2, off), q = _cableEnd(room, b.$1, b.$2, off);
-  // Along the floor in two straight runs, turning at whichever corner is
-  // nearer the walls (smaller a + b), where cables are pushed in a room.
-  const lift = 4.0;
-  final turn = room.walled && q.$1 + p.$2 > p.$1 + q.$2 ? (p.$1, q.$2) : (q.$1, p.$2);
-  return [p, (p.$1, p.$2, lift), (turn.$1, turn.$2, lift), (q.$1, q.$2, lift), q];
-}

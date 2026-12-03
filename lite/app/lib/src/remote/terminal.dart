@@ -7,6 +7,7 @@ import 'package:monitor_core/monitor_core.dart';
 import 'package:xterm/xterm.dart';
 
 import '../room/pixels.dart';
+import '../theme.dart';
 import 'session.dart';
 
 /// A terminal session on a monitor's glass (docs/REMOTE-SCREEN.md),
@@ -42,6 +43,7 @@ class RemoteTerminal extends StatefulWidget {
 class RemoteTerminalState extends State<RemoteTerminal> with WidgetsBindingObserver {
   final terminal = Terminal(maxLines: 3000);
   final controller = TerminalController();
+  final _terminalFocus = FocusNode();
   SSHClient? _client;
   SSHSession? _session;
   String? status = 'Connecting…';
@@ -132,11 +134,38 @@ class RemoteTerminalState extends State<RemoteTerminal> with WidgetsBindingObser
       barrierDismissible: false,
       builder: (context) => AlertDialog(
         title: Text('First session to ${widget.target.name}'),
-        content: Text(
-            '${widget.target.name} has not published its key, so check it before going on. Its key is:\n\n$fingerprint\n\nOn ${widget.target.name}, `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` prints the same line. This device remembers it; a different key later is refused.'),
+        scrollable: true,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              '${widget.target.name} has not published its key. Compare this fingerprint with the key on the computer.',
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(color: C.bg, border: panelBorder),
+              child: SelectableText(
+                fingerprint,
+                style: const TextStyle(fontFamily: 'monospace', color: C.flow),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'On ${widget.target.name}, ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub prints the fingerprint. This device remembers the key and refuses a different one later.',
+            ),
+          ],
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Don\'t connect')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('It matches, connect')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Don\'t connect'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('It matches, connect'),
+          ),
         ],
       ),
     );
@@ -156,6 +185,7 @@ class RemoteTerminalState extends State<RemoteTerminal> with WidgetsBindingObser
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     close('Closed.');
+    _terminalFocus.dispose();
     super.dispose();
   }
 
@@ -167,69 +197,160 @@ class RemoteTerminalState extends State<RemoteTerminal> with WidgetsBindingObser
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final ratio = MediaQuery.devicePixelRatioOf(context);
+    final ready = status == null && !_closed;
+    final fontSize = 8 * (1.5 * ratio).round() / ratio;
+    return ColoredBox(
       color: px('grey', 0),
-      child: Column(children: [
-        Expanded(
-          child: Stack(children: [
-            TerminalView(
-              terminal,
-              controller: controller,
-              autofocus: true,
-              theme: _theme,
-              textStyle: const TerminalStyle(fontSize: 13),
-              padding: const EdgeInsets.all(4),
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          children: [
+            Expanded(
+              child: Stack(
+                children: [
+                  TerminalView(
+                    terminal,
+                    controller: controller,
+                    focusNode: _terminalFocus,
+                    autofocus: true,
+                    readOnly: !ready,
+                    theme: _theme,
+                    textStyle: TerminalStyle(
+                      fontFamily: 'MonitorTerminal',
+                      fontSize: fontSize,
+                    ),
+                    padding: const EdgeInsets.all(6),
+                  ),
+                  if (status != null)
+                    Positioned(
+                      left: 8,
+                      right: 8,
+                      top: 8,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: const BoxDecoration(
+                            color: C.surface,
+                            border: panelBorder,
+                          ),
+                          child: Text(
+                            status!,
+                            style: const TextStyle(color: C.warn, fontSize: 13),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            if (status != null)
-              Positioned(
-                left: 8,
-                right: 8,
-                top: 8,
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  color: px('grey', 2),
-                  child: Text(status!, style: TextStyle(color: px('amber', 3), fontSize: 13)),
+            // The keys a tablet's keyboard doesn't have.
+            if (constraints.maxHeight >= 72)
+              Container(
+                decoration: const BoxDecoration(
+                  color: C.surface,
+                  border: panelBorder,
+                ),
+                height: 50,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _btn('Esc', ready, () => _key(TerminalKey.escape)),
+                      _btn('Tab', ready, () => _key(TerminalKey.tab)),
+                      _btn(
+                        'Ctrl',
+                        ready,
+                        () => setState(() => ctrl = !ctrl),
+                        toggled: ctrl,
+                      ),
+                      _btn(
+                        '←',
+                        ready,
+                        () => _key(TerminalKey.arrowLeft),
+                        tip: 'Left arrow',
+                      ),
+                      _btn(
+                        '↑',
+                        ready,
+                        () => _key(TerminalKey.arrowUp),
+                        tip: 'Up arrow',
+                      ),
+                      _btn(
+                        '↓',
+                        ready,
+                        () => _key(TerminalKey.arrowDown),
+                        tip: 'Down arrow',
+                      ),
+                      _btn(
+                        '→',
+                        ready,
+                        () => _key(TerminalKey.arrowRight),
+                        tip: 'Right arrow',
+                      ),
+                      _btn(
+                        '|',
+                        ready,
+                        () => terminal.textInput('|'),
+                        tip: 'Pipe',
+                      ),
+                      _btn(
+                        '~',
+                        ready,
+                        () => terminal.textInput('~'),
+                        tip: 'Tilde',
+                      ),
+                      _btn(
+                        '/',
+                        ready,
+                        () => terminal.textInput('/'),
+                        tip: 'Slash',
+                      ),
+                    ],
+                  ),
                 ),
               ),
-          ]),
+          ],
         ),
-        // The keys a tablet's keyboard doesn't have.
-        Container(
-          color: px('grey', 2),
-          height: 40,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              _btn('Esc', () => _key(TerminalKey.escape)),
-              _btn('Tab', () => _key(TerminalKey.tab)),
-              _btn(ctrl ? 'CTRL' : 'Ctrl', () => setState(() => ctrl = !ctrl), on: ctrl),
-              _btn('←', () => _key(TerminalKey.arrowLeft)),
-              _btn('↑', () => _key(TerminalKey.arrowUp)),
-              _btn('↓', () => _key(TerminalKey.arrowDown)),
-              _btn('→', () => _key(TerminalKey.arrowRight)),
-              _btn('|', () => terminal.textInput('|')),
-              _btn('~', () => terminal.textInput('~')),
-              _btn('/', () => terminal.textInput('/')),
-            ]),
-          ),
-        ),
-      ]),
+      ),
     );
   }
 
-  Widget _btn(String label, VoidCallback onTap, {bool on = false}) => Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
-        child: TextButton(
-          style: TextButton.styleFrom(
-            backgroundColor: on ? px('cyan', 1) : px('grey', 3),
-            foregroundColor: px('grey', 12),
-            minimumSize: const Size(44, 32),
-            padding: const EdgeInsets.symmetric(horizontal: 8),
+  Widget _btn(
+    String label,
+    bool enabled,
+    VoidCallback onTap, {
+    bool? toggled,
+    String? tip,
+  }) {
+    final active = toggled == true;
+    final button = Semantics(
+      toggled: toggled,
+      child: OutlinedButton(
+        style: OutlinedButton.styleFrom(
+          backgroundColor: active ? C.flow : C.raised,
+          foregroundColor: active ? C.line : C.text,
+          minimumSize: const Size(44, 44),
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          textStyle: const TextStyle(
+            fontFamily: 'MonitorTerminal',
+            fontSize: 12,
           ),
-          onPressed: onTap,
-          child: Text(label),
         ),
-      );
+        onPressed: enabled
+            ? () {
+                onTap();
+                _terminalFocus.requestFocus();
+              }
+            : null,
+        child: Text(label),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: tip == null ? button : Tooltip(message: tip, child: button),
+    );
+  }
 
   static final _theme = TerminalTheme(
     cursor: px('cyan', 3),

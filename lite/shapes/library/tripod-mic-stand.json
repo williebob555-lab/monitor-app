@@ -1,0 +1,32 @@
+{
+  "v": 1,
+  "id": "tripod-mic-stand",
+  "name": "Tripod microphone stand",
+  "kind": "mic-stand",
+  "size": [584,584,1136],
+  "basis": "estimated",
+  "sources": [
+    {"what": "Fixed preview pose","seen": "2026-12-02","note": "Original straight stand with telescoping hardware at 1100 mm and a split clip sized for the handheld XLR reference."}
+  ],
+  "palette": {"steel": "grey.3","grip": "grey.1","rubber": "grey.0","metal": "grey.6"},
+  "parts": [
+    {"id": "tripod-hub","shape": "cylinder","at": [0,0,24],"size": [80,80,66],"color": "steel","sides": 12},
+    {"id": "leg-1","shape": "wedge","at": [0,133,4],"size": [30,259,46],"color": "steel","rot": 0,"low": 0.24},
+    {"id": "foot-1","shape": "rbox","at": [0,254,0],"size": [36,49,24],"color": "rubber","r": 10,"rot": 0},
+    {"id": "leg-2","shape": "wedge","at": [-115.18,-66.5,4],"size": [30,259,46],"color": "steel","rot": 120,"low": 0.24},
+    {"id": "foot-2","shape": "rbox","at": [-219.97,-127,0],"size": [36,49,24],"color": "rubber","r": 10,"rot": 120},
+    {"id": "leg-3","shape": "wedge","at": [115.18,-66.5,4],"size": [30,259,46],"color": "steel","rot": 240,"low": 0.24},
+    {"id": "foot-3","shape": "rbox","at": [219.97,-127,0],"size": [36,49,24],"color": "rubber","r": 10,"rot": 240},
+    {"id": "outer-tube","shape": "cylinder","at": [0,0,78],"size": [27,27,660],"color": "steel","sides": 12},
+    {"id": "height-collar","shape": "cylinder","at": [0,0,701],"size": [40,40,52],"color": "grip","sides": 12},
+    {"id": "extension","shape": "cylinder","at": [0,0,746],"size": [19,19,346],"color": "metal","sides": 12},
+    {"id": "swivel","shape": "cylinder","at": [0,0,1081],"size": [39,39,25],"color": "grip","sides": 12},
+    {"id": "clip-back","shape": "rbox","at": [0,-16,1099],"size": [49,16,30],"color": "grip","r": 7},
+    {"id": "clip-left","shape": "rbox","at": [-19,0,1100],"size": [13,28,36],"color": "grip","r": 5},
+    {"id": "clip-right","shape": "rbox","at": [19,0,1100],"size": [13,28,36],"color": "grip","r": 5}
+  ],
+  "snaps": [
+    {"id": "handheld-clip","kind": "surface","at": [0,0,1105],"size": [31,31]}
+  ],
+  "tags": ["microphone","stand","tripod","vocal"]
+}

@@ -15,8 +15,7 @@ class StatusDot extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
           color: C.of(level),
-          shape: BoxShape.circle,
-          boxShadow: [BoxShadow(color: C.of(level).withValues(alpha: 0.45), blurRadius: size * 0.8)],
+          border: Border.all(color: C.line),
         ),
       );
 }
@@ -29,14 +28,13 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: C.of(level).withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: C.of(level).withValues(alpha: 0.4)),
+          color: C.bg,
+          border: Border.all(color: C.edge),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           StatusDot(level, size: 8),
           const SizedBox(width: 7),
-          Text(text, style: TextStyle(color: C.of(level), fontWeight: FontWeight.w600, fontSize: 13)),
+          Text(text, style: pixelLabel.copyWith(color: level == Level.inactive ? C.muted : C.of(level))),
         ]),
       );
 }
@@ -67,16 +65,13 @@ class Meter extends StatelessWidget {
             style: TextStyle(color: value == null ? C.muted : C.text, fontSize: 12, fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
       const SizedBox(height: 5),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(3),
-        child: SizedBox(
-          height: 6,
-          child: Stack(children: [
-            Container(color: C.raised),
-            if (value != null)
-              FractionallySizedBox(widthFactor: (value! / 100).clamp(0.0, 1.0), child: Container(color: _color)),
-          ]),
-        ),
+      SizedBox(
+        height: 6,
+        child: Stack(children: [
+          Container(color: C.raised),
+          if (value != null)
+            FractionallySizedBox(widthFactor: (value! / 100).clamp(0.0, 1.0), child: Container(color: _color)),
+        ]),
       ),
     ]);
   }
@@ -164,7 +159,7 @@ class Section extends StatelessWidget {
                 runSpacing: 8,
                 children: [
                   Text(title.toUpperCase(),
-                      style: const TextStyle(color: C.muted, fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.w600)),
+                      style: pixelLabel.copyWith(color: C.muted)),
                   ?trailing,
                 ],
               ),

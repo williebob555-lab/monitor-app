@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
@@ -59,39 +60,44 @@ Float64List faceMatrix(Face f, RoomCamera cam) {
 typedef Pattern = (int, int, double, Color Function(int x, int y));
 
 Pattern floorPattern(String id) => switch (id) {
-      'planks-dark' => (16, 16, 25, (x, y) => _planks(x, y, 'warm', 0)),
+      'planks-dark' => (48, 24, 16, (x, y) => _planks(x, y, 0)),
       'tiles-grey' => (16, 16, 25, (x, y) => x % 16 == 0 || y % 16 == 0 ? px('grey', 5) : ((x + y) % 7 == 0 ? px('grey', 8) : px('grey', 7))),
       'checker' => (16, 16, 20, (x, y) => (x ~/ 8 + y ~/ 8).isEven ? px('grey', 11) : px('grey', 3)),
       'carpet-blue' => (8, 8, 20, (x, y) => (x * 3 + y * 5) % 7 == 0 ? px('blue', 2) : px('blue', 1)),
       'carpet-grey' => (8, 8, 20, (x, y) => (x * 3 + y * 5) % 7 == 0 ? px('grey', 5) : px('grey', 4)),
       'concrete' => (16, 16, 25, (x, y) => (x * 7 + y * 13) % 17 == 0 ? px('grey', 5) : ((x * 5 + y * 3) % 11 == 0 ? px('grey', 7) : px('grey', 6))),
-      _ => (16, 16, 25, (x, y) => _planks(x, y, 'warm', 1)),
+      _ => (48, 24, 16, (x, y) => _planks(x, y, 1)),
     };
 
-Color _planks(int x, int y, String ramp, int base) {
-  final row = y ~/ 4;
-  if (y % 4 == 3 || (x + row * 6) % 16 == 0) return px(ramp, base);
-  return (x * 7 + row * 3) % 11 == 0 ? px(ramp, base + 2) : px(ramp, base + 1);
+Color _planks(int x, int y, int base) {
+  final row = y ~/ 6;
+  final along = (x + row * 17) % 48;
+  if (y % 6 == 5 || along == 0) return px('warm', base);
+  if (y % 6 == 1 && (along + row * 11) % 25 < 8) return px('warm', base + 2);
+  return px('warm', base + 1);
 }
 
 Pattern wallPattern(String id) => switch (id) {
       'paint-warm' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('warm', 4) : px('warm', 5)),
       'paint-blue' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('blue', 1) : px('blue', 2)),
-      'brick' => (16, 8, 15, (x, y) {
-          if (y % 4 == 3) return px('grey', 7);
-          final off = (y ~/ 4).isOdd ? 4 : 0;
-          if ((x + off) % 8 == 7) return px('grey', 7);
-          return (x * 5 + y * 3) % 9 == 0 ? px('red', 0) : px('orange', 1);
+      'brick' => (24, 12, 12, (x, y) {
+          final course = y ~/ 6;
+          final along = (x + 6 * course) % 12;
+          final row = y % 6;
+          if (row == 5 || along == 11) return px('warm', 2);
+          if (row == 0 || along == 0) return px('orange', 2);
+          if (row == 4 || along == 10) return px('orange', 0);
+          return px('orange', 1);
         }),
       'wood-panels' => (16, 16, 30, (x, y) => x % 4 == 3 ? px('warm', 1) : ((x * 3 + y * 7) % 13 == 0 ? px('warm', 3) : px('warm', 2))),
       'acoustic-foam' => (8, 8, 30, (x, y) {
           // Wedges: each 4x4 cell lit on its top-left, dark bottom-right.
           final cx = x % 4, cy = y % 4, flip = ((x ~/ 4) + (y ~/ 4)).isOdd;
-          final lit = flip ? cx < cy : cy < cx;
-          return lit ? px('grey', 4) : px('grey', 2);
+          final slope = flip ? cy - cx : cx - cy;
+          return px('grey', slope > 0 ? 4 : slope == 0 ? 3 : 2);
         }),
       'stripes' => (8, 8, 30, (x, y) => x % 4 < 2 ? px('grey', 9) : px('green', 1)),
-      _ => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('grey', 5) : px('grey', 6)),
+      _ => (23, 19, 10, (x, y) => (x * 13 + y * 7) % 83 == 4 ? px('grey', 5) : px('grey', 6)),
     };
 
 /// Small repeating pixel textures, made once per finish.
@@ -99,13 +105,47 @@ class Textures {
   static final _images = <String, ui.Image>{};
   static final _making = <String, Future<ui.Image>>{};
   static ui.Image? _wood;
+  static final _shapeFaces = <String, ui.Image>{};
+  static final _shapePixels = <String, FacePixels>{};
 
   /// The finish's picture if it has been made (starts making it if not).
   static ui.Image? floor(String id) => _get('floor:$id', floorPattern(id));
   static ui.Image? wall(String id) => _get('wall:$id', wallPattern(id));
   static ui.Image? get wood => _wood;
+  static ui.Image? shapeFace(String name) => _shapeFaces[name];
+  static FacePixels? shapePixels(String name) => _shapePixels[name];
   static double floorMm(String id) => floorPattern(id).$3;
   static double wallMm(String id) => wallPattern(id).$3;
+
+  static Future<void> loadShapeFaces() async {
+    const prefix = 'assets/shape_faces/';
+    final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+    for (final asset in manifest.listAssets()) {
+      if (!asset.startsWith(prefix) || !asset.endsWith('.png')) continue;
+      final name = asset.substring(prefix.length, asset.length - 4);
+      if (_shapeFaces.containsKey(name)) continue;
+      final data = await rootBundle.load(asset);
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes));
+      try {
+        final frame = await codec.getNextFrame();
+        if (_shapeFaces.containsKey(name)) {
+          frame.image.dispose();
+        } else {
+          _shapeFaces[name] = frame.image;
+          if (frame.image.width * frame.image.height <= 2 * 1024 * 1024) {
+            final rgba = await frame.image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+            if (rgba != null) {
+              _shapePixels[name] = FacePixels(frame.image.width, frame.image.height, rgba.buffer.asUint8List(
+                rgba.offsetInBytes, rgba.lengthInBytes,
+              ));
+            }
+          }
+        }
+      } finally {
+        codec.dispose();
+      }
+    }
+  }
 
   static ui.Image? _get(String key, Pattern p) {
     final img = _images[key];
@@ -119,7 +159,7 @@ class Textures {
     floor(floorId);
     wall(left);
     wall(right);
-    _wood ??= await _make(8, 4, (x, y) => (x * 5 + y * 3) % 9 == 0 ? px('warm', 2) : px('warm', 3));
+    _wood ??= await _make(24, 8, (x, y) => (x + 7 * y) % 23 < 3 ? px('warm', 2) : px('warm', 3));
     await Future.wait([_making['floor:$floorId']!, _making['wall:$left']!, _making['wall:$right']!]);
   }
 
@@ -150,4 +190,21 @@ class Textures {
     ..isAntiAlias = false
     ..shader = ui.ImageShader(img, TileMode.repeated, TileMode.repeated, Float64List.fromList([mm, 0, 0, 0, 0, mm, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
         filterQuality: FilterQuality.none);
+}
+
+class FacePixels {
+  const FacePixels(this.width, this.height, this._rgba);
+  final int width, height;
+  final Uint8List _rgba;
+
+  int sample(double u, double v, int base) {
+    final x = (u * width).floor().clamp(0, width - 1);
+    final y = (v * height).floor().clamp(0, height - 1);
+    final i = (y * width + x) * 4;
+    final a = _rgba[i + 3];
+    if (a == 0) return base;
+    if (a == 255) return 0xff000000 | (_rgba[i] << 16) | (_rgba[i + 1] << 8) | _rgba[i + 2];
+    int over(int chan, int shift) => (_rgba[i + chan] * a + ((base >> shift) & 255) * (255 - a)) ~/ 255;
+    return 0xff000000 | (over(0, 16) << 16) | (over(1, 8) << 8) | over(2, 0);
+  }
 }

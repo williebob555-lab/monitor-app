@@ -3,6 +3,7 @@
 // (not a check). Skipped unless SHAPE_SHEET is set:
 //
 //   SHAPE_SHEET=/tmp/sheet.png flutter test test/shape_sheet_test.dart
+//   SHAPE_SHEET=/tmp/pod-go.png SHAPE_SHEET_IDS=line-6-pod-go flutter test test/shape_sheet_test.dart
 //
 // Posters and the cabinet are shown with made-up containers (running,
 // stopped, failing) so their states are visible.
@@ -20,6 +21,12 @@ import 'package:monitor_lite/src/room/scene.dart';
 
 void main() {
   final out = Platform.environment['SHAPE_SHEET'];
+  final selected = Platform.environment['SHAPE_SHEET_IDS']?.split(',').toSet();
+  final topDown = Platform.environment['SHAPE_SHEET_TOP'] == '1';
+  final sideOn = Platform.environment['SHAPE_SHEET_SIDE'] == '1';
+  final yaw = double.tryParse(Platform.environment['SHAPE_SHEET_YAW'] ?? '');
+  final pitch = double.tryParse(Platform.environment['SHAPE_SHEET_PITCH'] ?? '');
+  final detail = Platform.environment['SHAPE_SHEET_DETAIL'] == '1';
   testWidgets('shape contact sheet', skip: out == null, (tester) async {
     final loader = FontLoader('Inter');
     for (final w in ['Regular']) {
@@ -27,11 +34,15 @@ void main() {
     }
     await tester.runAsync(loader.load);
     await tester.runAsync(Textures.loadAll);
+    await tester.runAsync(Textures.loadShapeFaces);
     final shapes = <ShapeDef>[
       ...builtinShapes.values.where((s) => !const {'door', 'window'}.contains(s.id)),
       for (final f in ['assets/shapes/equipment.json', 'assets/shapes/library.json']) ...parseShapeSet(jsonDecode(File(f).readAsStringSync())).$1,
-    ];
-    const cols = 6, cw = 260.0, ch = 250.0;
+    ].where((shape) => selected == null || selected.contains(shape.id)).toList();
+    if (selected != null) expect(shapes.map((s) => s.id), unorderedEquals(selected));
+    final cols = selected == null ? 6 : shapes.length.clamp(1, 3);
+    final cw = selected == null ? 260.0 : (detail ? 350.0 : 460.0);
+    final ch = selected == null ? 250.0 : (detail ? 560.0 : 380.0);
     final rows = (shapes.length / cols).ceil();
     const dpr = 2.0;
     tester.view.physicalSize = Size(cols * cw * dpr, rows * ch * dpr);
@@ -39,7 +50,7 @@ void main() {
     addTearDown(tester.view.reset);
     final levels = {'c1': Level.ok, 'c2': Level.ok, 'c3': Level.inactive, 'c4': Level.fault, 'c5': Level.ok, 'c6': Level.warn, 'files': Level.ok};
     final live = RoomLive(
-      level: (id) => levels[id] ?? Level.ok,
+      level: (id) => levels[id],
       value: (id, key) => id == 'files' && key == 'ct.cpu' ? 12.0 : null,
       name: (id) => id == 'host' ? 'beta' : id,
       services: (id) => id == 'host' ? ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'] : const [],
@@ -51,12 +62,17 @@ void main() {
         ..objects.add(RoomObject(
             id: 'it', kind: s.kind, name: s.name, a: s.size.$1 / 2 + pad, b: s.size.$2 / 2 + pad, w: s.size.$1, d: s.size.$2, h: s.size.$3, shape: s.id,
             observes: s.kind == 'poster' ? 'host' : (s.kind == 'file-cabinet' ? 'files' : 'dev')));
-      final cam = objectViewpointFrom(room, room.objects.single, cw, ch - 40, yaw: 240, pitch: 22);
+      final flat = s.size.$3 < s.size.$2 / 2;
+      final cam = objectViewpointFrom(
+        room, room.objects.single, cw, ch - 40,
+        yaw: yaw ?? (sideOn ? 338 : (topDown ? 270 : (selected != null && flat ? 292 : 240))),
+        pitch: pitch ?? (sideOn ? 14 : (topDown ? 90 : (selected != null && flat ? 53 : 22))),
+      );
       return SizedBox(
         width: cw,
         height: ch,
         child: Column(children: [
-          ClipRect(child: CustomPaint(size: const Size(cw, ch - 40), painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, tags: false, dpr: dpr, pixel: (ch - 40) / 120, openAll: true))),
+          ClipRect(child: CustomPaint(size: Size(cw, ch - 40), painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, tags: false, shell: cam.pitch >= 0, dpr: dpr, openAll: true))),
           Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontFamily: 'Inter', fontSize: 12, color: Color(0xffd8dde3))),
           Text('${s.size.$1.round()} x ${s.size.$2.round()} x ${s.size.$3.round()} mm · ${s.basis}',
               style: TextStyle(fontFamily: 'Inter', fontSize: 10, color: s.basis == 'spec' || s.basis == 'measured' ? const Color(0xff7fd18b) : const Color(0xffe0b060))),
@@ -79,10 +95,11 @@ void main() {
     });
   });
 
-  testWidgets('cozy room picture', skip: out == null, (tester) async {
+  testWidgets('cozy room picture', skip: out == null || selected != null, (tester) async {
     final loader = FontLoader('Inter')..addFont(rootBundle.load('assets/fonts/Inter-Regular.ttf'));
     await tester.runAsync(loader.load);
     await tester.runAsync(Textures.loadAll);
+    await tester.runAsync(Textures.loadShapeFaces);
     final lib = ShapeLibrary({
       ...builtinShapes,
       for (final f in ['assets/shapes/equipment.json', 'assets/shapes/library.json']) for (final s in parseShapeSet(jsonDecode(File(f).readAsStringSync())).$1) s.id: s,

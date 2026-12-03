@@ -6,6 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../theme.dart';
+import '../widgets.dart';
+import 'editor.dart' show roomDimensions;
+import 'outline_editor.dart';
+import 'panel_art.dart';
+import 'pixel_profiles.dart';
 import 'pixels.dart';
 import 'scene.dart';
 
@@ -38,6 +44,7 @@ Future<ShapeCatalog> loadShapes(String? root, String me) async {
       lib.addAll(good);
       groups.add((j is Map && j['name'] is String ? j['name'] as String : a.split('/').last, good));
     }
+    await Textures.loadShapeFaces();
   } catch (_) {
     // No bundled sets (tests, or a build without them): built-ins only.
   }
@@ -82,9 +89,9 @@ class _ShapeViewState extends State<ShapeView> {
       return GestureDetector(
         onPanUpdate: (d) => setState(() {
           _yaw = (_yaw - d.delta.dx * 0.5) % 360;
-          _pitch = (_pitch + d.delta.dy * 0.3).clamp(0.0, 89.0);
+          _pitch = (_pitch + d.delta.dy * 0.3).clamp(-70.0, 89.0);
         }),
-        child: CustomPaint(
+        child: ClipRect(child: CustomPaint(
           size: Size(box.maxWidth, box.maxHeight),
           painter: RoomPainter(
             room: room,
@@ -93,11 +100,12 @@ class _ShapeViewState extends State<ShapeView> {
             panels: const {},
             faceArt: widget.faceArt,
             tags: false,
+            shell: _pitch >= 0,
             dpr: MediaQuery.devicePixelRatioOf(context),
             pixel: RoomPainter.pixelFor(Size(box.maxWidth, box.maxHeight)),
             openAll: true,
           ),
-        ),
+        )),
       );
     });
   }
@@ -153,9 +161,10 @@ class ShapePageState extends State<ShapePage> {
     }
     final p = <String>[];
     final s = ShapeDef.parse(j, p);
+    if (s != null) p.addAll(PixelProfiles.of(s).problems);
     setState(() {
       problems = p;
-      if (s != null) shape = s;
+      if (s != null && p.isEmpty) shape = s;
     });
   }
 
@@ -164,7 +173,24 @@ class ShapePageState extends State<ShapePage> {
     final root = widget.root;
     final d = describe.text.trim();
     if (root == null || d.isEmpty) return;
-    final id = requestAi(root, widget.me, 'shape', text: d);
+    final id = requestAi(root, widget.me, 'shape', text: '''
+$d
+
+Model the whole solid and the visible hardware from front, side and back
+references. Give flat faces a material and add texture only where it
+describes a real surface. Keep sockets and controls seated in the case.
+For a curved solid, make one box part for its measured envelope and add
+"x-pixel-profiles": [{"part": "body", "outline": [[0.1,0],[0.9,0],[1,0.3],[0.8,1],[0.1,0.9],[0,0.4]], "bevel": 0.14}].
+Each outline point is [x across the front, z up] from 0 to 1 inside the
+part. Use a simple outline of 3 to 160 points without repeating the first
+point. The app gives it a front, back, sides and bevel from the part depth.
+Adjust the outline to the specific object. Use full parts for hardware
+that protrudes. Use "x-pixel-rods" for a round part that bends, with entries
+{"part": "rod", "diameter": 0.1, "path": [[0.5,0.5,0],[0.6,0.3,1]]}.
+Give it an envelope part named "rod". Diameter is relative to the part's
+smallest dimension. Each path point is normalized [x,y,z].
+Mark dimensions estimated when you have no measurements.
+''');
     setState(() {
       asking = id;
       note = 'Asked the local model. It answers within a few minutes when wc-alpha or wc-beta is up.';
@@ -191,6 +217,13 @@ class ShapePageState extends State<ShapePage> {
     });
   }
 
+  Future<void> trace() async {
+    final next = await traceShape(context);
+    if (next == null || !mounted) return;
+    text.text = prettyShapeJson(next.toJson());
+    check();
+  }
+
   void save() {
     final root = widget.root, s = shape;
     if (root == null || s == null || problems.isNotEmpty) return;
@@ -208,10 +241,9 @@ class ShapePageState extends State<ShapePage> {
     final s = shape;
     final ok = problems.isEmpty && s != null;
     return Scaffold(
-      backgroundColor: px('grey', 1),
+      backgroundColor: C.bg,
       appBar: AppBar(
-        backgroundColor: px('grey', 1),
-        title: Text(widget.edit ? 'Make a shape' : (s?.name ?? 'Shape')),
+        title: Text(widget.edit ? 'Make a shape' : (s?.name ?? 'Shape'), overflow: TextOverflow.ellipsis),
         actions: [
           if (widget.edit && widget.root != null) IconButton(tooltip: 'Save to my shapes', onPressed: ok ? save : null, icon: const Icon(Icons.save_outlined)),
           if (s != null) IconButton(tooltip: 'Put it in the room', onPressed: ok ? () => Navigator.of(context).pop(s) : null, icon: const Icon(Icons.add_box_outlined)),
@@ -219,12 +251,24 @@ class ShapePageState extends State<ShapePage> {
       ),
       body: LayoutBuilder(builder: (context, box) {
         final wide = box.maxWidth > 700;
-        final view = s == null ? const SizedBox() : ShapeView(s, root: widget.root);
+        final view = s == null ? const SizedBox() : Padding(
+          padding: const EdgeInsets.all(12),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(color: C.bg, border: panelBorder),
+            child: Padding(padding: const EdgeInsets.all(2), child: ShapeView(s, root: widget.root)),
+          ),
+        );
         final info = ListView(padding: const EdgeInsets.all(12), children: [
-          if (s != null) ..._about(s),
+          if (s != null) Section('Dimensions and sources', Column(crossAxisAlignment: CrossAxisAlignment.start, children: _about(s))),
           if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note!, style: TextStyle(color: px('cyan', 3), fontSize: 13))),
           if (widget.edit) ...[
             const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: trace, icon: const Icon(Icons.gesture), label: const Text('Start from an outline'),
+              ),
+            ),
             if (widget.root != null)
               Row(children: [
                 Expanded(
@@ -244,7 +288,7 @@ class ShapePageState extends State<ShapePage> {
               onChanged: (_) => check(),
               maxLines: null,
               style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
-              decoration: const InputDecoration(labelText: 'Shape file (docs/SHAPES.md)', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Shape file (docs/SHAPES.md)'),
             ),
           ],
         ]);
@@ -257,6 +301,7 @@ class ShapePageState extends State<ShapePage> {
 
   List<Widget> _about(ShapeDef s) {
     final t = TextStyle(color: px('grey', 10), fontSize: 13);
+    final model = [if (s.maker != null) s.maker!, if (s.model != null) s.model!].join(' ');
     final basis = switch (s.basis) {
       'measured' => 'Measured',
       'spec' => 'Sizes from a published spec sheet',
@@ -264,24 +309,28 @@ class ShapePageState extends State<ShapePage> {
       _ => 'Sizes guessed',
     };
     return [
-      Text([if (s.maker != null) s.maker!, if (s.model != null) s.model!].join(' ').ifEmpty(s.name), style: TextStyle(color: px('grey', 12), fontWeight: FontWeight.w600)),
-      Text('${s.size.$1.round()} x ${s.size.$2.round()} x ${s.size.$3.round()} mm (w x d x h), ${s.parts.length} part${s.parts.length == 1 ? '' : 's'}', style: t),
+      if (model.isNotEmpty && model.toLowerCase() != s.name.toLowerCase()) ...[
+        Text(model, style: pixelLabel),
+        const SizedBox(height: 6),
+      ],
+      Text('${roomDimensions(s.size.$1, s.size.$2, s.size.$3)} (w × d × h), ${s.parts.length} part${s.parts.length == 1 ? '' : 's'}', style: t),
       Text(basis, style: TextStyle(color: s.basis == 'measured' || s.basis == 'spec' ? px('green', 3) : px('amber', 3), fontSize: 13)),
-      for (final src in s.sources)
-        InkWell(
-          onTap: src.url == null ? null : () => launchUrl(Uri.parse(src.url!), mode: LaunchMode.externalApplication),
-          child: Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text([src.what, src.url ?? src.note, if (src.seen != null) 'read ${src.seen}'].whereType<String>().join(' · '),
-                style: TextStyle(color: src.url == null ? px('grey', 9) : px('blue', 4), fontSize: 12)),
-          ),
-        ),
+      for (final src in s.sources) _source(src),
     ];
   }
-}
-
-extension on String {
-  String ifEmpty(String other) => isEmpty ? other : this;
+  Widget _source(ShapeSource source) {
+    final uri = Uri.tryParse(source.url ?? '');
+    final web = uri != null && (uri.scheme == 'https' || uri.scheme == 'http') && uri.host.isNotEmpty;
+    final label = [source.what, web ? uri.host : source.note, if (source.seen != null) 'read ${source.seen}']
+        .whereType<String>().join(' · ');
+    return InkWell(
+      onTap: web ? () => launchUrl(uri, mode: LaunchMode.externalApplication) : null,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Align(alignment: Alignment.centerLeft, child: Text(label, style: TextStyle(color: web ? C.focus : C.muted, fontSize: 12))),
+      ),
+    );
+  }
 }
 
 /// The tray's full list: every shape by group, searchable. Returns the one
@@ -290,7 +339,6 @@ Future<ShapeDef?> pickShape(BuildContext context, ShapeCatalog catalog, {String?
   return showModalBottomSheet<ShapeDef>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: px('grey', 2),
     builder: (context) => _ShapePicker(catalog: catalog, root: root, me: me),
   );
 }
@@ -320,10 +368,17 @@ class _ShapePickerState extends State<_ShapePicker> {
 
   @override
   Widget build(BuildContext context) {
+    final groups = [
+      for (final (name, shapes) in widget.catalog.groups) (name, shapes.where(_match).toList()),
+    ];
     return SafeArea(
       child: SizedBox(
         height: MediaQuery.sizeOf(context).height * 0.8,
         child: Column(children: [
+          const Align(
+            alignment: Alignment.centerLeft,
+            child: Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 0), child: Text('Shapes', style: pixelTitle)),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
             child: Row(children: [
@@ -331,24 +386,25 @@ class _ShapePickerState extends State<_ShapePicker> {
                 child: TextField(
                   autofocus: false,
                   onChanged: (v) => setState(() => q = v),
-                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Speaker, NAS, Synology ...', isDense: true),
+                  decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search shapes', isDense: true),
                 ),
               ),
               TextButton.icon(onPressed: () => _open(null, edit: true), icon: const Icon(Icons.add), label: const Text('Make one')),
             ]),
           ),
           Expanded(
-            child: ListView(children: [
-              for (final (name, shapes) in widget.catalog.groups)
-                if (shapes.where(_match).isNotEmpty) ...[
-                  Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text(name, style: TextStyle(color: px('grey', 9), fontSize: 12))),
-                  for (final s in shapes.where(_match))
+            child: ListView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, children: [
+              if (groups.every((group) => group.$2.isEmpty))
+                const Padding(padding: EdgeInsets.all(16), child: Text('No shapes match this search.')),
+              for (final (name, shapes) in groups)
+                if (shapes.isNotEmpty) ...[
+                  Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text(name, style: pixelLabel.copyWith(color: C.muted))),
+                  for (final s in shapes)
                     ListTile(
-                      dense: true,
                       title: Text(s.name),
                       subtitle: Text('${s.size.$1.round()} x ${s.size.$2.round()} x ${s.size.$3.round()} mm${s.basis == 'spec' ? ' · spec sheet' : s.basis == 'measured' ? ' · measured' : ''}'),
                       onTap: () => Navigator.of(context).pop(s),
-                      trailing: IconButton(tooltip: 'Look at it', icon: const Icon(Icons.threed_rotation), onPressed: () => _open(s)),
+                      trailing: IconButton(tooltip: 'Preview ${s.name}', icon: const Icon(Icons.threed_rotation), onPressed: () => _open(s)),
                     ),
                 ],
             ]),

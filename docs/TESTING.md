@@ -499,3 +499,31 @@ From `lite/app`, run `flutter test test/network_parts_test.dart`. The tests chec
 ## Monitor App 2.x archive coverage
 
 From `lite/app`, run `flutter test test/history_coverage_test.dart`. It checks sparse data, valid zeros, and timestamps outside the selected window. The phone-width test uses the production history writer and reloads newly arrived archive data while the part screen stays open. The gap tests exercise the core evidence and the view's response when there is no detailed history to check.
+
+## Monitor App 2.x room home
+
+From `lite/app`, run `flutter test test/room_page_test.dart`. At phone widths, the tests use reports loaded by `SyncFolder` and check launch into the room, direct navigation from the UPS reading, access to the device overview and Setup, and the fallback when the folder is missing. The suite also covers glides, editing, saved rooms, and monitor readings.
+
+The same suite saves a room with explicitly linked artwork, opens the live map and Device Dive at phone width, and checks the rendered LED for active, unavailable, and inactive inputs.
+
+Run `flutter test test/shapes_page_test.dart` from `lite/app` to check shape import and validation, catalog search and selection at phone width, and switching between a room and a project space.
+
+The decorating test in `room_page_test.dart` checks that selecting a swatch changes the preview without writing to the room. It also checks cancellation, saving a floor finish, and applying one finish to both walls.
+
+Run `flutter test --concurrency=1 test/remote_session_test.dart test/remote_terminal_test.dart` from `lite/app` with `REMOTE_SSH_TEST` pointing to the local fixture described in `test/remote_session_test.dart`. The phone-width terminal test sends a touch key through the live shell, checks one-shot Ctrl and the touch target size, and verifies that leaving the app closes the session. Set `REMOTE_TERMINAL_SHOT` to capture the live fixture. Tailnet and installed-device checks are separate.
+
+`room_page_test.dart` checks that tapping an eligible monitor's glass opens its SSH confirmation and that cancelling leaves the session closed. Its Desktop case uses a simulated gateway response and browser launcher to check the unavailable message, gateway address, cancellation, and the browser URL after confirmation.
+
+The cable case loads declared physical and wireless links through `SyncFolder` and checks that the painter receives only physical links while arranging the room. `shapes_page_test.dart` checks the precision of a catalog object's dimensions after editing and reloading, conversion from centimetres, and rejection of a zero dimension.
+
+Set `SHAPE_SHEET` to a PNG path and run `flutter test test/shape_sheet_test.dart` from `lite/app` to render the catalog. Set `SHAPE_SHEET_IDS` to comma-separated shape IDs for larger previews. Set `SHAPE_SHEET_TOP=1` to compare a straight-down view with a manufacturer's top photo, then render again at an angle to check for hidden controls and misplaced textures.
+
+With `SHAPE_SHEET_IDS=line-6-pod-go`, set `SHAPE_SHEET_SIDE=1` to inspect the gap and pivot from the side. Set `SHAPE_SHEET_YAW=75` for a rear view. The catalog test checks that the chassis rests on the floor, the treadle sections join at their seams, the carrier meets both the deck and the heel section, and the rear jack artwork is attached to the chassis.
+
+The Tecmojo catalog test replaces a starter rack through **Rack model**, reloads through `RoomStore`, and checks the 16U capacity, published dimensions, position, and preserved slot. Render `SHAPE_SHEET_IDS=tecmojo-11120102-16u,tecmojo-11120102-shelf` to inspect the open frame and the independent shelf.
+
+Run `flutter test test/solid_art_test.dart test/shapes_page_test.dart` from `lite/app`. The tests check depth ordering on overlapping surfaces, closed mesh validation, creating and saving a traced model through the app, and loading the music setup with its instrument stands and 828. The room fixture also checks five strings reach the tuning head and that the bottom jack uses the bottom face. Set `MUSIC_SETUP_SHOT` to a PNG path to capture the configured space.
+
+Set `SHAPE_SHEET_DETAIL=1` for a larger capture. Set `SHAPE_SHEET_PITCH` to a negative angle to inspect the bottom, and change `SHAPE_SHEET_YAW` to check the rear. Judge each new model with the same room painter, at room distance and close up.
+
+Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.

@@ -45,7 +45,10 @@ export 'src/panelart/panelart.dart' show PanelSpec, Panel, Feature, renderPanel,
 export 'src/room.dart';
 export 'src/room_view.dart';
 export 'src/shape.dart';
+export 'src/solids.dart';
+export 'src/cables.dart';
 export 'src/shape_svg.dart';
 export 'src/remote.dart';
 export 'src/panelart/font.dart' show PixelFont, font3x5, font5x7;
 export 'src/panelart/palette.dart' show ramps, ledColours;
+export 'src/object_rules.dart';

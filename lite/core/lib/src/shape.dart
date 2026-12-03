@@ -4,6 +4,8 @@ import 'dart:math' as math;
 
 import 'model.dart';
 import 'panelart/palette.dart';
+import 'cables.dart';
+import 'solids.dart';
 
 /// Shapes (FORMAT.md "Shapes", docs/SHAPES.md): what a thing in the room
 /// view looks like, as data. A shape is a short list of primitives (box,
@@ -297,10 +299,10 @@ class ShapeDef implements Versioned {
   @override
   DateTime? time;
 
-  /// Only `x-` keys are kept (anything else is refused by the validator).
+  /// `x-` keys, and `ports` (read by [shapePorts]), kept as written.
   final Map<String, Object?> extra;
 
-  static const _keys = {'v', 'id', 'name', 'kind', 'size', 'parts', 'basis', 'sources', 'maker', 'model', 'product', 'palette', 'snaps', 'tags', 'state', 'rev', 'by', 't'};
+  static const _keys = {'v', 'id', 'name', 'kind', 'size', 'parts', 'basis', 'sources', 'maker', 'model', 'product', 'palette', 'snaps', 'ports', 'tags', 'state', 'rev', 'by', 't'};
 
   /// Parses a shape, or null with the reasons in [problems]. Strict: any
   /// key it doesn't know (except `x-` ones), a number out of range, an
@@ -310,7 +312,10 @@ class ShapeDef implements Versioned {
     final p = problems ?? <String>[];
     p.addAll(validateShape(j));
     if (p.isNotEmpty) return null;
-    final m = j as Map;
+    return ShapeDef._build(j as Map);
+  }
+
+  static ShapeDef _build(Map m) {
     final t = m['t'];
     return ShapeDef(
       id: m['id'] as String,
@@ -360,7 +365,7 @@ class ShapeDef implements Versioned {
       rev: (m['rev'] as num?)?.toInt() ?? 0,
       by: m['by'] as String?,
       time: t is num ? DateTime.fromMillisecondsSinceEpoch((t * 1000).round(), isUtc: true) : null,
-      extra: {for (final e in m.entries) if ((e.key as String).startsWith('x-')) e.key as String: e.value},
+      extra: {for (final e in m.entries) if ((e.key as String).startsWith('x-') || e.key == 'ports') e.key as String: e.value},
     );
   }
 
@@ -416,6 +421,16 @@ class ShapeDef implements Versioned {
           ShapeSnap(id: s.id, kind: s.kind, at: (s.at.$1 * k.$1, s.at.$2 * k.$2, s.at.$3 * k.$3), size: s.size == null ? null : (s.size!.$1 * k.$1, s.size!.$2 * k.$2))
       ],
       tags: tags ?? this.tags,
+      // Solids are in fractions of their parts, so they stay as they are;
+      // ports are in mm and move with the size.
+      extra: {
+        ...extra,
+        if (extra['ports'] != null)
+          'ports': [
+            for (final p in shapePorts(this))
+              (ShapePort(id: p.id, kind: p.kind, at: (p.at.$1 * k.$1, p.at.$2 * k.$2, p.at.$3 * k.$3), dir: p.dir, label: p.label)).toJson(),
+          ],
+      },
     );
   }
 }
@@ -527,6 +542,9 @@ List<String> validateShape(Object? j) {
     }
   }
 
+  out.addAll(ShapeSolids.check(j));
+  out.addAll(checkPorts(j));
+
   final parts = j['parts'];
   if (parts is! List || parts.isEmpty || parts.length > shapeMaxParts) {
     out.add('parts must list 1 to $shapeMaxParts parts.');
@@ -637,6 +655,8 @@ List<String> validateShape(Object? j) {
       }
     }
   }
+  // Where the sockets sit needs the parts, so only once the rest reads.
+  if (out.isEmpty && j['ports'] != null) out.addAll(checkPortSurfaces(ShapeDef._build(j)));
   return out;
 }
 
