@@ -392,16 +392,18 @@ void main() {
     final s = page(tester);
     expect(s.cam!.pitch, 40); // the corner view, from a little higher
     final rack = s.room.object('rack-right')!;
+    // Along the wall away from the desk, where the filing cabinet was.
+    s.room.objects.removeWhere((o) => o.id == 'file-cabinet');
     final b0 = rack.b;
     final from = at(tester, (rack.a, rack.b, rack.h));
-    final to = at(tester, (rack.a, rack.b - 400, rack.h));
+    final to = at(tester, (rack.a, rack.b + 400, rack.h));
     final g = await tester.startGesture(from);
     await g.moveBy(const Offset(0, 1));
     await g.moveTo(to);
     await g.up();
     await tester.pump();
     final moved = page(tester).room.object('rack-right')!;
-    expect(moved.b, closeTo(b0 - 400, 50));
+    expect(moved.b, closeTo(b0 + 400, 50));
     expect(moved.b % 10, 0);
     expect(moved.a, rack.d / 2); // still backed onto the right wall
     expect(moved.guess, isFalse);
@@ -495,8 +497,12 @@ void main() {
     expect(page(tester).room.objects.length, before + 1);
     expect(shelf.kind, 'shelf');
     expect(page(tester).selected, shelf.id);
+    // Make room on the right wall first: the rack and the filing cabinet go.
+    // ignore: invalid_use_of_protected_member
+    page(tester).setState(() => page(tester).room.objects.removeWhere((o) => o.id == 'rack-right' || o.id == 'file-cabinet'));
+    await tester.pump();
     final from = at(tester, (shelf.a, shelf.b, shelf.h));
-    final to = at(tester, (250, 1200, shelf.h));
+    final to = at(tester, (250, 2100, shelf.h));
     final g = await tester.startGesture(from);
     await g.moveBy(const Offset(0, 1));
     await g.moveTo(to);
@@ -578,7 +584,7 @@ void main() {
     final s = page(tester);
     final rack = s.room.object('rack-right')!;
     final cab = s.room.object('file-cabinet')!;
-    rack.b -= 400;
+    cab.b += 300;
     final b0 = rack.b;
     expect(collisions(s.room, rack), isEmpty);
     // Taps land on what is on screen, so show the rack where it now is.

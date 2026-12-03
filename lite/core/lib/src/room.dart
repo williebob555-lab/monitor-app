@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'model.dart';
 import 'report.dart';
+import 'room_view.dart';
 import 'shape.dart';
 import 'topology.dart';
 
@@ -441,16 +442,12 @@ class Room implements Versioned {
       }
       if (baseOf(o) + o.h > height + 1) out.add('${o.name} is taller than the room.');
     }
-    final floor = objects.where((o) => o.on == null && !const {'door', 'window'}.contains(o.kind)).toList();
-    for (var i = 0; i < floor.length; i++) {
-      for (var j = i + 1; j < floor.length; j++) {
-        final x = floor[i], y = floor[j];
-        // Things go under desks and tables.
-        if (_under.contains(x.kind) || _under.contains(y.kind)) continue;
-        // Things at different heights (a shelf over a desk) don't collide.
-        final xz = baseOf(x), yz = baseOf(y);
-        if (xz + x.h <= yz + 1 || yz + y.h <= xz + 1) continue;
-        if (_overlap(x.footprint(), y.footprint())) out.add('${x.name} and ${y.name} overlap.');
+    // Nothing passes into anything else (the same rule the editor keeps).
+    final said = <String>{};
+    for (final o in objects) {
+      for (final x in collisions(this, o)) {
+        final key = ([o.id, x.id]..sort()).join('|');
+        if (said.add(key)) out.add('${o.name} and ${x.name} overlap.');
       }
     }
     for (final o in objects) {
@@ -479,17 +476,33 @@ const _under = {'desk', 'corner-desk', 'table'};
 /// Flat things (rugs) and things on walls never block anything.
 bool _blocks(Room room, RoomObject o) => o.on == null && !const {'door', 'window', 'rug', 'poster', 'picture', 'clock'}.contains(o.kind) && o.h > 20;
 
-/// The things standing on the floor that [o] would pass into where it is
-/// now: the same rule as [Room.check] (things go under desks and tables;
-/// a shelf over a desk misses it).
+/// Things that never get in the way: flat on the floor or hung on a wall.
+bool _passive(RoomObject o) => const {'door', 'window', 'rug', 'poster', 'picture', 'clock'}.contains(o.kind) || o.h <= 5;
+
+/// The solid parts of [o] as footprints with their heights.
+List<(List<(double, double)>, double, double)> _solids(Room room, RoomObject o) => [
+      for (final b in boxesOf(room, o))
+        (
+          RoomObject(id: '', kind: 'box', name: '', a: b.a, b: b.b, w: b.w, d: b.d, h: b.h, rot: b.rot).footprint(),
+          b.z,
+          b.z + b.h,
+        ),
+    ];
+
+/// The things [o] passes into where it is now (OBJECT-RULES: nothing
+/// interpenetrates). Checked part by part, so things go under a desk's
+/// top and between its legs, but not through them; a thing never
+/// collides with what it stands on or with what stands on it.
 List<RoomObject> collisions(Room room, RoomObject o) {
-  if (!_blocks(room, o)) return const [];
-  final fo = o.footprint();
-  final oz = room.baseOf(o);
+  if (_passive(o)) return const [];
+  final skip = {o.id, for (final r in riders(room, o)) r.id};
+  for (var on = o.on; on != null && skip.add(on);) {
+    on = room.object(on)?.on;
+  }
+  final mine = _solids(room, o);
   return [
     for (final x in room.objects)
-      if (x.id != o.id && _blocks(room, x) && !_under.contains(x.kind) && !_under.contains(o.kind))
-        if (!(oz + o.h <= room.baseOf(x) + 1 || room.baseOf(x) + x.h <= oz + 1) && _overlap(fo, x.footprint())) x
+      if (!skip.contains(x.id) && !_passive(x) && _solids(room, x).any((p) => mine.any((q) => p.$2 < q.$3 - 1 && q.$2 < p.$3 - 1 && _overlap(p.$1, q.$1)))) x
   ];
 }
 
@@ -840,7 +853,7 @@ Room starterRoom(Map<String, Report> reports, Map<String, Thing> things, {String
   var deskSpot = 0;
   // Spots along the desk's two arms, from the corner out.
   (double, double, double) spot() {
-    const spots = [(1250.0, 350.0, 0.0), (350.0, 1250.0, 90.0), (950.0, 300.0, 0.0), (300.0, 950.0, 90.0), (1450.0, 420.0, 0.0), (420.0, 1450.0, 90.0)];
+    const spots = [(1250.0, 350.0, 0.0), (350.0, 1250.0, 90.0), (950.0, 560.0, 0.0), (560.0, 950.0, 90.0), (1450.0, 420.0, 0.0), (420.0, 1450.0, 90.0)];
     return spots[deskSpot++ % spots.length];
   }
 
@@ -858,9 +871,9 @@ Room starterRoom(Map<String, Report> reports, Map<String, Thing> things, {String
           id: roomObjectId(room, display), kind: 'tower', name: display, a: 1300, b: 300, w: w, d: d, h: h, rot: 0, observes: r.id, alsoObserves: also, guess: true));
       final (mw, md, mh) = defaultSizes['monitor']!;
       room.objects.add(RoomObject(
-          id: roomObjectId(room, '$display-screen-1'), kind: 'monitor', name: '$display screen', a: 650, b: 260, w: mw, d: md, h: mh, rot: 20, on: 'desk', shows: r.id, guess: true));
+          id: roomObjectId(room, '$display-screen-1'), kind: 'monitor', name: '$display screen', a: 720, b: 235, w: mw, d: md, h: mh, rot: 20, on: 'desk', shows: r.id, guess: true));
       room.objects.add(RoomObject(
-          id: roomObjectId(room, '$display-screen-2'), kind: 'monitor', name: '$display screen 2', a: 260, b: 650, w: mw, d: md, h: mh, rot: 70, on: 'desk', shows: r.id, guess: true));
+          id: roomObjectId(room, '$display-screen-2'), kind: 'monitor', name: '$display screen 2', a: 235, b: 720, w: mw, d: md, h: mh, rot: 70, on: 'desk', shows: r.id, guess: true));
       // Its audio interfaces go in the left rack.
       for (final t in unique(things.values.where((t) => t.report.node?.type == 'audio-interface' && hostMachine(t) == key))) {
         stack(leftRack, t.report.name, t.id, 1);
