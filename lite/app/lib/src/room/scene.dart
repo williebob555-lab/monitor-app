@@ -1,18 +1,48 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'panel_art.dart';
+import 'pixel_profiles.dart';
 import 'pixels.dart';
+import 'solid_art.dart';
 
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services}) : services = services ?? _none;
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts})
+      : services = services ?? _none,
+        staleFor = staleFor ?? _never,
+        restarts = restarts ?? _unknown;
 
   static List<String> _none(String id) => const [];
+  static Duration? _never(String id) => null;
+  static double? _unknown(String id) => null;
+
+  /// How long ago a device or thing last reported, when that is too long
+  /// ago to trust (stale is not down); null while it is fresh.
+  final Duration? Function(String id) staleFor;
+
+  /// A container's starts per day over the last 7 days (its `ct.restarts`
+  /// pattern), null when not known.
+  final double? Function(String id) restarts;
+
+  /// What a container's poster crate says about it.
+  Crate crate(String id) => crateOf(
+        name: (name(id) ?? id).replaceFirst(RegExp(r'^ctr-[0-9a-f]+-'), ''),
+        state: value(id, 'ct.state'),
+        status: value(id, 'ct.status'),
+        health: value(id, 'ct.health'),
+        cpu: value(id, 'ct.cpu'),
+        mem: value(id, 'ct.mem'),
+        http: value(id, 'ct.http'),
+        image: value(id, 'ct.image'),
+        url: value(id, 'ct.url'),
+        staleFor: staleFor(id),
+        restartsPerDay: restarts(id),
+      );
 
   /// The services (containers) running on a device, by id: each gets its
   /// own small light on the unit, so status is on the thing itself.
@@ -45,41 +75,6 @@ class RoomLive {
       ids.where((i) => level(i) != null && level(i) != Level.inactive).firstOrNull ?? ids.firstOrNull;
 }
 
-/// Panel art loaded for drawing: its info and its picture.
-class PanelArt {
-  PanelArt(this.info, this.image);
-  final PanelInfo info;
-  final ui.Image image;
-
-  static final _cache = <String, (DateTime, Future<PanelArt?>)>{};
-
-  /// Loads (once per change of panel.json) the panel in [dir].
-  static Future<PanelArt?> load(String dir) {
-    final f = File('$dir/panel.json');
-    DateTime m;
-    try {
-      m = f.lastModifiedSync();
-    } catch (_) {
-      return Future.value(null);
-    }
-    final c = _cache[dir];
-    if (c != null && c.$1 == m) return c.$2;
-    final fut = () async {
-      final info = PanelInfo.read(dir);
-      if (info == null) return null;
-      try {
-        final codec = await ui.instantiateImageCodec(await File(info.image).readAsBytes());
-        final frame = await codec.getNextFrame();
-        return PanelArt(info, frame.image);
-      } catch (_) {
-        return null;
-      }
-    }();
-    _cache[dir] = (m, fut);
-    return fut;
-  }
-}
-
 /// Paints a room as [cam] sees it. Everything is drawn in the room's own
 /// millimetres through one matrix per face, with no smoothing, so pixel
 /// art stays pixel art.
@@ -93,9 +88,16 @@ class RoomPainter extends CustomPainter {
     this.cables = const [],
     this.focus,
     this.selected,
+    this.hover,
     this.editing = false,
     this.tags = true,
+    this.shell = true,
     this.dpr = 2,
+    this.spin = 0,
+    this.pixel = 0,
+    this.openAll = false,
+    this.hits,
+    this.thumb = false,
   });
 
   final Room room;
@@ -114,40 +116,192 @@ class RoomPainter extends CustomPainter {
   /// The object the camera has walked up to; its neighbours are dimmed.
   final String? focus;
   final String? selected;
+
+  /// The thing under the mouse pointer (desktop): the only other thing
+  /// that gets a name tag besides the selected one (Wilson 2026-12-03:
+  /// no giant floating names above everything).
+  final String? hover;
   final bool editing;
   final bool tags;
+  final bool shell;
   final double dpr;
+
+  /// Where the floating "!" over a problem is in its turn, 0 to 1. The
+  /// page moves it only while the room is on screen and something is wrong.
+  final double spin;
+
+  /// Logical px per pixel of the art: the room is drawn this coarse and
+  /// scaled up crisp. 0 (or one screen pixel) draws at full resolution.
+  final double pixel;
+
+  /// Draws drawers and trays pulled out (previews), not only while busy.
+  final bool openAll;
+
+  /// Filled in on every paint with what was drawn where, for picking.
+  final RoomHits? hits;
+  /// Just the thing, on nothing (the palette's pictures).
+  final bool thumb;
+
+  /// Open (drawers out) while the service it stands for is at work.
+  bool _isOpen(RoomObject o) {
+    if (openAll) return true;
+    final id = o.observes;
+    if (id == null) return false;
+    final cpu = live.value(id, 'ct.cpu');
+    return live.level(id) == Level.ok && cpu is num && cpu >= 5;
+  }
+
+  /// A good [pixel] for a [size] screen: about 320 art pixels across its
+  /// short side in the room, finer when walked up to a rack or screen, whose
+  /// panel art is already 1 px to the mm.
+  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 900 : 320);
 
   static String slotKey(RoomObject rack, RackSlot s) => '${rack.id}/${s.u.$1}/${s.face}';
 
   /// One screen pixel's width in logical px, for 1 px lines.
-  double get onePx => 1 / dpr;
+  double get onePx => pixel * dpr > 1.01 ? pixel / 3 : 1 / dpr;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, fill(px('grey', 1)));
+    if (size.isEmpty) return;
+    // The whole scene shares one high-definition art grid. Device scale
+    // enlarges those pixels without smoothing across their boundaries.
+    // [pixel] logical px to an art pixel; by default one art pixel per
+    // logical px (the approved Studio-5 density).
+    final k = pixel > 0 ? 1 / pixel : 1.0;
+    final width = math.max(1, (size.width * k).ceil()), height = math.max(1, (size.height * k).ceil());
+    final recorder = ui.PictureRecorder();
+    final art = Canvas(recorder)..scale(width / size.width, height / size.height);
+    _paintRoom(art, size);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(width, height);
+    try {
+      canvas.drawImageRect(
+        image, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        Offset.zero & size, _rawPixelPaint,
+      );
+    } finally {
+      image.dispose();
+      picture.dispose();
+    }
+    if (tags && focus == null) {
+      canvas.save();
+      canvas.translate(size.width / 2, size.height / 2);
+      _tags(canvas, size);
+      canvas.restore();
+    }
+  }
+
+  static final _rawPixelPaint = Paint()
+    ..isAntiAlias = false
+    ..filterQuality = FilterQuality.none;
+
+  (Offset, Offset)? _corner;
+
+  void _paintRoom(Canvas canvas, Size size) {
+    _corner = null;
+    if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    _shell(canvas);
-    _cables(canvas);
-    for (final b in sceneOrder(room, cam)) {
-      _box(canvas, b);
+    final surfaces = <SceneSurface>[];
+    // Drawn after the depth pass, over it: an open-frame rack's faceplates
+    // and see-through panels have holes, so they hide nothing.
+    final overlays = <void Function()>[];
+    if (shell && !thumb) _shell(canvas, surfaces, overlays);
+    // No drawing order: the depth buffer settles who is in front.
+    final objects = <RoomObject, List<SceneBox>>{
+      for (final o in room.objects)
+        if (!const {'door', 'window'}.contains(o.kind)) o: boxesOf(room, o, open: _isOpen(o)),
+    };
+    final owners = objects.keys.toList();
+    for (final (owner, MapEntry(key: object, value: parts)) in objects.entries.indexed) {
+      final shape = room.library.forObject(object.shape, object.kind);
+      final profiles = PixelProfiles.of(shape);
+      final fineDetail = !profiles.isEmpty || shape.tags.contains('fine detail');
+      final faces = [for (final part in parts) profiles.faces(part, cam)];
+      final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
+          d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
+      if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
+        for (final (i, part) in parts.indexed) {
+          for (final face in faces[i]) {
+            surfaces.add(SceneSurface(_solidFace(part, face), owner));
+          }
+        }
+        continue;
+      }
+      for (final (i, part) in parts.indexed) {
+        _box(canvas, part, faces[i], owner, surfaces, overlays);
+      }
     }
-    _cables(canvas, over: true);
-    if (tags && focus == null) _tags(canvas, size);
+    final scale = pixel > 0 ? 1 / pixel : 1.0;
+    _cables(surfaces, owners.length, scale);
+    final edges = [
+      for (final o in owners)
+        if (editing && selected == o.id)
+          px('cyan', 3).toARGB32()
+        else
+          switch (o.ids.isEmpty ? null : live.levelOfAll(o.ids)) {
+            Level.warn => px('amber', 3).toARGB32(),
+            Level.fault => px('red', 3).toARGB32(),
+            _ => 0xff17131f,
+          },
+    ];
+    final hits = paintScene(canvas, size, cam, surfaces,
+        scale: scale,
+        edge: (owner) => // Cables (owners past the objects) get no outline: a thin jacket
+        // would be all ink.
+        owner < 0 || owner >= edges.length ? null : edges[owner],
+        between: (c, region) {
+          if (!shell || thumb) return;
+          // Contact shadows fall on the floor only, under whatever stands.
+          c.save();
+          c.clipPath(region((s) => s.owner == -1 && s.look.geometry.side == 'floor'), doAntiAlias: false);
+          _contactShadows(c);
+          c.restore();
+          // The corner edge, only where the walls show.
+          if (_corner case (final a, final b)) {
+            c.save();
+            c.clipPath(region((s) => s.owner == -1 && s.look.geometry.side.endsWith('wall')), doAntiAlias: false);
+            c.drawLine(a, b, stroke(px('grey', 4), onePx * 3));
+            c.restore();
+          }
+        });
+    this.hits?.update(hits, owners, cam);
+    for (final draw in overlays) {
+      draw();
+    }
+    if (!editing) _alerts(canvas);
     canvas.restore();
   }
 
-  // ---- walls and floor ----
+  void _contactShadows(Canvas canvas) {
+    const steps = 20;
+    final ink = fill(px('grey', 0).withValues(alpha: .29));
+    for (final o in room.objects) {
+      if (o.on != null || o.z > 1 || const {'door', 'window'}.contains(o.kind)) continue;
+      final angle = o.rot * math.pi / 180;
+      final sin = math.sin(angle), cos = math.cos(angle);
+      final points = <Offset>[];
+      for (var i = 0; i < steps; i++) {
+        final phase = 2 * math.pi * i / steps;
+        final x = o.w * .53 * math.cos(phase), y = o.d * .56 * math.sin(phase);
+        final (sx, sy, _) = cam.project((o.a - cos * x + sin * y, o.b + sin * x + cos * y, 0));
+        points.add(Offset(sx, sy));
+      }
+      canvas.drawPath(Path()..addPolygon(points, true), ink);
+    }
+  }
 
-  void _shell(Canvas c) {
+  /// The floor and walls as surfaces of the depth pass ([owner] -1), their
+  /// finishes drawn with the canvas where they show.
+  void _shell(Canvas c, List<SceneSurface> surfaces, List<void Function()> overlays) {
     final (floor, lw, rw) = roomShell(room);
     final fl = Textures.floor(room.floor);
-    _face(c, floor, (c, w, h) {
+    surfaces.add(_flat(floor, fl == null ? px('warm', 2) : px('warm', 1), -1, (c) => _face(c, floor, (c, w, h) {
       c.drawRect(Rect.fromLTWH(0, 0, w, h), fl == null ? fill(px('warm', 2)) : Textures.tiled(fl, Textures.floorMm(room.floor)));
       if (editing) {
         // A 500 mm grid on the plan, for placing things.
-        final g = stroke(px('warm', 1), onePx * 2 / _scaleOf(floor));
+        final g = stroke(px('warm', 1), onePx * 3 / _scaleOf(floor));
         for (var x = 500.0; x < w; x += 500) {
           c.drawLine(Offset(x, 0), Offset(x, h), g);
         }
@@ -155,20 +309,24 @@ class RoomPainter extends CustomPainter {
           c.drawLine(Offset(0, y), Offset(w, y), g);
         }
       }
-    });
+    })));
     for (final wall in [lw, rw]) {
       if (!room.walled) break;
       if (cam.pitch > 80) {
         // Seen from above: the wall is a thick line on the plan.
         final a = cam.project(wall.origin), b = cam.project(_plus(wall.origin, wall.right));
-        c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 7), math.max(3, 120 * cam.zoom)));
+        overlays.add(() => c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 7), math.max(3, 120 * cam.zoom))));
         continue;
       }
       if (!wall.visibleFor(cam)) continue;
       final finish = wall.side == 'left-wall' ? room.wallLeft : room.wallRight;
       final wi = Textures.wall(finish);
-      _face(c, wall, (c, w, h) {
-        c.drawRect(Rect.fromLTWH(0, 0, w, h), wi == null ? fill(px('grey', 6)) : Textures.tiled(wi, Textures.wallMm(finish)));
+      surfaces.add(_flat(wall, px('grey', 6), -1, (c) => _face(c, wall, (c, w, h) {
+        final wallpaper = wi == null ? fill(px('grey', 6)) : Textures.tiled(wi, Textures.wallMm(finish));
+        if (wall.side == 'right-wall' && finish == 'paint-grey') {
+          wallpaper.colorFilter = ColorFilter.mode(px('grey', 5), BlendMode.darken);
+        }
+        c.drawRect(Rect.fromLTWH(0, 0, w, h), wallpaper);
         // Baseboard and a top edge.
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 90), fill(px('warm', 1)));
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 12), fill(px('warm', 2)));
@@ -191,11 +349,11 @@ class RoomPainter extends CustomPainter {
             c.drawRect(Rect.fromLTWH(r.center.dx - 10, r.top + 40, 20, r.height - 80), fill(px('grey', 9)));
           }
         }
-      });
+      })));
     }
     // The corner edge.
     final a = cam.project((0, 0, 0)), b = cam.project((0, 0, room.height));
-    if (cam.pitch <= 80 && room.walled) c.drawLine(Offset(a.$1, a.$2), Offset(b.$1, b.$2), stroke(px('grey', 4), onePx * 2));
+    if (cam.pitch <= 80 && room.walled) _corner = (Offset(a.$1, a.$2), Offset(b.$1, b.$2));
   }
 
   /// Screen px per mm along a face, roughly (for line widths in face space).
@@ -213,11 +371,39 @@ class RoomPainter extends CustomPainter {
     // Skip faces seen edge-on.
     if ((m[0] * m[5] - m[1] * m[4]).abs() < 1e-9) return;
     c.save();
-    if (f.poly != null) c.clipPath(Path()..addPolygon([for (final p in f.poly!) Offset(cam.project(p).$1, cam.project(p).$2)], true));
+    if (f.poly != null) c.clipPath(_facePath(f), doAntiAlias: false);
     c.transform(m);
     c.clipRect(Rect.fromLTWH(0, 0, f.width, f.height));
     draw(c, f.width, f.height);
     c.restore();
+  }
+
+  // ---- problems: a floating, spinning "!" (Wilson 2026-12-01) ----
+
+  void _alerts(Canvas c) {
+    for (final (o, lvl) in alertsIn(room, live)) {
+      if (focus != null && focus != o.id && !_onFocus(o)) continue;
+      final bob = math.sin(spin * 2 * math.pi) * 30;
+      final (x, y, _) = cam.project((o.a, o.b, room.baseOf(o) + o.h + 160 + bob));
+      final s = 14.0;
+      // A coin turning: the width follows the turn, never quite edge-on.
+      final k = math.max(0.18, math.cos(spin * 2 * math.pi).abs());
+      final colour = lvl == Level.fault ? px('red', 3) : px('amber', 3);
+      final ink = lvl == Level.fault ? px('red', 0) : px('amber', 0);
+      c.save();
+      c.translate(x.roundToDouble(), y.roundToDouble());
+      c.scale(k, 1);
+      final bar = Rect.fromLTWH(-s * 0.22, -s * 1.5, s * 0.44, s);
+      final dot = Rect.fromLTWH(-s * 0.22, -s * 0.36, s * 0.44, s * 0.36);
+      for (final r in [bar, dot]) {
+        c.drawRect(r.inflate(2), fill(ink));
+      }
+      for (final r in [bar, dot]) {
+        c.drawRect(r, fill(colour));
+      }
+      c.drawRect(Rect.fromLTWH(bar.left, bar.top, bar.width * 0.4, bar.height), fill(px(lvl == Level.fault ? 'red' : 'amber', 4)));
+      c.restore();
+    }
   }
 
   // ---- cables ----
@@ -232,78 +418,147 @@ class RoomPainter extends CustomPainter {
         _ => ('grey', 6),
       };
 
-  /// Cables run behind things and along the floor, about 5 mm thick; drawn
-  /// before the objects so whatever stands in front hides them. [over]:
-  /// drawn again over everything, see-through, so they can be traced.
-  /// Unplugged ones (an end says `connected: false`) are drawn faint.
-  void _cables(Canvas c, {bool over = false}) {
-    // Physical wiring only, and only while arranging the room: status is
-    // shown on the things themselves, never through cables (Wilson
-    // 2026-12-01).
+  /// Cables as solid jackets in the depth pass, so they pass behind and in
+  /// front of things like anything else: owners from [first] on, outlined
+  /// dark. Physical wiring only, and only while arranging the room: status
+  /// is shown on the things themselves, never through cables (Wilson
+  /// 2026-12-01). Unplugged ones (an end says `connected: false`) are drawn
+  /// darker, and one too short for its route in red.
+  void _cables(List<SceneSurface> surfaces, int first, double scale) {
     if (cables.isEmpty || !editing) return;
     bool ends(RoomCable k, String? id) => id != null && (k.from.id == id || k.to.id == id);
-    final o = cam.project((0, 0, 0)), u = cam.project((0, 0, 100));
-    final mm = math.sqrt(math.pow(u.$1 - o.$1, 2) + math.pow(u.$2 - o.$2, 2)) / 100;
-    // Over everything they're there to be traced: at least 3 px wide.
-    final width = math.max(over ? 3.0 : onePx * 2, 5 * mm);
-    for (final k in cables) {
-      final (ramp, step) = cableInk(k.via);
-      final dim = (!over && focus != null && !ends(k, focus)) || !k.live;
-      final path = Path();
-      for (final (i, p) in k.path.indexed) {
-        final (x, y, _) = cam.project(p);
-        i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    for (final (i, k) in cables.indexed) {
+      final (ramp, step) = k.route?.tooShort == true ? ('red', 3) : cableInk(k.via);
+      final dim = (focus != null && !ends(k, focus)) || !k.live;
+      // At least about two art pixels thick, whatever the zoom.
+      final radius = math.max(3.0, 1.1 / (cam.zoom * scale));
+      for (final f in tubeFaces(k.path, radius)) {
+        final nz = f.normal.$3;
+        final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (_turnedLeft(f) ? 1 : 0));
+        surfaces.add(_flat(f, px(ramp, step + light - (dim ? 2 : 0)), first + i));
       }
-      final colour = dim ? px(ramp, math.max(0, step - 2)).withValues(alpha: 0.5) : px(ramp, step);
-      final paint = stroke(over ? colour.withValues(alpha: colour.a * 0.7) : colour, width)
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round;
-      c.drawPath(path, paint);
+      // The plugs: a rigid body square out of each socket, then a tapered
+      // boot where the cable leaves it, in dark rubber.
+      final path = k.path;
+      for (final (end, (from, to, r)) in (k.route?.plugs ?? const <(P3, P3, double)>[]).indexed) {
+        final body = math.max(r, radius * 1.6);
+        final boot = <P3>[to];
+        var along = 0.0;
+        final pts = end == 0 ? path : path.reversed.toList();
+        final reach = _dist(from, to);
+        for (var j = 1; j < pts.length && along < reach + 30; j++) {
+          along += _dist(pts[j - 1], pts[j]);
+          if (along > reach) boot.add(pts[j]);
+        }
+        for (final (part, rr) in [([from, to], body), (boot, math.max(radius * 1.3, body * .6))]) {
+          if (part.length < 2) continue;
+          for (final f in tubeFaces(part, rr, sides: 8)) {
+            final nz = f.normal.$3;
+            final light = nz > .55 ? 2 : (nz < -.55 ? 0 : (_turnedLeft(f) ? 1 : 0));
+            surfaces.add(_flat(f, px('grey', 1 + light - (dim ? 1 : 0)), first + i));
+          }
+        }
+      }
     }
   }
 
+  static double _dist(P3 p, P3 q) => math.sqrt(math.pow(p.$1 - q.$1, 2) + math.pow(p.$2 - q.$2, 2) + math.pow(p.$3 - q.$3, 2));
+
   // ---- objects ----
 
-  void _box(Canvas c, SceneBox b) {
+  Path _facePath(Face f) => Path()
+    ..addPolygon([for (final p in f.corners) if (cam.project(p) case (final x, final y, _)) Offset(x, y)], true);
+
+  SolidFace _solidFace(SceneBox part, Face face) {
+    final (ramp, step) = part.ink;
+    final decoration = part.decorOn(face.side);
+    final artwork = decoration != null && decoration.startsWith('panel:')
+        ? Textures.shapePixels(decoration.substring(6))
+        : null;
+    final nz = face.normal.$3;
+    final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (_turnedLeft(face) ? 1 : 0));
+    final dim = focus != null && focus != part.object.id && !_onFocus(part.object);
+    final tone = step - (dim ? 1 : 0);
+    final colour = face.side == 'edge' && part.decor.containsKey('front')
+        ? _rimColour(face, ramp, tone)
+        : px(ramp, tone + light);
+    final level = decoration == 'glass' ? live.levelOfAll(part.object.ids) : null;
+    return (
+      geometry: face,
+      colour: colour,
+      artwork: artwork,
+      hairline: face.side == 'strand' || math.min(part.w, math.min(part.d, part.h)) < 3.2,
+      grain: decoration == 'wood',
+      glass: decoration == 'glass' ? (
+        level != null && level != Level.inactive ? px('grey', 2) : px('grey', 0),
+        level == null || level == Level.inactive ? px('grey', 5) : ledFor(level).$2,
+      ) : null,
+    );
+  }
+
+  Color _rimColour(Face face, String ramp, int tone) {
+    final normal = face.normal;
+    final across = (cam.project(_plus(face.origin, normal)).$1 - cam.project(face.origin).$1) / cam.zoom;
+    final diffuse = ((normal.$3 * .55 - across * .45) * 8).round() / 8;
+    return Color.lerp(px(ramp, tone), px(ramp, tone + diffuse.sign.toInt()), diffuse.abs() * .45)!;
+  }
+
+  /// A flat-coloured surface of the depth pass, with optional canvas detail.
+  SceneSurface _flat(Face f, Color colour, int owner, [void Function(Canvas c)? draw]) => SceneSurface(
+        (geometry: f, colour: colour, artwork: null, hairline: false, grain: false, glass: null),
+        owner,
+        draw: draw,
+      );
+
+  void _box(Canvas c, SceneBox b, List<Face> faces, int owner, List<SceneSurface> surfaces, List<void Function()> overlays) {
     final o = b.object;
+    if (o.kind == 'rack' && b.decor.containsValue('rack') &&
+        room.library.forObject(o.shape, o.kind).tags.contains('open-frame')) {
+      for (final face in faces) {
+        if (face.side == 'front' || face.side == 'back') {
+          overlays.add(() => _face(c, face, (c, w, h) => _rackFront(c, o, w, h, face.side == 'front' ? 'front' : 'rear', drawFrame: false)));
+        }
+      }
+      return;
+    }
     final (ramp, step) = b.ink;
     final dim = focus != null && focus != o.id && !_onFocus(o);
     final lvl = o.ids.isEmpty ? null : live.levelOfAll(o.ids);
-    for (final f in b.visibleFaces(cam)) {
+    for (final f in faces) {
       // Light from the top left: tops lightest, faces turned left lighter.
-      final shade = switch (f.side) {
-        'top' => 2,
-        'bottom' => -2,
-        _ => _turnedLeft(f) ? 1 : -1,
-      };
+      final shade = b.inner.contains(f.side)
+          // Inside a hollow part: in its own shadow, deeper at the bottom.
+          ? (f.side == 'top' ? -2 : -3)
+          : switch (f.side) {
+              'top' => 2,
+              'bottom' => -2,
+              _ => _turnedLeft(f) ? 1 : -1,
+            };
       final base = px(ramp, step + shade - (dim ? 1 : 0));
-      final pts = [for (final p in f.corners) cam.project(p)];
-      final path = Path()..addPolygon([for (final p in pts) Offset(p.$1, p.$2)], true);
       final decor = b.decorOn(f.side);
-      if (decor == 'wood' && Textures.wood != null) {
-        _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(Textures.wood!, 12)));
-      } else {
-        c.drawPath(path, fill(base));
+      final cutout = b.prim == 'panel' && decor != null && decor.startsWith('panel:') &&
+          Textures.shapeFace(decor.substring(6)) != null &&
+          room.library.forObject(o.shape, o.kind).tags.contains('perforated');
+      if (cutout) {
+        overlays.add(() => _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade)));
+        continue;
       }
-      if (decor != null && decor != 'wood') _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade));
-      // Outline: dark, or the status colour where something needs attention.
-      final edge = switch (lvl) {
-        Level.warn => px('amber', 3),
-        Level.fault => px('red', 3),
-        // Chunky and dark, in the darkest step of its own colour.
-        _ => px(ramp, 0),
-      };
-      c.drawPath(path, stroke(edge, (lvl == Level.warn || lvl == Level.fault) ? onePx * 4 : onePx * 3)..strokeJoin = StrokeJoin.round);
-      if (editing && selected == o.id) c.drawPath(path, stroke(px('cyan', 3), onePx * 4));
-      if (editing && o.guess && f.side == 'top') {
-        // Guessed positions are hatched on the plan until someone checks them.
-        _face(c, f, (c, w, h) {
-          final p = stroke(px('amber', 2), math.max(4, w / 60));
-          for (var x = -h; x < w; x += math.max(40, w / 8)) {
-            c.drawLine(Offset(x, h), Offset(x + h, 0), p);
-          }
-        });
-      }
+      final hatch = editing && o.guess && f.side == 'top';
+      final wood = decor == 'wood' && Textures.wood != null;
+      final detail = wood || hatch || (decor != null && decor != 'wood');
+      surfaces.add(_flat(f, base, owner, !detail ? null : (c) {
+        if (wood) _face(c, f, (c, w, h) => c.drawRect(Rect.fromLTWH(0, 0, w, h), Textures.tiled(Textures.wood!, 12)));
+        if (decor != null && decor != 'wood') _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade));
+        if (hatch) {
+          // Guessed positions are hatched on the plan until someone checks them.
+          _face(c, f, (c, w, h) {
+            final p = stroke(px('amber', 2), math.max(4, w / 60));
+            for (var x = -h; x < w; x += math.max(40, w / 8)) {
+              c.drawLine(Offset(x, h), Offset(x + h, 0), p);
+            }
+          });
+        }
+      }));
     }
   }
 
@@ -326,12 +581,16 @@ class RoomPainter extends CustomPainter {
         _poster(c, o, w, h);
       case 'drawers':
         _drawers(c, o, w, h, lvl);
+      case 'drawer':
+        _drawer(c, w, h, lvl);
+      case 'files':
+        _files(c, w, h);
       case 'led':
         final s = math.max(6.0, math.min(w, h) * 0.06);
         _led(c, w - 3 * s, h / 2 - s / 2, 2 * s, s, lvl);
       case 'glass':
         final m = math.max(3.0, math.min(w, h) * 0.05);
-        c.drawRect(Rect.fromLTWH(m, m * 1.6, w - 2 * m, h - 3.2 * m), fill(up ? px('blue', 1) : px('grey', 1)));
+        c.drawRect(Rect.fromLTWH(m, m * 1.6, w - 2 * m, h - 3.2 * m), fill(up ? px('grey', 2) : px('grey', 0)));
         _led(c, w / 2 - m, m * 0.4, 2 * m, m * 0.8, lvl);
       case 'keys':
         // Rows of keys: ~19 mm pitch, the way real ones are.
@@ -365,11 +624,15 @@ class RoomPainter extends CustomPainter {
         _led(c, w / 2 - 4, h - 12, 8, 4, lvl);
       case 'ports':
         final n = math.max(1, math.min(24, (w * 0.8 / 16).floor()));
-        final pw = 13.0, ph = math.min(11.0, h * 0.5);
-        final x0 = (w - n * 16) / 2, y0 = (h - ph) / 2;
+        final pitch = math.min(16.0, w * 0.85 / n);
+        final pw = pitch * 0.8, ph = math.min(11.0, h * 0.5);
+        final x0 = (w - (n - 1) * pitch - pw) / 2, y0 = (h - ph) / 2;
         for (var i = 0; i < n; i++) {
-          c.drawRect(Rect.fromLTWH(x0 + i * 16, y0, pw, ph), fill(px('grey', 0)));
-          if (up && i % 3 != 2) c.drawRect(Rect.fromLTWH(x0 + i * 16 + 1, y0, 3, 2), fill(ledFor(Level.ok).$1));
+          final port = Rect.fromLTWH(x0 + i * pitch, y0, pw, ph);
+          c.drawRect(port, fill(px('grey', 6)));
+          final opening = port.deflate(math.min(pw, ph) * 0.12);
+          c.drawRect(opening, fill(px('grey', 0)));
+          c.drawRect(Rect.fromLTWH(opening.left + opening.width * 0.25, opening.bottom - opening.height * 0.28, opening.width * 0.5, opening.height * 0.28), fill(px('grey', 2)));
         }
       case 'bays':
         final n = math.max(1, (w / 50).floor());
@@ -408,13 +671,14 @@ class RoomPainter extends CustomPainter {
         pixelText(c, o.name.toUpperCase(), (w - pixelTextWidth(o.name.toUpperCase(), dot)) / 2, (h - 7 * dot) / 2, dot, light);
       default:
         if (d.startsWith('panel:')) {
-          final art = faceArt[d.substring(6)];
+          final name = d.substring(6);
+          final art = faceArt[name];
+          final bounds = Rect.fromLTWH(0, 0, w, h);
           if (art != null) {
-            final img = art.image;
-            c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), Rect.fromLTWH(0, 0, w, h),
-                Paint()
-                  ..filterQuality = FilterQuality.none
-                  ..isAntiAlias = false);
+            final id = live.running(o.ids);
+            art.paint(c, bounds, level: lvl, read: id == null ? null : (key) => live.value(id, key));
+          } else if (Textures.shapeFace(name) case final image?) {
+            c.drawImageRect(image, Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()), bounds, fill(Colors.white)..filterQuality = FilterQuality.none);
           }
         }
     }
@@ -566,61 +830,140 @@ class RoomPainter extends CustomPainter {
 
   // ---- things that stand for software ----
 
-  /// A poster of a computer's containers as stacked shipping containers
-  /// on a quay: coloured while running, grey when stopped, amber or red
-  /// with a mark when they need attention. A crane, the sea, the
-  /// computer's name and "5/6" on the paper.
+  /// A poster of a computer's containers: a manifest of crates, one row
+  /// per container. Each crate is coloured by its state (its own colour
+  /// while running, amber while its health check starts, red when
+  /// unhealthy, dark when stopped, faded grey when its computer has gone
+  /// quiet) with a lamp at its door, and beside it the container's name,
+  /// a CPU bar with its %, memory, how long it has been up (or stopped),
+  /// starts this week when it keeps restarting, and NO PAGE when its page
+  /// stopped answering. The header says the computer and the count, or how
+  /// long ago it was last heard from (stale is not down).
   void _poster(Canvas c, RoomObject o, double w, double h) {
     final m = math.max(10.0, w * 0.04);
     final paper = Rect.fromLTWH(m, m, w - 2 * m, h - 2 * m);
     final host = o.observes == null ? null : live.running([o.observes!]);
-    final up = host != null && (live.level(host) ?? Level.inactive) != Level.inactive;
-    c.drawRect(paper, fill(px('blue', up ? 4 : 2)));
-    final quay = paper.top + paper.height * 0.78;
-    c.drawRect(Rect.fromLTRB(paper.left, quay, paper.right, paper.bottom), fill(px('blue', up ? 2 : 1)));
-    c.drawRect(Rect.fromLTRB(paper.left, quay - 6, paper.right, quay + 10), fill(px('grey', 5)));
-    final dot = math.max(1.0, paper.width / 70);
-    final title = (host == null ? o.name : live.name(host) ?? o.name).toUpperCase();
-    pixelText(c, title.length > 10 ? title.substring(0, 10) : title, paper.left + 3 * dot, paper.top + 3 * dot, dot, px('grey', 13));
-    // The crane on the right.
-    final cx = paper.right - paper.width * 0.12;
-    c.drawRect(Rect.fromLTWH(cx, paper.top + paper.height * 0.18, paper.width * 0.04, quay - paper.top - paper.height * 0.18), fill(px('amber', 3)));
-    c.drawRect(Rect.fromLTWH(paper.left + paper.width * 0.3, paper.top + paper.height * 0.18, cx - paper.left - paper.width * 0.3 + paper.width * 0.08, paper.width * 0.03), fill(px('amber', 3)));
     final ids = host == null ? const <String>[] : live.services(host);
-    if (ids.isEmpty) {
-      pixelText(c, 'NO CONTAINERS', paper.left + 3 * dot, quay - 12 * dot, dot * 0.8, px('grey', 10));
-      return;
-    }
-    const perRow = 2;
-    final cw = (paper.width * 0.72) / perRow, ch = cw * 0.42;
-    const colours = [('orange', 3), ('green', 3), ('violet', 3), ('cyan', 2), ('amber', 4), ('blue', 5)];
-    var running = 0;
-    for (final (i, id) in ids.indexed) {
-      final row = i ~/ perRow, col = i % perRow;
-      final x = paper.left + paper.width * 0.04 + col * cw + (row.isOdd ? cw * 0.15 : 0);
-      final y = quay - 6 - (row + 1) * ch;
-      if (y < paper.top + 12 * dot) break;
-      final lvl = live.level(id) ?? Level.inactive;
-      if (lvl == Level.ok) running++;
-      final (ramp, step) = switch (lvl) {
-        Level.fault => ('red', 3),
-        Level.warn => ('amber', 3),
-        Level.inactive => ('grey', 4),
+    final crates = [for (final id in ids) (id, live.crate(id))];
+    final quiet = host == null ? null : live.staleFor(host) ?? crates.map((x) => x.$2.staleFor).nonNulls.firstOrNull;
+    c.drawRect(paper, fill(px('grey', 2)));
+    // The header band: the computer, and how its containers are doing.
+    final hh = paper.height * 0.145;
+    final head = Rect.fromLTWH(paper.left, paper.top, paper.width, hh);
+    c.drawRect(head, fill(quiet != null ? px('grey', 4) : px('blue', 2)));
+    final hd = math.min(hh / 12, paper.width / 70);
+    final title = (host == null ? o.name : live.name(host) ?? o.name).toUpperCase();
+    final maxTitle = ((paper.width - 6 * hd) / (6 * hd)).floor().clamp(1, 20);
+    pixelText(c, title.length > maxTitle ? title.substring(0, maxTitle) : title, head.left + 3 * hd, head.top + 1.5 * hd, hd, px('grey', 13));
+    var sd = hd * 0.75;
+    final up = crates.where((x) => x.$2.state == CrateState.running || x.$2.state == CrateState.starting).length;
+    final down = crates.where((x) => x.$2.state == CrateState.stopped).length;
+    final bad = crates.where((x) => x.$2.state == CrateState.unhealthy).length;
+    final summary = quiet != null
+        ? 'LAST HEARD ${shortAge(quiet)} AGO'
+        : crates.isEmpty
+            ? 'NO CONTAINERS'
+            : [if (up > 0) '$up UP', if (bad > 0) '$bad UNHEALTHY', if (down > 0) '$down STOPPED'].join(' ');
+    // Small enough to fit on one line.
+    final fits = (head.width - 6 * hd) / math.max(1, pixelTextWidth(summary, 1, font: font3x5));
+    if (sd > fits) sd = fits;
+    pixelText(c, summary, head.left + 3 * hd, head.top + 1.5 * hd + 9 * hd, sd, quiet != null ? px('amber', 4) : px('grey', 13), font: font3x5);
+    if (crates.isEmpty) return;
+
+    // The rows.
+    final top = head.bottom + paper.height * 0.02;
+    final space = paper.bottom - top - paper.height * 0.02;
+    final shown = math.min(crates.length, math.max(1, (space / (paper.width * 0.12)).floor()));
+    final more = crates.length - shown;
+    final rows = more > 0 ? shown - 1 : shown;
+    final rh = math.min(space / math.max(rows + (more > 0 ? 1 : 0), 3), paper.width * 0.24);
+    final cw = paper.width * 0.3;
+    final tx = paper.left + paper.width * 0.04 + cw + paper.width * 0.04;
+    final tw = paper.right - paper.width * 0.03 - tx;
+    // A fourth line (image and port) when only a few rows share the paper.
+    final roomy = rows <= 4;
+    // Three lines of words (four when roomy), centred in the row.
+    final lines = roomy ? 26 : 19;
+    final dot = math.min(rh / (lines + 4), tw / 52);
+    // Running crates in calm colours only: amber and red mean trouble.
+    const colours = [('blue', 5), ('cyan', 2), ('violet', 3), ('green', 3), ('pink', 3)];
+    for (var i = 0; i < rows; i++) {
+      final (id, k) = crates[i];
+      final y = top + i * rh;
+      final stale = k.state == CrateState.stale;
+      final (ramp, step) = switch (k.state) {
+        CrateState.unhealthy => ('red', 3),
+        CrateState.starting => ('amber', 3),
+        CrateState.stopped => ('grey', 4),
+        CrateState.stale => ('grey', 6),
         _ => colours[id.hashCode.abs() % colours.length],
       };
-      final box = Rect.fromLTWH(x + 1, y + 1, cw - 2, ch - 2);
+      // The crate: corrugated sides, doors at the right end with the lamp.
+      final box = Rect.fromLTWH(paper.left + paper.width * 0.04, y + rh * 0.12, cw, rh * 0.76);
       c.drawRect(box, fill(px(ramp, step)));
-      // Corrugation and the doors at one end.
-      for (var k = box.left + cw * 0.08; k < box.right - cw * 0.2; k += cw * 0.08) {
-        c.drawRect(Rect.fromLTWH(k, box.top + 2, math.max(1, cw * 0.02), box.height - 4), fill(px(ramp, step - 1)));
+      for (var x = box.left + cw * 0.07; x < box.right - cw * 0.26; x += cw * 0.09) {
+        c.drawRect(Rect.fromLTWH(x, box.top + box.height * 0.1, math.max(1, cw * 0.025), box.height * 0.8), fill(px(ramp, step - 1)));
       }
-      c.drawRect(Rect.fromLTWH(box.right - cw * 0.18, box.top + 2, cw * 0.16, box.height - 4), fill(px(ramp, step - 1)));
-      if (lvl == Level.fault || lvl == Level.warn) {
-        pixelText(c, '!', box.center.dx - 2.5 * dot, box.center.dy - 3.5 * dot, dot, px('grey', 13));
+      final door = Rect.fromLTWH(box.right - cw * 0.24, box.top + box.height * 0.1, cw * 0.2, box.height * 0.8);
+      c.drawRect(door, fill(px(ramp, step - 1)));
+      final lampLevel = switch (k.state) {
+        CrateState.running => k.pageDown ? Level.warn : Level.ok,
+        CrateState.starting => Level.warn,
+        CrateState.unhealthy => Level.fault,
+        CrateState.stopped => Level.fault,
+        CrateState.stale => Level.inactive,
+      };
+      final (lampOn, lampOff) = ledFor(lampLevel);
+      final lamp = Rect.fromCenter(center: door.center, width: door.width * 0.5, height: door.width * 0.5);
+      c.drawRect(lamp.inflate(dot * 0.6), fill(px('grey', 1)));
+      c.drawRect(lamp, fill(stale ? lampOff : lampOn));
+      if (stale) {
+        // Faded: dust stripes across a crate nobody has checked lately.
+        for (var x = box.left; x < box.right; x += cw * 0.18) {
+          c.drawRect(Rect.fromLTWH(x, box.top, cw * 0.06, box.height), fill(px('grey', 5).withValues(alpha: 0.6)));
+        }
+      }
+
+      // The words beside it.
+      final ink = stale ? px('grey', 8) : px('grey', 13);
+      final ny = y + (rh - lines * dot) / 2;
+      final dim = stale ? px('grey', 7) : px('grey', 10);
+      final maxChars = (tw / (4 * dot)).floor().clamp(1, 40);
+      final name = k.name.toUpperCase();
+      pixelText(c, name.length > maxChars ? name.substring(0, maxChars) : name, tx, ny, dot, ink, font: font3x5);
+      // CPU: a bar out of 100 % and the number; memory after it.
+      final ly = ny + 7 * dot;
+      final barW = tw * 0.36;
+      c.drawRect(Rect.fromLTWH(tx, ly, barW, 5 * dot), fill(px('grey', 1)));
+      if (k.cpu != null) {
+        final f = (k.cpu! / 100).clamp(0.0, 1.0);
+        final barColour = stale ? px('grey', 6) : k.cpu! >= 80 ? px('red', 3) : k.cpu! >= 40 ? px('amber', 3) : px('green', 3);
+        c.drawRect(Rect.fromLTWH(tx, ly, math.max(dot, barW * f), 5 * dot), fill(barColour));
+      }
+      final cpuText = k.state == CrateState.stopped ? '' : k.cpu == null ? 'CPU ?' : '${k.cpu! < 10 ? k.cpu!.toStringAsFixed(1) : k.cpu!.round()}%';
+      final mem = k.memMb == null ? '' : k.memMb! >= 1024 ? ' ${(k.memMb! / 1024).toStringAsFixed(1)}G' : ' ${k.memMb!.round()}M';
+      pixelText(c, '$cpuText$mem', tx + barW + 2 * dot, ly, dot, dim, font: font3x5);
+      // How long: up, stopped, or last seen; then what needs a look.
+      final ty = ly + 7 * dot;
+      final when = switch (k.state) {
+        CrateState.stale => 'SEEN ${shortAge(k.staleFor!)} AGO',
+        CrateState.stopped => k.uptime == null ? 'STOPPED' : 'STOPPED ${k.uptime}',
+        CrateState.unhealthy => 'UNHEALTHY',
+        CrateState.starting => 'STARTING',
+        _ => k.uptime == null ? 'UP' : 'UP ${k.uptime}',
+      };
+      var x = tx + pixelText(c, when, tx, ty, dot, k.state == CrateState.stopped || k.state == CrateState.unhealthy ? px('red', 4) : dim, font: font3x5);
+      if ((k.restarts ?? 0) >= 2) x += pixelText(c, ' ${k.restarts}X START', x, ty, dot, px('amber', 4), font: font3x5);
+      if (k.pageDown && !stale) pixelText(c, ' NO PAGE', x, ty, dot, px('amber', 4), font: font3x5);
+      // With room to spare (a few containers): what it runs, and its port.
+      if (roomy && (k.image != null || k.port != null)) {
+        final what = [if (k.port != null) ':${k.port}', if (k.image != null) k.image!.toUpperCase()].join(' ');
+        pixelText(c, what.length > maxChars ? what.substring(0, maxChars) : what, tx, ty + 7 * dot, dot, px('grey', stale ? 6 : 8), font: font3x5);
       }
     }
-    final count = '$running/${ids.length}';
-    pixelText(c, count, paper.right - pixelTextWidth(count, dot) - 3 * dot, paper.bottom - 10 * dot, dot, px('grey', 13));
+    if (more > 0) {
+      pixelText(c, '+$more MORE', tx, top + rows * rh + rh * 0.3, dot, px('grey', 10), font: font3x5);
+    }
   }
 
   /// A filing cabinet standing for a file service (the FileBrowser Quantum
@@ -659,70 +1002,69 @@ class RoomPainter extends CustomPainter {
     }
   }
 
+  /// One drawer's front: a pull and a label card, lit while the linked
+  /// file service runs.
+  void _drawer(Canvas c, double w, double h, Level? lvl) {
+    final label = switch (lvl) {
+      Level.ok => px('amber', 4),
+      Level.warn => px('amber', 3),
+      Level.fault => px('red', 3),
+      _ => px('grey', 5),
+    };
+    c.drawRect(Rect.fromLTWH(0, 0, w, h * 0.06), fill(px('grey', 10)));
+    c.drawRect(Rect.fromLTWH(0, h * 0.94, w, h * 0.06), fill(px('grey', 4)));
+    final card = Rect.fromCenter(center: Offset(w / 2, h * 0.3), width: w * 0.3, height: h * 0.18);
+    c.drawRect(card.inflate(w * 0.015), fill(px('grey', 3)));
+    c.drawRect(card, fill(label));
+    final pull = Rect.fromCenter(center: Offset(w / 2, h * 0.58), width: w * 0.4, height: h * 0.1);
+    c.drawRect(pull.inflate(w * 0.012), fill(px('grey', 2)));
+    c.drawRect(pull, fill(px('grey', 12)));
+  }
+
+  /// Hanging folders seen from above: a row of coloured tabs.
+  void _files(Canvas c, double w, double h) {
+    const inks = [('amber', 3), ('blue', 3), ('green', 3), ('red', 2), ('grey', 12), ('violet', 3)];
+    final n = math.max(4, (h / 45).floor());
+    for (var i = 0; i < n; i++) {
+      final y = h * (i + 0.3) / n;
+      final (r, st) = inks[(i * 7 + 3) % inks.length];
+      c.drawRect(Rect.fromLTWH(0, y, w, h / n * 0.45), fill(px('grey', 11 - i % 2)));
+      c.drawRect(Rect.fromLTWH(w * (0.1 + (i * 0.23) % 0.6), y - h / n * 0.25, w * 0.18, h / n * 0.3), fill(px(r, st)));
+    }
+  }
+
   // ---- racks ----
 
-  void _rackFront(Canvas c, RoomObject rack, double w, double h, String face) {
+  void _rackFront(Canvas c, RoomObject rack, double w, double h, String face, {bool drawFrame = true}) {
     const foot = 60.0, cap = 40.0;
-    // Cabinet: dark inside, posts with a hole per unit third.
-    c.drawRect(Rect.fromLTWH(0, 0, w, h), fill(px('grey', 1)));
-    c.drawRect(Rect.fromLTWH(0, 0, w, cap), fill(px('grey', 4)));
-    c.drawRect(Rect.fromLTWH(0, h - foot, w, foot), fill(px('grey', 3)));
     final pw = math.min(482.6, w - 20), x0 = (w - pw) / 2;
-    final units = rack.units ?? ((h - foot - cap) / rackUnitMm).floor();
-    final post = stroke(px('grey', 0), 1);
-    for (final px0 in [x0, x0 + pw - 16]) {
-      c.drawRect(Rect.fromLTWH(px0, cap, 16, h - foot - cap), fill(px('grey', 5)));
-      for (var u = 0; u < units; u++) {
-        final yb = h - foot - u * rackUnitMm;
-        for (final k in const [6.35, 22.225, 38.1]) {
-          c.drawRect(Rect.fromLTWH(px0 + 5, yb - k - 2, 6, 4), fill(px('grey', 1)));
+    if (drawFrame) {
+      // The generic cabinet includes a backing surface and painted posts.
+      c.drawRect(Rect.fromLTWH(0, 0, w, h), fill(px('grey', 1)));
+      c.drawRect(Rect.fromLTWH(0, 0, w, cap), fill(px('grey', 4)));
+      c.drawRect(Rect.fromLTWH(0, h - foot, w, foot), fill(px('grey', 3)));
+      final units = rack.units ?? ((h - foot - cap) / rackUnitMm).floor();
+      final post = stroke(px('grey', 0), 1);
+      for (final px0 in [x0, x0 + pw - 16]) {
+        c.drawRect(Rect.fromLTWH(px0, cap, 16, h - foot - cap), fill(px('grey', 5)));
+        for (var u = 0; u < units; u++) {
+          final yb = h - foot - u * rackUnitMm;
+          for (final k in const [6.35, 22.225, 38.1]) {
+            c.drawRect(Rect.fromLTWH(px0 + 5, yb - k - 2, 6, 4), fill(px('grey', 1)));
+          }
         }
+        c.drawLine(Offset(px0, cap), Offset(px0, h - foot), post);
       }
-      c.drawLine(Offset(px0, cap), Offset(px0, h - foot), post);
     }
     for (final s in rack.slots.where((s) => s.face == face)) {
       final (top, bottom) = slotSpan(rack, s);
       final r = Rect.fromLTRB(x0, top, x0 + pw, bottom);
       final art = panels[slotKey(rack, s)];
       if (art != null) {
-        _panelArt(c, art, r, s);
+        final id = s.observes;
+        art.paint(c, r, level: id == null ? null : live.level(id), read: id == null ? null : (key) => live.value(id, key));
       } else {
         _plainPanel(c, r, s);
-      }
-    }
-  }
-
-  /// A slot with panel art: the picture, unsmoothed, with its bound LEDs
-  /// and screens painted from live readings.
-  void _panelArt(Canvas c, PanelArt art, Rect r, RackSlot s) {
-    final img = art.image;
-    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), r, Paint()..filterQuality = FilterQuality.none..isAntiAlias = false);
-    final id = s.observes;
-    if (id == null) return;
-    final sx = r.width / art.info.widthPx, sy = r.height / art.info.heightPx;
-    final lvl = live.level(id);
-    // Off, unplugged or not reporting: every light out, screens dark.
-    final dark = lvl == null || lvl == Level.inactive;
-    for (final p in art.info.parts) {
-      final box = Rect.fromLTWH(r.left + p.px.$1 * sx, r.top + p.px.$2 * sy, p.px.$3 * sx, p.px.$4 * sy);
-      if (dark) {
-        if (p.kind == 'led') c.drawRect(box, fill(p.off == null ? px('grey', 2) : rgb(p.off!)));
-        if (p.kind == 'screen') c.drawRect(box, fill(px('grey', 0)));
-        continue;
-      }
-      if (p.kind == 'led') {
-        final bound = p.bind == null ? null : _truthy(live.value(id, p.bind!));
-        final on = bound ?? (p.bind == null && p.id.contains('status') ? lvl == Level.ok : null);
-        if (on == null) continue;
-        final colour = on ? p.on : p.off;
-        if (colour != null) c.drawRect(box, fill(rgb(colour)));
-      } else if (p.kind == 'screen' && p.bind != null) {
-        final v = live.value(id, p.bind!);
-        if (v == null) continue;
-        c.drawRect(box, fill(rgb(p.glass ?? 0x0c3a40)));
-        final text = _short(v, p.bind!);
-        final dot = math.min(box.height / 9, box.width / (font5x7.widthOf(text) + 2));
-        pixelText(c, text, box.left + dot, box.top + (box.height - 7 * dot) / 2, dot, rgb(p.ink ?? 0x6fd6dc));
       }
     }
   }
@@ -816,17 +1158,21 @@ class RoomPainter extends CustomPainter {
     final items = <(double, double, String, Level?)>[];
     for (final o in room.objects) {
       final isRack = o.kind == 'rack';
-      // On the floor plan every thing on the floor is named.
-      if (editing ? o.on != null : (o.ids.isEmpty && !isRack)) continue;
+      // Only the selected thing and the one under the pointer are named;
+      // status lives on the things themselves (lights, screens, posters,
+      // the floating "!").
+      if (o.id != selected && o.id != hover) continue;
       final lvl = isRack ? _worst([for (final s in o.slots) if (s.observes != null) live.level(s.observes!)]) : live.levelOfAll(o.ids);
-      // Small things on a surface get a tag only when they need attention.
-      if (o.on != null && lvl != Level.warn && lvl != Level.fault) continue;
       final top = cam.project((o.a, o.b, room.baseOf(o) + o.h + 40));
       // How many of its services run, e.g. "RIGHT RACK 5/6".
       final hosts = isRack ? [for (final s in o.slots) if (s.observes != null) s.observes!] : [?live.running(o.ids)];
       final svc = [for (final h in hosts) ...live.services(h)];
-      final up = svc.where((id) => live.level(id) == Level.ok).length;
-      items.add((top.$1, top.$2, '${o.name.toUpperCase()}${svc.isEmpty ? '' : ' $up/${svc.length}'}', lvl));
+      // Containers not heard from lately are not counted as down: "1/1
+      // 2 D OLD" instead of "0/1".
+      final quiet = [for (final id in svc) ?live.staleFor(id)];
+      final up = svc.where((id) => live.staleFor(id) == null ? live.level(id) == Level.ok : live.crate(id).was == CrateState.running).length;
+      final old = quiet.isEmpty ? '' : ' ${shortAge(quiet.reduce((a, b) => a > b ? a : b))} OLD';
+      items.add((top.$1, top.$2, '${o.name.toUpperCase()}${svc.isEmpty ? '' : ' $up/${svc.length}$old'}', lvl));
     }
     items.sort((a, b) => b.$2.compareTo(a.$2));
     for (final (x, y, text, lvl) in items) {
@@ -856,21 +1202,65 @@ class RoomPainter extends CustomPainter {
     return w;
   }
 
-  static bool? _truthy(Object? v) => switch (v) {
-        bool b => b,
-        num n => n != 0,
-        String s => s == 'true' || s == 'on' || s.startsWith('battery'),
-        _ => null,
-      };
-
-  static String _short(Object v, String key) {
-    if (v is num) return key.endsWith('charge') || key.endsWith('pct') || key.endsWith('load') ? '${v.round()}%' : '${v.round()}';
-    final s = v.toString().toUpperCase();
-    return s.length > 8 ? s.substring(0, 8) : s;
-  }
-
   @override
   bool shouldRepaint(RoomPainter old) => true;
 }
 
 P3 _plus(P3 a, P3 b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
+
+/// Things in [room] with a problem worth a floating "!": a device or thing
+/// whose status is warn or fault, a rack with one in a slot, a computer or
+/// poster with a failing container.
+List<(RoomObject, Level)> alertsIn(Room room, RoomLive live) {
+  Level? worst(Iterable<Level?> ls) {
+    Level? w;
+    for (final l in ls) {
+      if (l == Level.fault) return Level.fault;
+      if (l == Level.warn) w = Level.warn;
+    }
+    return w;
+  }
+
+  final out = <(RoomObject, Level)>[];
+  for (final o in room.objects) {
+    final hosts = o.kind == 'rack' ? [for (final s in o.slots) if (s.observes != null) s.observes!] : [?live.running(o.ids)];
+    final own = o.kind == 'rack' ? hosts.map(live.level) : [live.levelOfAll(o.ids)];
+    // A poster speaks for its computer's containers; the computer itself
+    // has its own "!" on its own object.
+    final services = [for (final h in hosts) ...live.services(h).map(live.level)];
+    final l = worst([if (o.kind != 'poster') ...own, ...services]);
+    if (l != null) out.add((o, l));
+  }
+  return out;
+}
+
+
+/// What the last paint drew under each pixel, for picking the thing a
+/// finger is on with exactly the geometry on screen (a bass string, the
+/// front of a rack), not its bounding box.
+class RoomHits {
+  SceneHits? _hits;
+  List<RoomObject> _owners = const [];
+
+  RoomCamera? _cam;
+
+  void update(SceneHits hits, List<RoomObject> owners, RoomCamera cam) {
+    _hits = hits;
+    _owners = owners;
+    _cam = cam;
+  }
+
+  /// Whether the last picture was taken with [cam] (else what is on screen
+  /// is not known here, and the caller picks by the shapes' boxes).
+  bool sees(RoomCamera cam) => _hits != null && _cam != null &&
+      _cam!.target == cam.target && _cam!.yaw == cam.yaw && _cam!.pitch == cam.pitch && _cam!.zoom == cam.zoom;
+
+  /// The object under [x], [y] (logical px from the centre of the view),
+  /// or null; within a few pixels of a thin thing counts.
+  RoomObject? objectAt(double x, double y) {
+    final h = _hits;
+    if (h == null) return null;
+    final o = h.near(x, y);
+    return o >= 0 && o < _owners.length ? _owners[o] : null;
+  }
+}

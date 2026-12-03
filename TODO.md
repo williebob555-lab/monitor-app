@@ -113,3 +113,37 @@ This file contains active and near-term tasks only. Read it with the required do
 
 - [x] T077: show recorded daily pattern values on device pages through `monitor_core`, including dates and gaps.
 - [x] Expose the UPS reading source and archive trends when the collector supplies them.
+
+## Monitor App 2.x pixel-art room UI
+
+- [x] Make the live room the launch view and keep the UPS, network map, and Setup within reach.
+- [x] Apply the shared panel-art style to room navigation and editing, main controls, status, and Dive readouts.
+- [ ] Carry the pixel style through the remaining screens.
+- [x] Show explicitly linked faceplates on the live map and device pages. Keep recorded maps tied to the data captured at the selected time.
+- [x] Style the shapes browser, preview, and space switcher from the shared pixel palette.
+- [x] Style the wall and floor picker and preview finishes before saving them.
+- [x] Style the real SSH terminal, touch keys, confirmation dialogs, and connection states on the monitor glass.
+- [ ] Style the Fedora desktop session on the glass when the Guacamole client is wired into the app.
+- [ ] Verify SSH on Wilson's laptop and tablet over the tailnet.
+- [ ] Add the panel photo inbox and product-linked artwork after core exposes the required calls.
+- [ ] Verify room navigation and layout on an installed phone and tablet.
+- [x] Show declared physical cables during room editing.
+- [x] Confirm the browser handoff for Guacamole with the gateway address and a clear cancel action.
+- [x] Preserve fractional millimetres when displaying or editing modeled objects and flag invalid placement dimensions before saving.
+- [x] Add detailed models of the POD Go, Stiletto Studio-5, tenor trombone, euphonium, Pixel 9 Pro XL, Galaxy Tab S9 FE+, two HP laptops, and Yamaha AG06MK2.
+- [x] Model clearance under the POD Go treadle with a separate pivot and heel stop.
+- [x] Join the POD Go treadle sections and seat the rear details on the case.
+- [ ] Confirm the brass instrument makes and models, case and finish variants, desktop chassis, monitor models, and audio peripherals before matching the remaining shapes to owned equipment.
+- [ ] Implement plug-to-port room cable editing and elastic routing over bridges. The proposed scene and core contract is in `docs/ARCHITECTURE.md` under Room cable routing proposal.
+- [x] Author the Tecmojo 11120102 open frame and its separate 1U vented shelf. Allow replacing an existing room rack's model while keeping its placements.
+- [ ] Have core use each rack shape's mounting datum for slot projection and support mounting separate accessory shapes by rack unit. Cover the Tecmojo frame's upper units and independently mounted shelves.
+- [x] Rework the Studio-5 from Schecter's straight-on reference, seat the bass and a reference XLR microphone on separate stands, and add a music project space with the POD Go, a reference Fender amp, and a rack-mounted 828.
+- [ ] Match the reference Fender amp and handheld XLR shape to Wilson's exact amp and an owned microphone once identified.
+- [ ] Test a consistent scene pixel grid and material style across a furnished room at phone and tablet sizes before changing the default view.
+- [ ] Add owned cable entry and match the three music setup links to available stock by connector ends and routed length. Persist each assignment and show missing or unknown requirements.
+- [x] Add a reusable solid geometry workflow for pixel art, use depth-tested hardware in the Studio-5, and let people trace a shape and the local model draft it from the same format.
+- [ ] Reauthor the remaining catalog in the new art style and inspect each model's silhouette, ports, supports and surface materials at room distance and close up.
+- [ ] Benchmark the new room image and verify continuous camera motion and readability on Wilson's installed phone and tablet.
+- [x] Record the confirmed visual system direction and the approved Studio-5 image in the collaboration handoff for Claude.
+- [x] Add the original M-Audio BX5a with original-model front and rear references.
+- [ ] Rebuild the trombone from Wilson's photo of the bell-down instrument with a rotary valve and nested F-attachment tubing.

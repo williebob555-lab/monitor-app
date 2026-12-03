@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,10 +12,25 @@ import '../remote/open.dart';
 import '../remote/session.dart';
 import '../remote/terminal.dart';
 import '../state.dart';
+import '../theme.dart';
 import 'editor.dart';
+import 'finish_picker.dart';
+import 'panel_art.dart';
+import 'palette.dart';
 import 'pixels.dart';
+import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
+
+const _musicPlacements = <(String, String, double, double, String?)>[
+  ('bass-stand', 'bass-floor-stand', 520, 650, null),
+  ('bass', 'schecter-stiletto-studio-5', 520, 650, 'bass-stand'),
+  ('pedal', 'line-6-pod-go', 855, 1040, null),
+  ('amp', 'fender-rumble-40-v3', 1020, 510, null),
+  ('audio-rack', 'tecmojo-11120102-16u', 1840, 495, null),
+  ('mic-stand', 'tripod-mic-stand', 1470, 1200, null),
+  ('mic', 'xlr-handheld-reference', 1470, 1200, 'mic-stand'),
+];
 
 /// Where the camera is: the whole room, one object, one rack slot, or a
 /// monitor's screen. Back steps out one level.
@@ -39,9 +56,29 @@ RoomLive liveFrom(AppState st) => RoomLive(
       root: st.folder.exists ? st.folder.root : null,
       level: (id) => st.statusOf(id)?.level,
       name: (id) => st.names[id]?.replaceFirst(RegExp(r'^wc-'), ''),
-      value: (id, key) => readValue(st.reports[id] ?? st.things[id]?.report, key),
+      value: (id, key) => st.statusOf(id)?.fresh == true
+          ? readValue(st.reports[id] ?? st.things[id]?.report, key)
+          : null,
       services: (id) => servicesOf(st, id),
+      staleFor: (id) {
+        final s = st.statusOf(id);
+        return s == null || s.fresh ? null : s.age;
+      },
+      restarts: (id) => _restarts(st, id),
     );
+
+/// A container's `ct.restarts` pattern, read at most once a minute (the
+/// painter asks every frame; the file changes every 6 hours).
+final _restartCache = <String, (DateTime, double?)>{};
+double? _restarts(AppState st, String id) {
+  if (!id.startsWith('ctr-')) return null;
+  final now = DateTime.now();
+  final hit = _restartCache[id];
+  if (hit != null && now.difference(hit.$1) < const Duration(minutes: 1)) return hit.$2;
+  final v = readPatterns(st.dirOf(id))?.patterns.where((p) => p.key == 'ct.restarts').firstOrNull?.value;
+  _restartCache[id] = (now, v);
+  return v;
+}
 
 /// Containers on device [id] (directly, or in its Compose projects), by
 /// name, for the service lights on the unit.
@@ -54,33 +91,14 @@ List<String> servicesOf(AppState st, String id) {
   return [for (final t in out) t.id];
 }
 
-/// A reading by key, or a field by path, with the percentages the room
-/// view shows worked out (mem.pct, disk.pct, ups.onBattery).
-Object? readValue(Report? r, String key) {
-  if (r == null) return null;
-  switch (key) {
-    case 'mem.pct':
-      return r.memUsed != null && (r.memTotal ?? 0) > 0 ? r.memUsed! * 100 / r.memTotal! : null;
-    case 'disk.pct':
-      return r.diskUsed != null && (r.diskTotal ?? 0) > 0 ? r.diskUsed! * 100 / r.diskTotal! : null;
-    case 'cpu.pct':
-      return r.cpuPct;
-    case 'ups.onBattery':
-      final s = readValue(r, 'ups.status');
-      return s is String ? s.startsWith('battery') : null;
-  }
-  for (final x in r.readings) {
-    if (x.key == key) return x.value;
-  }
-  return r.field(key);
-}
-
 class RoomPage extends StatefulWidget {
-  const RoomPage(this.state, {super.key, this.initial});
+  const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts});
   final AppState state;
 
   /// A room to show instead of the saved one (tests, previews).
   final Room? initial;
+  final List<Widget> roomActions;
+  final Widget? roomReadouts;
 
   /// The scene's paint widget, for tests and screenshots.
   static const sceneKey = ValueKey('room-scene');
@@ -89,7 +107,7 @@ class RoomPage extends StatefulWidget {
   State<RoomPage> createState() => RoomPageState();
 }
 
-class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin {
+class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late Room room;
 
   /// True until the room has been written to the shared folder: it is the
@@ -119,14 +137,185 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   // Room-view orbit: how far the person has turned the corner view.
   double _orbit = 0;
 
+  /// Zoom on the whole-room views (1 = everything fits), and how far the
+  /// view has been slid along the floor (mm) while zoomed in. Pinch, the
+  /// mouse wheel or the +/- buttons (Wilson 2026-12-01: "no way to zoom").
+  double _zoom = 1;
+  (double, double) _pan = (0, 0);
+  double _zoomStart = 1;
+  static const minZoom = 0.7, maxZoom = 6.0;
+
+  RoomCamera _zoomed(RoomCamera v) =>
+      RoomCamera(target: (v.target.$1 + _pan.$1, v.target.$2 + _pan.$2, v.target.$3), yaw: v.yaw, pitch: v.pitch, zoom: v.zoom * _zoom);
+
+  /// Zooms to [z], keeping the room under [at] (screen px from the centre)
+  /// where it is.
+  void setZoom(double z, {Offset at = Offset.zero}) {
+    final c = cam;
+    if (c == null || _glide.isAnimating) return;
+    final nz = z.clamp(minZoom, maxZoom);
+    if ((nz - _zoom).abs() < 1e-4) return;
+    final k = 1 - _zoom / nz;
+    final (da, db) = floorDelta(c, at.dx * k, at.dy * k);
+    setState(() {
+      _zoom = nz;
+      if (_zoom <= 1.0001) {
+        _pan = (0, 0);
+      } else {
+        _pan = (_pan.$1 - da, _pan.$2 - db);
+      }
+      cam = viewFor(focus);
+    });
+  }
+
+  final _paletteKey = GlobalKey();
+  final _sceneBox = GlobalKey();
+
+  /// A thing from the room is over the palette.
+  bool _overPalette = false;
+
+  bool _overPaletteAt(Offset global) {
+    final box = _paletteKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return false;
+    return (box.localToGlobal(Offset.zero) & box.size).inflate(8).contains(global);
+  }
+
+  /// The thing under the mouse pointer, named while it is there.
+  String? _hover;
+
+  void _hoverAt(Offset p) {
+    final c = cam;
+    if (c == null || _glide.isAnimating) return;
+    final id = pick(room, c, p.dx - _size.width / 2, p.dy - _size.height / 2)?.id;
+    if (id != _hover) setState(() => _hover = id);
+  }
+
+  /// The thing being dragged in from the palette, while it is over the room.
+  String? _incoming;
+
+  /// A picture from the palette over the room at [global]: the thing is in
+  /// the room already, under the finger, standing where it would land.
+  void _incomingMove(ShapeDef def, Offset global) {
+    final c = cam;
+    final box = context.findRenderObject() as RenderBox?;
+    final scene = _sceneBox.currentContext?.findRenderObject() as RenderBox?;
+    if (c == null || box == null || scene == null) return;
+    RoomPalette.overRoom.value = true;
+    final local = scene.globalToLocal(global);
+    final (a, b) = floorAt(c, local.dx - _size.width / 2, local.dy - _size.height / 2);
+    setState(() {
+      var o = _incoming == null ? null : room.object(_incoming!);
+      if (o == null) {
+        o = _newFrom(def, a, b);
+        room.objects.add(o);
+        _incoming = o.id;
+        selected = o.id;
+      }
+      o.on = null;
+      moveClear(room, o, (a / 10).roundToDouble() * 10, (b / 10).roundToDouble() * 10);
+      landOn(room, o);
+    });
+  }
+
+  void _incomingLeave() {
+    RoomPalette.overRoom.value = false;
+    if (_incoming == null) return;
+    setState(() {
+      room.objects.removeWhere((x) => x.id == _incoming);
+      if (selected == _incoming) selected = null;
+      _incoming = null;
+    });
+  }
+
+  void _incomingDrop() {
+    RoomPalette.overRoom.value = false;
+    final o = _incoming == null ? null : room.object(_incoming!);
+    _incoming = null;
+    if (o == null) return;
+    setState(() {
+      settle(room, o);
+      if (collisions(room, o).isNotEmpty) _clearSpot(o);
+      snapToNeighbours(room, o);
+      o.guess = false;
+      selected = o.id;
+    });
+    _loadPanels();
+    save();
+  }
+
+  /// A new object for [def] at (a, b), at the shape's own size.
+  RoomObject _newFrom(ShapeDef def, double a, double b) => RoomObject(
+        id: roomObjectId(room, def.id),
+        kind: def.kind,
+        name: def.name,
+        a: a,
+        b: b,
+        w: def.size.$1,
+        d: def.size.$2,
+        h: def.size.$3,
+        shape: def.id == def.kind ? null : def.id,
+        units: def.kind == 'rack' ? rackModelUnits(def) : null,
+      );
+
+  /// Moves [o] to the nearest free spot of floor, looking outward from
+  /// where it is in rings of 100 mm.
+  void _clearSpot(RoomObject o) {
+    final (a0, b0) = (o.a, o.b);
+    for (var r = 100.0; r < 4000; r += 100) {
+      for (var k = 0; k < 16; k++) {
+        final t = k * math.pi / 8;
+        o.a = (a0 + r * math.cos(t)).clamp(o.w / 2, math.max(o.w / 2, room.left - o.w / 2));
+        o.b = (b0 + r * math.sin(t)).clamp(o.d / 2, math.max(o.d / 2, room.right - o.d / 2));
+        if (collisions(room, o).isEmpty) return;
+      }
+    }
+    o.a = a0;
+    o.b = b0;
+  }
+
+  /// Fingers on the glass, for pinching.
+  final _fingers = <int, Offset>{};
+  double? _pinchFrom;
+
+  void _finger(int id, Offset? at) {
+    if (at == null) {
+      _fingers.remove(id);
+    } else {
+      _fingers[id] = at;
+    }
+    if (_fingers.length < 2) {
+      _pinchFrom = null;
+      return;
+    }
+    final [a, b, ...] = _fingers.values.toList();
+    final dist = (a - b).distance;
+    if (_pinchFrom == null) {
+      // A second finger: whatever the first was dragging stays put.
+      _pinchFrom = dist;
+      _zoomStart = _zoom;
+      final o = _dragging == null ? null : room.object(_dragging!);
+      if (o != null) {
+        setState(() => moveClear(room, o, _objStart.$1, _objStart.$2));
+      }
+      _dragging = null;
+      return;
+    }
+    if (roomLevel && _pinchFrom! > 1) setZoom(_zoomStart * dist / _pinchFrom!, at: (a + b) / 2 - Offset(_size.width / 2, _size.height / 2));
+  }
+
+  /// Whole-room views (the corner, the plan) can be zoomed and slid.
+  bool get roomLevel => editing || stack.length == 1;
+
   AppState get st => widget.state;
   RoomFocus get focus => stack.last;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     st.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _spinWhenNeeded());
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
     });
@@ -139,6 +328,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _spinTimer?.cancel();
     st.removeListener(_changed);
     _glide.dispose();
     super.dispose();
@@ -148,6 +339,34 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     if (!mounted) return;
     _loadPanels();
     setState(() {});
+    _spinWhenNeeded();
+  }
+
+  // ---- the floating "!" turns only while it is seen ----
+
+  double spin = 0;
+  Timer? _spinTimer;
+  bool _onScreen = true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _onScreen = state == AppLifecycleState.resumed;
+    _spinWhenNeeded();
+  }
+
+  /// About 8 frames a second, and none at all when nothing is wrong, the
+  /// app is in the background or the screen is off.
+  void _spinWhenNeeded() {
+    final want = _onScreen && mounted && !editing && alertsIn(room, live).isNotEmpty;
+    if (want && _spinTimer == null) {
+      _spinTimer = Timer.periodic(const Duration(milliseconds: 125), (_) {
+        if (!mounted) return;
+        setState(() => spin = (spin + 0.05) % 1);
+      });
+    } else if (!want && _spinTimer != null) {
+      _spinTimer!.cancel();
+      _spinTimer = null;
+    }
   }
 
   void _load() {
@@ -157,6 +376,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     if (saved != null) {
       room = saved;
       starter = false;
+      // Things the app placed by guess, saved before the editor kept
+      // things apart, are moved out of each other (and saved that way).
+      if (widget.initial == null) {
+        // Then it comes to rest (OBJECT-RULES): nothing floating, off the
+        // edge of what it stands on, or inside something; again only the
+        // app's own guesses move.
+        final untangled = untangleGuesses(room);
+        final settled = settleRoom(room, only: (o) => o.guess);
+        if (untangled || settled.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => save());
+      }
     } else {
       room = starterRoom(st.reports, st.things, panels: _panelNames());
       starter = true;
@@ -182,7 +411,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
         final dir = panelDirFor(root, s);
         final key = RoomPainter.slotKey(o, s);
         if (dir == null) {
-          panels.remove(key);
+          final bundled = PanelArt.bundledFor(s);
+          if (bundled == null) {
+            panels.remove(key);
+          } else {
+            panels[key] = bundled;
+          }
           continue;
         }
         PanelArt.load(dir).then((a) {
@@ -210,12 +444,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   RoomCamera viewFor(RoomFocus f) {
     final w = _size.width, h = _size.height;
     if (editing) {
-      return plan
+      return _zoomed(plan
           ? roomViewpoint(room, w, h, pitch: 90, whole: true)
-          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true);
+          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true));
     }
     final o = f.object == null ? null : room.object(f.object!);
-    if (o == null) return roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit);
+    if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit));
     if (f.screen) return screenViewpoint(room, o, w, h);
     if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h));
     final v = objectViewpoint(room, o, w, h);
@@ -236,25 +470,6 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
 
   /// Cables between things, from the device files' declared links.
   List<RoomCable> get cables => roomCables(room, [...st.reports.values, for (final t in st.things.values) t.report]);
-
-  /// One line per cable at [id] (a device or thing), for the info card:
-  /// "USB to wc-alpha", "Power to wc-alpha (unplugged)".
-  List<String> cablesOf(Iterable<String> ids) => [
-        for (final k in cables)
-          if (ids.contains(k.fromId) || ids.contains(k.toId))
-            '${_via(k.via)} ${ids.contains(k.fromId) ? 'to' : 'from'} ${st.names[ids.contains(k.fromId) ? k.toId : k.fromId] ?? (ids.contains(k.fromId) ? k.toId : k.fromId)}'
-                '${k.detail == null ? '' : ', ${k.detail}'}${k.live ? '' : ' (unplugged)'}',
-      ];
-
-  static String _via(String v) => switch (v) {
-        'usb' => 'USB',
-        'power' => 'Power',
-        'audio' => 'Audio',
-        'network' => 'Network cable',
-        'thunderbolt' => 'Thunderbolt',
-        'serial' => 'Serial',
-        _ => v,
-      };
 
   // ---- remote screen (docs/REMOTE-SCREEN.md) ----
 
@@ -344,11 +559,32 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text('Open ${t!.name}\'s desktop?'),
-        content: Text('Through Guacamole on $guacamoleHost, over the tailnet, in your browser. Guacamole asks for its own sign-in.'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(color: C.bg, border: panelBorder),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Guacamole on $guacamoleHost', style: pixelLabel),
+                  const SizedBox(height: 4),
+                  SelectableText('${base.host}:${base.port}', style: const TextStyle(fontFamily: 'monospace', color: C.flow)),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text('Your browser opens this desktop over the tailnet. Sign in to Guacamole in the browser.'),
+          ],
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Open')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Open in browser')),
         ],
       ),
     );
@@ -409,24 +645,39 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     _glide.forward(from: 0);
   }
 
+  /// What was drawn on screen at the last paint: taps land on the thing
+  /// that is visibly there (a bass string, not the air around it).
+  final hits = RoomHits();
+
+  RoomObject? _pick(RoomCamera c, double x, double y) => hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y);
+
   void _tap(Offset p) {
     final x = p.dx - _size.width / 2, y = p.dy - _size.height / 2;
     final c = cam;
     if (c == null || _glide.isAnimating) return;
     if (editing) {
-      final o = pick(room, c, x, y);
+      final o = _pick(c, x, y);
       if (o != null) {
         setState(() => selected = o.id);
         return;
       }
-      // An empty wall or the floor: change its finish.
+      // Off everything: a tap with something picked just lets go of it
+      // (2.9.0 opened the wall menu on a slightly missed tap); with
+      // nothing picked, an empty wall or the floor offers its finish.
+      if (selected != null) {
+        setState(() => selected = null);
+        return;
+      }
       final surface = pickSurface(room, c, x, y);
-      setState(() => selected = null);
       if (surface != null) chooseFinish(surface);
       return;
     }
     final f = focus;
     final cur = f.object == null ? null : room.object(f.object!);
+    if (f.screen && cur != null && (glassRect(cur)?.contains(p) ?? false)) {
+      if (terminal == null) openTerminal(cur);
+      return;
+    }
     if (cur != null && cur.kind == 'rack' && !f.screen) {
       final s = pickSlot(room, cur, c, x, y);
       if (s != null) {
@@ -441,7 +692,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
         return;
       }
     }
-    final o = pick(room, c, x, y);
+    final o = _pick(c, x, y);
     if (o == null) {
       back();
       return;
@@ -478,7 +729,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
       _dragging = null;
       return;
     }
-    final o = pick(room, c, p.dx - _size.width / 2, p.dy - _size.height / 2);
+    final o = _pick(c, p.dx - _size.width / 2, p.dy - _size.height / 2);
     _dragging = o?.id;
     if (o != null) {
       _dragStart = p;
@@ -487,14 +738,28 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     }
   }
 
-  void _dragUpdate(Offset p, Offset delta) {
+  void _dragUpdate(Offset p, Offset delta, {Offset? global}) {
     final c = cam;
     if (c == null) return;
+    // A thing dragged over the palette goes back in it when let go.
+    final over = _dragging != null && global != null && _overPaletteAt(global);
+    if (over != _overPalette) setState(() => _overPalette = over);
+    if (_dragging == null && roomLevel && _zoom > 1.0001 && !_glide.isAnimating) {
+      // Zoomed in: the finger slides the view along the floor.
+      final (da, db) = floorDelta(c, delta.dx, delta.dy);
+      setState(() {
+        _pan = (_pan.$1 - da, _pan.$2 - db);
+        cam = viewFor(focus);
+      });
+      return;
+    }
     if (!editing || (_dragging == null && !plan)) {
       // Turn the corner view a little; never far enough to lose the walls.
       if (stack.length == 1 && !_glide.isAnimating && !plan) {
         setState(() {
-          _orbit = (_orbit - delta.dx * 0.25).clamp(-35.0, 35.0);
+          // Gently, and only as far as both walls stay in view (2.9.0
+          // turned 35 degrees and lost a wall).
+          _orbit = (_orbit - delta.dx * 0.15).clamp(-22.0, 22.0);
           cam = viewFor(focus);
         });
       }
@@ -505,18 +770,63 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     // Slide along the floor under the finger, from any angle.
     final d = p - _dragStart;
     final (da, db) = floorDelta(c, d.dx, d.dy);
+    // Pushed like furniture: it slides along what it meets and never
+    // passes into it (Wilson 2026-12-01: "it lets me clip things into
+    // other things").
     setState(() {
-      o.a = ((_objStart.$1 + da) / 10).roundToDouble() * 10;
-      o.b = ((_objStart.$2 + db) / 10).roundToDouble() * 10;
+      final (a0, b0) = (o.a, o.b);
+      moveClear(room, o, ((_objStart.$1 + da) / 10).roundToDouble() * 10, ((_objStart.$2 + db) / 10).roundToDouble() * 10);
+      // What stands on it comes along (Wilson 2026-12-03: the desk left
+      // its monitors in the air), and it rises onto a desk or drops to
+      // the floor as it passes over them (the laptop floated off the desk).
+      carryRiders(room, o, o.a - a0, o.b - b0);
+      landOn(room, o);
     });
+  }
+
+  /// Turns [o] a quarter, and what stands on it with it.
+  void turnObject(RoomObject o) {
+    setState(() {
+      final before = (o.a, o.b, o.rot);
+      o.rot = (o.rot + 90) % 360;
+      o.guess = false;
+      settle(room, o);
+      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: 90);
+    });
+    save();
   }
 
   void _dragEnd() {
     final o = _dragging == null ? null : room.object(_dragging!);
     _dragging = null;
     if (o == null) return;
-    // Back against a wall when dropped near one, and inside the room.
-    setState(() => settle(room, o));
+    if (_overPalette) {
+      setState(() => _overPalette = false);
+      // Back where it was picked up, so Undo puts it there.
+      final (a0, b0) = (o.a, o.b);
+      o.a = _objStart.$1;
+      o.b = _objStart.$2;
+      carryRiders(room, o, o.a - a0, o.b - b0);
+      landOn(room, o);
+      removeObject(o);
+      return;
+    }
+    // Back against a wall when dropped near one, and inside the room; but
+    // never into something else.
+    setState(() {
+      final before = (o.a, o.b, o.rot);
+      final clear = collisions(room, o).isEmpty;
+      settle(room, o);
+      if (clear && collisions(room, o).isNotEmpty) {
+        o.a = before.$1;
+        o.b = before.$2;
+        o.rot = before.$3;
+      }
+      snapToNeighbours(room, o);
+      var turn = (o.rot - before.$3) % 360;
+      if (turn > 180) turn -= 360;
+      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: turn);
+    });
     o.guess = false;
     save();
   }
@@ -556,6 +866,35 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     save();
   }
 
+  /// Takes [o] out of the room, with an undo. Things standing on it come
+  /// off with it and go back with it.
+  void removeObject(RoomObject o) {
+    final i = room.objects.indexOf(o);
+    final riders = [for (final x in room.objects) if (x.on == o.id) x];
+    setState(() {
+      room.objects.removeWhere((x) => x.id == o.id || x.on == o.id);
+      selected = null;
+    });
+    save();
+    final m = ScaffoldMessenger.maybeOf(context);
+    m?.hideCurrentSnackBar();
+    m?.showSnackBar(SnackBar(
+      content: Text('Removed ${o.name}${riders.isEmpty ? '' : ' and what was on it'}'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          if (!mounted) return;
+          setState(() {
+            room.objects.insert(i.clamp(0, room.objects.length), o);
+            room.objects.addAll(riders);
+            selected = o.id;
+          });
+          save();
+        },
+      ),
+    ));
+  }
+
   /// Puts a new [kind] in the middle of the floor, selected, ready to drag.
   void addObject(String kind) {
     final (w, d, h) = defaultSizes[kind] ?? (400.0, 400.0, 400.0);
@@ -577,22 +916,13 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     save();
   }
 
-  /// Puts [def] in the middle of the floor at its own size, selected.
+  /// Puts [def] at its own size in the free spot nearest the middle of the
+  /// floor, selected (2.9.0 dropped it into whatever was there).
   void addShape(ShapeDef def) {
-    final o = RoomObject(
-      id: roomObjectId(room, def.id),
-      kind: def.kind,
-      name: def.name,
-      a: room.left / 2,
-      b: room.right / 2,
-      w: def.size.$1,
-      d: def.size.$2,
-      h: def.size.$3,
-      shape: def.id == def.kind ? null : def.id,
-      units: def.kind == 'rack' ? ((def.size.$3 - 107) / rackUnitMm).floor().clamp(1, 60) : null,
-    );
+    final o = _newFrom(def, room.left / 2, room.right / 2);
     setState(() {
       room.objects.add(o);
+      if (collisions(room, o).isNotEmpty) _clearSpot(o);
       selected = o.id;
     });
     _loadPanels();
@@ -626,7 +956,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   }
 
   /// Makes a new space and goes there.
-  Future<void> newSpace({String name = 'Projects', String layout = 'open'}) async {
+  Future<void> newSpace({String name = 'Projects', String layout = 'open', bool musicSetup = false}) async {
     final s = store;
     if (s == null) {
       setState(() => saveError = 'No Monitor folder yet: set it up in Setup to keep your spaces.');
@@ -638,7 +968,26 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     for (var n = 2; s.get(unique) != null; n++) {
       unique = '$id-$n';
     }
-    final r = Room(id: unique, name: name, layout: layout, left: layout == 'open' ? 2400 : 3600, right: layout == 'open' ? 1800 : 3600, floor: layout == 'open' ? 'concrete' : 'planks-oak');
+    final r = Room(
+      id: unique, name: name, layout: layout,
+      left: layout == 'open' ? 2400 : 3600,
+      right: layout == 'open' ? 1800 : 3600,
+      floor: musicSetup ? 'carpet-blue' : (layout == 'open' ? 'concrete' : 'planks-oak'),
+    );
+    if (musicSetup) {
+      for (final (id, shapeId, a, b, on) in _musicPlacements) {
+        final shape = catalog.library[shapeId];
+        if (shape == null) {
+          setState(() => saveError = 'The music setup is missing a shape. Reopen the room to reload the catalog.');
+          return;
+        }
+        final (w, d, h) = shape.size;
+        r.objects.add(RoomObject(id: id, shape: shapeId, kind: shape.kind, name: shape.name, a: a, b: b, w: w, d: d, h: h, on: on));
+      }
+      final rack = r.object('audio-rack')!;
+      rack.units = 16;
+      rack.slots.add(RackSlot(u: (10, 10), name: 'MOTU 828 (2024)', product: 'motu-828-2024'));
+    }
     if (starter) save(); // keep the main room before leaving it
     switchTo(s.put(r));
   }
@@ -647,9 +996,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     final all = spaces();
     final picked = await showModalBottomSheet<Object>(
       context: context,
-      backgroundColor: px('grey', 2),
       builder: (context) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
+          const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Spaces', style: pixelTitle)),
           for (final r in all)
             ListTile(
               leading: Icon(r.walled ? Icons.meeting_room_outlined : Icons.space_dashboard_outlined),
@@ -659,12 +1008,23 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
               onTap: () => Navigator.of(context).pop(r),
             ),
           ListTile(leading: const Icon(Icons.add), title: const Text('New project space'), onTap: () => Navigator.of(context).pop('new')),
+          if (_musicPlacements.every((p) => catalog.library[p.$2] != null))
+            ListTile(
+              leading: const Icon(Icons.music_note),
+              title: const Text('New music setup'),
+              subtitle: const Text('Bass, POD Go, reference amp and mic, and rack-mounted 828'),
+              onTap: () => Navigator.of(context).pop('music'),
+            ),
         ]),
       ),
     );
     if (!mounted || picked == null) return;
     if (picked is Room) {
       if (picked.id != room.id) switchTo(picked);
+      return;
+    }
+    if (picked == 'music') {
+      await newSpace(name: 'Music setup', musicSetup: true);
       return;
     }
     final name = TextEditingController(text: 'Projects');
@@ -687,16 +1047,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     final floor = surface == 'floor';
     final current = floor ? room.floor : (surface == 'left-wall' ? room.wallLeft : room.wallRight);
     final picked = await pickFinish(context, floor: floor, current: current, title: floor ? 'Floor' : (surface == 'left-wall' ? 'Left wall' : 'Right wall'));
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     setState(() {
       if (floor) {
-        room.floor = picked;
-      } else if (picked.startsWith('both:')) {
-        room.wallLeft = room.wallRight = picked.substring(5);
+        room.floor = picked.finish;
+      } else if (picked.bothWalls) {
+        room.wallLeft = room.wallRight = picked.finish;
       } else if (surface == 'left-wall') {
-        room.wallLeft = picked;
+        room.wallLeft = picked.finish;
       } else {
-        room.wallRight = picked;
+        room.wallRight = picked.finish;
       }
     });
     save();
@@ -731,23 +1091,30 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
         appBar: AppBar(
           backgroundColor: px('grey', 1),
           title: o != null && !editing
-              ? Text(o.name)
+              ? Text(o.name, overflow: TextOverflow.ellipsis)
               : InkWell(
                   key: const ValueKey('space-switcher'),
                   onTap: chooseSpace,
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
                     Flexible(child: Text(editing ? 'Edit ${room.name}' : room.name, overflow: TextOverflow.ellipsis)),
-                    const Icon(Icons.arrow_drop_down),
+                    const RoomIcon(RoomGlyph.down),
                   ]),
                 ),
+          leading: stack.length > 1 || editing
+              ? IconButton(tooltip: 'Step back', onPressed: back, icon: const RoomIcon(RoomGlyph.back))
+              : null,
           actions: [
-            if (!editing)
+            if (!editing && stack.length == 1) ...widget.roomActions,
+            if (terminal != null)
+              IconButton(tooltip: 'Close the session', onPressed: closeTerminal, icon: const RoomIcon(RoomGlyph.close))
+            else if (!editing)
               IconButton(
                 tooltip: 'Edit the room',
-                icon: const Icon(Icons.edit_outlined),
+                icon: const RoomIcon(RoomGlyph.edit),
                 onPressed: () {
                   setState(() {
                     editing = true;
+                    _orbit = 0;
                     stack.removeRange(1, stack.length);
                   });
                   _retarget();
@@ -756,36 +1123,74 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
             if (editing) ...[
               IconButton(
                 tooltip: plan ? 'Corner view' : 'Floor plan',
-                icon: Icon(plan ? Icons.view_in_ar_outlined : Icons.grid_on),
+                icon: RoomIcon(plan ? RoomGlyph.corner : RoomGlyph.plan),
                 onPressed: () {
                   setState(() => plan = !plan);
                   _retarget();
                 },
               ),
-              IconButton(tooltip: 'Room size', icon: const Icon(Icons.straighten), onPressed: editRoomSize),
-              IconButton(tooltip: 'Done', icon: const Icon(Icons.check), onPressed: back),
+              IconButton(tooltip: 'Room size', icon: const RoomIcon(RoomGlyph.ruler), onPressed: editRoomSize),
+              IconButton(tooltip: 'Done', icon: const RoomIcon(RoomGlyph.done), onPressed: back),
             ],
           ],
         ),
-        body: LayoutBuilder(builder: (context, box) {
+        body: SafeArea(
+          top: false,
+          child: Column(children: [
+            if (widget.roomReadouts case final readouts?)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: (MediaQuery.sizeOf(context).height * .18).clamp(0.0, 144.0)),
+                child: SingleChildScrollView(
+                  primary: false,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  child: readouts,
+                ),
+              ),
+            Expanded(child: ClipRect(child: _scene(o, f, problems))),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _scene(RoomObject? o, RoomFocus f, List<String> problems) =>
+      LayoutBuilder(builder: (context, box) {
           final size = Size(box.maxWidth, box.maxHeight);
           _dpr = MediaQuery.devicePixelRatioOf(context);
           if (size != _size) {
             _size = size;
             if (!_glide.isAnimating) cam = viewFor(focus);
           }
+          final roomLinks = editing ? cables : const <RoomCable>[];
           return Stack(children: [
             Positioned.fill(
+              child: DragTarget<ShapeDef>(
+              onWillAcceptWithDetails: (_) => editing,
+              onMove: (d) => _incomingMove(d.data, d.offset + const Offset(42, 46)),
+              onLeave: (_) => _incomingLeave(),
+              onAcceptWithDetails: (_) => _incomingDrop(),
+              builder: (context, _, _) => Listener(
+              onPointerDown: (e) => _finger(e.pointer, e.localPosition),
+              onPointerMove: (e) => _finger(e.pointer, e.localPosition),
+              onPointerUp: (e) => _finger(e.pointer, null),
+              onPointerCancel: (e) => _finger(e.pointer, null),
+              onPointerHover: (e) => _hoverAt(e.localPosition),
+              onPointerSignal: (e) {
+                if (e is PointerScrollEvent && roomLevel) setZoom(_zoom * math.exp(-e.scrollDelta.dy / 500), at: e.localPosition - Offset(_size.width / 2, _size.height / 2));
+              },
               child: GestureDetector(
                 // Drags start where the finger went down, so a quick drag
                 // still moves the thing under it.
                 dragStartBehavior: DragStartBehavior.down,
                 onTapUp: (d) => _tap(d.localPosition),
-                onPanStart: (d) => _dragStartAt(d.localPosition),
-                onPanUpdate: (d) => _dragUpdate(d.localPosition, d.delta),
+                // One finger drags (a thing, or the view); two pinch to zoom
+                // (the Listener above), and then the drag stands still.
+                onPanStart: (d) => _fingers.length > 1 ? null : _dragStartAt(d.localPosition),
+                onPanUpdate: (d) => _fingers.length > 1 ? null : _dragUpdate(d.localPosition, d.delta, global: d.globalPosition),
                 onPanEnd: (_) => _dragEnd(),
                 onDoubleTap: editing && selected != null ? () => editObject(room.object(selected!)!) : null,
                 child: RepaintBoundary(
+                  key: _sceneBox,
                   child: CustomPaint(
                     key: RoomPage.sceneKey,
                     painter: cam == null
@@ -796,23 +1201,45 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             live: live,
                             panels: panels,
                             faceArt: faceArt,
-                            cables: cables,
+                            cables: roomLinks,
                             focus: editing ? null : f.object,
                             selected: selected,
+                            hover: _hover,
                             editing: editing,
                             dpr: _dpr,
+                            spin: spin,
+                            pixel: RoomPainter.pixelFor(size, close: !editing && f.object != null),
+                            hits: hits,
                           ),
                   ),
                 ),
               ),
+              ),
             ),
-            if (starter && !editing && stack.length == 1)
-              Positioned(left: 12, right: 12, top: 8, child: _StarterNote(onKeep: save, onEdit: () {
-                setState(() => editing = true);
-                _retarget();
-              })),
-            if (saveError != null)
-              Positioned(left: 12, right: 12, top: starter && stack.length == 1 && !editing ? 96 : 8, child: _Note(saveError!, px('red', 3))),
+            ),
+            if ((starter && !editing && stack.length == 1) || saveError != null)
+              Positioned(left: 12, right: 12, top: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (starter && !editing && stack.length == 1)
+                  _StarterNote(onKeep: save, onEdit: () {
+                    setState(() => editing = true);
+                    _retarget();
+                  }),
+                if (saveError case final error?)
+                  Padding(padding: const EdgeInsets.only(top: 4), child: _Note(error, C.fault)),
+              ])),
+            // On the right edge, half way down: clear of the notes at the top
+            // and the editing tray at the bottom.
+            if (roomLevel && cam != null)
+              Positioned(
+                right: 8,
+                top: size.height * 0.36,
+                child: _ZoomButtons(
+                  zoom: _zoom,
+                  onIn: () => setZoom(_zoom * 1.4),
+                  onOut: () => setZoom(_zoom / 1.4),
+                  onReset: () => setZoom(1),
+                ),
+              ),
             if (editing)
               Positioned(
                 left: 12,
@@ -823,46 +1250,34 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                   problems: problems,
                   onAdd: addObject,
                   onMore: browseShapes,
+                  catalog: catalog,
+                  onPick: (d) => addShape(d),
+                  paletteKey: _paletteKey,
+                  putAway: _overPalette,
+                  root: st.folder.exists ? st.folder.root : null,
                   onEdit: () => editObject(room.object(selected!)!),
-                  onTurn: () {
-                    final s = room.object(selected!)!;
-                    setState(() {
-                      s.rot = (s.rot + 90) % 360;
-                      s.guess = false;
-                      settle(room, s);
-                    });
-                    save();
-                  },
+                  onRemove: () => removeObject(room.object(selected!)!),
+                  onTurn: () => turnObject(room.object(selected!)!),
                 ),
               ),
             if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
               Positioned.fromRect(
                 rect: glassRect(o)!,
-                child: Stack(children: [
-                  Positioned.fill(
-                    child: RemoteTerminal(
-                      key: ValueKey('terminal-${terminal!.$1.id}'),
-                      target: terminal!.$1,
-                      user: terminal!.$2.user,
-                      signIn: terminal!.$2.signIn,
-                      pins: hostPins,
-                      onClosed: closeTerminal,
-                    ),
-                  ),
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: IconButton(tooltip: 'Close the session', onPressed: closeTerminal, icon: const Icon(Icons.close)),
-                  ),
-                ]),
+                child: RemoteTerminal(
+                  key: ValueKey('terminal-${terminal!.$1.id}'),
+                  target: terminal!.$1,
+                  user: terminal!.$2.user,
+                  signIn: terminal!.$2.signIn,
+                  pins: hostPins,
+                  onClosed: (reason) {
+                    if (terminal != null) closeTerminal(reason);
+                  },
+                ),
               )
             else if (!editing && o != null)
               Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
           ]);
-        }),
-      ),
-    );
-  }
+        });
 }
 
 class _Note extends StatelessWidget {
@@ -883,49 +1298,55 @@ class _StarterNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-        decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: px('amber', 2))),
+        decoration: const BoxDecoration(color: C.surface, border: panelBorder),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('A first guess at your room, made from your devices. Sizes and places are guesses until you move them.',
-              style: TextStyle(color: px('grey', 11), fontSize: 13)),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            TextButton(onPressed: onEdit, child: const Text('Edit')),
-            TextButton(onPressed: onKeep, child: const Text('Keep this room')),
-          ]),
+          const Text('A first guess at your room. Edit to correct sizes and positions.',
+              style: TextStyle(color: C.text, fontSize: 13)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 8, children: [
+              TextButton(onPressed: onEdit, child: const Text('Edit')),
+              TextButton(onPressed: onKeep, child: const Text('Keep this room')),
+            ]),
+          ),
         ]),
       );
 }
 
 class _EditBar extends StatelessWidget {
-  const _EditBar({required this.selected, required this.problems, required this.onAdd, required this.onMore, required this.onEdit, required this.onTurn});
+  const _EditBar({
+    required this.selected,
+    required this.problems,
+    required this.onAdd,
+    required this.onMore,
+    required this.onEdit,
+    required this.onTurn,
+    required this.onRemove,
+    required this.catalog,
+    required this.onPick,
+    required this.paletteKey,
+    this.putAway = false,
+    this.root,
+  });
   final RoomObject? selected;
   final List<String> problems;
   final ValueChanged<String> onAdd;
-  final VoidCallback onMore, onEdit, onTurn;
+  final ShapeCatalog catalog;
+  final ValueChanged<ShapeDef> onPick;
+  final GlobalKey paletteKey;
+  final bool putAway;
+  final String? root;
+  final VoidCallback onMore, onEdit, onTurn, onRemove;
   @override
   Widget build(BuildContext context) {
     final s = selected;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: px('grey', 4))),
+      decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        // The tray: tap a thing to put it in the room, then drag it.
-        SizedBox(
-          height: 40,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: ActionChip(avatar: const Icon(Icons.search, size: 16), label: const Text('More things'), onPressed: onMore),
-              ),
-              for (final k in roomKinds)
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(label: Text(kindLabel(k)), onPressed: () => onAdd(k)),
-                ),
-            ]),
-          ),
-        ),
+        // The palette: pictures of things to drag into the room, and the
+        // place to drag them back to.
+        RoomPalette(key: paletteKey, catalog: catalog, onTap: onPick, onMore: onMore, putAway: putAway, root: root, onDoor: () => onAdd('door'), onWindow: () => onAdd('window')),
         const SizedBox(height: 6),
         if (s == null)
           Text('Drag things to move them; near a wall they back onto it. Tap a wall or the floor to change it.',
@@ -933,16 +1354,42 @@ class _EditBar extends StatelessWidget {
         else
           Row(children: [
             Expanded(
-              child: Text('${s.name}${s.guess ? ' (guessed)' : ''}\n${s.w.round()} x ${s.d.round()} x ${s.h.round()} mm',
+              child: Text('${s.name}${s.guess ? ' (guessed)' : ''}\n${roomDimensions(s.w, s.d, s.h)}',
                   style: TextStyle(color: px('grey', 11), fontSize: 13)),
             ),
             IconButton(tooltip: 'Turn', onPressed: onTurn, icon: const Icon(Icons.rotate_90_degrees_cw_outlined)),
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
+            IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
           ]),
         for (final p in problems.take(3)) Text(p, style: TextStyle(color: px('amber', 3), fontSize: 12)),
       ]),
     );
   }
+}
+
+/// Zoom in, out, and back to the whole room.
+class _ZoomButtons extends StatelessWidget {
+  const _ZoomButtons({required this.zoom, required this.onIn, required this.onOut, required this.onReset});
+  final double zoom;
+  final VoidCallback onIn, onOut, onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget b(String tip, IconData icon, VoidCallback? on) => Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: px('grey', 4))),
+          child: IconButton(tooltip: tip, onPressed: on, icon: Icon(icon, size: 20), visualDensity: VisualDensity.compact),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      b('Zoom in', Icons.add, zoom < _RoomZoom.max - 1e-3 ? onIn : null),
+      b('Zoom out', Icons.remove, zoom > _RoomZoom.min + 1e-3 ? onOut : null),
+      if ((zoom - 1).abs() > 1e-3) b('Whole room', Icons.fit_screen_outlined, onReset),
+    ]);
+  }
+}
+
+abstract final class _RoomZoom {
+  static const min = RoomPageState.minZoom, max = RoomPageState.maxZoom;
 }
 
 /// What the camera is looking at, in words, with the way in.
@@ -976,13 +1423,18 @@ class _InfoCard extends StatelessWidget {
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (id == null && object.kind != 'rack') 'Not linked to a device. Link it under Edit.',
-      if (id != null && !focus.screen) ...page.cablesOf(slot != null ? [id] : [id, ...object.ids]).take(3),
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
-      decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: status == null ? px('grey', 4) : _edge(status.level))),
+      decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Text(title, style: TextStyle(color: px('grey', 12), fontWeight: FontWeight.w600)),
+        Row(children: [
+          if (status != null) ...[
+            SizedBox.square(dimension: 8, child: ColoredBox(color: C.of(status.level))),
+            const SizedBox(width: 8),
+          ],
+          Expanded(child: Text(title, style: pixelTitle)),
+        ]),
         for (final l in lines) Text(l, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 10), fontSize: 13)),
         // Wraps on a phone: Back, Terminal, Desktop and Details don't fit one row.
         SizedBox(
@@ -1000,10 +1452,4 @@ class _InfoCard extends StatelessWidget {
       ]),
     );
   }
-
-  Color _edge(Level l) => switch (l) {
-        Level.warn => px('amber', 3),
-        Level.fault => px('red', 3),
-        _ => px('grey', 4),
-      };
 }

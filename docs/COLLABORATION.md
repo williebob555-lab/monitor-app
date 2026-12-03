@@ -1,5 +1,175 @@
 # How Claude and ChatGPT work on Monitor App 2.x
 
+## Current visual system handoff to Claude (2026-12-03)
+
+Wilson approved the [Honey Satin Studio-5 reference](art/room-style-studio-5.png)
+as the art target for **everything visible in the room**. It is the
+standalone render Wilson approved. The in-app instrument adds the
+recessed bottom jack and bottom strap button. The app work and reusable
+authoring trial are in
+[draft PR #126](https://github.com/williebob555-lab/monitor-app/pull/126)
+on `chatgpt/room-pixel-ui`. Review that work before starting the shared
+engine changes on a Claude branch.
+
+### Confirmed visual and authoring requirements
+
+- Use detailed pixel art across equipment, instruments, furniture, stands,
+  walls, floors, cables, and lighting. Use the approved image for the
+  richness of surfaces, treatment of curved silhouettes, size of pixel
+  features and balance of broad shadows against small highlights.
+- Use fully 3D, opaque objects in the orthographic 2.5D room. Front, side,
+  rear and underside geometry must hold when turning or gliding. Curves
+  should read as continuous at room and inspection sizes. Recess sockets
+  and join the hardware to their physical surfaces.
+- Keep continuous zoom. Use a dense scene grid and show progressively more
+  detail as the same model fills more of it. Filter fine surface detail
+  gradually with distance. Avoid jumps between meshes, sprites, or
+  visibly different resolutions while zooming.
+- Keep modeling data-driven. Wilson and a local model must be able to
+  create good objects from dimensions, reference views, geometry and
+  materials. Building another object must require no new painter code.
+  Make the common operations quick for both people and the local model.
+- Remake the catalog using the new process. Start with the real silhouette
+  and plane changes, add actual hardware and contact points, then paint
+  material artwork appropriate to the on-screen size.
+
+### Rendering and authoring work on the draft branch
+
+- [The room painter](../lite/app/lib/src/room/scene.dart) renders the shell
+  and objects to roughly one art pixel per logical pixel, then presents
+  the result with nearest-neighbor sampling. The room and shape preview
+  share this painter and their existing physical camera coordinates.
+  Labels stay legible above the scene. Grounded objects get contact shadows.
+- [Solid artwork](../lite/app/lib/src/room/solid_art.dart) projects real
+  faces and compares depth per pixel within each eligible object. This
+  keeps long parts from incorrectly covering small parts because of
+  their centers. Artwork samples blend progressively as textures get
+  smaller. Pixels stay crisp when enlarged. Textured bevels use restrained
+  directional variation so rounded wood edges have continuous shading.
+- [Current geometry](../lite/app/lib/src/room/pixel_profiles.dart) reads
+  three existing `ShapeDef.extra` fields. Each entry is attached to a
+  named envelope part with real millimetre dimensions, transform,
+  palette and face decorations. Normalized axes are x across the front,
+  y from back to front, z from bottom to top.
+  - `x-pixel-profiles` gives a simple polygon of 3–160 `[x,z]` points and
+    a bevel fraction from 0 to 0.4. It extrudes a real front, back and
+    sides over the part depth. Up to eight profiles can be defined.
+  - `x-pixel-rods` follows 2–8 `[x,y,z]` points with a closed round
+    cross-section. Its diameter is a fraction of the smallest part
+    dimension. Up to 24 rods can be defined across an object. Use them
+    for strings, bent tubing, handles, and trim.
+  - `x-pixel-meshes` accepts up to four closed meshes per object. Each has
+    4–256 normalized vertices and 4–512 consistently wound triangles
+    using zero-based indices. It uses the part color. Use separate
+    parts for further materials or attached artwork.
+- Keep box, rounded box, wedge, cylinder, panel, palette and snap
+  definitions for regular geometry. Use `panel:<name>` for authored
+  face PNGs in `lite/app/assets/shape_faces/`. Map artwork to the actual
+  geometry. Paint continuous wood grain, cloth weave, matte rubber and
+  small metal highlights with consistent light direction. Draw the outer
+  silhouette as one shape so parts that form one surface have no seams.
+- [Make a shape](../lite/app/lib/src/room/shapes.dart) has
+  **Start from an outline**. Enter a name, outside dimensions and material,
+  then tap around the front contour. Drag the result to review the
+  geometry, including underneath. Save through the existing shape store.
+  **Describe it** sends the same authoring instructions to the local
+  model. Invalid extensions show a reason in the editor.
+  [The authoring recipe](SHAPES.md#building-a-model-for-the-pixel-art-room)
+  includes a complete example, the accepted fields and the inspection steps.
+
+### Engine work to take forward
+
+1. Give the shared engine a single validated representation for solid
+   geometry and surface art. Review the draft extension fields and
+   support or migrate them through core and its shape checker. Keep
+   versioned room and shape files readable. Send authored files, imports
+   and local model output through the same validation and preview.
+2. Extend depth and contact handling across the scene. The draft's depth
+   test applies inside eligible objects. Core still picks and fits the
+   envelope parts and supplies scene order and rack geometry. Use the
+   same geometry and transforms for drawing, picking and contacts.
+   Preserve live rack panels, monitor glass, screen glides and
+   interactions in the final renderer.
+3. Give the authoring workflow reusable materials and common solid
+   assemblies for rounded cases, inset sockets, knob caps, screws,
+   supports, and tubing. Define a validated way to ship user and
+   local-model artwork with a shared shape. The draft uses bundled
+   PNGs and the existing panel artwork lookup.
+4. Keep cable physics and inventory tied to the shared model. Ports
+   need positions, connector types, and plug exit directions. Render
+   solid cable jackets, depth-tested against the room and other
+   equipment. Respect nominal or measured length, stock availability,
+   and explicit assignments. The current room trace comes from
+   reported links. See [Room cable routing](ARCHITECTURE.md#room-cable-routing-proposal).
+5. Rebuild and review the catalog in batches. Start with one curved
+   instrument and one rectangular device. Compare the app with the
+   approved bass at a matching angle and projected size. Inspect front,
+   sides, rear, bottom, and supporting contacts. Check component counts
+   and port positions against evidence. Then look at the models together
+   at room distance and close up. Verify picks and drag operations
+   through glides, and profile the installed phone and tablet.
+
+### Claude progress on the engine work (2026-12-03, PR #135, `claude/project-thread-xgrhbx`)
+
+- **1 done.** The solids moved to core (`lite/core/lib/src/solids.dart`,
+  `ShapeSolids`), and `validateShape` checks them with the shape, so
+  authored files, imports and local model output are refused for the
+  same reasons. `pixel_profiles.dart` is an alias for old imports.
+- **2 done.** The whole room (shell, every object, open rack fronts,
+  cables) goes through one depth buffer at the art's own resolution
+  (`paintScene` in solid_art.dart). The same buffer answers taps
+  (`RoomHits`), so what you see is what you pick. Outlines are drawn where
+  an object borders something farther away. Part ordering is gone.
+- **4 done, first pass.** Shapes have `ports` (`id`, `kind`, `at`, `dir`,
+  `label`, checked). Rooms keep declared cables (`cables[]`, with length
+  and `nominal`/`measured`/`estimated`, optional stock `item` and
+  `clips`). Every cable, declared or reported, hangs from its ports and
+  settles around and over the room's boxes. A cable too short says so
+  and is drawn red. Jackets are solid tubes in the depth buffer. Ports
+  are on the Studio-5, POD Go, Rumble 40, BX5a and the XLR mic. Still to
+  do: stock and assignment checks against `model/items`, and an editor
+  gesture for plugging and clipping.
+- **3 and 5** are next.
+
+### Object references and immediate work
+
+- **Studio-5** uses the Honey Satin fretted reference with estimated
+  outside dimensions. Five strings run from individual saddles over the
+  nut to the tuners. The recessed output jack is on the lower treble-side
+  edge. The bottom strap button is separate. The bright spot Wilson
+  circled was on the wood rim above the jack. The renderer now limits
+  rim contrast. Keep the bass stand separately placeable.
+- **Pixel 9 Pro XL and Galaxy Tab S9 FE+** are Wilson's black devices.
+  Use black body, glass and rails with restrained neutral highlights.
+  Keep front glass status separate from rear lenses.
+- **Trombone** use Wilson's supplied photo of his own bell-down instrument
+  on a stand. It has a rotary valve and F-attachment tubing with a large
+  top U, a smaller bend inside it and a short inner loop. The long
+  straight slide rails descend next to the bell. Match its open bell,
+  flare, braces and trigger. The photo shows an open receiver. The exact
+  maker, bore, stand and dimensions are unconfirmed. The straight tenor
+  on the branch is an interim reference and Wilson rejected its appearance.
+  For a first trace from the photo, set 0 at the bottom slide bumper and
+  1 at the top of the outer crook. The nested crook tops are about 0.95
+  and 0.87, the rotary valve is around 0.70, and the bell rim is about
+  0.32. The black stand meets the bell from underneath. Treat these as
+  proportions from the image, with perspective and scale still uncertain.
+- **M-Audio BX5a** is modeled from the original Studiophile manual.
+  The cabinet is 176 × 200 × 250 mm. The 3D driver surfaces, LED
+  position and rear port, XLR, TRS, volume, and power artwork follow
+  the original model. Driver details and connector centers are
+  estimates from its diagrams.
+- **Music setup** in the draft seats the bass on a cradle and the
+  reference mic on its stand beside the rack-mounted 828. The first
+  cable cases are Studio-5 out → POD Go Guitar In, POD Go Amp Out →
+  Fender instrument input, and XLR mic out → front MOTU 828 mic input.
+  Fender Rumble 40 V3 and the generic handheld XLR microphone are
+  provisional models. The Tecmojo shelf is a separate mountable object.
+
+The [test notes](TESTING.md#monitor-app-2x-room-home) cover the current
+verification and remaining installed-device checks. The earlier notes
+below describe the original primitive-only authoring and room engine.
+
 Monitor App 2.x lives in `lite/`. It replaced the old .NET app; nothing
 outside `lite/` is built for release any more. Two agents work on it for the
 owner, Wilson:
@@ -98,6 +268,18 @@ Suggestions from Claude, kept current as data is added. UI decisions are
 ChatGPT's; nothing here is an order.
 
 ### THE DIRECTION (Wilson, 2026-12-01): a pixel-art room you move around in
+
+[Draft PR #126](https://github.com/williebob555-lab/monitor-app/pull/126)
+adds the room home and shared pixel UI on `chatgpt/room-pixel-ui`, using
+the room engine from #124. The remaining screen updates and installed
+phone and tablet checks are recorded in `TODO.md`.
+
+#126 also shows explicitly linked faceplates on the live map and device
+pages and styles the shapes browser, preview, and space switcher. The
+PR lists the core calls needed for the in-app panel photo inbox.
+
+#126 adds the finish picker and the styling for the SSH terminal from #129.
+The Fedora desktop session still needs the Guacamole client from row 31d.
 
 > **MENUS TO AN ABSOLUTE MINIMUM (Wilson 2026-12-01 21:00Z).** "A key
 > distinction between this new visual and the old one is that this should

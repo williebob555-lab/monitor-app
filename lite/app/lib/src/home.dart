@@ -7,6 +7,7 @@ import 'package:monitor_core/monitor_core.dart';
 
 import 'device_page.dart';
 import 'dive.dart';
+import 'hardware_panel.dart';
 import 'home_glance.dart';
 import 'inventory_page.dart';
 import 'machine_views.dart';
@@ -14,6 +15,7 @@ import 'map_view.dart';
 import 'parts.dart';
 import 'past_moment_page.dart';
 import 'planning_page.dart';
+import 'room/room_icon.dart';
 import 'room/room_page.dart';
 import 'setup_page.dart';
 import 'state.dart';
@@ -22,6 +24,52 @@ import 'theme.dart';
 import 'timeline.dart';
 import 'timeline_activity.dart';
 import 'widgets.dart';
+
+class RoomHome extends StatelessWidget {
+  const RoomHome(this.state, {super.key});
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (context, _) {
+      if (!state.folder.exists) return HomePage(state);
+      final setupNeeded = state.reports[state.host.id] == null;
+      return RoomPage(
+        state,
+        key: ValueKey(state.folder.root),
+        roomActions: [
+          IconButton(
+            tooltip: 'Devices and network map',
+            icon: const RoomIcon(RoomGlyph.network),
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => HomePage(state)),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Setup and updates',
+            icon: Badge(
+              isLabelVisible: setupNeeded || state.update != null,
+              smallSize: 8,
+              child: const RoomIcon(RoomGlyph.setup),
+            ),
+            onPressed: () => _openSetup(context, state),
+          ),
+        ],
+        roomReadouts: HomeGlance(
+          state.things,
+          includeDisks: false,
+          onOpen: (id) => Navigator.of(context).push<void>(
+            MaterialPageRoute(builder: (_) => DevicePage(state, id)),
+          ),
+        ),
+      );
+    },
+  );
+}
+
+void _openSetup(BuildContext context, AppState state) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SetupPage(state)));
 
 class HomePage extends StatelessWidget {
   const HomePage(this.state, {super.key});
@@ -37,13 +85,13 @@ class HomePage extends StatelessWidget {
         return Scaffold(
           appBar: AppBar(
             titleSpacing: 20,
-            title: const Text('Monitor', style: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0.3)),
+            title: const Text('Monitor'),
             actions: [
               if (state.update != null)
                 Padding(
                   padding: const EdgeInsets.only(right: 4),
                   child: TextButton.icon(
-                    onPressed: () => _openSetup(context),
+                    onPressed: () => _openSetup(context, state),
                     icon: const Icon(Icons.system_update_alt, size: 18),
                     label: Text('Update ${state.update!.version}'),
                   ),
@@ -52,11 +100,6 @@ class HomePage extends StatelessWidget {
                 tooltip: state.showMap ? 'Show as cards' : 'Show as a map',
                 onPressed: () => state.setShowMap(!state.showMap),
                 icon: Icon(state.showMap ? Icons.grid_view_rounded : Icons.hub_outlined),
-              ),
-              IconButton(
-                tooltip: 'Room',
-                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => RoomPage(state))),
-                icon: const Icon(Icons.view_in_ar_outlined),
               ),
               IconButton(
                 tooltip: 'Projects',
@@ -86,7 +129,7 @@ class HomePage extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Setup and updates',
-                onPressed: () => _openSetup(context),
+                onPressed: () => _openSetup(context, state),
                 icon: Badge(isLabelVisible: setupNeeded, smallSize: 8, child: const Icon(Icons.tune)),
               ),
               const SizedBox(width: 8),
@@ -113,7 +156,7 @@ class HomePage extends StatelessWidget {
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(pad, 4, pad, 14),
                   sliver: SliverToBoxAdapter(
-                    child: _Banner(a.network, setupNeeded: setupNeeded, onSetup: () => _openSetup(context), attention: _attention(a), onOpen: (d, p) {
+                    child: _Banner(a.network, setupNeeded: setupNeeded, onSetup: () => _openSetup(context, state), attention: _attention(a), onOpen: (d, p) {
                       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PartPage(state, d, p)));
                     }),
                   ),
@@ -217,8 +260,6 @@ class HomePage extends StatelessWidget {
     return out;
   }
 
-  void _openSetup(BuildContext context) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SetupPage(state)));
 }
 
 class _Banner extends StatelessWidget {
@@ -231,15 +272,11 @@ class _Banner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor = n.level == Level.warn || n.level == Level.fault
-        ? C.of(n.level).withValues(alpha: 0.55)
-        : C.line;
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
         color: C.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: borderColor),
+        border: panelBorder,
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(padding: const EdgeInsets.only(top: 6), child: StatusDot(n.level, size: 12)),
@@ -478,6 +515,7 @@ class _MapPanelState extends State<_MapPanel> {
         state.assessment.devices,
         key: const ValueKey('live topology'),
         myId: state.host.id,
+        panelDirs: livePanelDirs(state.folder, state.host.id, state.assessment),
         things: [for (final t in state.things.values) state.statusOf(t.id)!],
         onOpen: (id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => DevicePage(state, id))),
       );

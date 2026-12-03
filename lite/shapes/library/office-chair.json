@@ -23,101 +23,53 @@
  },
  "parts": [
   {
-   "id": "base",
-   "shape": "cylinder",
+   "id": "spoke",
+   "shape": "box",
    "at": [
     0,
-    0,
-    40
+    140,
+    45
    ],
    "size": [
-    620,
-    620,
+    44,
+    280,
     30
    ],
    "color": "base",
-   "sides": 10,
-   "taper": 0.25
+   "radial": 5
   },
   {
-   "id": "wheel-0",
+   "id": "caster",
    "shape": "cylinder",
    "at": [
     0,
-    270,
+    285,
     0
    ],
    "size": [
-    60,
-    60,
-    40
+    50,
+    50,
+    45
    ],
    "color": "wheel",
-   "sides": 8
+   "sides": 8,
+   "radial": 5
   },
   {
-   "id": "wheel-1",
+   "id": "hub",
    "shape": "cylinder",
    "at": [
-    257,
-    83,
-    0
+    0,
+    0,
+    35
    ],
    "size": [
-    60,
-    60,
-    40
+    110,
+    110,
+    50
    ],
-   "color": "wheel",
-   "sides": 8
-  },
-  {
-   "id": "wheel-2",
-   "shape": "cylinder",
-   "at": [
-    159,
-    -218,
-    0
-   ],
-   "size": [
-    60,
-    60,
-    40
-   ],
-   "color": "wheel",
-   "sides": 8
-  },
-  {
-   "id": "wheel-3",
-   "shape": "cylinder",
-   "at": [
-    -159,
-    -218,
-    0
-   ],
-   "size": [
-    60,
-    60,
-    40
-   ],
-   "color": "wheel",
-   "sides": 8
-  },
-  {
-   "id": "wheel-4",
-   "shape": "cylinder",
-   "at": [
-    -257,
-    83,
-    0
-   ],
-   "size": [
-    60,
-    60,
-    40
-   ],
-   "color": "wheel",
-   "sides": 8
+   "color": "base",
+   "sides": 10
   },
   {
    "id": "column",
@@ -125,15 +77,30 @@
    "at": [
     0,
     0,
-    70
+    85
    ],
    "size": [
-    70,
-    70,
-    330
+    60,
+    60,
+    260
    ],
    "color": "trim",
    "sides": 8
+  },
+  {
+   "id": "mechanism",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    345
+   ],
+   "size": [
+    220,
+    220,
+    45
+   ],
+   "color": "trim"
   },
   {
    "id": "seat",
@@ -141,7 +108,7 @@
    "at": [
     0,
     20,
-    400
+    390
    ],
    "size": [
     500,
@@ -152,51 +119,71 @@
    "r": 60
   },
   {
-   "id": "arm-left",
+   "id": "arm-post",
    "shape": "box",
    "at": [
-    -240,
-    40,
-    490
+    -230,
+    0,
+    400
    ],
    "size": [
+    30,
     40,
-    300,
-    150
+    200
    ],
-   "color": "trim"
+   "color": "trim",
+   "radial": 2
   },
   {
-   "id": "arm-right",
-   "shape": "box",
+   "id": "arm-pad",
+   "shape": "rbox",
    "at": [
-    240,
-    40,
-    490
+    -230,
+    0,
+    600
    ],
    "size": [
-    40,
-    300,
-    150
+    60,
+    260,
+    30
    ],
-   "color": "trim"
+   "color": "trim",
+   "r": 12,
+   "radial": 2
+  },
+  {
+   "id": "spine",
+   "shape": "box",
+   "at": [
+    0,
+    -210,
+    345
+   ],
+   "size": [
+    60,
+    30,
+    200
+   ],
+   "color": "trim",
+   "lean": -8
   },
   {
    "id": "back",
    "shape": "rbox",
    "at": [
     0,
-    -250,
-    470
+    -230,
+    480
    ],
    "size": [
     460,
-    90,
-    580
+    80,
+    560
    ],
    "color": "seat",
    "r": 40,
    "taper": 0.9,
+   "lean": -3,
    "faces": {
     "front": "stripes"
    }
@@ -209,7 +196,7 @@
    "at": [
     0,
     20,
-    490
+    480
    ],
    "size": [
     500,

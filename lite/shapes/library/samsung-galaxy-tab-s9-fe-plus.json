@@ -1,0 +1,30 @@
+{
+  "v": 1,
+  "id": "samsung-galaxy-tab-s9-fe-plus",
+  "name": "Samsung Galaxy Tab S9 FE+ (SM-X610)",
+  "kind": "tablet",
+  "size": [285.4,185.4,6.5],
+  "basis": "spec",
+  "sources": [
+    {"url":"https://www.samsung.com/ph/tablets/galaxy-tab-s/galaxy-tab-s9-fe-plus-wifi-gray-128gb-sm-x610nzaaxtc/","what":"SM-X610 Wi-Fi dimensions and exterior","seen":"2026-12-02","note":"Landscape with screen up. Black finish as reported by Wilson. The published body dimensions are retained, with the approximate camera-ring rise represented inside the modeled depth."},
+    {"url":"https://www.samsung.com/ae/tablets/galaxy-tab-s/galaxy-tab-s9-fe-plus-wifi-gray-128gb-sm-x610nzaamea/","what":"Samsung Gray exterior and rear dual cameras","seen":"2026-12-02","note":"Two separate 8 MP rear cameras with no flash and a magnetic S Pen attachment area."},
+    {"url":"https://ss7.vzw.com/is/content/VerizonWireless/samsung-galaxy-tab-s9-fe-5g-smx518uzaa-gray-um-en#page=6","what":"Galaxy Tab S9 FE+ hardware layout","seen":"2026-12-02","note":"The landscape camera, short-edge USB-C and speakers, and lower keyboard dock are represented in the model."}
+  ],
+  "palette": {"body":"grey.1","metal":"grey.3","glass":"grey.0","dark":"grey.0","lens":"grey.0"},
+  "parts": [
+    {"id":"aluminum-body","shape":"rbox","at":[0,0,1.22],"size":[285.4,185.4,4.57],"color":"body","r":8,"faces":{"left":"panel:galaxy-tab-s9-fe-plus-left","right":"panel:galaxy-tab-s9-fe-plus-right","front":"panel:galaxy-tab-s9-fe-plus-dock","back":"panel:galaxy-tab-s9-fe-plus-top"}},
+    {"id":"back","shape":"rbox","at":[0,0,0.92],"size":[284.2,184.1,0.57],"color":"body","r":7.8,"faces":{"bottom":"panel:galaxy-tab-s9-fe-plus-back"}},
+    {"id":"anodized-edge","shape":"rbox","at":[0,0,5.48],"size":[285.05,185.05,0.46],"color":"metal","r":8},
+    {"id":"glass-face","shape":"rbox","at":[0,0,5.87],"size":[282.8,182.85,0.63],"color":"glass","r":7.5,"faces":{"top":"glass"}},
+    {"id":"front-camera","shape":"cylinder","at":[0,-86.2,6.35],"size":[3.8,3.8,0.15],"color":"dark","sides":12,"faces":{"top":"panel:galaxy-tab-s9-fe-plus-camera"}},
+    {"id":"rear-camera-ring-1","shape":"cylinder","at":[-125,-72,0.14],"size":[13,13,1.4],"color":"metal","sides":20},
+    {"id":"rear-camera-lens-1","shape":"cylinder","at":[-125,-72,0],"size":[10.1,10.1,0.49],"color":"lens","sides":16,"faces":{"bottom":"panel:galaxy-tab-s9-fe-plus-camera"}},
+    {"id":"rear-camera-ring-2","shape":"cylinder","at":[-107,-72,0.14],"size":[13,13,1.4],"color":"metal","sides":20},
+    {"id":"rear-camera-lens-2","shape":"cylinder","at":[-107,-72,0],"size":[10.1,10.1,0.49],"color":"lens","sides":16,"faces":{"bottom":"panel:galaxy-tab-s9-fe-plus-camera"}},
+    {"id":"power","shape":"rbox","at":[-108,-92.03,3.03],"size":[12,1.33,1.4],"color":"metal","r":0.62},
+    {"id":"volume","shape":"rbox","at":[-84,-92.03,3.03],"size":[22,1.33,1.4],"color":"metal","r":0.62}
+  ],
+  "maker": "Samsung",
+  "model": "SM-X610",
+  "tags": ["tablet","android","s9 fe plus","tab","fine detail"]
+}
