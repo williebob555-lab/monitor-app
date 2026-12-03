@@ -43,7 +43,7 @@ void main() {
       ]);
     plugCable(room, RoomCableDecl(id: 'bass-pod', from: const CableEnd('bass', 'out'), to: const CableEnd('pedal', 'guitar-in'), via: 'audio', length: 3000, lengthSrc: 'nominal'));
     plugCable(room, RoomCableDecl(id: 'pod-amp', from: const CableEnd('pedal', 'amp-out'), to: const CableEnd('amp', 'input'), via: 'audio', length: 3000, lengthSrc: 'nominal'));
-    plugCable(room, RoomCableDecl(id: 'pod-monitor', from: const CableEnd('pedal', 'amp-out'), to: const CableEnd('monitor-l', 'input'), via: 'power', length: 900, lengthSrc: 'measured'));
+    plugCable(room, RoomCableDecl(id: 'pod-monitor', from: const CableEnd('pedal', 'main-out-l'), to: const CableEnd('monitor-l', 'input'), via: 'audio', length: 900, lengthSrc: 'measured'));
     final cables = roomCables(room, const []);
     for (final c in cables) {
       // ignore: avoid_print

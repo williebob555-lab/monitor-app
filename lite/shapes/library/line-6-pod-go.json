@@ -318,6 +318,8 @@
   ],
   "ports": [
     {"id": "guitar-in", "kind": "jack-635", "at": [120, -115.5, 27], "label": "Guitar In"},
-    {"id": "amp-out", "kind": "jack-635", "at": [40, -115.5, 27], "label": "Amp Out"}
+    {"id": "amp-out", "kind": "jack-635", "at": [40, -115.5, 27], "label": "Amp Out"},
+    {"id": "main-out-l", "kind": "jack-635", "at": [-20, -115.5, 27], "label": "Main Out L/Mono"},
+    {"id": "main-out-r", "kind": "jack-635", "at": [-50, -115.5, 27], "label": "Main Out R"}
   ]
 }

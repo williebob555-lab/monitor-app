@@ -205,6 +205,52 @@ void main() {
     expect(boot, lessThan(12));
   });
 
+  test('a cable only joins sockets it fits, one plug per socket, and what can\'t be there isn\'t drawn', () {
+    final room = _room();
+    _plug(room, 3000);
+    expect(cableProblems(room), isEmpty);
+    // A power cable doesn't go into a 1/4" jack.
+    final bare = _room();
+    plugCable(bare, RoomCableDecl(id: 'wrong', from: const CableEnd('pedal', 'out'), to: const CableEnd('amp', 'input'), via: 'power'));
+    expect(cableProblems(bare)['wrong'], contains("doesn't plug into"));
+    expect(roomCables(bare, const []), isEmpty);
+    // And a second plug can't go in a socket that has one.
+    plugCable(room, RoomCableDecl(id: 'wrong', from: const CableEnd('pedal', 'out'), to: const CableEnd('amp', 'input'), via: 'audio'));
+    expect(cableProblems(room)['wrong'], contains('already has'));
+    expect(roomCables(room, const []).map((c) => c.id), ['pedal-amp']);
+    // An end with no socket on a thing that has sockets is not a cable.
+    plugCable(room, RoomCableDecl(id: 'loose', from: const CableEnd('bridge'), to: const CableEnd('amp'), via: 'audio'));
+    expect(cableProblems(room)['loose'], contains("isn't in a socket of Amp"));
+  });
+
+  test('a 1/4" output into an XLR input is fine: a line signal goes both ways', () {
+    final out = ShapePort(id: 'out', kind: 'jack-635', at: (0, 0, 0), dir: (0, -1, 0));
+    final xlr = ShapePort(id: 'in', kind: 'xlr3', at: (0, 0, 0), dir: (0, -1, 0));
+    final usb = ShapePort(id: 'usb', kind: 'usb-c', at: (0, 0, 0), dir: (0, -1, 0));
+    expect(cableMismatch('audio', out, xlr), isNull);
+    expect(cableMismatch('audio', out, usb), isNotNull);
+    expect(cableMismatch('audio', ShapePort(id: 'x', kind: 'made-up', at: (0, 0, 0), dir: (0, 1, 0)), xlr), contains("library doesn't know"));
+  });
+
+  test('a cable the devices report goes into a socket that takes it', () {
+    final room = Room.fromJson({
+      ...(_room().toJson()),
+      'objects': [
+        for (final o in _room().toJson()['objects'] as List)
+          {...(o as Map), if (o['id'] == 'pedal') 'observes': 'pedal-dev', if (o['id'] == 'amp') 'observes': 'amp-dev'},
+      ],
+    })!
+      ..shapes = _room().shapes;
+    final reports = [
+      Report(id: 'pedal-dev', name: 'Pedal', kind: 'thing', time: DateTime.utc(2026), node: NodeDecl(id: 'pedal-dev', type: 'pedal', parent: '', links: [NodeLink(to: 'amp-dev', via: 'audio', dir: 'out')])),
+      Report(id: 'amp-dev', name: 'Amp', kind: 'thing', time: DateTime.utc(2026)),
+    ];
+    final c = roomCables(room, reports).single;
+    expect((c.fromPort, c.toPort), ('out', 'input'));
+    expect(c.path.first, portInRoom(room, room.object('pedal')!, 'out')!.$1);
+    expect(c.path.last, portInRoom(room, room.object('amp')!, 'input')!.$1);
+  });
+
   test('a cable is drawn as a closed tube with faces pointing out', () {
     final faces = tubeFaces([(0, 0, 10), (100, 0, 10), (200, 0, 30)], 4);
     expect(faces, hasLength(2 * 6));

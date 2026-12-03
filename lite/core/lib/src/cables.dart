@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'library.dart';
 import 'room.dart';
 import 'room_view.dart';
 import 'shape.dart';
@@ -197,6 +198,8 @@ List<String> checkPorts(Map<Object?, Object?> j) {
     }
     if (p['kind'] is! String || !RegExp(r'^[a-z0-9][a-z0-9.-]{0,31}$').hasMatch(p['kind'] as String)) {
       out.add('ports[$i]: kind must be a connector id like "jack-635" or "xlr3".');
+    } else if (portConnector(p['kind'] as String) == null) {
+      out.add('ports[$i]: kind "${p['kind']}" is not a connector in the library (model/library).');
     }
     if (p['label'] != null && (p['label'] is! String || (p['label'] as String).length > 40)) out.add('ports[$i]: label must be short text.');
     final at = _p3(p['at']), dir = _p3(p['dir']);
@@ -225,6 +228,56 @@ List<String> checkPorts(Map<Object?, Object?> j) {
   final d = port.dir;
   final dir = _unit((x.$1 * d.$1 + f.$1 * d.$2, x.$2 * d.$1 + f.$2 * d.$2, d.$3));
   return (at, dir);
+}
+
+// ---- what plugs into what ----
+
+/// The connector a port's [kind] names: a library connector id
+/// (`trs-635`), or a fit shared by several (`jack-635`: any 1/4" plug).
+/// Null when the library doesn't know it.
+({String family, String label, Set<String> signals})? portConnector(String kind, [Library? library]) {
+  final lib = library ?? Library.builtIn;
+  final c = lib.connectors[kind];
+  if (c != null) return (family: c.family, label: c.label, signals: c.signals.toSet());
+  final same = [for (final c in lib.connectors.values) if (c.fit == kind) c];
+  if (same.isEmpty) return null;
+  return (family: same.first.family, label: same.first.label.replaceAll(RegExp(r' \(.*\)'), ''), signals: {for (final c in same) ...c.signals});
+}
+
+/// Which connector families a cable of each kind ([cableVias]) has on its
+/// ends.
+const viaFamilies = {
+  'audio': {'audio'},
+  'power': {'power'},
+  'usb': {'usb'},
+  'network': {'network'},
+  'thunderbolt': {'usb', 'display'},
+  'serial': {'usb', 'control', 'network'},
+};
+
+/// Why a [via] cable can't run from port [a] to port [b] (null when it
+/// can): each end's connector must be one a [via] cable has, and something
+/// one end carries must be something the other end takes.
+String? cableMismatch(String via, ShapePort a, ShapePort b, [Library? library]) {
+  final ca = portConnector(a.kind, library), cb = portConnector(b.kind, library);
+  for (final (p, c) in [(a, ca), (b, cb)]) {
+    if (c == null) return '${p.label ?? p.id} has a connector ("${p.kind}") the library doesn\'t know';
+    if (!(viaFamilies[via] ?? {via}).contains(c.family)) return 'a $via cable doesn\'t plug into ${p.label ?? p.id} (${c.label})';
+  }
+  if (ca!.signals.isNotEmpty && cb!.signals.isNotEmpty && ca.signals.intersection(cb.signals).isEmpty) {
+    return 'nothing ${a.label ?? a.id} (${ca.label}) carries can go into ${b.label ?? b.id} (${cb.label})';
+  }
+  return null;
+}
+
+/// A free port on [shape] that a [via] cable plugs into, preferring ones
+/// not in [taken]; null when it has none.
+ShapePort? portFor(ShapeDef shape, String via, Set<String> taken) {
+  final fits = [
+    for (final p in shapePorts(shape))
+      if (portConnector(p.kind) case final c? when (viaFamilies[via] ?? {via}).contains(c.family)) p,
+  ];
+  return fits.where((p) => !taken.contains(p.id)).firstOrNull ?? fits.firstOrNull;
 }
 
 // ---- cables declared in the room file ----
@@ -311,6 +364,46 @@ List<RoomCableDecl> roomCableDecls(Room room) => [
         for (final j in room.extra['cables'] as List)
           if (RoomCableDecl.fromJson(j) case final d?) d,
     ];
+
+/// Why each declared cable in [room] can't be where the file says (by
+/// cable id): an end object or port that isn't there, a cable that
+/// doesn't fit a socket or can't carry anything between its ends, or a
+/// socket that already has a plug in it. Those cables aren't drawn.
+Map<String, String> cableProblems(Room room) {
+  final out = <String, String>{};
+  final used = <String, String>{};
+  for (final c in roomCableDecls(room)) {
+    final ends = <ShapePort>[];
+    for (final e in [c.from, c.to]) {
+      final o = room.object(e.object);
+      if (o == null) {
+        out[c.id] = 'one end is on "${e.object}", which isn\'t in the room';
+        break;
+      }
+      final def = room.library.forObject(o.shape, o.kind);
+      final ports = shapePorts(def);
+      if (e.port == null) {
+        if (ports.isNotEmpty) out[c.id] = 'one end isn\'t in a socket of ${o.name} (it has ${ports.map((p) => p.label ?? p.id).join(', ')})';
+        continue;
+      }
+      final p = ports.where((p) => p.id == e.port).firstOrNull;
+      if (p == null) {
+        out[c.id] = '${o.name} has no socket "${e.port}"';
+        break;
+      }
+      final key = '${o.id}/${p.id}';
+      if (used[key] case final other?) {
+        out[c.id] = '${o.name}\'s ${p.label ?? p.id} already has the $other cable in it';
+        break;
+      }
+      used[key] = c.id;
+      ends.add(p);
+    }
+    if (out.containsKey(c.id) || ends.length < 2) continue;
+    if (cableMismatch(c.via, ends[0], ends[1]) case final why?) out[c.id] = why;
+  }
+  return out;
+}
 
 /// Plugs a cable in (or replaces the one with the same id).
 void plugCable(Room room, RoomCableDecl cable) {

@@ -898,9 +898,18 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
     return (at, (-fa, -fb, 0.0), plugSize(null));
   }
 
+  // Each socket takes one plug.
+  final taken = <String, Set<String>>{};
+  final problems = cableProblems(room);
   for (final c in roomCableDecls(room)) {
     final ao = room.object(c.from.object), bo = room.object(c.to.object);
     if (ao == null || bo == null) continue;
+    // A cable that can't physically be there isn't drawn
+    // ([cableProblems] says why).
+    if (problems.containsKey(c.id)) continue;
+    for (final e in [c.from, c.to]) {
+      if (e.port != null) (taken[e.object] ??= {}).add(e.port!);
+    }
     final a = (ao, null as RackSlot?), b = (bo, null as RackSlot?);
     final n = lane(ao, bo);
     final (pa, da, sa) = plug(a, c.from.port, n * 25.0);
@@ -937,8 +946,18 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
       if (!seen.add('${ends[0]}|${ends[1]}|${l.via}')) continue;
       final n = lane(a.$1, b.$1);
       final live = r.connected != false && byId[l.to]?.connected != false;
-      final (pa, da, sa) = plug(a, null, n * 25.0);
-      final (pb, db, sb) = plug(b, null, n * 25.0);
+      // A reported cable goes into a free socket that takes it, when the
+      // shape has one.
+      String? pick((RoomObject, RackSlot?) e) {
+        if (e.$2 != null) return null;
+        final p = portFor(room.library.forObject(e.$1.shape, e.$1.kind), l.via, taken[e.$1.id] ?? const {});
+        if (p != null) (taken[e.$1.id] ??= {}).add(p.id);
+        return p?.id;
+      }
+
+      final portA = pick(a), portB = pick(b);
+      final (pa, da, sa) = plug(a, portA, n * 25.0);
+      final (pb, db, sb) = plug(b, portB, n * 25.0);
       final route = settleCable(room, pa, da, pb, db, radius: 3, aPlug: sa, bPlug: sb);
       out.add(RoomCable(
         fromId: r.id,
@@ -949,6 +968,8 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
         to: b.$1,
         fromSlot: a.$2,
         toSlot: b.$2,
+        fromPort: portA,
+        toPort: portB,
         path: route.points,
         route: route,
         live: live,
