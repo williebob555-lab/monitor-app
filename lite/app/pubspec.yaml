@@ -26,7 +26,17 @@ flutter:
   uses-material-design: true
   assets:
     - assets/shapes/
+    - assets/shape_faces/
   fonts:
+    - family: MonitorPixel3x5
+      fonts:
+        - asset: assets/fonts/MonitorPixel3x5.ttf
+    - family: MonitorPixel5x7
+      fonts:
+        - asset: assets/fonts/MonitorPixel5x7.ttf
+    - family: MonitorTerminal
+      fonts:
+        - asset: assets/fonts/MonitorTerminal.ttf
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Regular.ttf

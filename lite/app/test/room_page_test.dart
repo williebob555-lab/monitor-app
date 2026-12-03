@@ -1,25 +1,46 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/main.dart';
+import 'package:monitor_lite/src/device_page.dart';
+import 'package:monitor_lite/src/home.dart';
+import 'package:monitor_lite/src/hardware_panel.dart';
 import 'package:monitor_lite/src/host.dart';
+import 'package:monitor_lite/src/map_view.dart' show NetworkMap;
+import 'package:monitor_lite/src/room/panel_art.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
+import 'package:monitor_lite/src/room/scene.dart';
+import 'package:monitor_lite/src/setup_page.dart';
 import 'package:monitor_lite/src/state.dart';
 import 'package:monitor_lite/src/theme.dart';
 
 class _Host extends Fake implements LocalHost {
-  _Host(this.folder);
+  _Host(this.folder, {this.isAndroid = false});
   @override
   final String folder;
   @override
   String get id => 'laptop';
+  @override
+  String get name => 'Laptop';
+  @override
+  final bool isAndroid;
+  @override
+  String get kind => isAndroid ? 'android' : 'windows';
+  @override
+  String get stateDir => '$folder/test-host';
+  @override
+  String get version => '2.8.1';
+  @override
+  Future<Map<String, Object?>> androidPermissions() async => const {};
 }
 
 /// A desktop with a UPS, a server and a phone, written as real device files
 /// in a temporary Monitor folder and read back the way the app reads them.
-AppState fixture(WidgetTester tester) {
+AppState fixture(WidgetTester tester, {bool android = false, bool withCables = false}) {
   final root = Directory.systemTemp.createTempSync('room-page');
   addTearDown(() => root.deleteSync(recursive: true));
   final now = DateTime.now().toUtc();
@@ -41,14 +62,23 @@ AppState fixture(WidgetTester tester) {
   final ups = '${f.deviceDir('alpha')}/things/usb-0764-0601-port15';
   Directory(ups).createSync(recursive: true);
   File('$ups/now.json').writeAsStringSync(jsonEncode({
-    'v': 1, 'id': 'usb-0764-0601-port15', 'name': 'CPS UPS OR500', 'kind': 'thing', 't': now.millisecondsSinceEpoch / 1000, 'connected': true,
-    'node': {'id': 'usb-0764-0601-port15', 'type': 'ups', 'parent': 'alpha', 'children': [], 'links': []},
+    'v': 1, 'id': 'usb-0764-0601-port15', 'name': 'CPS UPS OR500', 'kind': 'thing', 't': now.millisecondsSinceEpoch / 1000, 'connected': !withCables,
+    'node': {
+      'id': 'usb-0764-0601-port15', 'type': 'ups', 'parent': 'alpha', 'children': [],
+      'links': [
+        if (withCables) ...[
+          {'to': 'alpha', 'via': 'usb', 'dir': 'both', 'detail': 'UPS data lead'},
+          {'to': 'alpha', 'via': 'power', 'dir': 'out'},
+          {'to': 'beta', 'via': 'bluetooth', 'dir': 'both'},
+        ],
+      ],
+    },
     'readings': [
       {'key': 'ups.status', 'value': 'mains', 'src': 'measured'},
       {'key': 'ups.charge', 'value': 100, 'unit': '%', 'src': 'measured'},
     ],
   }));
-  final st = AppState(_Host(root.path));
+  final st = AppState(_Host(root.path, isAndroid: android));
   addTearDown(st.dispose);
   st.reports = f.readReports();
   st.things = f.readThings();
@@ -75,6 +105,122 @@ Offset at(WidgetTester tester, P3 p) {
 }
 
 void main() {
+  testWidgets('a linked front faceplate appears on the live map and in device details', (tester) async {
+    final st = fixture(tester);
+    final root = st.folder.root;
+    final dir = [root, 'panels', 'laptop-fixture'].join(Platform.pathSeparator);
+    Directory(dir).createSync(recursive: true);
+    File('$dir/panel.json').writeAsStringSync(jsonEncode({
+      'sizePx': [24, 12], 'sizeMm': [12, 6],
+      'features': [
+        {'id': 'power', 'kind': 'led', 'px': [2, 2, 3, 3], 'bind': 'cpu.pct', 'on': '#5fd67d', 'off': '#18652f'},
+      ],
+    }));
+    final art = await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawColor(const Color(0xFF262A30), BlendMode.src);
+      final image = await recorder.endRecording().toImage(24, 12);
+      final png = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$dir/panel.png').writeAsBytesSync(png!.buffer.asUint8List());
+      image.dispose();
+      return PanelArt.load(dir);
+    });
+    expect(art, isNotNull);
+    await tester.runAsync(() async {
+      Future<int> led(Level level, Object? value) async {
+        final recorder = ui.PictureRecorder();
+        art!.paint(Canvas(recorder), const Rect.fromLTWH(0, 0, 24, 12), level: level, read: (_) => value);
+        final image = await recorder.endRecording().toImage(24, 12);
+        final pixels = (await image.toByteData())!;
+        image.dispose();
+        return pixels.getUint32((3 * 24 + 3) * 4);
+      }
+      expect(await led(Level.ok, 40), 0x5fd67dff);
+      expect(await led(Level.ok, null), 0x1c1f24ff);
+      expect(await led(Level.inactive, 40), 0x18652fff);
+    });
+    final rack = RoomObject(id: 'rack', kind: 'rack', name: 'Rack', a: 500, b: 500, w: 480, d: 560, h: 400, units: 8, slots: [
+      RackSlot(u: (1, 1), observes: 'laptop', panel: 'laptop-fixture'),
+      RackSlot(u: (2, 2), observes: 'alpha', panel: 'laptop-fixture', face: 'rear'),
+    ]);
+    RoomStore(root, st.host.id).put(Room(id: 'room', name: 'My room', objects: [rack]));
+    final projectRack = rack.copy();
+    projectRack.slots
+      ..clear()
+      ..add(RackSlot(u: (1, 1), observes: 'alpha', panel: 'laptop-fixture'));
+    RoomStore(root, st.host.id).put(Room(id: 'a-project', name: 'Workbench', layout: 'open', objects: [projectRack]));
+
+    await tester.binding.setSurfaceSize(const Size(390, 790));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    st.showMap = true;
+    await tester.pumpWidget(MonitorApp(st));
+    await tester.tap(find.byTooltip('Devices and network map'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(tester.widget<NetworkMap>(find.byType(NetworkMap)).panelDirs, {'laptop': dir});
+    Future<void> finishLoadingPanel() async {
+      expect(find.byType(HardwarePanel), findsOneWidget);
+      final panel = tester.widget<FutureBuilder<PanelArt?>>(find.byType(FutureBuilder<PanelArt?>));
+      await tester.runAsync(() async {
+        expect(await panel.future!.timeout(const Duration(seconds: 5)), isNotNull);
+      });
+      await tester.pump();
+    }
+    await finishLoadingPanel();
+    expect(find.byKey(const ValueKey('faceplate:laptop')), findsOneWidget);
+    expect(find.byKey(const ValueKey('faceplate:alpha')), findsNothing);
+
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: DevicePage(st, 'laptop')));
+    await finishLoadingPanel();
+    expect(find.byKey(const ValueKey('faceplate:laptop')), findsOneWidget);
+    expect(find.text('Processor'), findsWidgets);
+  });
+
+  testWidgets('launch opens the room with UPS status and a way back from the device list', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final st = fixture(tester);
+    await tester.pumpWidget(MonitorApp(st));
+    await tester.pump();
+
+    expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
+    expect(find.byType(HomePage), findsNothing);
+    expect(find.byTooltip('Setup and updates'), findsOneWidget);
+    expect(find.text('On mains'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+
+    await tester.tap(find.text('On mains'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<DevicePage>(find.byType(DevicePage)).id, 'usb-0764-0601-port15');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Devices and network map'));
+    await tester.pumpAndSettle();
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byTooltip('Show as a map'), findsOneWidget);
+    expect(find.byTooltip('Projects'), findsOneWidget);
+    expect(find.byTooltip('Inventory'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Setup and updates'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SetupPage), findsOneWidget);
+  });
+
+  testWidgets('a missing Monitor folder leaves setup accessible', (tester) async {
+    final root = Directory.systemTemp.createTempSync('missing-monitor-folder');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final st = AppState(_Host('${root.path}/monitor'));
+    addTearDown(st.dispose);
+    await tester.pumpWidget(MonitorApp(st));
+    expect(find.byType(HomePage), findsOneWidget);
+    expect(find.byType(RoomPage), findsNothing);
+    expect(find.byTooltip('Setup and updates'), findsOneWidget);
+  });
+
   testWidgets('with no room saved, a starter room is made from the device files', (tester) async {
     final st = fixture(tester);
     await open(tester, st);
@@ -129,7 +275,7 @@ void main() {
   });
 
   testWidgets('a monitor shows its computer, and tapping it again goes to the screen', (tester) async {
-    final st = fixture(tester);
+    final st = fixture(tester, android: true);
     await open(tester, st);
     final s = page(tester);
     final mon = s.room.objects.firstWhere((o) => o.kind == 'monitor');
@@ -153,6 +299,16 @@ void main() {
     await tester.pump();
     expect(find.widgetWithText(TextButton, 'Terminal'), findsOneWidget);
     expect(page(tester).remoteFor(mon).$1!.ip, '100.101.2.3');
+
+    final sceneOrigin = tester.getTopLeft(find.byKey(RoomPage.sceneKey));
+    await tester.tapAt(sceneOrigin + s.glassRect(mon)!.center);
+    await tester.pumpAndSettle();
+    expect(find.text('Open a terminal on wc-alpha?'), findsOneWidget);
+    expect(s.terminal, isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(s.focus.screen, isTrue);
+    expect(s.terminal, isNull);
 
     // No Desktop for wc-alpha by default (only wc-desktop has one).
     expect(find.widgetWithText(TextButton, 'Desktop'), findsNothing);
@@ -185,10 +341,27 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
     await tester.pumpAndSettle();
     expect(find.text('Open wc-alpha\'s desktop?'), findsOneWidget);
-    await tester.tap(find.text('Open'));
+    expect(find.text('100.101.2.9:8085', findRichText: true), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(launched, isEmpty);
+    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open in browser'));
     await tester.pumpAndSettle();
     expect(launched.single.toString(), startsWith('http://100.101.2.9:8085/guacamole/#/client/'));
     expect(find.text('Opened in the browser.'), findsOneWidget);
+  });
+
+  testWidgets('declared physical cables are provided to the room painter only while arranging', (tester) async {
+    final st = fixture(tester, withCables: true);
+    await open(tester, st);
+    RoomPainter painter() => tester.widget<CustomPaint>(find.byKey(RoomPage.sceneKey)).painter! as RoomPainter;
+    expect(painter().cables, isEmpty);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    expect(painter().cables.map((cable) => cable.via), unorderedEquals(['usb', 'power']));
+    expect(painter().cables.every((cable) => !cable.live), isTrue);
   });
 
   testWidgets('editing: drag a thing on the floor plan and it is saved where it was dropped', (tester) async {
@@ -240,6 +413,9 @@ void main() {
   });
 
   testWidgets('decorating: tap a wall to change its finish, add from the tray, drop near a wall', (tester) async {
+    Finder previewOf(String finish) => find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == 'Finish preview: $finish',
+    );
     final st = fixture(tester);
     await open(tester, st);
     await tester.tap(find.byTooltip('Edit the room'));
@@ -251,6 +427,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Left wall'), findsOneWidget);
     await tester.tap(find.text('Brick'));
+    await tester.pump();
+    expect(previewOf('Brick'), findsOneWidget);
+    expect(s.room.wallLeft, 'paint-grey');
+    expect(RoomStore(st.folder.root, 'x').get('room'), isNull);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(s.room.wallLeft, 'paint-grey');
+
+    await tester.tapAt(at(tester, (s.room.left * 0.6, 0, s.room.height * 0.8)));
+    await tester.pumpAndSettle();
+    expect(previewOf('Grey paint'), findsOneWidget);
+    await tester.tap(find.text('Brick'));
+    await tester.pump();
+    await tester.tap(find.text('Apply finish'));
     await tester.pumpAndSettle();
     expect(page(tester).room.wallLeft, 'brick');
     expect(page(tester).room.wallRight, 'paint-grey');
@@ -261,6 +451,8 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Grey tiles'));
+    await tester.pump();
+    await tester.tap(find.text('Apply finish'));
     await tester.pumpAndSettle();
     expect(page(tester).room.floor, 'tiles-grey');
     await tester.tapAt(at(tester, (0, s.room.right * 0.7, s.room.height * 0.8)));
@@ -269,6 +461,8 @@ void main() {
     await tester.tap(find.text('Both walls'));
     await tester.pump();
     await tester.tap(find.text('Acoustic foam'));
+    await tester.pump();
+    await tester.tap(find.text('Apply finish'));
     await tester.pumpAndSettle();
     expect([page(tester).room.wallLeft, page(tester).room.wallRight], ['acoustic-foam', 'acoustic-foam']);
 

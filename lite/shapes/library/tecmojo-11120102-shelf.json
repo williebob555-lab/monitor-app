@@ -1,0 +1,126 @@
+{
+  "v": 1,
+  "id": "tecmojo-11120102-shelf",
+  "name": "Tecmojo vented rack shelf · 1U",
+  "kind": "rack-shelf",
+  "size": [482.6, 355.6, 44.45],
+  "basis": "spec",
+  "maker": "Tecmojo",
+  "model": "1U × 14-inch shelf for SKU 11120102",
+  "tags": [
+    "1u",
+    "rack shelf",
+    "19-inch",
+    "vented shelf",
+    "perforated"
+  ],
+  "sources": [
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0923/0001/7947/files/AV_-_-11120101_11120102_11120103.pdf?v=1759800997",
+      "what": "Separate 19-inch 1U × 14-inch shelf",
+      "seen": "2026-12-02",
+      "note": "Nominal mounting envelope. Vent pattern, ear profile, and retaining tabs are simplified from the product photos."
+    }
+  ],
+  "palette": {
+    "body": "grey.3",
+    "rail": "grey.4",
+    "edge": "grey.5"
+  },
+  "parts": [
+    {
+      "id": "vented-tray",
+      "shape": "panel",
+      "at": [0, 0, 0],
+      "size": [440, 350, 4.6],
+      "color": "body",
+      "faces": {
+        "top": "panel:tecmojo-16u-shelf-tray",
+        "bottom": "panel:tecmojo-16u-shelf-tray"
+      }
+    },
+    {
+      "id": "left-sidewall",
+      "shape": "box",
+      "at": [-219, 0, 0],
+      "size": [9, 355.6, 30],
+      "color": "rail",
+      "faces": {
+        "left": "vent"
+      }
+    },
+    {
+      "id": "left-ear",
+      "shape": "box",
+      "at": [-229.5, 175.4, 0],
+      "size": [23.6, 4.8, 44.45],
+      "color": "body",
+      "faces": {
+        "front": "panel:tecmojo-16u-shelf-ear"
+      }
+    },
+    {
+      "id": "right-sidewall",
+      "shape": "box",
+      "at": [219, 0, 0],
+      "size": [9, 355.6, 30],
+      "color": "rail",
+      "faces": {
+        "right": "vent"
+      }
+    },
+    {
+      "id": "right-ear",
+      "shape": "box",
+      "at": [229.5, 175.4, 0],
+      "size": [23.6, 4.8, 44.45],
+      "color": "body",
+      "faces": {
+        "front": "panel:tecmojo-16u-shelf-ear"
+      }
+    },
+    {
+      "id": "rear-lip",
+      "shape": "box",
+      "at": [0, -174, 0],
+      "size": [443, 7.6, 8],
+      "color": "edge"
+    },
+    {
+      "id": "front-lip",
+      "shape": "box",
+      "at": [0, 174, 0],
+      "size": [443, 7.6, 8],
+      "color": "edge"
+    },
+    {
+      "id": "left-stop",
+      "shape": "rbox",
+      "at": [-112, -92, 4.6],
+      "size": [17, 14, 21],
+      "color": "rail",
+      "r": 2
+    },
+    {
+      "id": "right-stop",
+      "shape": "rbox",
+      "at": [112, -92, 4.6],
+      "size": [17, 14, 21],
+      "color": "rail",
+      "r": 2
+    }
+  ],
+  "snaps": [
+    {
+      "id": "rack-ears",
+      "kind": "rack",
+      "at": [0, 177.8, 0]
+    },
+    {
+      "id": "tray",
+      "kind": "surface",
+      "at": [0, 0, 5],
+      "size": [432, 333]
+    }
+  ]
+}
