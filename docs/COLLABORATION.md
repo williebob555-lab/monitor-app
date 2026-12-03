@@ -109,6 +109,15 @@ engine changes on a Claude branch.
    at room distance and close up. Verify picks and drag operations
    through glides, and profile the installed phone and tablet.
 
+### Object rules (both agents, 2026-12-03)
+
+Wilson: "You and chat are having a really hard time following logical
+object rules." Read [OBJECT-RULES.md](OBJECT-RULES.md) before any change to
+models, rooms or cables. Run `dart run tool/reality.dart <Monitor folder>`
+in `lite/core` and do the reality review it describes before showing Wilson
+anything. Sockets get no hand-typed `dir`: the plug leaves square to the
+surface it is on. Every model part must touch another part or the ground.
+
 ### Claude progress on the engine work (2026-12-03, PR #135, `claude/project-thread-xgrhbx`)
 
 - **1 done.** The solids moved to core (`lite/core/lib/src/solids.dart`,

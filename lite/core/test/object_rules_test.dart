@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:monitor_core/monitor_core.dart';
 import 'package:test/test.dart';
 
@@ -67,5 +70,15 @@ void main() {
     final s2 = room.object('s2')!, s1 = room.object('s1')!;
     expect({s1.on, s2.on}, {'desk'});
     expect((s2.a - 1100).abs() + (s2.b - 1000).abs() + (s1.a - 900).abs() + (s1.b - 1000).abs(), lessThan(700));
+  });
+
+  test('every model in the catalog is one solid with its sockets on its surface', () {
+    final all = {
+      ...builtinShapes,
+      for (final f in ['../app/assets/shapes/equipment.json', '../app/assets/shapes/library.json'])
+        for (final s in parseShapeSet(jsonDecode(File(f).readAsStringSync())).$1) s.id: s,
+    };
+    final problems = [for (final s in all.values) ...checkShapeReality(s)];
+    expect(problems, isEmpty, reason: problems.join('\n'));
   });
 }
