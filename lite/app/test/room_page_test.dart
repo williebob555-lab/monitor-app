@@ -88,6 +88,10 @@ Future<void> search(WidgetTester tester, String name) async {
   await tester.pump();
 }
 
+/// The room keeps the object rules after a gesture: nothing inside
+/// anything else (Room.check's overlap rule, the editor's collisions).
+void keepsRules(WidgetTester tester) => expect(page(tester).room.check().where((x) => x.contains('overlap')), isEmpty);
+
 Future<void> tapTile(WidgetTester tester, String name) async {
   await search(tester, name);
   await tester.tap(tile(name).first);
@@ -403,6 +407,7 @@ void main() {
     final moved = page(tester).room.object('rack-right')!;
     expect(moved.b, greaterThan(b0 + 100)); // it went as far as it could
     expect(collisions(page(tester).room, moved), isEmpty);
+    keepsRules(tester);
   });
 
   testWidgets('palette: drag a picture into the room, and a thing back onto the palette to put it away', (tester) async {
@@ -429,6 +434,7 @@ void main() {
     expect(shelf.kind, 'shelf');
     expect(shelf.on, isNull);
     expect(collisions(s.room, shelf), isEmpty);
+    keepsRules(tester);
     expect((shelf.a - 2600).abs() + (shelf.b - 1800).abs(), lessThan(400));
     expect(RoomStore(st.folder.root, 'x').get('room')!.object(shelf.id), isNotNull);
 
@@ -443,6 +449,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(page(tester).room.object(shelf.id), isNull);
+    keepsRules(tester);
     expect(page(tester).room.objects.length, n);
     await tester.tap(find.text('Undo'));
     await tester.pump();
@@ -469,5 +476,33 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     expect(find.text('Left wall'), findsOneWidget);
+  });
+
+  testWidgets('editing: dragging the desk carries what is on it, and nothing ends up inside anything', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    keepsRules(tester);
+    final desk = s.room.object('desk')!;
+    final riders0 = {for (final o in s.room.objects.where((o) => o.on == 'desk')) o.id: (o.a, o.b)};
+    expect(riders0, isNotEmpty);
+    final (a0, b0) = (desk.a, desk.b);
+    final g = await tester.startGesture(at(tester, (desk.a, desk.b, desk.h)));
+    await g.moveBy(const Offset(0, 1));
+    await g.moveTo(at(tester, (desk.a + 300, desk.b + 300, desk.h)));
+    await g.up();
+    await tester.pump();
+    final d = page(tester).room.object('desk')!;
+    final (da, db) = (d.a - a0, d.b - b0);
+    expect(da.abs() + db.abs(), greaterThan(0));
+    for (final MapEntry(key: id, value: (a, b)) in riders0.entries) {
+      final o = page(tester).room.object(id)!;
+      expect(o.on, 'desk');
+      expect(o.a, closeTo(a + da, 1));
+      expect(o.b, closeTo(b + db, 1));
+    }
+    keepsRules(tester);
   });
 }

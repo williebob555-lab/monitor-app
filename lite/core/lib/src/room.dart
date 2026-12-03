@@ -635,6 +635,41 @@ bool landOn(Room room, RoomObject o) {
   return true;
 }
 
+/// Moves things the app placed by guess (never ones you placed) out of
+/// each other: sideways along their own width, a little at a time, staying
+/// on the same surface. Rooms saved before the editor kept things apart
+/// (two screens inside each other at the desk corner) come out clean.
+/// Says whether anything moved.
+bool untangleGuesses(Room room) {
+  var moved = false;
+  for (final o in room.objects) {
+    if (!o.guess || collisions(room, o).isEmpty) continue;
+    final (a0, b0) = (o.a, o.b);
+    final (xa, xb) = o.across;
+    var done = false;
+    for (var step = 20.0; step <= 600 && !done; step += 20) {
+      for (final sign in const [1.0, -1.0]) {
+        o.a = a0 + sign * step * xa;
+        o.b = b0 + sign * step * xb;
+        final support = o.on == null ? null : room.object(o.on!);
+        final stillOn = support == null || _insidePoly(support.footprint(), o.a, o.b);
+        if (stillOn && collisions(room, o).isEmpty && o.footprint().every((p) => p.$1 >= -1 && p.$2 >= -1 && p.$1 <= room.left + 1 && p.$2 <= room.right + 1)) {
+          done = true;
+          break;
+        }
+      }
+    }
+    if (done) {
+      moved = true;
+    } else {
+      o
+        ..a = a0
+        ..b = b0;
+    }
+  }
+  return moved;
+}
+
 /// Pulls [o] flush against a neighbour whose side is within [reach] mm, so
 /// things line up the way they would in a real room.
 void snapToNeighbours(Room room, RoomObject o, {double reach = 60}) {

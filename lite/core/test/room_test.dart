@@ -544,4 +544,21 @@ void main() {
     landOn(r, shelf);
     expect(shelf.on, isNull);
   });
+
+  test('guessed things saved inside each other are moved apart; yours are left alone', () {
+    final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 1000, w: 1400, d: 700, h: 740);
+    final s1 = RoomObject(id: 's1', kind: 'monitor', name: 'S1', a: 900, b: 900, w: 610, d: 180, h: 420, on: 'desk', guess: true);
+    final s2 = RoomObject(id: 's2', kind: 'monitor', name: 'S2', a: 1100, b: 900, w: 610, d: 180, h: 420, on: 'desk', guess: true);
+    r.objects.addAll([desk, s1, s2]);
+    expect(collisions(r, s1), isNotEmpty);
+    expect(untangleGuesses(r), isTrue);
+    expect(r.check(), isEmpty);
+    expect(s1.on, 'desk');
+    s2
+      ..guess = false
+      ..a = s1.a;
+    s1.guess = false;
+    expect(untangleGuesses(r), isFalse);
+  });
 }
