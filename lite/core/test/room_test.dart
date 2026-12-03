@@ -563,4 +563,15 @@ void main() {
     s1.guess = false;
     expect(untangleGuesses(r), isFalse);
   });
+
+  test('settling on load moves only what the app placed', () {
+    final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 1000, w: 1400, d: 700, h: 740);
+    final guessed = RoomObject(id: 'g', kind: 'laptop', name: 'G', a: 900, b: 1000, w: 330, d: 230, h: 220, on: 'desk', z: 120, guess: true);
+    final mine = RoomObject(id: 'm', kind: 'box', name: 'M', a: 3000, b: 3000, w: 300, d: 300, h: 300, z: 200);
+    r.objects.addAll([desk, guessed, mine]);
+    settleRoom(r, only: (o) => o.guess);
+    expect(guessed.z, 0);
+    expect(mine.z, 200);
+  });
 }

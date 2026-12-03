@@ -173,11 +173,14 @@ bool _inside(List<(double, double)> poly, (double, double) p) {
 /// thing whose centre is off what it stands on lands on whatever is under
 /// it, and things that pass into each other are moved apart, the later
 /// one to the nearest free spot (in 50 mm rings, on the same surface).
-/// Says what it moved, in plain words.
-List<String> settleRoom(Room room) {
+/// Says what it moved, in plain words. Only things [only] accepts are
+/// moved (the room page passes the ones the app placed by guess, so
+/// Wilson's own placements are reported by the checks, never moved).
+List<String> settleRoom(Room room, {bool Function(RoomObject o)? only}) {
   final said = <String>[];
+  bool mine(RoomObject o) => only == null || only(o);
   for (final o in room.objects) {
-    if (_onWalls.contains(o.kind)) continue;
+    if (_onWalls.contains(o.kind) || !mine(o)) continue;
     if (o.z.abs() > 1) {
       said.add('${o.name} dropped ${o.z.round()} mm onto ${o.on == null ? 'the floor' : room.object(o.on!)?.name ?? 'its surface'}.');
       o.z = 0;
@@ -189,6 +192,7 @@ List<String> settleRoom(Room room) {
     }
   }
   for (final o in room.objects) {
+    if (!mine(o)) continue;
     final hits = collisions(room, o);
     if (hits.isEmpty) continue;
     final (a0, b0) = (o.a, o.b);
