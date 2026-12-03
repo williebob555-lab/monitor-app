@@ -121,6 +121,7 @@ class RoomPainter extends CustomPainter {
     this.cables = const [],
     this.focus,
     this.selected,
+    this.hover,
     this.editing = false,
     this.tags = true,
     this.dpr = 2,
@@ -146,6 +147,11 @@ class RoomPainter extends CustomPainter {
   /// The object the camera has walked up to; its neighbours are dimmed.
   final String? focus;
   final String? selected;
+
+  /// The thing under the mouse pointer (desktop): the only other thing
+  /// that gets a name tag besides the selected one (Wilson 2026-12-03:
+  /// no giant floating names above everything).
+  final String? hover;
   final bool editing;
   final bool tags;
   final double dpr;
@@ -1053,11 +1059,11 @@ class RoomPainter extends CustomPainter {
     final items = <(double, double, String, Level?)>[];
     for (final o in room.objects) {
       final isRack = o.kind == 'rack';
-      // On the floor plan every thing on the floor is named.
-      if (editing ? o.on != null : (o.ids.isEmpty && !isRack)) continue;
+      // Only the selected thing and the one under the pointer are named;
+      // status lives on the things themselves (lights, screens, posters,
+      // the floating "!").
+      if (o.id != selected && o.id != hover) continue;
       final lvl = isRack ? _worst([for (final s in o.slots) if (s.observes != null) live.level(s.observes!)]) : live.levelOfAll(o.ids);
-      // Small things on a surface get a tag only when they need attention.
-      if (o.on != null && lvl != Level.warn && lvl != Level.fault) continue;
       final top = cam.project((o.a, o.b, room.baseOf(o) + o.h + 40));
       // How many of its services run, e.g. "RIGHT RACK 5/6".
       final hosts = isRack ? [for (final s in o.slots) if (s.observes != null) s.observes!] : [?live.running(o.ids)];

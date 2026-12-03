@@ -183,6 +183,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     return (box.localToGlobal(Offset.zero) & box.size).inflate(8).contains(global);
   }
 
+  /// The thing under the mouse pointer, named while it is there.
+  String? _hover;
+
+  void _hoverAt(Offset p) {
+    final c = cam;
+    if (c == null || _glide.isAnimating) return;
+    final id = pick(room, c, p.dx - _size.width / 2, p.dy - _size.height / 2)?.id;
+    if (id != _hover) setState(() => _hover = id);
+  }
+
   /// The thing being dragged in from the palette, while it is over the room.
   String? _incoming;
 
@@ -1083,6 +1093,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
               onPointerMove: (e) => _finger(e.pointer, e.localPosition),
               onPointerUp: (e) => _finger(e.pointer, null),
               onPointerCancel: (e) => _finger(e.pointer, null),
+              onPointerHover: (e) => _hoverAt(e.localPosition),
               onPointerSignal: (e) {
                 if (e is PointerScrollEvent && roomLevel) setZoom(_zoom * math.exp(-e.scrollDelta.dy / 500), at: e.localPosition - Offset(_size.width / 2, _size.height / 2));
               },
@@ -1112,6 +1123,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                             cables: cables,
                             focus: editing ? null : f.object,
                             selected: selected,
+                            hover: _hover,
                             editing: editing,
                             dpr: _dpr,
                             spin: spin,
