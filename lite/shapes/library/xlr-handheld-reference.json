@@ -43,5 +43,8 @@
     {"id":"grille-sweep-10","shape":"cylinder","at":[0,0,159.1],"size":[29.2,29.2,3.8],"color":"mesh","sides":24,"taper":0.4795,"faces":{"side":"panel:xlr-handheld-mesh"}},
     {"id":"grille-sweep-11","shape":"cylinder","at":[0,0,162.9],"size":[14,14,1.1],"color":"mesh","sides":24,"taper":0.3714,"faces":{"side":"panel:xlr-handheld-mesh","top":"panel:xlr-handheld-mesh-crown"}}
   ],
-  "tags": ["reference","microphone","xlr","dynamic","vocal","fine detail"]
+  "tags": ["reference","microphone","xlr","dynamic","vocal","fine detail"],
+  "ports": [
+    {"id": "xlr-out", "kind": "xlr3", "at": [0, 0, 0], "dir": [0, 0, -1], "label": "XLR"}
+  ]
 }

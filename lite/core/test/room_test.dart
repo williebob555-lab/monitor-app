@@ -460,9 +460,11 @@ void main() {
     final tower = room.objectFor('alpha')!;
     for (final c in cables) {
       expect({c.from.id, c.to.id}, contains(tower.id));
-      expect(c.path.length, 5);
-      expect(c.path[1].$3, lessThan(10)); // down to the floor
-      expect(c.path[3].$3, lessThan(10));
+      // It hangs from its plugs and its slack lies on the floor.
+      expect(c.path.length, greaterThan(10));
+      expect(c.path.map((p) => p.$3).reduce(math.min), lessThan(10));
+      expect(c.route!.lengthSrc, 'estimated');
+      expect(c.route!.tooShort, isFalse);
     }
     final upsCables = cables.where((c) => c.fromId == ups.id || c.toId == ups.id).toList();
     expect(upsCables.every((c) => (c.fromSlot ?? c.toSlot)?.observes == ups.id), isTrue);

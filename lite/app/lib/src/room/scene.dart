@@ -227,6 +227,8 @@ class RoomPainter extends CustomPainter {
         _box(canvas, part, faces[i], owner, surfaces, overlays);
       }
     }
+    final scale = pixel > 0 ? 1 / pixel : 1.0;
+    _cables(surfaces, owners.length, scale);
     final edges = [
       for (final o in owners)
         if (editing && selected == o.id)
@@ -239,8 +241,10 @@ class RoomPainter extends CustomPainter {
           },
     ];
     final hits = paintScene(canvas, size, cam, surfaces,
-        scale: pixel > 0 ? 1 / pixel : 1,
-        edge: (owner) => owner < 0 ? null : edges[owner],
+        scale: scale,
+        edge: (owner) => // Cables (owners past the objects) get no outline: a thin jacket
+        // would be all ink.
+        owner < 0 || owner >= edges.length ? null : edges[owner],
         between: (c, region) {
           if (!shell || thumb) return;
           // Contact shadows fall on the floor only, under whatever stands.
@@ -260,7 +264,6 @@ class RoomPainter extends CustomPainter {
     for (final draw in overlays) {
       draw();
     }
-    _cables(canvas, over: true);
     if (!editing) _alerts(canvas);
     canvas.restore();
   }
@@ -409,33 +412,25 @@ class RoomPainter extends CustomPainter {
         _ => ('grey', 6),
       };
 
-  /// Cables run behind things and along the floor, about 5 mm thick; drawn
-  /// before the objects so whatever stands in front hides them. [over]:
-  /// drawn again over everything, see-through, so they can be traced.
-  /// Unplugged ones (an end says `connected: false`) are drawn faint.
-  void _cables(Canvas c, {bool over = false}) {
-    // Physical wiring only, and only while arranging the room: status is
-    // shown on the things themselves, never through cables (Wilson
-    // 2026-12-01).
+  /// Cables as solid jackets in the depth pass, so they pass behind and in
+  /// front of things like anything else: owners from [first] on, outlined
+  /// dark. Physical wiring only, and only while arranging the room: status
+  /// is shown on the things themselves, never through cables (Wilson
+  /// 2026-12-01). Unplugged ones (an end says `connected: false`) are drawn
+  /// darker, and one too short for its route in red.
+  void _cables(List<SceneSurface> surfaces, int first, double scale) {
     if (cables.isEmpty || !editing) return;
     bool ends(RoomCable k, String? id) => id != null && (k.from.id == id || k.to.id == id);
-    final o = cam.project((0, 0, 0)), u = cam.project((0, 0, 100));
-    final mm = math.sqrt(math.pow(u.$1 - o.$1, 2) + math.pow(u.$2 - o.$2, 2)) / 100;
-    // Over everything they're there to be traced: at least 3 px wide.
-    final width = math.max(over ? 3.0 : onePx * 2, 5 * mm);
-    for (final k in cables) {
-      final (ramp, step) = cableInk(k.via);
-      final dim = (!over && focus != null && !ends(k, focus)) || !k.live;
-      final path = Path();
-      for (final (i, p) in k.path.indexed) {
-        final (x, y, _) = cam.project(p);
-        i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+    for (final (i, k) in cables.indexed) {
+      final (ramp, step) = k.route?.tooShort == true ? ('red', 3) : cableInk(k.via);
+      final dim = (focus != null && !ends(k, focus)) || !k.live;
+      // At least about two art pixels thick, whatever the zoom.
+      final radius = math.max(3.0, 1.1 / (cam.zoom * scale));
+      for (final f in tubeFaces(k.path, radius)) {
+        final nz = f.normal.$3;
+        final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (_turnedLeft(f) ? 1 : 0));
+        surfaces.add(_flat(f, px(ramp, step + light - (dim ? 2 : 0)), first + i));
       }
-      final colour = dim ? px(ramp, math.max(0, step - 2)).withValues(alpha: 0.5) : px(ramp, step);
-      final paint = stroke(over ? colour.withValues(alpha: colour.a * 0.7) : colour, width)
-        ..strokeJoin = StrokeJoin.round
-        ..strokeCap = StrokeCap.round;
-      c.drawPath(path, paint);
     }
   }
 

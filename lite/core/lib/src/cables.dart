@@ -1,0 +1,555 @@
+import 'dart:math' as math;
+
+import 'room.dart';
+import 'room_view.dart';
+import 'shape.dart';
+
+// Cables in the room: where they plug in, how long they are, and how they
+// hang. The design is ChatGPT's (docs/ARCHITECTURE.md "Room cable routing
+// proposal"); this is the shared engine part of it.
+//
+// * A shape names its sockets (`ports`): where each is, which way a plug
+//   leaves it, and what connector it is.
+// * A room file can declare its cables (`cables`): which object and port
+//   each end is in, the length, and clips it is held by. What the devices
+//   report (`node.links`) still seeds a cable until someone declares it.
+// * [settleCable] lets a chain of short segments hang under gravity between
+//   its plugs, lying on the floor and draping over things in the way, and
+//   says when a cable is too short for the route.
+
+// ---- ports on shapes ----
+
+/// One socket on a shape: [at] in the shape's millimetres (x across its
+/// front from the centre, y from the centre towards the front, z up from
+/// its bottom), [dir] the way a plug comes out of it, [kind] a connector
+/// id from the library (`jack-635`, `xlr3`, `usb-c`, `iec-c13` ...).
+class ShapePort {
+  ShapePort({required this.id, required this.kind, required this.at, required this.dir, this.label});
+  final String id, kind;
+  final P3 at, dir;
+  final String? label;
+
+  static const keys = {'id', 'kind', 'at', 'dir', 'label'};
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'kind': kind,
+        'at': [at.$1, at.$2, at.$3],
+        'dir': [dir.$1, dir.$2, dir.$3],
+        if (label != null) 'label': label,
+      };
+}
+
+/// The ports of [shape] (none when it declares none).
+List<ShapePort> shapePorts(ShapeDef shape) {
+  final list = shape.extra['ports'];
+  if (list is! List) return const [];
+  return [
+    for (final p in list)
+      if (p is Map && _p3(p['at']) != null && _p3(p['dir']) != null)
+        ShapePort(
+          id: p['id'] as String,
+          kind: p['kind'] as String,
+          at: _p3(p['at'])!,
+          dir: _unit(_p3(p['dir'])!),
+          label: p['label'] as String?,
+        ),
+  ];
+}
+
+/// What is wrong with the `ports` of shape file [j] (empty when fine).
+List<String> checkPorts(Map<Object?, Object?> j) {
+  final list = j['ports'];
+  if (list == null) return const [];
+  if (list is! List || list.length > 64) return ['ports must be a list (at most 64).'];
+  final out = <String>[];
+  final size = _p3(j['size']);
+  final ids = <String>{};
+  for (final (i, p) in list.indexed) {
+    if (p is! Map) {
+      out.add('ports[$i] must be an object.');
+      continue;
+    }
+    for (final k in p.keys) {
+      if (!ShapePort.keys.contains(k)) out.add('ports[$i]: unknown field "$k" (allowed: ${ShapePort.keys.join(', ')}).');
+    }
+    final id = p['id'];
+    if (id is! String || !RegExp(r'^[a-z0-9][a-z0-9-]{0,31}$').hasMatch(id)) {
+      out.add('ports[$i]: id must be one lowercase word like "out" or "input-1".');
+    } else if (!ids.add(id)) {
+      out.add('ports[$i]: id "$id" is used twice.');
+    }
+    if (p['kind'] is! String || !RegExp(r'^[a-z0-9][a-z0-9.-]{0,31}$').hasMatch(p['kind'] as String)) {
+      out.add('ports[$i]: kind must be a connector id like "jack-635" or "xlr3".');
+    }
+    if (p['label'] != null && (p['label'] is! String || (p['label'] as String).length > 40)) out.add('ports[$i]: label must be short text.');
+    final at = _p3(p['at']), dir = _p3(p['dir']);
+    if (at == null) {
+      out.add('ports[$i]: at must be [x, y, z] in mm.');
+    } else if (size != null && (at.$1.abs() > size.$1 / 2 + 1 || at.$2.abs() > size.$2 / 2 + 1 || at.$3 < -1 || at.$3 > size.$3 + 1)) {
+      out.add('ports[$i]: is outside the shape\'s size.');
+    }
+    if (dir == null || _len(dir) < 1e-6) out.add('ports[$i]: dir must be a direction [x, y, z], e.g. [0, 1, 0] out of the front.');
+  }
+  return out;
+}
+
+/// Where port [portId] of [o] is in the room, and the way a plug leaves it;
+/// null when its shape has no such port.
+(P3, P3)? portInRoom(Room room, RoomObject o, String portId) {
+  final def = room.library.forObject(o.shape, o.kind);
+  final port = shapePorts(def).where((p) => p.id == portId).firstOrNull;
+  if (port == null) return null;
+  final k = (o.w / def.size.$1, o.d / def.size.$2, o.h / def.size.$3);
+  final t = o.rot * math.pi / 180;
+  final f = (math.sin(t), math.cos(t)), x = (-f.$2, f.$1);
+  final (px, py, pz) = (port.at.$1 * k.$1, port.at.$2 * k.$2, port.at.$3 * k.$3);
+  final at = (o.a + x.$1 * px + f.$1 * py, o.b + x.$2 * px + f.$2 * py, room.baseOf(o) + pz);
+  final d = port.dir;
+  final dir = _unit((x.$1 * d.$1 + f.$1 * d.$2, x.$2 * d.$1 + f.$2 * d.$2, d.$3));
+  return (at, dir);
+}
+
+// ---- cables declared in the room file ----
+
+/// One end of a declared cable: object [object] (a room object's id), its
+/// [port] when known, else the back of the object.
+class CableEnd {
+  const CableEnd(this.object, [this.port]);
+  final String object;
+  final String? port;
+
+  Map<String, Object?> toJson() => {'object': object, if (port != null) 'port': port};
+
+  static CableEnd? fromJson(Object? j) {
+    if (j is! Map || j['object'] is! String) return null;
+    return CableEnd(j['object'] as String, j['port'] is String ? j['port'] as String : null);
+  }
+}
+
+/// A cable as the room file declares it (`cables` in room.json).
+class RoomCableDecl {
+  RoomCableDecl({required this.id, required this.from, required this.to, required this.via, this.length, this.lengthSrc = 'declared', this.item, this.clips = const [], this.diameter});
+  final String id;
+  final CableEnd from, to;
+
+  /// usb, power, audio, network ... ([cableVias]).
+  final String via;
+
+  /// Free length in mm, end to end; null: not known (drawn with a little
+  /// slack over the route, marked estimated).
+  final double? length;
+
+  /// measured, declared or nominal (a product's listed length).
+  final String lengthSrc;
+
+  /// The inventory item (model/items/) this cable is, when it is one.
+  final String? item;
+
+  /// Points (room mm) the cable is held at: a clip, a tie, a hook.
+  final List<P3> clips;
+
+  /// Jacket diameter in mm, when known.
+  final double? diameter;
+
+  Map<String, Object?> toJson() => {
+        'id': id,
+        'from': from.toJson(),
+        'to': to.toJson(),
+        'via': via,
+        if (length != null) 'length': length,
+        if (length != null) 'lengthSrc': lengthSrc,
+        if (item != null) 'item': item,
+        if (clips.isNotEmpty) 'clips': [for (final c in clips) [c.$1, c.$2, c.$3]],
+        if (diameter != null) 'diameter': diameter,
+      };
+
+  static RoomCableDecl? fromJson(Object? j) {
+    if (j is! Map || j['id'] is! String || j['via'] is! String) return null;
+    final from = CableEnd.fromJson(j['from']), to = CableEnd.fromJson(j['to']);
+    if (from == null || to == null) return null;
+    final length = j['length'], diameter = j['diameter'];
+    return RoomCableDecl(
+      id: j['id'] as String,
+      from: from,
+      to: to,
+      via: j['via'] as String,
+      length: length is num && length > 0 ? length.toDouble() : null,
+      lengthSrc: j['lengthSrc'] is String ? j['lengthSrc'] as String : 'declared',
+      item: j['item'] is String ? j['item'] as String : null,
+      clips: [
+        if (j['clips'] is List)
+          for (final c in j['clips'] as List)
+            if (_p3(c) case final p?) p,
+      ],
+      diameter: diameter is num && diameter > 0 ? diameter.toDouble() : null,
+    );
+  }
+}
+
+/// The cables [room] declares. Entries that don't read are skipped (and
+/// kept in the file).
+List<RoomCableDecl> roomCableDecls(Room room) => [
+      if (room.extra['cables'] is List)
+        for (final j in room.extra['cables'] as List)
+          if (RoomCableDecl.fromJson(j) case final d?) d,
+    ];
+
+/// Plugs a cable in (or replaces the one with the same id).
+void plugCable(Room room, RoomCableDecl cable) {
+  final list = [
+    if (room.extra['cables'] is List)
+      for (final j in room.extra['cables'] as List)
+        if (!(j is Map && j['id'] == cable.id)) j,
+    cable.toJson(),
+  ];
+  room.extra['cables'] = list;
+}
+
+/// Takes cable [id] out of the room.
+void unplugCable(Room room, String id) {
+  final list = room.extra['cables'];
+  if (list is! List) return;
+  room.extra['cables'] = [for (final j in list) if (!(j is Map && j['id'] == id)) j];
+  if ((room.extra['cables'] as List).isEmpty) room.extra.remove('cables');
+}
+
+// ---- hanging a cable ----
+
+/// A settled cable: [points] from one plug to the other in room mm.
+class CableRoute {
+  CableRoute(this.points, {required this.length, required this.lengthSrc, this.shortBy = 0});
+  final List<P3> points;
+
+  /// The free length used, and where it came from: measured, declared,
+  /// nominal, or estimated (unknown, drawn with some slack).
+  final double length;
+  final String lengthSrc;
+
+  /// How much longer than [length] the route needs, mm (0 when it fits).
+  /// A simulation estimate.
+  final double shortBy;
+
+  bool get tooShort => shortBy > 0;
+}
+
+final _routes = <String, CableRoute>{};
+
+/// Hangs a cable from [a] (leaving along [aDir]) to [b] (along [bDir]) in
+/// [room]: gravity, the floor, the walls and the parts of the objects in
+/// the way, with [clips] holding it. [length] null: the route plus some
+/// slack, estimated. Deterministic, and cached on its inputs.
+CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length, String lengthSrc = 'declared', List<P3> clips = const [], double radius = 3}) {
+  final obstacles = _obstacles(room);
+  final key = [a, aDir, b, bDir, length, clips, radius, room.walled, obstacles.signature].join('|');
+  final cached = _routes[key];
+  if (cached != null) return cached;
+  if (_routes.length > 256) _routes.clear();
+
+  // The route a person would take first: out of each plug, down to the
+  // floor, along it. Its length is the least the cable can be.
+  final stub = 40.0;
+  final a1 = _add(a, _scale(aDir, stub)), b1 = _add(b, _scale(bDir, stub));
+  final lift = radius;
+  final guide = <P3>[a, a1, (a1.$1, a1.$2, lift), for (final c in clips) c, (b1.$1, b1.$2, lift), b1, b];
+  final guideLength = _pathLength(guide);
+  final straight = _len(_sub(b, a));
+  final free = length ?? guideLength * 1.12;
+  final src = length == null ? 'estimated' : lengthSrc;
+
+  final n = (free / 35).round().clamp(12, 90);
+  final rest = free / n;
+  // Slack lies in a gentle curve on the floor, as a cable dropped there
+  // does, rather than bunched up: the longest floor run is bowed sideways
+  // until the path is as long as the cable.
+  final laid = free > guideLength * 1.01 ? _bowed(guide, free) : guide;
+  var pts = _resample(laid, n + 1, free);
+  final pinned = List<bool>.filled(pts.length, false);
+  final stubIdx = math.max(1, (stub / rest).round()).clamp(1, (pts.length - 1) ~/ 3);
+  pinned[0] = pinned[pts.length - 1] = true;
+  pts[0] = a;
+  pts[pts.length - 1] = b;
+  // The plug holds the first bit of cable straight out of the socket.
+  final holds = <int, P3>{0: a, pts.length - 1: b};
+  for (var i = 1; i <= stubIdx; i++) {
+    holds[i] = _add(a, _scale(aDir, rest * i));
+    holds[pts.length - 1 - i] = _add(b, _scale(bDir, rest * i));
+  }
+  for (final c in clips) {
+    var best = 0, bestD = double.infinity;
+    for (var i = stubIdx + 1; i < pts.length - 1 - stubIdx; i++) {
+      final d = _len(_sub(pts[i], c));
+      if (d < bestD) (best, bestD) = (i, d);
+    }
+    if (best > 0) holds[best] = c;
+  }
+  for (final i in holds.keys) {
+    pinned[i] = true;
+    pts[i] = holds[i]!;
+  }
+
+  // Start over what stands in the way, not through it: each point lifted
+  // onto the top of anything standing where it is.
+  final near = obstacles.near(pts, radius + free / 2);
+  for (var i = 0; i < pts.length; i++) {
+    if (pinned[i]) continue;
+    var p = pts[i];
+    for (var lifted = true, guard = 0; lifted && guard < 8; guard++) {
+      lifted = false;
+      for (final o in near) {
+        final top = o.topIfInside(p, radius);
+        if (top != null && top > p.$3) {
+          p = (p.$1, p.$2, top);
+          lifted = true;
+        }
+      }
+    }
+    pts[i] = p;
+  }
+
+  // Position-based dynamics: gravity, then the segment lengths, then
+  // contact; many short steps, with the previous positions giving a damped
+  // velocity so it comes to rest.
+  var prev = [...pts];
+  const steps = 160;
+  for (var step = 0; step < steps; step++) {
+    final next = <P3>[];
+    for (var i = 0; i < pts.length; i++) {
+      if (pinned[i]) {
+        next.add(pts[i]);
+        continue;
+      }
+      final v = _scale(_sub(pts[i], prev[i]), 0.9);
+      next.add(_add(_add(pts[i], v), (0, 0, -3.0)));
+    }
+    prev = pts;
+    pts = next;
+    for (var pass = 0; pass < 6; pass++) {
+      // A little stiffness: each point leans towards the line between its
+      // neighbours, so the cable curves instead of kinking.
+      for (var i = 1; i + 1 < pts.length; i++) {
+        if (pinned[i]) continue;
+        final mid = _scale(_add(pts[i - 1], pts[i + 1]), 0.5);
+        pts[i] = _add(pts[i], _scale(_sub(mid, pts[i]), 0.15));
+      }
+      for (var i = 0; i + 1 < pts.length; i++) {
+        final d = _sub(pts[i + 1], pts[i]);
+        final l = _len(d);
+        if (l < 1e-9) continue;
+        // A cable can't be stretched much; what it can't reach shows as
+        // [CableRoute.shortBy].
+        final target = l > rest ? rest : (l < rest * 0.5 ? rest * 0.5 : l);
+        final diff = (l - target) / l;
+        final wa = pinned[i] ? 0.0 : (pinned[i + 1] ? 1.0 : 0.5);
+        final wb = pinned[i + 1] ? 0.0 : (pinned[i] ? 1.0 : 0.5);
+        pts[i] = _add(pts[i], _scale(d, diff * wa));
+        pts[i + 1] = _sub(pts[i + 1], _scale(d, diff * wb));
+      }
+      for (var i = 0; i < pts.length; i++) {
+        if (pinned[i]) continue;
+        var p = pts[i];
+        if (p.$3 < radius) p = (p.$1, p.$2, radius);
+        if (room.walled) p = (math.max(p.$1, radius), math.max(p.$2, radius), p.$3);
+        for (final o in near) {
+          p = o.pushOut(p, radius);
+        }
+        pts[i] = p;
+      }
+    }
+  }
+  final used = _pathLength(pts);
+  final route = CableRoute(
+    pts,
+    length: free,
+    lengthSrc: src,
+    shortBy: used > free * 1.02 || straight > free ? math.max(used, straight) - free : 0,
+  );
+  return _routes[key] = route;
+}
+
+/// The surfaces of a round cable along [points], [radius] mm, [sides]
+/// around: for the room's depth buffer, so a cable passes behind and in
+/// front of things like anything else.
+List<Face> tubeFaces(List<P3> points, double radius, {int sides = 6}) {
+  final faces = <Face>[];
+  if (points.length < 2) return faces;
+  P3? normal;
+  final rings = <List<P3>>[];
+  for (var i = 0; i < points.length; i++) {
+    final t = _unit(_sub(points[math.min(points.length - 1, i + 1)], points[math.max(0, i - 1)]));
+    final projected = normal == null ? null : _sub(normal, _scale(t, _dot(normal, t)));
+    normal = _unit(projected != null && _dot(projected, projected) > 1e-9 ? projected : _cross(t, t.$3.abs() > .75 ? (1, 0, 0) : (0, 0, 1)));
+    final bi = _cross(t, normal);
+    rings.add([
+      for (var j = 0; j < sides; j++)
+        _add(points[i], _add(_scale(normal, radius * math.cos(2 * math.pi * j / sides)), _scale(bi, radius * math.sin(2 * math.pi * j / sides)))),
+    ]);
+  }
+  for (var i = 0; i + 1 < rings.length; i++) {
+    for (var j = 0; j < sides; j++) {
+      final k = (j + 1) % sides;
+      final a = rings[i][j], b = rings[i][k], c = rings[i + 1][k], d = rings[i + 1][j];
+      // Wound so the normal points out of the tube.
+      final out = _sub(_scale(_add(a, c), 0.5), points[i]);
+      var right = _sub(b, a), down = _sub(d, a);
+      if (_dot(_cross(down, right), out) < 0) (right, down) = (down, right);
+      faces.add(Face('side', a, right, down, poly: [a, b, c, d]));
+    }
+  }
+  return faces;
+}
+
+// ---- what a cable drapes over ----
+
+class _Box {
+  _Box(this.a, this.b, this.z0, this.w, this.d, this.h, this.rot);
+  final double a, b, z0, w, d, h, rot;
+
+  /// The height just above this box when [p] is within its footprint and
+  /// height (inflated by [r]), else null.
+  double? topIfInside(P3 p, double r) {
+    final t = rot * math.pi / 180;
+    final c = math.cos(t), s = math.sin(t);
+    final dx = p.$1 - a, dy = p.$2 - b;
+    final lx = -c * dx + s * dy, ly = s * dx + c * dy, lz = p.$3 - z0;
+    if (lx.abs() >= w / 2 + r || ly.abs() >= d / 2 + r || lz <= -r || lz >= h + r) return null;
+    return z0 + h + r;
+  }
+
+  /// [p] moved out of this box (inflated by [r]) the shortest way, up
+  /// preferred a little so cables drape over rather than squeeze past.
+  P3 pushOut(P3 p, double r) {
+    final t = rot * math.pi / 180;
+    final c = math.cos(t), s = math.sin(t);
+    final dx = p.$1 - a, dy = p.$2 - b;
+    // Local: x across the front, y towards the front.
+    final lx = -c * dx + s * dy, ly = s * dx + c * dy, lz = p.$3 - z0;
+    final hw = w / 2 + r, hd = d / 2 + r;
+    if (lx.abs() >= hw || ly.abs() >= hd || lz <= -r || lz >= h + r) return p;
+    final ox = hw - lx.abs(), oy = hd - ly.abs(), up = h + r - lz;
+    if (up <= ox * 1.5 && up <= oy * 1.5) return (p.$1, p.$2, z0 + h + r);
+    double nx = lx, ny = ly;
+    if (ox < oy) {
+      nx = lx.sign * hw;
+    } else {
+      ny = ly.sign * hd;
+    }
+    return (a - c * nx + s * ny, b + s * nx + c * ny, p.$3);
+  }
+}
+
+class _Obstacles {
+  _Obstacles(this.boxes, this.signature);
+  final List<_Box> boxes;
+  final String signature;
+
+  List<_Box> near(List<P3> pts, double reach) {
+    var minA = double.infinity, minB = double.infinity, maxA = -double.infinity, maxB = -double.infinity;
+    for (final p in pts) {
+      minA = math.min(minA, p.$1);
+      maxA = math.max(maxA, p.$1);
+      minB = math.min(minB, p.$2);
+      maxB = math.max(maxB, p.$2);
+    }
+    return [
+      for (final o in boxes)
+        if (o.a + o.w + o.d > minA - reach && o.a - o.w - o.d < maxA + reach && o.b + o.w + o.d > minB - reach && o.b - o.w - o.d < maxB + reach) o,
+    ];
+  }
+}
+
+final _obstacleCache = Expando<(String, _Obstacles)>();
+
+/// The solid parts of the room's objects, as boxes. Thin parts (strings,
+/// rods under 15 mm) are left out: a cable doesn't rest on them.
+_Obstacles _obstacles(Room room) {
+  final sig = [for (final o in room.objects) '${o.id}:${o.a},${o.b},${o.z},${o.w},${o.d},${o.h},${o.rot},${o.on},${o.shape}'].join(';');
+  final cached = _obstacleCache[room];
+  if (cached != null && cached.$1 == sig) return cached.$2;
+  final boxes = <_Box>[
+    for (final o in room.objects)
+      if (!const {'door', 'window', 'rug', 'poster'}.contains(o.kind))
+        for (final p in boxesOf(room, o))
+          if (math.min(p.w, math.min(p.d, p.h)) >= 15) _Box(p.a, p.b, p.z, p.w, p.d, p.h, p.rot),
+  ];
+  final out = _Obstacles(boxes, sig.hashCode.toString());
+  _obstacleCache[room] = (sig, out);
+  return out;
+}
+
+// ---- small vector helpers ----
+
+P3? _p3(Object? v) {
+  if (v is! List || v.length != 3 || v.any((x) => x is! num || !x.isFinite)) return null;
+  return ((v[0] as num).toDouble(), (v[1] as num).toDouble(), (v[2] as num).toDouble());
+}
+
+P3 _add(P3 p, P3 q) => (p.$1 + q.$1, p.$2 + q.$2, p.$3 + q.$3);
+P3 _sub(P3 p, P3 q) => (p.$1 - q.$1, p.$2 - q.$2, p.$3 - q.$3);
+P3 _scale(P3 p, double k) => (p.$1 * k, p.$2 * k, p.$3 * k);
+double _dot(P3 p, P3 q) => p.$1 * q.$1 + p.$2 * q.$2 + p.$3 * q.$3;
+double _len(P3 p) => math.sqrt(_dot(p, p));
+P3 _unit(P3 p) {
+  final l = _len(p);
+  return l < 1e-12 ? (0, 0, 1) : _scale(p, 1 / l);
+}
+
+P3 _cross(P3 p, P3 q) => (p.$2 * q.$3 - p.$3 * q.$2, p.$3 * q.$1 - p.$1 * q.$3, p.$1 * q.$2 - p.$2 * q.$1);
+
+double _pathLength(List<P3> pts) {
+  var l = 0.0;
+  for (var i = 0; i + 1 < pts.length; i++) {
+    l += _len(_sub(pts[i + 1], pts[i]));
+  }
+  return l;
+}
+
+/// [path] with its longest run along the floor bowed sideways in a half
+/// sine, as far as makes it [total] long (as near as 40 halvings get).
+List<P3> _bowed(List<P3> path, double total) {
+  var at = -1;
+  var best = 0.0;
+  for (var i = 0; i + 1 < path.length; i++) {
+    final l = _len(_sub(path[i + 1], path[i]));
+    if (path[i].$3 < 50 && path[i + 1].$3 < 50 && l > best) (at, best) = (i, l);
+  }
+  if (at < 0 || best < 1) return path;
+  final p = path[at], q = path[at + 1];
+  final along = _sub(q, p);
+  final side = _unit((-along.$2, along.$1, 0));
+  List<P3> bow(double h) => [
+        for (var k = 1; k < 16; k++) _add(_add(p, _scale(along, k / 16)), _scale(side, h * math.sin(math.pi * k / 16))),
+      ];
+  final rest = _pathLength(path) - best;
+  var lo = 0.0, hi = total;
+  for (var i = 0; i < 40; i++) {
+    final h = (lo + hi) / 2;
+    final l = _pathLength([p, ...bow(h), q]) + rest;
+    if (l < total) {
+      lo = h;
+    } else {
+      hi = h;
+    }
+  }
+  return [...path.sublist(0, at + 1), ...bow(lo), ...path.sublist(at + 1)];
+}
+
+/// [count] points evenly along [path]; when [total] is longer than the
+/// path, the extra is laid as a gentle zigzag on the floor halfway along
+/// (slack), which gravity then settles.
+List<P3> _resample(List<P3> path, int count, double total) {
+  final len = _pathLength(path);
+  final out = <P3>[];
+  for (var i = 0; i < count; i++) {
+    var want = len * i / (count - 1);
+    var j = 0;
+    while (j < path.length - 2 && want > _len(_sub(path[j + 1], path[j]))) {
+      want -= _len(_sub(path[j + 1], path[j]));
+      j++;
+    }
+    final seg = _sub(path[j + 1], path[j]);
+    final sl = _len(seg);
+    out.add(sl < 1e-9 ? path[j] : _add(path[j], _scale(seg, math.min(1, want / sl))));
+  }
+  return out;
+}

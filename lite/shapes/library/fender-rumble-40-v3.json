@@ -55,5 +55,8 @@
     {"id":"right-front-lower-corner","shape":"rbox","at":[193,133,12],"size":[31,34,26],"color":"steel","r":7},
     {"id":"right-front-upper-corner","shape":"rbox","at":[193,133,371],"size":[31,34,28],"color":"steel","r":7}
   ],
-  "tags": ["reference","fender","bass","instrument amplifier","combo","fine detail","perforated"]
+  "tags": ["reference","fender","bass","instrument amplifier","combo","fine detail","perforated"],
+  "ports": [
+    {"id": "input", "kind": "jack-635", "at": [-169, -101, 390], "dir": [0, 0, 1], "label": "Input"}
+  ]
 }

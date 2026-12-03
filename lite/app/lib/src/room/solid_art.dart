@@ -282,15 +282,13 @@ class SceneHits {
     return owners[j * width + i];
   }
 
-  /// The owner at [x], [y], or the nearest object within a few pixels
-  /// (fingers are wider than strings): [reach] over empty background,
-  /// half that over a wall or the floor, so a tap on open floor is still
-  /// the floor.
+  /// The owner at [x], [y]; over empty background, the nearest object
+  /// within [reach] pixels (fingers are wider than strings). A tap on a
+  /// wall or the floor is the wall or the floor.
   int near(double x, double y, {int reach = 6}) {
     final hit = at(x, y);
-    if (hit >= 0) return hit;
-    final r0 = hit == -1 ? reach ~/ 2 : reach;
-    for (var r = 1; r <= r0; r++) {
+    if (hit != -2) return hit;
+    for (var r = 1; r <= reach; r++) {
       for (var d = -r; d <= r; d++) {
         for (final (dx, dy) in [(d, -r), (d, r), (-r, d), (r, d)]) {
           final o = at(x + dx / scale, y + dy / scale);
