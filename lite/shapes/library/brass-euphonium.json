@@ -270,6 +270,20 @@
       "sides": 12
     },
     {
+      "id": "valve-knuckles",
+      "shape": "box",
+      "at": [18, 80, 272],
+      "size": [164, 14, 14],
+      "color": "brass"
+    },
+    {
+      "id": "valve-knuckles-upper",
+      "shape": "box",
+      "at": [18, 80, 352],
+      "size": [164, 14, 14],
+      "color": "brass"
+    },
+    {
       "id": "valve-cap-4",
       "shape": "cylinder",
       "at": [84, 80, 382],

@@ -460,7 +460,7 @@
         {
           "id": "neck",
           "shape": "box",
-          "at": [0, -50, 12],
+          "at": [0, -10, 12],
           "size": [50, 25, 200],
           "color": "body"
         },
@@ -513,6 +513,68 @@
           "kind": "surface",
           "at": [0, 0, 460],
           "size": [210, 450]
+        }
+      ],
+      "ports": [
+        {
+          "id": "power-in",
+          "kind": "iec-c14",
+          "at": [40, -225, 60],
+          "label": "Power in"
+        },
+        {
+          "id": "usb-1",
+          "kind": "usb-a",
+          "at": [55, -225, 400],
+          "label": "USB"
+        },
+        {
+          "id": "usb-2",
+          "kind": "usb-a",
+          "at": [55, -225, 385],
+          "label": "USB"
+        },
+        {
+          "id": "usb-3",
+          "kind": "usb-a",
+          "at": [75, -225, 400],
+          "label": "USB"
+        },
+        {
+          "id": "usb-4",
+          "kind": "usb-a",
+          "at": [75, -225, 385],
+          "label": "USB"
+        },
+        {
+          "id": "usb-c",
+          "kind": "usb-c",
+          "at": [65, -225, 368],
+          "label": "USB-C"
+        },
+        {
+          "id": "lan",
+          "kind": "rj45",
+          "at": [65, -225, 348],
+          "label": "Ethernet"
+        },
+        {
+          "id": "audio-out",
+          "kind": "jack-35",
+          "at": [65, -225, 322],
+          "label": "Line out"
+        },
+        {
+          "id": "display-1",
+          "kind": "displayport",
+          "at": [20, -225, 255],
+          "label": "DisplayPort"
+        },
+        {
+          "id": "display-2",
+          "kind": "hdmi-a",
+          "at": [45, -225, 255],
+          "label": "HDMI"
         }
       ]
     },

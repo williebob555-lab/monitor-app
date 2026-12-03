@@ -58,7 +58,7 @@
    "id": "arm-left",
    "shape": "rbox",
    "at": [
-    -70,
+    -60,
     0,
     180
    ],
@@ -74,7 +74,7 @@
    "id": "arm-right",
    "shape": "rbox",
    "at": [
-    70,
+    60,
     0,
     220
    ],

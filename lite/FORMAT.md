@@ -537,7 +537,7 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   leaves each plug straight out, and settles under gravity around and over
   what is in the room (`settleCable`, same boxes as drawing and picking);
   `clips` pin it where you route it. A cable with no length gets its
-  floor route plus 12% (`estimated`); one too short for its route keeps its plugs and
+  floor route plus 20% (`estimated`, never called too short); one too short for its route keeps its plugs and
   says so (`route.tooShort`, `shortBy`) and is drawn red. Cables are solid
   tubes in the room's depth buffer, drawn while editing; status stays on
   the objects. Faint when an end says `connected: false`.

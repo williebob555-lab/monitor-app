@@ -184,25 +184,33 @@ void main() {
       final off = (d.$1 - along * outDir.$1, d.$2 - along * outDir.$2, d.$3 - along * outDir.$3);
       expect(math.sqrt(off.$1 * off.$1 + off.$2 * off.$2 + off.$3 * off.$3), lessThan(0.5));
     }
-    // No kinks: away from the bridge's edges (which it wraps, as a real
-    // cable does), the sharpest turn between neighbouring segments stays
-    // within the minimum bend radius (30 mm here: about 35° per 18 mm
-    // segment); and through the boot the bend only starts to build.
-    var sharpest = 0.0, boot = 0.0;
+    // Elastic all the way: away from the bridge's edges (which it wraps,
+    // as a real cable does), no turn between neighbouring segments is
+    // sharper than the minimum bend radius allows (30 mm: about 35° per
+    // 18 mm segment); right where the boot leaves the plug body it hardly
+    // bends at all; and the bend never jumps from one segment to the next
+    // (curvature changes gradually), so there is no corner where the plug
+    // or the boot ends.
+    final turns = <double>[];
     for (var i = 1; i + 1 < c.path.length; i++) {
       final a = c.path[i - 1], b = c.path[i], d = c.path[i + 1];
       final u = (b.$1 - a.$1, b.$2 - a.$2, b.$3 - a.$3), v = (d.$1 - b.$1, d.$2 - b.$2, d.$3 - b.$3);
       final lu = math.sqrt(u.$1 * u.$1 + u.$2 * u.$2 + u.$3 * u.$3), lv = math.sqrt(v.$1 * v.$1 + v.$2 * v.$2 + v.$3 * v.$3);
-      final cos = (u.$1 * v.$1 + u.$2 * v.$2 + u.$3 * v.$3) / (lu * lv);
-      final turn = math.acos(cos.clamp(-1.0, 1.0)) * 180 / math.pi;
-      final atEdge = (b.$1 - 1500).abs() < 100 && b.$3 > 150;
-      if (!atEdge) sharpest = math.max(sharpest, turn);
-      // Body and boot: the first and last 100 mm (55 + 45) of an 18 mm
-      // segment cable.
-      if (i <= 5 || i >= c.path.length - 6) boot = math.max(boot, turn);
+      turns.add(math.acos(((u.$1 * v.$1 + u.$2 * v.$2 + u.$3 * v.$3) / (lu * lv)).clamp(-1.0, 1.0)) * 180 / math.pi);
     }
-    expect(sharpest, lessThan(36));
-    expect(boot, lessThan(12));
+    bool atEdge(int i) => (c.path[i + 1].$1 - 1500).abs() < 100 && c.path[i + 1].$3 > 150;
+    for (var i = 0; i < turns.length; i++) {
+      if (atEdge(i)) continue;
+      expect(turns[i], lessThan(36), reason: 'turn $i');
+    }
+    // The joint at the end of each plug body (55 mm: the 4th point).
+    expect(turns[3], lessThan(3));
+    expect(turns[turns.length - 4], lessThan(3));
+    // Through each boot and into the cable (the first and last 12
+    // segments), the bend grows or eases by a few degrees at a time.
+    for (final range in [for (var i = 3; i < 15; i++) i, for (var i = turns.length - 15; i < turns.length - 3; i++) i]) {
+      expect((turns[range + 1] - turns[range]).abs(), lessThan(6), reason: 'bend jumps at ${range + 1}: ${turns.map((t) => t.round()).toList()}');
+    }
   });
 
   test('a cable only joins sockets it fits, one plug per socket, and what can\'t be there isn\'t drawn', () {

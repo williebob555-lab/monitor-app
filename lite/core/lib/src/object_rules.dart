@@ -167,3 +167,52 @@ bool _inside(List<(double, double)> poly, (double, double) p) {
   }
   return inside;
 }
+
+/// Lets [room] come to rest the way a real one would, changing as little
+/// as it can: a thing above the floor or its surface drops onto it, a
+/// thing whose centre is off what it stands on lands on whatever is under
+/// it, and things that pass into each other are moved apart, the later
+/// one to the nearest free spot (in 50 mm rings, on the same surface).
+/// Says what it moved, in plain words.
+List<String> settleRoom(Room room) {
+  final said = <String>[];
+  for (final o in room.objects) {
+    if (_onWalls.contains(o.kind)) continue;
+    if (o.z.abs() > 1) {
+      said.add('${o.name} dropped ${o.z.round()} mm onto ${o.on == null ? 'the floor' : room.object(o.on!)?.name ?? 'its surface'}.');
+      o.z = 0;
+    }
+    final under = o.on == null ? null : room.object(o.on!);
+    if (under != null && !_inside(under.footprint(), (o.a, o.b))) {
+      landOn(room, o);
+      said.add('${o.name} was off the edge of ${under.name}; it is now on ${o.on == null ? 'the floor' : room.object(o.on!)!.name}.');
+    }
+  }
+  for (final o in room.objects) {
+    final hits = collisions(room, o);
+    if (hits.isEmpty) continue;
+    final (a0, b0) = (o.a, o.b);
+    final support = o.on == null ? null : room.object(o.on!);
+    var moved = false;
+    for (var r = 50.0; r < 3000 && !moved; r += 50) {
+      for (var k = 0; k < 16 && !moved; k++) {
+        final t = k * math.pi / 8;
+        o.a = a0 + r * math.cos(t);
+        o.b = b0 + r * math.sin(t);
+        final onIt = support == null ? o.footprint().every((p) => p.$1 >= -1 && p.$2 >= -1 && p.$1 <= room.left + 1 && p.$2 <= room.right + 1) : _inside(support.footprint(), (o.a, o.b));
+        moved = onIt && collisions(room, o).isEmpty;
+      }
+    }
+    if (moved) {
+      // What stands on it comes along.
+      final (da, db) = (o.a - a0, o.b - b0);
+      carryRiders(room, o, da, db);
+      said.add('${o.name} was inside ${hits.first.name}; moved ${math.sqrt(da * da + db * db).round()} mm to clear it.');
+    } else {
+      o.a = a0;
+      o.b = b0;
+      said.add('${o.name} is inside ${hits.first.name} and there is no free spot near it.');
+    }
+  }
+  return said;
+}

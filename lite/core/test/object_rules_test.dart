@@ -50,4 +50,22 @@ void main() {
       ..objects.add(RoomObject(id: 'box', kind: 'box', name: 'Box', a: 1500, b: 1500, z: 200, w: 300, d: 300, h: 300));
     expect(checkRoomReality(room).single.text, 'Box floats 200 mm above the floor.');
   });
+
+  test('settling a room drops what floats and moves things out of each other, as little as it can', () {
+    final room = Room(id: 'r', name: 'R', left: 3000, right: 3000);
+    room.objects.addAll([
+      RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 1000, w: 1600, d: 700, h: 740),
+      RoomObject(id: 's1', kind: 'monitor', name: 'Screen 1', a: 900, b: 1000, w: 610, d: 180, h: 420, on: 'desk'),
+      RoomObject(id: 's2', kind: 'monitor', name: 'Screen 2', a: 1100, b: 1000, w: 610, d: 180, h: 420, on: 'desk'),
+      RoomObject(id: 'box', kind: 'box', name: 'Box', a: 2500, b: 2500, z: 150, w: 300, d: 300, h: 300),
+    ]);
+    expect(checkRoomReality(room), hasLength(2));
+    final said = settleRoom(room);
+    expect(said.join(' '), allOf(contains('Box dropped 150 mm'), contains('moved')));
+    expect(checkRoomReality(room), isEmpty, reason: '${checkRoomReality(room)}');
+    // Still on the desk, and not far.
+    final s2 = room.object('s2')!, s1 = room.object('s1')!;
+    expect({s1.on, s2.on}, {'desk'});
+    expect((s2.a - 1100).abs() + (s2.b - 1000).abs() + (s1.a - 900).abs() + (s1.b - 1000).abs(), lessThan(700));
+  });
 }
