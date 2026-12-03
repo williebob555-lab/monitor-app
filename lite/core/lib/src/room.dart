@@ -476,6 +476,106 @@ class Room implements Versioned {
 
 const _under = {'desk', 'corner-desk', 'table'};
 
+/// Flat things (rugs) and things on walls never block anything.
+bool _blocks(Room room, RoomObject o) => o.on == null && !const {'door', 'window', 'rug', 'poster', 'picture', 'clock'}.contains(o.kind) && o.h > 20;
+
+/// The things standing on the floor that [o] would pass into where it is
+/// now: the same rule as [Room.check] (things go under desks and tables;
+/// a shelf over a desk misses it).
+List<RoomObject> collisions(Room room, RoomObject o) {
+  if (!_blocks(room, o)) return const [];
+  final fo = o.footprint();
+  final oz = room.baseOf(o);
+  return [
+    for (final x in room.objects)
+      if (x.id != o.id && _blocks(room, x) && !_under.contains(x.kind) && !_under.contains(o.kind))
+        if (!(oz + o.h <= room.baseOf(x) + 1 || room.baseOf(x) + x.h <= oz + 1) && _overlap(fo, x.footprint())) x
+  ];
+}
+
+/// Moves [o] toward ([a], [b]) as far as it can without passing into
+/// anything (sliding along what it meets, like pushing furniture), and
+/// says whether it moved at all. Something already stuck in another thing
+/// moves freely until it is clear.
+bool moveClear(Room room, RoomObject o, double a, double b) {
+  final (a0, b0) = (o.a, o.b);
+  if (collisions(room, o).isNotEmpty) {
+    o.a = a;
+    o.b = b;
+    return true;
+  }
+  bool clearAt(double x, double y) {
+    o.a = x;
+    o.b = y;
+    final ok = collisions(room, o).isEmpty;
+    o.a = a0;
+    o.b = b0;
+    return ok;
+  }
+
+  // As far along the way as it goes clear (to 10 mm), then the rest of the
+  // way along whichever side is free.
+  (double, double) furthest(double x, double y) {
+    if (clearAt(x, y)) return (x, y);
+    var lo = 0.0, hi = 1.0;
+    for (var i = 0; i < 12; i++) {
+      final m = (lo + hi) / 2;
+      clearAt(a0 + (x - a0) * m, b0 + (y - b0) * m) ? lo = m : hi = m;
+    }
+    double snap(double v) => (v / 10).truncateToDouble() * 10;
+    final p = (a0 + (x - a0) * lo, b0 + (y - b0) * lo);
+    final s = (snap(p.$1 - a0) + a0, snap(p.$2 - b0) + b0);
+    return clearAt(s.$1, s.$2) ? s : (a0, b0);
+  }
+
+  var (x, y) = furthest(a, b);
+  if (x != a || y != b) {
+    // Slide along what it met.
+    final (sa, _) = furthest(a, y);
+    x = sa;
+    final (_, sb) = furthest(x, b);
+    y = sb;
+  }
+  o.a = x;
+  o.b = y;
+  return x != a0 || y != b0;
+}
+
+/// Pulls [o] flush against a neighbour whose side is within [reach] mm, so
+/// things line up the way they would in a real room.
+void snapToNeighbours(Room room, RoomObject o, {double reach = 60}) {
+  if (!_blocks(room, o)) return;
+  (double, double, double, double) box(RoomObject x) {
+    final f = x.footprint();
+    return (f.map((p) => p.$1).reduce(math.min), f.map((p) => p.$2).reduce(math.min), f.map((p) => p.$1).reduce(math.max), f.map((p) => p.$2).reduce(math.max));
+  }
+
+  final me = box(o);
+  double? da, db;
+  for (final x in room.objects) {
+    if (x.id == o.id || !_blocks(room, x) || _under.contains(x.kind)) continue;
+    final n = box(x);
+    final overlapB = me.$2 < n.$4 && n.$2 < me.$4, overlapA = me.$1 < n.$3 && n.$1 < me.$3;
+    if (overlapB) {
+      for (final g in [n.$1 - me.$3, n.$3 - me.$1]) {
+        if (g.abs() > 0.5 && g.abs() <= reach && (da == null || g.abs() < da.abs())) da = g;
+      }
+    }
+    if (overlapA) {
+      for (final g in [n.$2 - me.$4, n.$4 - me.$2]) {
+        if (g.abs() > 0.5 && g.abs() <= reach && (db == null || g.abs() < db.abs())) db = g;
+      }
+    }
+  }
+  final (a0, b0) = (o.a, o.b);
+  if (da != null) o.a += da;
+  if (db != null) o.b += db;
+  if (collisions(room, o).isNotEmpty) {
+    o.a = a0;
+    o.b = b0;
+  }
+}
+
 /// True when two convex polygons overlap with some area (separating axis).
 bool _overlap(List<(double, double)> p, List<(double, double)> q) {
   for (final poly in [p, q]) {

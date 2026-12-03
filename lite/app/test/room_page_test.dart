@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
@@ -374,14 +375,14 @@ void main() {
     final rack = s.room.object('rack-right')!;
     final b0 = rack.b;
     final from = at(tester, (rack.a, rack.b, rack.h));
-    final to = at(tester, (rack.a, rack.b + 400, rack.h));
+    final to = at(tester, (rack.a, rack.b - 400, rack.h));
     final g = await tester.startGesture(from);
     await g.moveBy(const Offset(0, 1));
     await g.moveTo(to);
     await g.up();
     await tester.pump();
     final moved = page(tester).room.object('rack-right')!;
-    expect(moved.b, closeTo(b0 + 400, 50));
+    expect(moved.b, closeTo(b0 - 400, 50));
     expect(moved.b % 10, 0);
     expect(moved.a, rack.d / 2); // still backed onto the right wall
     expect(moved.guess, isFalse);
@@ -478,7 +479,7 @@ void main() {
     expect(shelf.kind, 'shelf');
     expect(page(tester).selected, shelf.id);
     final from = at(tester, (shelf.a, shelf.b, shelf.h));
-    final to = at(tester, (250, shelf.b, shelf.h));
+    final to = at(tester, (250, 1200, shelf.h));
     final g = await tester.startGesture(from);
     await g.moveBy(const Offset(0, 1));
     await g.moveTo(to);
@@ -488,5 +489,90 @@ void main() {
     expect(dropped.rot, 90);
     expect(dropped.a, shelf.d / 2);
     expect(RoomStore(st.folder.root, 'x').get('room')!.object(shelf.id)!.a, shelf.d / 2);
+  });
+
+  testWidgets('zoom with the buttons, the wheel or a pinch; zoomed in, a drag slides the view', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.pump(const Duration(seconds: 1));
+    final s = page(tester);
+    final z0 = s.cam!.zoom;
+    await tester.tap(find.byTooltip('Zoom in'));
+    await tester.pump();
+    expect(page(tester).cam!.zoom, closeTo(z0 * 1.4, 1e-6));
+    // The mouse wheel.
+    final centre = tester.getCenter(find.byKey(RoomPage.sceneKey));
+    final mouse = TestPointer(1, PointerDeviceKind.mouse);
+    await tester.sendEventToBinding(mouse.hover(centre));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, -200)));
+    await tester.pump();
+    expect(page(tester).cam!.zoom, greaterThan(z0 * 1.4));
+    // Two fingers.
+    final before = page(tester).cam!.zoom;
+    final f1 = await tester.startGesture(centre - const Offset(40, 0));
+    final f2 = await tester.startGesture(centre + const Offset(40, 0));
+    await f1.moveTo(centre - const Offset(80, 0));
+    await f2.moveTo(centre + const Offset(80, 0));
+    await f1.up();
+    await f2.up();
+    await tester.pump();
+    expect(page(tester).cam!.zoom, greaterThan(before * 1.5));
+    // A drag on empty floor slides the view instead of turning it.
+    final t0 = page(tester).cam!.target;
+    await tester.dragFrom(tester.getTopLeft(find.byKey(RoomPage.sceneKey)) + const Offset(30, 300), const Offset(60, 0));
+    await tester.pump();
+    expect(page(tester).cam!.target, isNot(t0));
+    await tester.tap(find.byTooltip('Whole room'));
+    await tester.pump();
+    expect(page(tester).cam!.zoom, closeTo(z0, 1e-6));
+    expect(find.byTooltip('Whole room'), findsNothing);
+  });
+
+  testWidgets('editing: remove a thing with one tap, and undo it', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    final n = s.room.objects.length;
+    final desk = s.room.object('desk')!;
+    final riders = s.room.objects.where((o) => o.on == 'desk').length;
+    expect(riders, greaterThan(0));
+    // ignore: invalid_use_of_protected_member
+    s.setState(() => s.selected = 'desk');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Remove'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(page(tester).room.object('desk'), isNull);
+    expect(page(tester).room.objects.length, n - 1 - riders);
+    expect(RoomStore(st.folder.root, 'x').get('room')!.object('desk'), isNull);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(page(tester).room.object('desk')!.a, desk.a);
+    expect(page(tester).room.objects.length, n);
+  });
+
+  testWidgets('editing: a thing dragged into another stops against it instead of passing into it', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    final rack = s.room.object('rack-right')!;
+    final cab = s.room.object('file-cabinet')!;
+    rack.b -= 400;
+    final b0 = rack.b;
+    expect(collisions(s.room, rack), isEmpty);
+    final from = at(tester, (rack.a, rack.b, rack.h));
+    final to = at(tester, (rack.a, cab.b, rack.h));
+    final g = await tester.startGesture(from);
+    await g.moveBy(const Offset(0, 1));
+    await g.moveTo(to);
+    await g.up();
+    await tester.pump();
+    final moved = page(tester).room.object('rack-right')!;
+    expect(moved.b, greaterThan(b0 + 100)); // it went as far as it could
+    expect(collisions(page(tester).room, moved), isEmpty);
   });
 }

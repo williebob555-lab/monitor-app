@@ -169,6 +169,8 @@ class SceneBox {
     this.sides = 12,
     this.low = 0,
     this.taper = 1,
+    this.lean = 0,
+    this.inner = const {},
   });
   final RoomObject object;
 
@@ -192,7 +194,13 @@ class SceneBox {
   final double taper;
   final int sides;
 
-  P3 get centre => (a, b, z + h / 2);
+  /// Degrees its top tips toward its front ([ShapePart.lean]).
+  final double lean;
+
+  /// Faces that look into a hollow part ([ShapePart.open]): drawn in shadow.
+  final Set<String> inner;
+
+  P3 get centre => _at(0, 0, h / 2);
 
   /// The decoration on face [side], if any (`all` applies to every face).
   String? decorOn(String side) => decor[side] ?? (side == 'edge' ? null : decor['all']);
@@ -200,6 +208,7 @@ class SceneBox {
   /// A point in the part's own frame (x across its front, y toward its
   /// front, from the centre of its bottom) in the room.
   P3 _at(double x, double y, double up) {
+    if (lean != 0) y += up * math.tan(lean * math.pi / 180);
     final t = rot * math.pi / 180;
     final f = (math.sin(t), math.cos(t));
     final xs = (-f.$2, f.$1);
@@ -350,35 +359,98 @@ class SceneBox {
 
 /// The parts [o] is drawn as: its shape file ([RoomObject.shape], else the
 /// shape named like its kind, else a plain box), stretched to its size.
-List<SceneBox> boxesOf(Room room, RoomObject o) {
+List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
   final def = room.library.forObject(o.shape, o.kind);
   final k = _scaleOf(o, def);
   final z0 = room.baseOf(o);
   final t = o.rot * math.pi / 180;
   final f = (math.sin(t), math.cos(t));
   final x = (-f.$2, f.$1);
+  SceneBox box(ShapePart p, ShapePart from) => SceneBox(
+        object: o,
+        part: p.id,
+        a: o.a + x.$1 * p.at.$1 + f.$1 * p.at.$2,
+        b: o.b + x.$2 * p.at.$1 + f.$2 * p.at.$2,
+        z: z0 + p.at.$3,
+        w: p.size.$1,
+        d: p.size.$2,
+        h: p.size.$3,
+        rot: (o.rot + p.rot) % 360,
+        prim: p.shape,
+        ink: def.inkOf(from),
+        decor: p.faces,
+        r: p.r,
+        sides: p.sides,
+        low: p.low,
+        taper: p.taper,
+        lean: p.lean,
+      );
   return [
     for (final part in def.parts)
-      if (part.scaled(k) case final p)
-        SceneBox(
-          object: o,
-          part: p.id,
-          a: o.a + x.$1 * p.at.$1 + f.$1 * p.at.$2,
-          b: o.b + x.$2 * p.at.$1 + f.$2 * p.at.$2,
-          z: z0 + p.at.$3,
-          w: p.size.$1,
-          d: p.size.$2,
-          h: p.size.$3,
-          rot: (o.rot + p.rot) % 360,
-          prim: p.shape,
-          ink: def.inkOf(part),
-          decor: p.faces,
-          r: p.r,
-          sides: p.sides,
-          low: p.low,
-          taper: p.taper,
-        )
+      for (final p in part.scaled(k).copies(open: open))
+        if (p.open == null) box(p, part) else ..._shell(box(p, part), p.open!, p.shell)
   ];
+}
+
+/// An open part as thin walls: the side opposite the opening first, then
+/// the rest, each carrying only its own outer face's decoration, its inside
+/// face marked [SceneBox.inner].
+List<SceneBox> _shell(SceneBox whole, String open, double t) {
+  const names = [('left', 'right'), ('back', 'front'), ('bottom', 'top')];
+  final axis = names.indexWhere((n) => n.$1 == open || n.$2 == open);
+  final atHi = names[axis].$2 == open;
+  // Bounds in the part's frame: x across, y toward its front, z up.
+  final lo = [-whole.w / 2, -whole.d / 2, 0.0], hi = [whole.w / 2, whole.d / 2, whole.h];
+  final t2 = [math.min(t, whole.w / 3), math.min(t, whole.d / 3), math.min(t, whole.h / 3)];
+  final out = <SceneBox>[];
+  void slab(List<double> l, List<double> h, String outer, String inside) {
+    final (cx, cy) = ((l[0] + h[0]) / 2, (l[1] + h[1]) / 2);
+    final at = whole._at(cx, cy, l[2]);
+    final d = whole.decor[outer] ?? whole.decor['all'];
+    out.add(SceneBox(
+      object: whole.object,
+      part: whole.part,
+      a: at.$1,
+      b: at.$2,
+      z: at.$3,
+      w: h[0] - l[0],
+      d: h[1] - l[1],
+      h: h[2] - l[2],
+      rot: whole.rot,
+      ink: whole.ink,
+      decor: {if (d != null) outer: d},
+      lean: whole.lean,
+      inner: {inside},
+    ));
+  }
+
+  // The far wall, whole.
+  {
+    final l = [...lo], h = [...hi];
+    if (atHi) {
+      h[axis] = lo[axis] + t2[axis];
+    } else {
+      l[axis] = hi[axis] - t2[axis];
+    }
+    slab(l, h, atHi ? names[axis].$1 : names[axis].$2, open);
+  }
+  final l0 = [...lo], h0 = [...hi];
+  if (atHi) {
+    l0[axis] += t2[axis];
+  } else {
+    h0[axis] -= t2[axis];
+  }
+  final others = [for (var i = 0; i < 3; i++) if (i != axis) i];
+  for (final (n, ax) in others.indexed) {
+    final l = [...l0], h = [...h0];
+    if (n == 1) {
+      l[others[0]] += t2[others[0]];
+      h[others[0]] -= t2[others[0]];
+    }
+    slab([...l]..[ax] = lo[ax], [...h]..[ax] = lo[ax] + t2[ax], names[ax].$1, names[ax].$2);
+    slab([...l]..[ax] = hi[ax] - t2[ax], [...h]..[ax] = hi[ax], names[ax].$2, names[ax].$1);
+  }
+  return out;
 }
 
 /// The walls and floor: (floor, left wall, right wall) as faces, seen from
@@ -397,7 +469,7 @@ List<SceneBox> boxesOf(Room room, RoomObject o) {
 /// Every box in the room in drawing order: objects furthest first (by the
 /// centre of each object), anything standing on another object after it,
 /// and each object's own boxes furthest first.
-List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const {}}) {
+List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const {}, bool Function(RoomObject o)? open}) {
   final objs = [
     for (final o in room.objects)
       if (!hidden.contains(o.id) && !const {'door', 'window'}.contains(o.kind)) o
@@ -413,10 +485,175 @@ List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const
   }
 
   objs.sort((x, y) => key(y).compareTo(key(x)));
-  return [
-    for (final o in objs)
-      ...(boxesOf(room, o)..sort((x, y) => cam.project(y.centre).$3.compareTo(cam.project(x.centre).$3)))
-  ];
+  // Every part of every object ordered together: a chair under a desk, a
+  // rack beside a cabinet, a pillow on a bed are drawn by where they really
+  // are, not by their objects' centres (Wilson 2026-12-01: "sometimes
+  // things are rendered over other things even though they are behind").
+  return partOrder([
+    for (final o in objs) ...boxesOf(room, o, open: open?.call(o) ?? false)
+  ], cam);
+}
+
+/// True when [a] and [b] really cover each other as [cam] sees them.
+bool coverOnScreen(SceneBox a, SceneBox b, RoomCamera cam) {
+  List<(double, double)> h(SceneBox x) => _hull([for (final f in x.faces()) for (final c in f.corners) if (cam.project(c) case (final px, final py, _)) (px, py)]);
+  return _cover(h(a), h(b));
+}
+
+/// The convex outline of [pts] (counter-clockwise).
+List<(double, double)> _hull(List<(double, double)> pts) {
+  final p = [...pts]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+  if (p.length < 3) return p;
+  double cross((double, double) o, (double, double) a, (double, double) b) => (a.$1 - o.$1) * (b.$2 - o.$2) - (a.$2 - o.$2) * (b.$1 - o.$1);
+  final lower = <(double, double)>[], upper = <(double, double)>[];
+  for (final q in p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower.last, q) <= 1e-9) {
+      lower.removeLast();
+    }
+    lower.add(q);
+  }
+  for (final q in p.reversed) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper.last, q) <= 1e-9) {
+      upper.removeLast();
+    }
+    upper.add(q);
+  }
+  return [...lower.sublist(0, lower.length - 1), ...upper.sublist(0, upper.length - 1)];
+}
+
+/// True when two convex outlines overlap by more than a hair (sharing an
+/// edge is not covering).
+bool _cover(List<(double, double)> p, List<(double, double)> q) {
+  if (p.length < 3 || q.length < 3) return false;
+  for (final poly in [p, q]) {
+    for (var i = 0; i < poly.length; i++) {
+      final a = poly[i], b = poly[(i + 1) % poly.length];
+      final nx = b.$2 - a.$2, ny = a.$1 - b.$1;
+      final len = math.sqrt(nx * nx + ny * ny);
+      if (len < 1e-9) continue;
+      var minP = double.infinity, maxP = -double.infinity, minQ = double.infinity, maxQ = -double.infinity;
+      for (final (x, y) in p) {
+        final v = (x * nx + y * ny) / len;
+        minP = math.min(minP, v);
+        maxP = math.max(maxP, v);
+      }
+      for (final (x, y) in q) {
+        final v = (x * nx + y * ny) / len;
+        minQ = math.min(minQ, v);
+        maxQ = math.max(maxQ, v);
+      }
+      if (maxP <= minQ + 0.05 || maxQ <= minP + 0.05) return false;
+    }
+  }
+  return true;
+}
+
+/// Left, top, right, bottom on screen.
+typedef Rect2 = (double, double, double, double);
+
+/// An object's parts in drawing order, furthest first. Parts that are
+/// apart along x, y or z (a pillow on a mattress, a shelf's side and its
+/// books) are ordered by which side the camera is on, which sorting by
+/// centres alone gets wrong for long thin parts; the rest by centre.
+List<SceneBox> partOrder(List<SceneBox> boxes, RoomCamera cam) {
+  final n = boxes.length;
+  final depth = [for (final b in boxes) cam.project(b.centre).$3];
+  final idx = List.generate(n, (i) => i)..sort((x, y) => depth[y].compareTo(depth[x]));
+  if (n < 2 || n > 2000) return [for (final i in idx) boxes[i]];
+  final look = cam.look;
+  final bounds = <(List<double>, List<double>)>[];
+  final screen = <Rect2>[];
+  final hulls = <List<(double, double)>>[];
+  for (final b in boxes) {
+    var r = (double.infinity, double.infinity, -double.infinity, -double.infinity);
+    for (final f in b.faces()) {
+      for (final c in f.corners) {
+        final (x, y, _) = cam.project(c);
+        r = (math.min(r.$1, x), math.min(r.$2, y), math.max(r.$3, x), math.max(r.$4, y));
+      }
+    }
+    screen.add(r);
+    hulls.add(_hull([for (final f in b.faces()) for (final c in f.corners) if (cam.project(c) case (final x, final y, _)) (x, y)]));
+    final lo = [double.infinity, double.infinity, double.infinity], hi = [-double.infinity, -double.infinity, -double.infinity];
+    for (final f in b.faces()) {
+      for (final c in f.corners) {
+        final v = [c.$1, c.$2, c.$3];
+        for (var k = 0; k < 3; k++) {
+          lo[k] = math.min(lo[k], v[k]);
+          hi[k] = math.max(hi[k], v[k]);
+        }
+      }
+    }
+    bounds.add((lo, hi));
+  }
+  final lk = [look.$1, look.$2, look.$3];
+  // after[i]: the parts that must be drawn after i (in front of it).
+  final after = List.generate(n, (_) => <int>[]);
+  final waiting = List.filled(n, 0);
+  void behind(int far, int near) {
+    after[far].add(near);
+    waiting[near]++;
+  }
+
+  for (var i = 0; i < n; i++) {
+    final si = screen[i];
+    final (li, hi) = bounds[i];
+    for (var j = i + 1; j < n; j++) {
+      // Only parts that cover each other on screen need an order; ordering
+      // the rest too can only make loops.
+      final sj = screen[j];
+      if (si.$3 <= sj.$1 + 0.01 || sj.$3 <= si.$1 + 0.01 || si.$4 <= sj.$2 + 0.01 || sj.$4 <= si.$2 + 0.01) continue;
+      // Their outlines must really cover each other, not just their
+      // rectangles: two planes can disagree about parts that never touch,
+      // and those disagreements are what make loops.
+      if (!_cover(hulls[i], hulls[j])) continue;
+      final (lj, hj) = bounds[j];
+      // A plane between them, across the axis the camera looks most along.
+      var best = -1;
+      var score = 0.0;
+      for (var k = 0; k < 3; k++) {
+        if (lk[k].abs() < 1e-6) continue;
+        if (hi[k] <= lj[k] + 0.5 || hj[k] <= li[k] + 0.5) {
+          if (lk[k].abs() > score) {
+            score = lk[k].abs();
+            best = k;
+          }
+        }
+      }
+      if (best < 0) continue;
+      final iLow = hi[best] <= lj[best] + 0.5;
+      // Looking toward +axis: the higher one is further.
+      final iFurther = lk[best] > 0 ? !iLow : iLow;
+      iFurther ? behind(i, j) : behind(j, i);
+    }
+  }
+  // Furthest ready part first; on a loop, the furthest left.
+  final rank = List.filled(n, 0);
+  for (final (r, i) in idx.indexed) {
+    rank[i] = r;
+  }
+  final out = <SceneBox>[];
+  final done = List.filled(n, false);
+  final ready = <int>{for (var i = 0; i < n; i++) if (waiting[i] == 0) i};
+  var cursor = 0;
+  while (out.length < n) {
+    int picked;
+    if (ready.isNotEmpty) {
+      picked = ready.reduce((x, y) => rank[x] < rank[y] ? x : y);
+      ready.remove(picked);
+    } else {
+      while (done[idx[cursor]]) {
+        cursor++;
+      }
+      picked = idx[cursor];
+    }
+    done[picked] = true;
+    out.add(boxes[picked]);
+    for (final j in after[picked]) {
+      if (--waiting[j] == 0 && !done[j]) ready.add(j);
+    }
+  }
+  return out;
 }
 
 /// The object whose drawn box is on top at screen point ([x], [y]) (logical

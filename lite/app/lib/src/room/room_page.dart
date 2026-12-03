@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -86,7 +88,7 @@ class RoomPage extends StatefulWidget {
   State<RoomPage> createState() => RoomPageState();
 }
 
-class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin {
+class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late Room room;
 
   /// True until the room has been written to the shared folder: it is the
@@ -116,14 +118,80 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   // Room-view orbit: how far the person has turned the corner view.
   double _orbit = 0;
 
+  /// Zoom on the whole-room views (1 = everything fits), and how far the
+  /// view has been slid along the floor (mm) while zoomed in. Pinch, the
+  /// mouse wheel or the +/- buttons (Wilson 2026-12-01: "no way to zoom").
+  double _zoom = 1;
+  (double, double) _pan = (0, 0);
+  double _zoomStart = 1;
+  static const minZoom = 0.7, maxZoom = 6.0;
+
+  RoomCamera _zoomed(RoomCamera v) =>
+      RoomCamera(target: (v.target.$1 + _pan.$1, v.target.$2 + _pan.$2, v.target.$3), yaw: v.yaw, pitch: v.pitch, zoom: v.zoom * _zoom);
+
+  /// Zooms to [z], keeping the room under [at] (screen px from the centre)
+  /// where it is.
+  void setZoom(double z, {Offset at = Offset.zero}) {
+    final c = cam;
+    if (c == null || _glide.isAnimating) return;
+    final nz = z.clamp(minZoom, maxZoom);
+    if ((nz - _zoom).abs() < 1e-4) return;
+    final k = 1 - _zoom / nz;
+    final (da, db) = floorDelta(c, at.dx * k, at.dy * k);
+    setState(() {
+      _zoom = nz;
+      if (_zoom <= 1.0001) {
+        _pan = (0, 0);
+      } else {
+        _pan = (_pan.$1 - da, _pan.$2 - db);
+      }
+      cam = viewFor(focus);
+    });
+  }
+
+  /// Fingers on the glass, for pinching.
+  final _fingers = <int, Offset>{};
+  double? _pinchFrom;
+
+  void _finger(int id, Offset? at) {
+    if (at == null) {
+      _fingers.remove(id);
+    } else {
+      _fingers[id] = at;
+    }
+    if (_fingers.length < 2) {
+      _pinchFrom = null;
+      return;
+    }
+    final [a, b, ...] = _fingers.values.toList();
+    final dist = (a - b).distance;
+    if (_pinchFrom == null) {
+      // A second finger: whatever the first was dragging stays put.
+      _pinchFrom = dist;
+      _zoomStart = _zoom;
+      final o = _dragging == null ? null : room.object(_dragging!);
+      if (o != null) {
+        setState(() => moveClear(room, o, _objStart.$1, _objStart.$2));
+      }
+      _dragging = null;
+      return;
+    }
+    if (roomLevel && _pinchFrom! > 1) setZoom(_zoomStart * dist / _pinchFrom!, at: (a + b) / 2 - Offset(_size.width / 2, _size.height / 2));
+  }
+
+  /// Whole-room views (the corner, the plan) can be zoomed and slid.
+  bool get roomLevel => editing || stack.length == 1;
+
   AppState get st => widget.state;
   RoomFocus get focus => stack.last;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _load();
     st.addListener(_changed);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _spinWhenNeeded());
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
     });
@@ -136,6 +204,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _spinTimer?.cancel();
     st.removeListener(_changed);
     _glide.dispose();
     super.dispose();
@@ -145,6 +215,34 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     if (!mounted) return;
     _loadPanels();
     setState(() {});
+    _spinWhenNeeded();
+  }
+
+  // ---- the floating "!" turns only while it is seen ----
+
+  double spin = 0;
+  Timer? _spinTimer;
+  bool _onScreen = true;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _onScreen = state == AppLifecycleState.resumed;
+    _spinWhenNeeded();
+  }
+
+  /// About 8 frames a second, and none at all when nothing is wrong, the
+  /// app is in the background or the screen is off.
+  void _spinWhenNeeded() {
+    final want = _onScreen && mounted && !editing && alertsIn(room, live).isNotEmpty;
+    if (want && _spinTimer == null) {
+      _spinTimer = Timer.periodic(const Duration(milliseconds: 125), (_) {
+        if (!mounted) return;
+        setState(() => spin = (spin + 0.05) % 1);
+      });
+    } else if (!want && _spinTimer != null) {
+      _spinTimer!.cancel();
+      _spinTimer = null;
+    }
   }
 
   void _load() {
@@ -212,12 +310,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   RoomCamera viewFor(RoomFocus f) {
     final w = _size.width, h = _size.height;
     if (editing) {
-      return plan
+      return _zoomed(plan
           ? roomViewpoint(room, w, h, pitch: 90, whole: true)
-          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true);
+          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true));
     }
     final o = f.object == null ? null : room.object(f.object!);
-    if (o == null) return roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit);
+    if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit));
     if (f.screen) return screenViewpoint(room, o, w, h);
     if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h));
     final v = objectViewpoint(room, o, w, h);
@@ -498,6 +596,15 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   void _dragUpdate(Offset p, Offset delta) {
     final c = cam;
     if (c == null) return;
+    if (_dragging == null && roomLevel && _zoom > 1.0001 && !_glide.isAnimating) {
+      // Zoomed in: the finger slides the view along the floor.
+      final (da, db) = floorDelta(c, delta.dx, delta.dy);
+      setState(() {
+        _pan = (_pan.$1 - da, _pan.$2 - db);
+        cam = viewFor(focus);
+      });
+      return;
+    }
     if (!editing || (_dragging == null && !plan)) {
       // Turn the corner view a little; never far enough to lose the walls.
       if (stack.length == 1 && !_glide.isAnimating && !plan) {
@@ -513,18 +620,29 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     // Slide along the floor under the finger, from any angle.
     final d = p - _dragStart;
     final (da, db) = floorDelta(c, d.dx, d.dy);
-    setState(() {
-      o.a = ((_objStart.$1 + da) / 10).roundToDouble() * 10;
-      o.b = ((_objStart.$2 + db) / 10).roundToDouble() * 10;
-    });
+    // Pushed like furniture: it slides along what it meets and never
+    // passes into it (Wilson 2026-12-01: "it lets me clip things into
+    // other things").
+    setState(() => moveClear(room, o, ((_objStart.$1 + da) / 10).roundToDouble() * 10, ((_objStart.$2 + db) / 10).roundToDouble() * 10));
   }
 
   void _dragEnd() {
     final o = _dragging == null ? null : room.object(_dragging!);
     _dragging = null;
     if (o == null) return;
-    // Back against a wall when dropped near one, and inside the room.
-    setState(() => settle(room, o));
+    // Back against a wall when dropped near one, and inside the room; but
+    // never into something else.
+    setState(() {
+      final before = (o.a, o.b, o.rot);
+      final clear = collisions(room, o).isEmpty;
+      settle(room, o);
+      if (clear && collisions(room, o).isNotEmpty) {
+        o.a = before.$1;
+        o.b = before.$2;
+        o.rot = before.$3;
+      }
+      snapToNeighbours(room, o);
+    });
     o.guess = false;
     save();
   }
@@ -562,6 +680,35 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
       }
     });
     save();
+  }
+
+  /// Takes [o] out of the room, with an undo. Things standing on it come
+  /// off with it and go back with it.
+  void removeObject(RoomObject o) {
+    final i = room.objects.indexOf(o);
+    final riders = [for (final x in room.objects) if (x.on == o.id) x];
+    setState(() {
+      room.objects.removeWhere((x) => x.id == o.id || x.on == o.id);
+      selected = null;
+    });
+    save();
+    final m = ScaffoldMessenger.maybeOf(context);
+    m?.hideCurrentSnackBar();
+    m?.showSnackBar(SnackBar(
+      content: Text('Removed ${o.name}${riders.isEmpty ? '' : ' and what was on it'}'),
+      action: SnackBarAction(
+        label: 'Undo',
+        onPressed: () {
+          if (!mounted) return;
+          setState(() {
+            room.objects.insert(i.clamp(0, room.objects.length), o);
+            room.objects.addAll(riders);
+            selected = o.id;
+          });
+          save();
+        },
+      ),
+    ));
   }
 
   /// Puts a new [kind] in the middle of the floor, selected, ready to drag.
@@ -841,13 +988,23 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
           final roomLinks = editing ? cables : const <RoomCable>[];
           return Stack(children: [
             Positioned.fill(
+              child: Listener(
+              onPointerDown: (e) => _finger(e.pointer, e.localPosition),
+              onPointerMove: (e) => _finger(e.pointer, e.localPosition),
+              onPointerUp: (e) => _finger(e.pointer, null),
+              onPointerCancel: (e) => _finger(e.pointer, null),
+              onPointerSignal: (e) {
+                if (e is PointerScrollEvent && roomLevel) setZoom(_zoom * math.exp(-e.scrollDelta.dy / 500), at: e.localPosition - Offset(_size.width / 2, _size.height / 2));
+              },
               child: GestureDetector(
                 // Drags start where the finger went down, so a quick drag
                 // still moves the thing under it.
                 dragStartBehavior: DragStartBehavior.down,
                 onTapUp: (d) => _tap(d.localPosition),
-                onPanStart: (d) => _dragStartAt(d.localPosition),
-                onPanUpdate: (d) => _dragUpdate(d.localPosition, d.delta),
+                // One finger drags (a thing, or the view); two pinch to zoom
+                // (the Listener above), and then the drag stands still.
+                onPanStart: (d) => _fingers.length > 1 ? null : _dragStartAt(d.localPosition),
+                onPanUpdate: (d) => _fingers.length > 1 ? null : _dragUpdate(d.localPosition, d.delta),
                 onPanEnd: (_) => _dragEnd(),
                 onDoubleTap: editing && selected != null ? () => editObject(room.object(selected!)!) : null,
                 child: RepaintBoundary(
@@ -866,9 +1023,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                             selected: selected,
                             editing: editing,
                             dpr: _dpr,
+                            spin: spin,
+                            pixel: RoomPainter.pixelFor(size, close: !editing && f.object != null),
                           ),
                   ),
                 ),
+              ),
               ),
             ),
             if ((starter && !editing && stack.length == 1) || saveError != null)
@@ -881,6 +1041,19 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                 if (saveError case final error?)
                   Padding(padding: const EdgeInsets.only(top: 4), child: _Note(error, C.fault)),
               ])),
+            // On the right edge, half way down: clear of the notes at the top
+            // and the editing tray at the bottom.
+            if (roomLevel && cam != null)
+              Positioned(
+                right: 8,
+                top: size.height * 0.36,
+                child: _ZoomButtons(
+                  zoom: _zoom,
+                  onIn: () => setZoom(_zoom * 1.4),
+                  onOut: () => setZoom(_zoom / 1.4),
+                  onReset: () => setZoom(1),
+                ),
+              ),
             if (editing)
               Positioned(
                 left: 12,
@@ -892,6 +1065,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
                   onAdd: addObject,
                   onMore: browseShapes,
                   onEdit: () => editObject(room.object(selected!)!),
+                  onRemove: () => removeObject(room.object(selected!)!),
                   onTurn: () {
                     final s = room.object(selected!)!;
                     setState(() {
@@ -957,11 +1131,11 @@ class _StarterNote extends StatelessWidget {
 }
 
 class _EditBar extends StatelessWidget {
-  const _EditBar({required this.selected, required this.problems, required this.onAdd, required this.onMore, required this.onEdit, required this.onTurn});
+  const _EditBar({required this.selected, required this.problems, required this.onAdd, required this.onMore, required this.onEdit, required this.onTurn, required this.onRemove});
   final RoomObject? selected;
   final List<String> problems;
   final ValueChanged<String> onAdd;
-  final VoidCallback onMore, onEdit, onTurn;
+  final VoidCallback onMore, onEdit, onTurn, onRemove;
   @override
   Widget build(BuildContext context) {
     final s = selected;
@@ -1008,11 +1182,37 @@ class _EditBar extends StatelessWidget {
             ),
             IconButton(tooltip: 'Turn', onPressed: onTurn, icon: const Icon(Icons.rotate_90_degrees_cw_outlined)),
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
+            IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
           ]),
         for (final p in problems.take(3)) Text(p, style: TextStyle(color: px('amber', 3), fontSize: 12)),
       ]),
     );
   }
+}
+
+/// Zoom in, out, and back to the whole room.
+class _ZoomButtons extends StatelessWidget {
+  const _ZoomButtons({required this.zoom, required this.onIn, required this.onOut, required this.onReset});
+  final double zoom;
+  final VoidCallback onIn, onOut, onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget b(String tip, IconData icon, VoidCallback? on) => Container(
+          margin: const EdgeInsets.only(bottom: 4),
+          decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: px('grey', 4))),
+          child: IconButton(tooltip: tip, onPressed: on, icon: Icon(icon, size: 20), visualDensity: VisualDensity.compact),
+        );
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      b('Zoom in', Icons.add, zoom < _RoomZoom.max - 1e-3 ? onIn : null),
+      b('Zoom out', Icons.remove, zoom > _RoomZoom.min + 1e-3 ? onOut : null),
+      if ((zoom - 1).abs() > 1e-3) b('Whole room', Icons.fit_screen_outlined, onReset),
+    ]);
+  }
+}
+
+abstract final class _RoomZoom {
+  static const min = RoomPageState.minZoom, max = RoomPageState.maxZoom;
 }
 
 /// What the camera is looking at, in words, with the way in.

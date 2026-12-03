@@ -102,6 +102,8 @@ class _ShapeViewState extends State<ShapeView> {
             tags: false,
             shell: _pitch >= 0,
             dpr: MediaQuery.devicePixelRatioOf(context),
+            pixel: RoomPainter.pixelFor(Size(box.maxWidth, box.maxHeight)),
+            openAll: true,
           ),
         )),
       );
