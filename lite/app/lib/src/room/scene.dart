@@ -174,10 +174,11 @@ class RoomPainter extends CustomPainter {
     // and see-through panels have holes, so they hide nothing.
     final overlays = <void Function()>[];
     if (shell && !thumb) _shell(canvas, surfaces, overlays);
-    final objects = <RoomObject, List<SceneBox>>{};
-    for (final box in sceneOrder(room, cam, open: _isOpen)) {
-      (objects[box.object] ??= []).add(box);
-    }
+    // No drawing order: the depth buffer settles who is in front.
+    final objects = <RoomObject, List<SceneBox>>{
+      for (final o in room.objects)
+        if (!const {'door', 'window'}.contains(o.kind)) o: boxesOf(room, o, open: _isOpen(o)),
+    };
     final owners = objects.keys.toList();
     for (final (owner, MapEntry(key: object, value: parts)) in objects.entries.indexed) {
       final shape = room.library.forObject(object.shape, object.kind);
@@ -210,6 +211,7 @@ class RoomPainter extends CustomPainter {
           },
     ];
     final hits = paintScene(canvas, size, cam, surfaces,
+        scale: pixel > 0 ? 1 / pixel : 1,
         edge: (owner) => owner < 0 ? null : edges[owner],
         between: (c, region) {
           if (!shell || thumb) return;

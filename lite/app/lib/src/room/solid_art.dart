@@ -267,31 +267,38 @@ class SceneSurface {
 /// What was drawn where, for picking with the same geometry the eye sees:
 /// the owner of the nearest surface under each art pixel.
 class SceneHits {
-  SceneHits(this.left, this.top, this.width, this.height, this.owners);
+  SceneHits(this.left, this.top, this.width, this.height, this.owners, [this.scale = 1]);
   final int left, top, width, height;
   final Int32List owners;
 
-  /// The owner at [x], [y] (art pixels from the centre), or -1.
+  /// Grid pixels per logical px.
+  final double scale;
+
+  /// The owner at [x], [y] (logical px from the centre): -1 for the walls
+  /// and floor, -2 for nothing at all.
   int at(double x, double y) {
-    final i = x.floor() - left, j = y.floor() - top;
-    if (i < 0 || j < 0 || i >= width || j >= height) return -1;
+    final i = (x * scale).floor() - left, j = (y * scale).floor() - top;
+    if (i < 0 || j < 0 || i >= width || j >= height) return -2;
     return owners[j * width + i];
   }
 
-  /// The owner at [x], [y], or the nearest one within [reach] pixels
-  /// (fingers are wider than strings).
+  /// The owner at [x], [y], or the nearest object within a few pixels
+  /// (fingers are wider than strings): [reach] over empty background,
+  /// half that over a wall or the floor, so a tap on open floor is still
+  /// the floor.
   int near(double x, double y, {int reach = 6}) {
     final hit = at(x, y);
     if (hit >= 0) return hit;
-    for (var r = 1; r <= reach; r++) {
+    final r0 = hit == -1 ? reach ~/ 2 : reach;
+    for (var r = 1; r <= r0; r++) {
       for (var d = -r; d <= r; d++) {
         for (final (dx, dy) in [(d, -r), (d, r), (-r, d), (r, d)]) {
-          final o = at(x + dx, y + dy);
+          final o = at(x + dx / scale, y + dy / scale);
           if (o >= 0) return o;
         }
       }
     }
-    return -1;
+    return hit;
   }
 }
 
@@ -306,9 +313,14 @@ SceneHits paintScene(
   Size viewport,
   RoomCamera camera,
   List<SceneSurface> surfaces, {
+  double scale = 1,
   required int? Function(int owner) edge,
   void Function(Canvas canvas, Path Function(bool Function(SceneSurface s) which) region)? between,
 }) {
+  // The grid is [scale] pixels to a logical px: the art's own pixels, so
+  // nothing is computed finer than it is shown.
+  camera = camera.withZoom(camera.zoom * scale);
+  viewport = viewport * scale;
   final left = (-viewport.width / 2).floor(), top = (-viewport.height / 2).floor();
   final width = viewport.width.ceil() + 1, height = viewport.height.ceil() + 1;
   final right = left + width, bottom = top + height;
@@ -343,7 +355,7 @@ SceneHits paintScene(
 
   // Owners per pixel, and the outline where an object meets something
   // farther away (or nothing).
-  final owners = Int32List(words.length)..fillRange(0, words.length, -1);
+  final owners = Int32List(words.length)..fillRange(0, words.length, -2);
   for (var i = 0; i < ids.length; i++) {
     if (ids[i] >= 0) owners[i] = surfaces[ids[i]].owner;
   }
@@ -381,6 +393,8 @@ SceneHits paintScene(
     return path;
   }
 
+  canvas.save();
+  canvas.scale(1 / scale);
   // Flat colours, one path per colour.
   final runs = <int, Path>{};
   for (var y = 0; y < height; y++) {
@@ -401,18 +415,36 @@ SceneHits paintScene(
     canvas.drawPath(path, fill(Color(ink)));
   }
 
-  // Detail drawn with the canvas, only where its surface is in front.
-  final drawn = <int>{for (var i = 0; i < ids.length; i++) if (ids[i] >= 0 && surfaces[ids[i]].draw != null) ids[i]};
-  for (final index in drawn.toList()..sort()) {
+  // Detail drawn with the canvas, only where its surface is in front: one
+  // pass over the grid collects every such surface's runs.
+  final regions = <int, Path>{};
+  for (var y = 0; y < height; y++) {
+    final row = y * width;
+    var x = 0;
+    while (x < width) {
+      final id = ids[row + x];
+      final x0 = x++;
+      while (x < width && ids[row + x] == id) {
+        x++;
+      }
+      if (id >= 0 && surfaces[id].draw != null) {
+        (regions[id] ??= Path()).addRect(Rect.fromLTWH((left + x0).toDouble(), (top + y).toDouble(), (x - x0).toDouble(), 1));
+      }
+    }
+  }
+  for (final index in regions.keys.toList()..sort()) {
     canvas.save();
-    canvas.clipPath(runsWhere((i) => ids[i] == index), doAntiAlias: false);
+    canvas.clipPath(regions[index]!, doAntiAlias: false);
+    canvas.scale(scale);
     surfaces[index].draw!(canvas);
     canvas.restore();
   }
+  canvas.scale(scale);
   between?.call(canvas, (which) {
     final hit = [for (final s in surfaces) which(s)];
-    return runsWhere((i) => ids[i] >= 0 && hit[ids[i]]);
+    return runsWhere((i) => ids[i] >= 0 && hit[ids[i]]).transform(Matrix4.diagonal3Values(1 / scale, 1 / scale, 1).storage);
   });
+  canvas.scale(1 / scale);
   // Outlines last, over any detail.
   final inks = <int, Path>{};
   for (var y = 0; y < height; y++) {
@@ -426,5 +458,6 @@ SceneHits paintScene(
   for (final MapEntry(key: ink, value: path) in inks.entries) {
     canvas.drawPath(path, fill(Color(ink)));
   }
-  return SceneHits(left, top, width, height, owners);
+  canvas.restore();
+  return SceneHits(left, top, width, height, owners, scale);
 }
