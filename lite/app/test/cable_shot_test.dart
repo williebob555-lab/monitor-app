@@ -58,6 +58,10 @@ void main() {
     for (final (name, cam) in [
       ('', whole),
       ('-close', RoomCamera(target: (1200, 1100, 300), yaw: whole.yaw, pitch: whole.pitch, zoom: whole.zoom * 2.6)),
+      // Each plug up close, from more than one side.
+      for (final (what, at) in [('amp', (869.0, 299.0, 400.0)), ('pod', (1250.0, 1385.0, 40.0)), ('bass', (1369.0, 600.0, 130.0))])
+        for (final (side, turn) in [('a', 0.0), ('b', 50.0), ('c', -50.0)])
+          ('-$what-$side', RoomCamera(target: at, yaw: whole.yaw + turn, pitch: whole.pitch, zoom: whole.zoom * 6)),
     ]) {
       final key = GlobalKey();
       await tester.pumpWidget(RepaintBoundary(

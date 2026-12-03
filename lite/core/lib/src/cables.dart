@@ -239,7 +239,10 @@ List<String> checkPorts(Map<Object?, Object?> j) {
   final lib = library ?? Library.builtIn;
   final c = lib.connectors[kind];
   if (c != null) return (family: c.family, label: c.label, signals: c.signals.toSet());
-  final same = [for (final c in lib.connectors.values) if (c.fit == kind) c];
+  final same = [
+    for (final c in lib.connectors.values)
+      if (c.fit == kind) c
+  ];
   if (same.isEmpty) return null;
   return (family: same.first.family, label: same.first.label.replaceAll(RegExp(r' \(.*\)'), ''), signals: {for (final c in same) ...c.signals});
 }
@@ -330,7 +333,10 @@ class RoomCableDecl {
         if (length != null) 'length': length,
         if (length != null) 'lengthSrc': lengthSrc,
         if (item != null) 'item': item,
-        if (clips.isNotEmpty) 'clips': [for (final c in clips) [c.$1, c.$2, c.$3]],
+        if (clips.isNotEmpty)
+          'clips': [
+            for (final c in clips) [c.$1, c.$2, c.$3]
+          ],
         if (diameter != null) 'diameter': diameter,
       };
 
@@ -420,11 +426,18 @@ void plugCable(Room room, RoomCableDecl cable) {
 void unplugCable(Room room, String id) {
   final list = room.extra['cables'];
   if (list is! List) return;
-  room.extra['cables'] = [for (final j in list) if (!(j is Map && j['id'] == id)) j];
+  room.extra['cables'] = [
+    for (final j in list)
+      if (!(j is Map && j['id'] == id)) j
+  ];
   if ((room.extra['cables'] as List).isEmpty) room.extra.remove('cables');
 }
 
 // ---- plugs ----
+
+/// How strongly the cable resists bending, per constraint pass: its own
+/// jacket, and at the root of a strain relief boot.
+const _bendCable = 0.3, _bendBoot = 0.8;
 
 /// What sticks out of a socket: the plug's rigid body ([body] mm long,
 /// [radius] mm), then its strain relief boot ([boot] mm), which bends but
@@ -517,12 +530,15 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
   for (var i = 1; i <= bBody; i++) {
     holds[last - i] = _add(b, _scale(bDir, rest * i));
   }
-  // Then the strain relief: stiff where it leaves the plug, easing to the
-  // cable's own stiffness over twice the boot's length.
+  // The cable is an elastic rod: it resists bending everywhere, and its
+  // strain relief boot resists more, most where it leaves the plug body
+  // and smoothly less (a cosine) until, at twice the boot's length, it is
+  // just cable. No step anywhere, so the curve's direction and its
+  // curvature both carry on smoothly from the plug into the hanging span.
   final stiff = List<double>.filled(pts.length, 0);
   for (var i = 0; i < pts.length; i++) {
     final fromA = (i - aBody) * rest, fromB = (last - bBody - i) * rest;
-    double k(double s, double boot) => s <= 0 || s >= 2 * boot ? 0 : 0.95 * (1 - s / (2 * boot));
+    double k(double s, double boot) => s < 0 || s >= 2 * boot ? 0 : 0.5 * (1 + math.cos(math.pi * s / (2 * boot)));
     stiff[i] = math.max(k(fromA, pa.boot), k(fromB, pb.boot));
   }
   for (final c in clips) {
@@ -575,13 +591,6 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
     prev = pts;
     pts = next;
     for (var pass = 0; pass < 10; pass++) {
-      // A little stiffness: each point leans towards the line between its
-      // neighbours, so the cable curves instead of kinking.
-      for (var i = 1; i + 1 < pts.length; i++) {
-        if (pinned[i]) continue;
-        final mid = _scale(_add(pts[i - 1], pts[i + 1]), 0.5);
-        pts[i] = _add(pts[i], _scale(_sub(mid, pts[i]), 0.15));
-      }
       for (var i = 0; i + 1 < pts.length; i++) {
         final d = _sub(pts[i + 1], pts[i]);
         final l = _len(d);
@@ -590,39 +599,35 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
         // [CableRoute.shortBy].
         final target = l > rest ? rest : (l < rest * 0.5 ? rest * 0.5 : l);
         final diff = (l - target) / l;
-        final wa = pinned[i] ? 0.0 : (pinned[i + 1] ? 1.0 : 0.5);
-        final wb = pinned[i + 1] ? 0.0 : (pinned[i] ? 1.0 : 0.5);
+        // The boot is heavy here: the hanging cable is what gives, not
+        // the stiff root of the strain relief.
+        final ia = pinned[i] ? 0.0 : 1 - 0.95 * stiff[i], ib = pinned[i + 1] ? 0.0 : 1 - 0.95 * stiff[i + 1];
+        if (ia + ib == 0) continue;
+        final wa = ia / (ia + ib), wb = ib / (ia + ib);
         pts[i] = _add(pts[i], _scale(d, diff * wa));
         pts[i + 1] = _sub(pts[i + 1], _scale(d, diff * wb));
       }
-      // Strain relief: near a plug, each point is pulled onto the line the
-      // cable already follows, from that plug's side.
-      for (var i = 2; i < pts.length - 2; i++) {
-        if (pinned[i] || stiff[i] == 0) continue;
-        final fromA = i - aBody <= last - bBody - i;
-        final p1 = fromA ? pts[i - 1] : pts[i + 1], p2 = fromA ? pts[i - 2] : pts[i + 2];
-        final ahead = _add(p1, _scale(_unit(_sub(p1, p2)), rest));
-        pts[i] = _add(pts[i], _scale(_sub(ahead, pts[i]), stiff[i]));
-      }
-      // A cable can't bend tighter than its minimum bend radius (about
-      // five jacket diameters): a sharper turn is opened up.
-      for (var i = 1; i + 1 < pts.length; i++) {
-        if (pinned[i]) continue;
-        final u = _sub(pts[i], pts[i - 1]), v = _sub(pts[i + 1], pts[i]);
-        final lu = _len(u), lv = _len(v);
-        if (lu < 1e-9 || lv < 1e-9) continue;
-        final turn = math.acos((_dot(u, v) / (lu * lv)).clamp(-1.0, 1.0));
-        // In the boot the radius is larger still: it eases the bend.
-        final most = rest / (minBend * (1 + 6 * stiff[i]));
-        if (turn <= most) continue;
-        // Straighten the joint from both sides: the middle point moves
-        // towards its neighbours' midpoint and they move back half as far.
-        final mid = _scale(_add(pts[i - 1], pts[i + 1]), 0.5);
-        final fix = _scale(_sub(mid, pts[i]), 1 - most / turn);
-        final ends = (pinned[i - 1] ? 0 : 1) + (pinned[i + 1] ? 0 : 1);
-        pts[i] = _add(pts[i], _scale(fix, ends == 0 ? 1.0 : 2 / 3));
-        if (!pinned[i - 1]) pts[i - 1] = _sub(pts[i - 1], _scale(fix, 1 / 3));
-        if (!pinned[i + 1]) pts[i + 1] = _sub(pts[i + 1], _scale(fix, 1 / 3));
+      // Bending: each point is drawn towards the line between its
+      // neighbours, the cable's own stiffness plus the boot's. A pinned
+      // plug body is a neighbour too, so the cable leaves it tangent.
+      // (Three sweeps after the length, so the cable's stiffness holds up
+      // against the pull of its hanging weight.)
+      for (var sweep = 0; sweep < 3; sweep++) {
+        for (var i = 1; i + 1 < pts.length; i++) {
+          final k = _bendCable + (_bendBoot - _bendCable) * stiff[i];
+          if (!pinned[i]) {
+            final mid = _scale(_add(pts[i - 1], pts[i + 1]), 0.5);
+            pts[i] = _add(pts[i], _scale(_sub(mid, pts[i]), k));
+          } else if (pinned[i - 1] && !pinned[i + 1]) {
+            // The end of a plug body (or a clip held on its way): the cable is
+            // clamped there, so the next point carries on along it.
+            final on = _sub(_scale(pts[i], 2), pts[i - 1]);
+            pts[i + 1] = _add(pts[i + 1], _scale(_sub(on, pts[i + 1]), k));
+          } else if (pinned[i + 1] && !pinned[i - 1]) {
+            final on = _sub(_scale(pts[i], 2), pts[i + 1]);
+            pts[i - 1] = _add(pts[i - 1], _scale(_sub(on, pts[i - 1]), k));
+          }
+        }
       }
       for (var i = 0; i < pts.length; i++) {
         if (pinned[i]) continue;
@@ -636,6 +641,102 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
       }
     }
   }
+  // Fairing: an elastic cable's bend can't change abruptly, so its
+  // curvature is evened out along its length (bi-Laplacian smoothing),
+  // more in the boots. The plug bodies stay put, so the cable still leaves
+  // each one along its axis; then contact again.
+  for (var it = 0; it < 60; it++) {
+    final lap = List<P3>.filled(pts.length, (0, 0, 0));
+    for (var i = 1; i + 1 < pts.length; i++) {
+      lap[i] = _sub(_scale(_add(pts[i - 1], pts[i + 1]), 0.5), pts[i]);
+    }
+    for (var i = 2; i + 2 < pts.length; i++) {
+      if (pinned[i]) continue;
+      final bi = _sub(_scale(_add(lap[i - 1], lap[i + 1]), 0.5), lap[i]);
+      var p = _sub(pts[i], _scale(bi, 0.2 + 0.2 * stiff[i]));
+      if (p.$3 < radius) p = (p.$1, p.$2, radius);
+      if (room.walled) p = (math.max(p.$1, radius), math.max(p.$2, radius), p.$3);
+      for (final o in near) {
+        p = o.pushOut(p, radius);
+      }
+      pts[i] = p;
+    }
+  }
+  // The boots, last. A loaded cable pulls hard on where it leaves a plug,
+  // and a chain of short links can fold there; a real strain relief
+  // doesn't. So from the end of each plug body the cable is drawn as the
+  // boot holds it: leaving exactly along the plug's axis, not bending at
+  // all at the boot's root, then bending more and more until it runs into
+  // the hanging cable with the same direction and the same bend (a
+  // quintic Hermite curve matches position, direction and curvature at
+  // both ends). It joins the hanging cable far enough away for the bend to
+  // stay gentle.
+  void boot(int body, int dirSign, PlugSize plug) {
+    final p0 = pts[body], axis = _unit(_sub(pts[body], pts[body - dirSign]));
+    // The boot bends with a radius that eases in from straight (a
+    // clothoid: curvature growing evenly over twice the boot's length) to
+    // the cable's natural loop radius, turning towards where the cable
+    // goes, then blends into the hanging cable.
+    final loop = math.max(2 * minBend, 50.0);
+    final limit = dirSign > 0 ? pts.length ~/ 2 - 1 : pts.length ~/ 2 + 1;
+    var end = body + dirSign * 3;
+    final reach = 2 * plug.boot + 3 * loop;
+    while (end != limit && _len(_sub(pts[end], p0)) < reach) {
+      end += dirSign;
+    }
+    final m = (end - body).abs();
+    if (m < 4 || end - 1 < 0 || end + 1 >= pts.length) return;
+    final p1 = pts[end];
+    final away = _sub(p1, p0);
+    var side = _sub(away, _scale(axis, _dot(away, axis)));
+    if (_len(side) < 1e-6) side = _cross(axis, (0, 0, 1));
+    if (_len(side) < 1e-6) side = (1, 0, 0);
+    side = _unit(side);
+    final ramp = 2 * plug.boot;
+    final curve = <P3>[p0];
+    var q = p0, theta = 0.0, s = 0.0;
+    const ds = 2.0;
+    P3 tangent() => _add(_scale(axis, math.cos(theta)), _scale(side, math.sin(theta)));
+    while (s < reach) {
+      final kappa = math.min(1.0, s / ramp) / loop;
+      // Stop turning once it heads for where the hanging cable is.
+      final toward = _unit(_sub(p1, q));
+      if (_dot(tangent(), toward) > 0.995 || theta > math.pi) break;
+      theta += kappa * ds;
+      q = _add(q, _scale(tangent(), ds));
+      s += ds;
+      curve.add(q);
+    }
+    final e0 = q, te = tangent();
+    final kappaE = math.min(1.0, s / ramp) / loop;
+    final normal = _unit(_sub(_scale(side, math.cos(theta)), _scale(axis, math.sin(theta))));
+    final ke = _scale(normal, kappaE);
+    final t1 = _unit(_sub(pts[end + dirSign], pts[end - dirSign]));
+    final k1 = _scale(_add(_sub(pts[end + dirSign], _scale(pts[end], 2)), pts[end - dirSign]), 1 / (rest * rest));
+    final l = math.max(_len(_sub(p1, e0)), 1.0);
+    final v0 = _scale(te, l), v1 = _scale(t1, l), a0 = _scale(ke, l * l), a1 = _scale(k1, l * l);
+    P3 at(double t) {
+      final t2 = t * t, t3 = t2 * t, t4 = t3 * t, t5 = t4 * t;
+      final h0 = 1 - 10 * t3 + 15 * t4 - 6 * t5, h1 = t - 6 * t3 + 8 * t4 - 3 * t5, h2 = .5 * t2 - 1.5 * t3 + 1.5 * t4 - .5 * t5;
+      final h3 = .5 * t3 - t4 + .5 * t5, h4 = -4 * t3 + 7 * t4 - 3 * t5, h5 = 10 * t3 - 15 * t4 + 6 * t5;
+      return _add(_add(_add(_scale(e0, h0), _scale(v0, h1)), _add(_scale(a0, h2), _scale(a1, h3))), _add(_scale(v1, h4), _scale(p1, h5)));
+    }
+
+    final dense = [...curve, for (var j = 1; j <= 64; j++) at(j / 64)];
+    final total = _pathLength(dense);
+    final even = [
+      for (final p in _resample(dense, math.max(2, (total / rest).round()) + 1, total)) near.fold<P3>(p.$3 < radius ? (p.$1, p.$2, radius) : p, (q, o) => o.pushOut(q, radius)),
+    ];
+    // Same spacing as the rest of the cable, so the run of points stays
+    // even through the boot.
+    pts = dirSign > 0
+        ? [...pts.sublist(0, body), ...even, ...pts.sublist(end + 1)]
+        : [...pts.sublist(0, end), ...even.reversed, ...pts.sublist(body + 1)];
+  }
+
+  // The far end first, so the near end's indices still hold.
+  boot(last - bBody, -1, pb);
+  boot(aBody, 1, pa);
   final used = _pathLength(pts);
   final route = CableRoute(
     pts,
@@ -665,8 +766,7 @@ List<Face> tubeFaces(List<P3> points, double radius, {int sides = 6}) {
     normal = _unit(projected != null && _dot(projected, projected) > 1e-9 ? projected : _cross(t, t.$3.abs() > .75 ? (1, 0, 0) : (0, 0, 1)));
     final bi = _cross(t, normal);
     rings.add([
-      for (var j = 0; j < sides; j++)
-        _add(points[i], _add(_scale(normal, radius * math.cos(2 * math.pi * j / sides)), _scale(bi, radius * math.sin(2 * math.pi * j / sides)))),
+      for (var j = 0; j < sides; j++) _add(points[i], _add(_scale(normal, radius * math.cos(2 * math.pi * j / sides)), _scale(bi, radius * math.sin(2 * math.pi * j / sides)))),
     ]);
   }
   for (var i = 0; i + 1 < rings.length; i++) {
