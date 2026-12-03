@@ -490,7 +490,7 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
   final guide = <P3>[a, a1, (a1.$1, a1.$2, lift), for (final c in clips) c, (b1.$1, b1.$2, lift), b1, b];
   final guideLength = _pathLength(guide);
   final straight = _len(_sub(b, a));
-  final free = length ?? guideLength * 1.12;
+  final free = length ?? guideLength * 1.2;
   final src = length == null ? 'estimated' : lengthSrc;
 
   final n = (free / 18).round().clamp(16, 180);
@@ -645,7 +645,8 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
     ],
     length: free,
     lengthSrc: src,
-    shortBy: used > free * 1.02 || straight > free ? math.max(used, straight) - free : 0,
+    // An estimated length is our guess, so it is never "too short".
+    shortBy: length != null && (used > free * 1.02 || straight > free) ? math.max(used, straight) - free : 0,
   );
   return _routes[key] = route;
 }

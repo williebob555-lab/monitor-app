@@ -908,6 +908,20 @@
           "color": "brass"
         },
         {
+          "id": "valve-knuckles",
+          "shape": "box",
+          "at": [18, 80, 272],
+          "size": [164, 14, 14],
+          "color": "brass"
+        },
+        {
+          "id": "valve-knuckles-upper",
+          "shape": "box",
+          "at": [18, 80, 352],
+          "size": [164, 14, 14],
+          "color": "brass"
+        },
+        {
           "id": "valve-cap-4",
           "shape": "cylinder",
           "at": [84, 80, 382],
@@ -2998,7 +3012,7 @@
         {
           "id": "arm-left",
           "shape": "rbox",
-          "at": [-70, 0, 180],
+          "at": [-60, 0, 180],
           "size": [50, 50, 90],
           "color": "cactus",
           "r": 20
@@ -3006,7 +3020,7 @@
         {
           "id": "arm-right",
           "shape": "rbox",
-          "at": [70, 0, 220],
+          "at": [60, 0, 220],
           "size": [50, 50, 70],
           "color": "cactus",
           "r": 20
@@ -8547,7 +8561,7 @@
         {
           "id": "handle",
           "shape": "box",
-          "at": [0, -150, 1180],
+          "at": [0, -140, 1180],
           "size": [20, 200, 20],
           "color": "legs"
         },

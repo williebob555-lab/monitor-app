@@ -766,7 +766,7 @@ final List<Map<String, Object?>> builtinShapeJson = [
     'palette': {'body': 'grey.3', 'screen': 'grey.2'},
     'parts': [
       _part('foot', 'rbox', [0, -15, 0], [214, 150, 12], r: 30),
-      _part('neck', 'box', [0, -50, 12], [50, 25, 200]),
+      _part('neck', 'box', [0, -10, 12], [50, 25, 200]),
       _part('back', 'rbox', [0, 30, 150], [360, 60, 220], r: 20, taper: 0.85),
       _part('screen', 'box', [0, 75, 120], [610, 30, 300], color: 'screen', faces: {'front': 'screen'}),
     ],
@@ -778,6 +778,20 @@ final List<Map<String, Object?>> builtinShapeJson = [
       _part('body', 'box', [0, 0, 0], [210, 450, 460], faces: {'front': 'tower'}),
     ],
     'snaps': [_surface('top', [0, 0, 460], [210, 450])],
+    // A usual ATX back: the board's I/O high up, a graphics card below it,
+    // the power supply's inlet at the bottom.
+    'ports': [
+      {'id': 'power-in', 'kind': 'iec-c14', 'at': [40, -225, 60], 'label': 'Power in'},
+      {'id': 'usb-1', 'kind': 'usb-a', 'at': [55, -225, 400], 'label': 'USB'},
+      {'id': 'usb-2', 'kind': 'usb-a', 'at': [55, -225, 385], 'label': 'USB'},
+      {'id': 'usb-3', 'kind': 'usb-a', 'at': [75, -225, 400], 'label': 'USB'},
+      {'id': 'usb-4', 'kind': 'usb-a', 'at': [75, -225, 385], 'label': 'USB'},
+      {'id': 'usb-c', 'kind': 'usb-c', 'at': [65, -225, 368], 'label': 'USB-C'},
+      {'id': 'lan', 'kind': 'rj45', 'at': [65, -225, 348], 'label': 'Ethernet'},
+      {'id': 'audio-out', 'kind': 'jack-35', 'at': [65, -225, 322], 'label': 'Line out'},
+      {'id': 'display-1', 'kind': 'displayport', 'at': [20, -225, 255], 'label': 'DisplayPort'},
+      {'id': 'display-2', 'kind': 'hdmi-a', 'at': [45, -225, 255], 'label': 'HDMI'},
+    ],
   },
   {
     'v': 1, 'id': 'laptop', 'name': 'Laptop', 'kind': 'laptop', 'size': [330, 230, 220], 'basis': 'estimated',
