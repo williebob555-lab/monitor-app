@@ -109,6 +109,28 @@ engine changes on a Claude branch.
    at room distance and close up. Verify picks and drag operations
    through glides, and profile the installed phone and tablet.
 
+### Claude progress on the engine work (2026-12-03, PR #135, `claude/project-thread-xgrhbx`)
+
+- **1 done.** The solids moved to core (`lite/core/lib/src/solids.dart`,
+  `ShapeSolids`), and `validateShape` checks them with the shape, so
+  authored files, imports and local model output are refused for the
+  same reasons. `pixel_profiles.dart` is an alias for old imports.
+- **2 done.** The whole room (shell, every object, open rack fronts,
+  cables) goes through one depth buffer at the art's own resolution
+  (`paintScene` in solid_art.dart). The same buffer answers taps
+  (`RoomHits`), so what you see is what you pick. Outlines are drawn where
+  an object borders something farther away. Part ordering is gone.
+- **4 done, first pass.** Shapes have `ports` (`id`, `kind`, `at`, `dir`,
+  `label`, checked). Rooms keep declared cables (`cables[]`, with length
+  and `nominal`/`measured`/`estimated`, optional stock `item` and
+  `clips`). Every cable, declared or reported, hangs from its ports and
+  settles around and over the room's boxes. A cable too short says so
+  and is drawn red. Jackets are solid tubes in the depth buffer. Ports
+  are on the Studio-5, POD Go, Rumble 40, BX5a and the XLR mic. Still to
+  do: stock and assignment checks against `model/items`, and an editor
+  gesture for plugging and clipping.
+- **3 and 5** are next.
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated
