@@ -782,3 +782,7 @@ One core builder expands those parameters into ordinary shape parts,
 solids, and optional typed ports. Use the existing shape validator and
 room painter for the result. Store the expanded version-1 shape so
 rooms need no separate assembly reader.
+
+### Keep inventory fixtures separate from physical placement
+
+The stockroom projects items into shelves, cable holders and rack slots for browsing. Selecting a fixture, filter or display position does not modify a saved room or claim that a cable is available for a route. Actual placements and assigned cables belong to their existing room and inventory records.

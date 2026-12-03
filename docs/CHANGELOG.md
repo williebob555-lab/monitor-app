@@ -386,3 +386,5 @@ This file records completed user-visible, operational, architectural, packaging,
 - The original M-Audio Studiophile BX5a is available in the shape catalog with modeled drivers and separate front and rear artwork.
 
 - Shape authoring can build a true recessed round socket and sleeve in a rectangular front or rear panel from dimensions. The manual editor and the local model produce the same validated shape.
+
+- Open Inventory from the room to browse gear shelves, a cable wall and a rack display. Pick a connector to filter visible cables, and record the ends, color and length with its source.

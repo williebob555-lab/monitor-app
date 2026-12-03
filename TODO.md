@@ -149,3 +149,6 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Record the confirmed visual system direction and the approved Studio-5 image in the collaboration handoff for Claude.
 - [x] Add the original M-Audio BX5a with original-model front and rear references.
 - [ ] Rebuild the trombone from Wilson's photo of the bell-down instrument with a rotary valve and nested F-attachment tubing.
+
+- [x] Open Inventory directly from the room, browse stock by physical fixture, and record typed cable ends, length evidence and jacket color.
+- [ ] Match free owned cable stock to routes, persist assignments, and expand the stockroom connector models.

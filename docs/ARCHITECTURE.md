@@ -448,3 +448,5 @@ Windows and Linux peers run as a system service. `Program.cs` parses `NodeOption
 - Local-AI model/runtime selection and resource budgets.
 - Advanced retention rollups.
 - Final rendering technology and game-like polish.
+
+The inventory stockroom projects items from `ModelStore` into a browsing room. The orthographic camera faces the storage wall and pans in its plane. Wire shelves, cable boards and rack bays repeat across the wall. Only bays near the view contribute geometry. Fixture positions and display rack slots are for navigation. Owned equipment remains linked to stored room placements by item or observation identity. Cable records use the existing item ports for connector type and gender, `props.length` for unit-bearing length and provenance, and `props.jacket.color` for color. Cable assignments to room routes remain a separate step.

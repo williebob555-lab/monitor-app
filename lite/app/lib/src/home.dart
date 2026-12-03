@@ -47,6 +47,11 @@ class RoomHome extends StatelessWidget {
             ),
           ),
           IconButton(
+            tooltip: 'Inventory',
+            icon: const RoomIcon(RoomGlyph.inventory),
+            onPressed: () => _openInventory(context, state),
+          ),
+          IconButton(
             tooltip: 'Setup and updates',
             icon: Badge(
               isLabelVisible: setupNeeded || state.update != null,
@@ -70,6 +75,11 @@ class RoomHome extends StatelessWidget {
 
 void _openSetup(BuildContext context, AppState state) =>
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SetupPage(state)));
+
+void _openInventory(BuildContext context, AppState state) =>
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => InventoryPage(ModelStore(state.folder.root, state.host.id)),
+    ));
 
 class HomePage extends StatelessWidget {
   const HomePage(this.state, {super.key});
@@ -123,9 +133,7 @@ class HomePage extends StatelessWidget {
               IconButton(
                 tooltip: 'Inventory',
                 icon: const Icon(Icons.inventory_2_outlined),
-                onPressed: !state.folder.exists ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => InventoryPage(ModelStore(state.folder.root, state.host.id)),
-                )),
+                onPressed: state.folder.exists ? () => _openInventory(context, state) : null,
               ),
               IconButton(
                 tooltip: 'Setup and updates',
