@@ -768,3 +768,9 @@ The live map and Device Dive use an explicit front-slot artwork assignment from 
 The SSH terminal uses a separate monospaced font built from the 5x7 kit with distinct lowercase letters and complete printable ASCII. The terminal preserves the case of commands, paths, and fingerprints. The on-screen connection and identity prompts share the room's palette and use ordinary text for explanations.
 
 With the shared planning contract available, an explicit save writes a project revision through `ProjectStore`. If a newer revision is already present, the UI keeps the working copy open for review or export. Known equipment height and planned rack position are saved independently through the typed placement contract.
+
+### Room pixel-art direction
+
+Use published views to fix the silhouette and visible hardware before detailing a product. Keep part dimensions and placement in millimetres. Use authored pixel faces for identifying details and material textures, and draw a shared outer outline for compound shapes with a continuous surface.
+
+Render the scene on one high-definition pixel grid. Keep one piece of geometry through the zoom and filter surface detail gradually as it becomes smaller. Existing visual extensions carry contours, rods and closed meshes. Resolve visibility per pixel among those surfaces, and reuse the same painter for authoring previews and the room. Review the silhouette, contact shadows, material clusters and legibility at room distance and in close-ups, including on a phone and tablet.

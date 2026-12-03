@@ -42,6 +42,19 @@ class PanelArt {
   final ui.Image image;
 
   static final _cache = <String, (DateTime, DateTime, PanelInfo, Future<PanelArt?>)>{};
+  static PanelArt? _motu828Front;
+
+  /// Artwork for the explicitly selected 2024 model when the room has no
+  /// linked panel in the Monitor folder.
+  static PanelArt? bundledFor(RackSlot slot) {
+    if (slot.product != 'motu-828-2024' || slot.face != 'front') return null;
+    final image = Textures.shapeFace('motu-828-2024-front');
+    if (image == null) return null;
+    return _motu828Front ??= PanelArt(
+      PanelInfo(dir: '', scale: 1, widthPx: image.width, heightPx: image.height, sizeMm: (482, 44), parts: const []),
+      image,
+    );
+  }
 
   /// Reloads when either the artwork or its metadata changes during sync.
   static Future<PanelArt?> load(String dir) {

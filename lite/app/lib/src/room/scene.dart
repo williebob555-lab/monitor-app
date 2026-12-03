@@ -1,10 +1,13 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import 'panel_art.dart';
+import 'pixel_profiles.dart';
 import 'pixels.dart';
+import 'solid_art.dart';
 
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
@@ -59,6 +62,7 @@ class RoomPainter extends CustomPainter {
     this.selected,
     this.editing = false,
     this.tags = true,
+    this.shell = true,
     this.dpr = 2,
   });
 
@@ -80,6 +84,7 @@ class RoomPainter extends CustomPainter {
   final String? selected;
   final bool editing;
   final bool tags;
+  final bool shell;
   final double dpr;
 
   static String slotKey(RoomObject rack, RackSlot s) => '${rack.id}/${s.u.$1}/${s.face}';
@@ -89,20 +94,108 @@ class RoomPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, fill(px('grey', 1)));
+    if (size.isEmpty) return;
+    // The whole scene shares one high-definition art grid. Device scale
+    // enlarges those pixels without smoothing across their boundaries.
+    final width = size.width.ceil(), height = size.height.ceil();
+    final recorder = ui.PictureRecorder();
+    final art = Canvas(recorder)..scale(width / size.width, height / size.height);
+    _paintRoom(art, size);
+    final picture = recorder.endRecording();
+    final image = picture.toImageSync(width, height);
+    try {
+      canvas.drawImageRect(
+        image, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
+        Offset.zero & size, _rawPixelPaint,
+      );
+    } finally {
+      image.dispose();
+      picture.dispose();
+    }
+    if (tags && focus == null) {
+      canvas.save();
+      canvas.translate(size.width / 2, size.height / 2);
+      _tags(canvas, size);
+      canvas.restore();
+    }
+  }
+
+  static final _rawPixelPaint = Paint()
+    ..isAntiAlias = false
+    ..filterQuality = FilterQuality.none;
+
+  void _paintRoom(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    _shell(canvas);
+    if (shell) {
+      _shell(canvas);
+      _contactShadows(canvas);
+    }
     _cables(canvas);
-    for (final b in sceneOrder(room, cam)) {
-      _box(canvas, b);
+    final objects = <RoomObject, List<SceneBox>>{};
+    for (final box in sceneOrder(room, cam)) {
+      (objects[box.object] ??= []).add(box);
+    }
+    for (final MapEntry(key: object, value: parts) in objects.entries) {
+      final shape = room.library.forObject(object.shape, object.kind);
+      final profiles = PixelProfiles.of(shape);
+      final fineDetail = !profiles.isEmpty || shape.tags.contains('fine detail');
+      final faces = [for (final part in parts) profiles.faces(part, cam)];
+      final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
+          d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
+      if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
+        paintSolidArt(canvas, size, cam, [
+          for (final (i, part) in parts.indexed)
+            for (final face in faces[i])
+              _solidFace(part, face),
+        ]);
+        if (editing && selected == object.id) {
+          final ink = stroke(px('cyan', 3), onePx * 2);
+          for (final piece in faces) {
+            for (final face in piece) {
+              canvas.drawPath(_facePath(face), ink);
+            }
+          }
+        }
+        continue;
+      }
+      if (fineDetail) {
+        // Paint the outer ink before the surfaces fill in the interior edges.
+        final ink = stroke(px('grey', 0), onePx * 3)..strokeJoin = StrokeJoin.round;
+        for (final piece in faces) {
+          for (final face in piece) {
+            canvas.drawPath(_facePath(face), ink);
+          }
+        }
+      }
+      for (final (i, part) in parts.indexed) {
+        _box(canvas, part, faces[i], fineDetail: fineDetail);
+      }
     }
     _cables(canvas, over: true);
-    if (tags && focus == null) _tags(canvas, size);
     canvas.restore();
   }
 
   // ---- walls and floor ----
+
+  void _contactShadows(Canvas canvas) {
+    const steps = 20;
+    final ink = fill(px('grey', 0).withValues(alpha: .29));
+    for (final o in room.objects) {
+      if (o.on != null || o.z > 1 || const {'door', 'window'}.contains(o.kind)) continue;
+      final angle = o.rot * math.pi / 180;
+      final sin = math.sin(angle), cos = math.cos(angle);
+      final points = <Offset>[];
+      for (var i = 0; i < steps; i++) {
+        final phase = 2 * math.pi * i / steps;
+        final x = o.w * .53 * math.cos(phase), y = o.d * .56 * math.sin(phase);
+        final (sx, sy, _) = cam.project((o.a - cos * x + sin * y, o.b + sin * x + cos * y, 0));
+        points.add(Offset(sx, sy));
+      }
+      canvas.drawPath(Path()..addPolygon(points, true), ink);
+    }
+  }
 
   void _shell(Canvas c) {
     final (floor, lw, rw) = roomShell(room);
@@ -181,7 +274,7 @@ class RoomPainter extends CustomPainter {
     // Skip faces seen edge-on.
     if ((m[0] * m[5] - m[1] * m[4]).abs() < 1e-9) return;
     c.save();
-    if (f.poly != null) c.clipPath(Path()..addPolygon([for (final p in f.poly!) Offset(cam.project(p).$1, cam.project(p).$2)], true));
+    if (f.poly != null) c.clipPath(_facePath(f), doAntiAlias: false);
     c.transform(m);
     c.clipRect(Rect.fromLTWH(0, 0, f.width, f.height));
     draw(c, f.width, f.height);
@@ -232,11 +325,48 @@ class RoomPainter extends CustomPainter {
 
   // ---- objects ----
 
-  void _box(Canvas c, SceneBox b) {
+  Path _facePath(Face f) => Path()
+    ..addPolygon([for (final p in f.corners) if (cam.project(p) case (final x, final y, _)) Offset(x, y)], true);
+
+  SolidFace _solidFace(SceneBox part, Face face) {
+    final (ramp, step) = part.ink;
+    final decoration = part.decorOn(face.side);
+    final artwork = decoration != null && decoration.startsWith('panel:')
+        ? Textures.shapePixels(decoration.substring(6))
+        : null;
+    final nz = face.normal.$3;
+    final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (_turnedLeft(face) ? 1 : 0));
+    final dim = focus != null && focus != part.object.id && !_onFocus(part.object);
+    final tone = step - (dim ? 1 : 0);
+    final colour = face.side == 'edge' && part.decor.containsKey('front')
+        ? _rimColour(face, ramp, tone)
+        : px(ramp, tone + light);
+    final level = decoration == 'glass' ? live.levelOfAll(part.object.ids) : null;
+    return (
+      geometry: face,
+      colour: colour,
+      artwork: artwork,
+      hairline: face.side == 'strand' || math.min(part.w, math.min(part.d, part.h)) < 3.2,
+      grain: decoration == 'wood',
+      glass: decoration == 'glass' ? (
+        level != null && level != Level.inactive ? px('grey', 2) : px('grey', 0),
+        level == null || level == Level.inactive ? px('grey', 5) : ledFor(level).$2,
+      ) : null,
+    );
+  }
+
+  Color _rimColour(Face face, String ramp, int tone) {
+    final normal = face.normal;
+    final across = (cam.project(_plus(face.origin, normal)).$1 - cam.project(face.origin).$1) / cam.zoom;
+    final diffuse = ((normal.$3 * .55 - across * .45) * 8).round() / 8;
+    return Color.lerp(px(ramp, tone), px(ramp, tone + diffuse.sign.toInt()), diffuse.abs() * .45)!;
+  }
+
+  void _box(Canvas c, SceneBox b, List<Face> faces, {required bool fineDetail}) {
     final o = b.object;
     if (o.kind == 'rack' && b.decor.containsValue('rack') &&
         room.library.forObject(o.shape, o.kind).tags.contains('open-frame')) {
-      for (final face in b.visibleFaces(cam)) {
+      for (final face in faces) {
         if (face.side == 'front' || face.side == 'back') {
           _face(c, face, (c, w, h) => _rackFront(c, o, w, h, face.side == 'front' ? 'front' : 'rear', drawFrame: false));
         }
@@ -246,7 +376,7 @@ class RoomPainter extends CustomPainter {
     final (ramp, step) = b.ink;
     final dim = focus != null && focus != o.id && !_onFocus(o);
     final lvl = o.ids.isEmpty ? null : live.levelOfAll(o.ids);
-    for (final f in b.visibleFaces(cam)) {
+    for (final f in faces) {
       // Light from the top left: tops lightest, faces turned left lighter.
       final shade = switch (f.side) {
         'top' => 2,
@@ -254,8 +384,7 @@ class RoomPainter extends CustomPainter {
         _ => _turnedLeft(f) ? 1 : -1,
       };
       final base = px(ramp, step + shade - (dim ? 1 : 0));
-      final pts = [for (final p in f.corners) cam.project(p)];
-      final path = Path()..addPolygon([for (final p in pts) Offset(p.$1, p.$2)], true);
+      final path = _facePath(f);
       final decor = b.decorOn(f.side);
       final cutout = b.prim == 'panel' && decor != null && decor.startsWith('panel:') &&
           Textures.shapeFace(decor.substring(6)) != null &&
@@ -273,7 +402,9 @@ class RoomPainter extends CustomPainter {
         // Chunky and dark, in the darkest step of its own colour.
         _ => px(ramp, 0),
       };
-      c.drawPath(path, stroke(edge, (lvl == Level.warn || lvl == Level.fault) ? onePx * 4 : onePx * 3)..strokeJoin = StrokeJoin.round);
+      if (lvl == Level.warn || lvl == Level.fault || !fineDetail) {
+        c.drawPath(path, stroke(edge, (lvl == Level.warn || lvl == Level.fault) ? onePx * 4 : onePx * 3)..strokeJoin = StrokeJoin.round);
+      }
       if (editing && selected == o.id) c.drawPath(path, stroke(px('cyan', 3), onePx * 4));
       if (editing && o.guess && f.side == 'top') {
         // Guessed positions are hatched on the plan until someone checks them.
@@ -311,7 +442,7 @@ class RoomPainter extends CustomPainter {
         _led(c, w - 3 * s, h / 2 - s / 2, 2 * s, s, lvl);
       case 'glass':
         final m = math.max(3.0, math.min(w, h) * 0.05);
-        c.drawRect(Rect.fromLTWH(m, m * 1.6, w - 2 * m, h - 3.2 * m), fill(up ? px('blue', 1) : px('grey', 1)));
+        c.drawRect(Rect.fromLTWH(m, m * 1.6, w - 2 * m, h - 3.2 * m), fill(up ? px('grey', 2) : px('grey', 0)));
         _led(c, w / 2 - m, m * 0.4, 2 * m, m * 0.8, lvl);
       case 'keys':
         // Rows of keys: ~19 mm pitch, the way real ones are.

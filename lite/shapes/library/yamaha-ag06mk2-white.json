@@ -3,471 +3,71 @@
   "id": "yamaha-ag06mk2-white",
   "name": "Yamaha AG06MK2 (White)",
   "kind": "audio-interface",
-  "size": [152, 201, 63],
+  "size": [152,201,63],
   "basis": "spec",
   "sources": [
-    {
-      "url": "https://usa.yamaha.com/products/proaudio/live_streaming_gaming/ag/ag06mk2/specs.html",
-      "what": "Published width, depth and height",
-      "seen": "2026-12-02"
-    },
-    {
-      "url": "https://usa.yamaha.com/business/audio/products/mixers/ag/ag06mk2/",
-      "what": "Top and rear control layout",
-      "seen": "2026-12-02",
-      "note": "White catalog finish, with visual estimates for control positions. Colored markings do not show live mixer state."
-    }
+    {"url":"https://usa.yamaha.com/products/proaudio/live_streaming_gaming/ag/ag06mk2/specs.html","what":"Published width, depth and height","seen":"2026-12-02"},
+    {"url":"https://usa.yamaha.com/business/audio/products/mixers/ag/ag06mk2/","what":"White model top and rear hardware registration","seen":"2026-12-02","note":"Control and connector positions follow Yamaha’s straight-on photographs. Repainted labels and status markings are illustrative."},
+    {"url":"https://data.yamaha.com/files/download/other_assets/2/1549762/AG06mk2_user_guide_En_C0.pdf#page=74","what":"Enclosure profile and published dimensions","seen":"2026-12-02","note":"Sculpted casing and knob heights use proportional estimates within the verified envelope."}
   ],
   "maker": "Yamaha",
   "model": "AG06MK2",
-  "tags": [
-    "mixer",
-    "audio",
-    "studio",
-    "usb"
-  ],
-  "palette": {
-    "body": "grey.7",
-    "deck": "grey.11",
-    "stripe": "cyan.1",
-    "port": "grey.2",
-    "ring": "grey.9",
-    "switch": "grey.6",
-    "knob": "grey.3",
-    "print": "grey.5",
-    "accent": "cyan.3"
-  },
+  "tags": ["mixer","audio","studio","usb","fine detail"],
+  "palette": {"shell":"grey.10","control":"grey.5","rubber":"grey.2","nickel":"grey.10"},
   "parts": [
-    {
-      "id": "rear-body",
-      "shape": "rbox",
-      "at": [0, -44, 4],
-      "size": [152, 113, 38],
-      "color": "body",
-      "r": 5
-    },
-    {
-      "id": "front-body",
-      "shape": "rbox",
-      "at": [0, 56.5, 4],
-      "size": [152, 88, 30],
-      "color": "body",
-      "r": 5
-    },
-    {
-      "id": "input-plate",
-      "shape": "rbox",
-      "at": [0, -45, 40],
-      "size": [147, 107, 4],
-      "color": "deck",
-      "r": 4
-    },
-    {
-      "id": "mix-plate",
-      "shape": "rbox",
-      "at": [0, 55, 33],
-      "size": [146, 87, 4],
-      "color": "deck",
-      "r": 4
-    },
-    {
-      "id": "monitor-strip",
-      "shape": "box",
-      "at": [52, 53, 37],
-      "size": [42, 83, 1],
-      "color": "stripe"
-    },
-    {
-      "id": "rubber-foot-front",
-      "shape": "rbox",
-      "at": [0, 83, 0],
-      "size": [128, 12, 5],
-      "color": "port",
-      "r": 4
-    },
-    {
-      "id": "rubber-foot-back",
-      "shape": "rbox",
-      "at": [0, -85, 0],
-      "size": [128, 12, 5],
-      "color": "port",
-      "r": 4
-    },
-    {
-      "id": "combo-ring-1",
-      "shape": "cylinder",
-      "at": [-51, -71, 44],
-      "size": [28, 28, 4],
-      "color": "ring",
-      "sides": 14
-    },
-    {
-      "id": "combo-center-1",
-      "shape": "cylinder",
-      "at": [-51, -71, 47],
-      "size": [21, 21, 2],
-      "color": "port",
-      "sides": 14
-    },
-    {
-      "id": "combo-1-slot-1",
-      "shape": "box",
-      "at": [-51, -76, 49],
-      "size": [3, 3, 1],
-      "color": "print"
-    },
-    {
-      "id": "combo-1-slot-2",
-      "shape": "box",
-      "at": [-56, -68, 49],
-      "size": [3, 3, 1],
-      "color": "print"
-    },
-    {
-      "id": "combo-1-slot-3",
-      "shape": "box",
-      "at": [-46, -68, 49],
-      "size": [3, 3, 1],
-      "color": "print"
-    },
-    {
-      "id": "gain-1",
-      "shape": "cylinder",
-      "at": [-51, -31, 44],
-      "size": [19, 19, 19],
-      "color": "knob",
-      "sides": 16
-    },
-    {
-      "id": "gain-index-1",
-      "shape": "box",
-      "at": [-51, -34, 62],
-      "size": [2.5, 6, 1],
-      "color": "deck"
-    },
-    {
-      "id": "combo-ring-2",
-      "shape": "cylinder",
-      "at": [-12, -71, 44],
-      "size": [28, 28, 4],
-      "color": "ring",
-      "sides": 14
-    },
-    {
-      "id": "combo-center-2",
-      "shape": "cylinder",
-      "at": [-12, -71, 47],
-      "size": [21, 21, 2],
-      "color": "port",
-      "sides": 14
-    },
-    {
-      "id": "combo-2-slot-1",
-      "shape": "box",
-      "at": [-12, -76, 49],
-      "size": [3, 3, 1],
-      "color": "print"
-    },
-    {
-      "id": "combo-2-slot-2",
-      "shape": "box",
-      "at": [-17, -68, 49],
-      "size": [3, 3, 1],
-      "color": "print"
-    },
-    {
-      "id": "combo-2-slot-3",
-      "shape": "box",
-      "at": [-7, -68, 49],
-      "size": [3, 3, 1],
-      "color": "print"
-    },
-    {
-      "id": "gain-2",
-      "shape": "cylinder",
-      "at": [-12, -31, 44],
-      "size": [19, 19, 19],
-      "color": "knob",
-      "sides": 16
-    },
-    {
-      "id": "gain-index-2",
-      "shape": "box",
-      "at": [-12, -34, 62],
-      "size": [2.5, 6, 1],
-      "color": "deck"
-    },
-    {
-      "id": "jack-ring-1",
-      "shape": "cylinder",
-      "at": [23, -82, 44],
-      "size": [13, 13, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-1",
-      "shape": "cylinder",
-      "at": [23, -82, 46],
-      "size": [8.19, 8.19, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "jack-ring-2",
-      "shape": "cylinder",
-      "at": [43, -82, 44],
-      "size": [13, 13, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-2",
-      "shape": "cylinder",
-      "at": [43, -82, 46],
-      "size": [8.19, 8.19, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "jack-ring-3",
-      "shape": "cylinder",
-      "at": [23, -59, 44],
-      "size": [13, 13, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-3",
-      "shape": "cylinder",
-      "at": [23, -59, 46],
-      "size": [8.19, 8.19, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "jack-ring-4",
-      "shape": "cylinder",
-      "at": [43, -59, 44],
-      "size": [13, 13, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-4",
-      "shape": "cylinder",
-      "at": [43, -59, 46],
-      "size": [8.19, 8.19, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "jack-ring-5",
-      "shape": "cylinder",
-      "at": [23, -35, 44],
-      "size": [11, 11, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-5",
-      "shape": "cylinder",
-      "at": [23, -35, 46],
-      "size": [6.93, 6.93, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "jack-ring-6",
-      "shape": "cylinder",
-      "at": [43, -35, 44],
-      "size": [11, 11, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-6",
-      "shape": "cylinder",
-      "at": [43, -35, 46],
-      "size": [6.93, 6.93, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "jack-ring-7",
-      "shape": "cylinder",
-      "at": [62, -82, 44],
-      "size": [10, 10, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-7",
-      "shape": "cylinder",
-      "at": [62, -82, 46],
-      "size": [6.3, 6.3, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "jack-ring-8",
-      "shape": "cylinder",
-      "at": [62, -59, 44],
-      "size": [10, 10, 2],
-      "color": "ring",
-      "sides": 12
-    },
-    {
-      "id": "jack-center-8",
-      "shape": "cylinder",
-      "at": [62, -59, 46],
-      "size": [6.3, 6.3, 1],
-      "color": "port",
-      "sides": 10
-    },
-    {
-      "id": "phantom-button",
-      "shape": "rbox",
-      "at": [-51, -10, 44],
-      "size": [12, 9, 4],
-      "color": "red.3",
-      "r": 2
-    },
-    {
-      "id": "pad-button",
-      "shape": "rbox",
-      "at": [-13, -10, 44],
-      "size": [12, 9, 4],
-      "color": "switch",
-      "r": 2
-    },
-    {
-      "id": "compressor-button",
-      "shape": "rbox",
-      "at": [-51, 15, 37],
-      "size": [12, 9, 4],
-      "color": "amber.3",
-      "r": 2
-    },
-    {
-      "id": "sim-button",
-      "shape": "rbox",
-      "at": [-14, 15, 37],
-      "size": [12, 9, 4],
-      "color": "switch",
-      "r": 2
-    },
-    {
-      "id": "reverb-button",
-      "shape": "rbox",
-      "at": [-51, 35, 37],
-      "size": [12, 9, 4],
-      "color": "blue.3",
-      "r": 2
-    },
-    {
-      "id": "mute-button",
-      "shape": "rbox",
-      "at": [-14, 35, 37],
-      "size": [12, 9, 4],
-      "color": "red.3",
-      "r": 2
-    },
-    {
-      "id": "channel-1-knob",
-      "shape": "cylinder",
-      "at": [-50, 68, 38],
-      "size": [22, 22, 13],
-      "color": "accent",
-      "sides": 16
-    },
-    {
-      "id": "channel-1-index",
-      "shape": "box",
-      "at": [-50, 65, 51],
-      "size": [2.5, 6, 1],
-      "color": "deck"
-    },
-    {
-      "id": "channel-2-knob",
-      "shape": "cylinder",
-      "at": [-13, 68, 38],
-      "size": [22, 22, 13],
-      "color": "accent",
-      "sides": 16
-    },
-    {
-      "id": "channel-2-index",
-      "shape": "box",
-      "at": [-13, 65, 51],
-      "size": [2.5, 6, 1],
-      "color": "deck"
-    },
-    {
-      "id": "stereo-knob",
-      "shape": "cylinder",
-      "at": [17, 68, 38],
-      "size": [19, 19, 13],
-      "color": "switch",
-      "sides": 16
-    },
-    {
-      "id": "stereo-index",
-      "shape": "box",
-      "at": [17, 65, 51],
-      "size": [2.5, 6, 1],
-      "color": "deck"
-    },
-    {
-      "id": "headphones-knob",
-      "shape": "cylinder",
-      "at": [53, 39, 38],
-      "size": [19, 19, 13],
-      "color": "knob",
-      "sides": 16
-    },
-    {
-      "id": "headphones-index",
-      "shape": "box",
-      "at": [53, 36, 51],
-      "size": [2.5, 6, 1],
-      "color": "deck"
-    },
-    {
-      "id": "monitor-knob",
-      "shape": "cylinder",
-      "at": [53, 74, 38],
-      "size": [23, 23, 13],
-      "color": "knob",
-      "sides": 16
-    },
-    {
-      "id": "monitor-index",
-      "shape": "box",
-      "at": [53, 71, 51],
-      "size": [2.5, 6, 1],
-      "color": "deck"
-    },
-    {
-      "id": "usb-data",
-      "shape": "box",
-      "at": [-39, -99.5, 21],
-      "size": [13, 2, 5],
-      "color": "port"
-    },
-    {
-      "id": "usb-power",
-      "shape": "box",
-      "at": [-13, -99.5, 21],
-      "size": [13, 2, 5],
-      "color": "port"
-    },
-    {
-      "id": "power-switch",
-      "shape": "box",
-      "at": [17, -99.5, 18],
-      "size": [12, 2, 9],
-      "color": "port"
-    }
+    {"id":"input-chassis","shape":"wedge","at":[0,-63,4],"size":[142,75,48],"color":"shell","low":0.85417,"faces":{"top":"panel:yamaha-ag06mk2-paint-input","back":"panel:yamaha-ag06mk2-rear-face"}},
+    {"id":"chassis-transition","shape":"wedge","at":[0,-16.75,4],"size":[144,17.5,41],"color":"shell","low":0.82927,"faces":{"top":"panel:yamaha-ag06mk2-paint-contour"}},
+    {"id":"level-chassis","shape":"wedge","at":[0,46.25,4],"size":[143,108.5,34],"color":"shell","low":0.67647,"faces":{"top":"panel:yamaha-ag06mk2-paint-levels","front":"panel:yamaha-ag06mk2-front-lip"}},
+    {"id":"side-rail-left","shape":"box","at":[-72,0,4],"size":[201,8,48],"color":"shell","rot":90,"faces":{"front":"panel:yamaha-ag06mk2-side-left"}},
+    {"id":"side-rail-right","shape":"box","at":[72,0,4],"size":[201,8,48],"color":"shell","rot":270,"faces":{"front":"panel:yamaha-ag06mk2-side-right"}},
+    {"id":"foot-left-1","shape":"rbox","at":[-57,-80,0],"size":[24,16,5],"color":"rubber","r":4},
+    {"id":"foot-left-2","shape":"rbox","at":[-57,80,0],"size":[24,16,5],"color":"rubber","r":4},
+    {"id":"foot-right-1","shape":"rbox","at":[57,-80,0],"size":[24,16,5],"color":"rubber","r":4},
+    {"id":"foot-right-2","shape":"rbox","at":[57,80,0],"size":[24,16,5],"color":"rubber","r":4},
+    {"id":"mic-line-combo-ch1","shape":"cylinder","at":[-54.91,-73.137,48.546],"size":[23,23,4],"color":"rubber","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-combo"}},
+    {"id":"mic-line-combo-ch2","shape":"cylinder","at":[-29.951,-73.137,48.546],"size":[23,23,4],"color":"rubber","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-combo"}},
+    {"id":"line-in-left-mono","shape":"cylinder","at":[-5.241,-77.996,49],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"line-in-right","shape":"cylinder","at":[-5.241,-60.607,47.377],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"line-rca-left","shape":"cylinder","at":[14.975,-75.95,48.809],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-rca-white"}},
+    {"id":"line-rca-right","shape":"cylinder","at":[14.975,-60.863,47.401],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-rca-red"}},
+    {"id":"stereo-out-left","shape":"cylinder","at":[35.442,-77.485,48.952],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"stereo-out-right","shape":"cylinder","at":[35.442,-58.817,47.21],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"monitor-out-left","shape":"cylinder","at":[52.414,-76.462,48.856],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"monitor-out-right","shape":"cylinder","at":[52.414,-59.073,47.233],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"footswitch-jack","shape":"cylinder","at":[34.943,-41.427,45.587],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"headphones-out","shape":"cylinder","at":[52.164,-41.939,45.634],"size":[12.6,12.6,5.3],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-trs"}},
+    {"id":"headset-microphone","shape":"cylinder","at":[6.739,0.256,36.263],"size":[7.8,7.8,2.4],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-mini"}},
+    {"id":"headset-out","shape":"cylinder","at":[27.704,0.256,36.263],"size":[7.8,7.8,2.4],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-mini"}},
+    {"id":"aux-smartphone","shape":"cylinder","at":[27.704,21.225,34.137],"size":[7.8,7.8,2.4],"color":"nickel","sides":20,"faces":{"top":"panel:yamaha-ag06mk2-socket-mini"}},
+    {"id":"channel-1-line","shape":"rbox","at":[-54.66,-42.962,45.93],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"channel-2-guitar","shape":"rbox","at":[-34.943,-42.962,45.93],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"channel-2-line","shape":"rbox","at":[-24.21,-42.962,45.93],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"line-3-4-level","shape":"rbox","at":[-5.241,-42.706,45.906],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"line-5-6-level","shape":"rbox","at":[14.975,-42.962,45.93],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"phantom-power","shape":"rbox","at":[-48.42,-6.905,37.189],"size":[9,5.7,3.1],"color":"red.3","r":1.8},
+    {"id":"compressor-eq","shape":"rbox","at":[-50.167,24.55,34],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"amp-sim","shape":"rbox","at":[-25.458,24.55,34],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"channel-1-reverb","shape":"rbox","at":[-50.167,36.057,32.833],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"channel-2-reverb","shape":"rbox","at":[-25.458,36.057,32.833],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"channel-1-mute","shape":"rbox","at":[-50.167,48.076,31.615],"size":[9,5.7,3.1],"color":"red.3","r":1.8},
+    {"id":"channel-2-mute","shape":"rbox","at":[-25.458,48.076,31.615],"size":[9,5.7,3.1],"color":"red.3","r":1.8},
+    {"id":"mix-minus","shape":"rbox","at":[53.662,28.641,33.585],"size":[9,5.7,3.1],"color":"control","r":1.8},
+    {"id":"gain-ch1","shape":"cylinder","at":[-53.412,8.695,35.307],"size":[13.5,13.5,26.2],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"gain-ch2","shape":"cylinder","at":[-29.701,8.695,35.307],"size":[13.5,13.5,26.2],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"channel-1-level","shape":"cylinder","at":[-53.412,70.836,29.007],"size":[16.5,16.5,19],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"channel-2-level","shape":"cylinder","at":[-29.701,70.836,29.007],"size":[16.5,16.5,19],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"channel-3-4-level","shape":"cylinder","at":[-3.744,70.836,29.007],"size":[16.5,16.5,19],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"channel-5-6-level","shape":"cylinder","at":[23.212,40.149,32.119],"size":[15.5,15.5,19],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"usb-playback-level","shape":"cylinder","at":[23.212,70.836,29.007],"size":[16.5,16.5,19],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"monitor-level","shape":"cylinder","at":[54.66,48.332,31.289],"size":[16.5,16.5,19],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"headphones-level","shape":"cylinder","at":[54.66,70.836,29.007],"size":[16.5,16.5,19],"color":"control","sides":20,"taper":0.8,"faces":{"top":"panel:yamaha-ag06mk2-knob-cap","side":"panel:yamaha-ag06mk2-knob-flute"}},
+    {"id":"power-toggle","shape":"rbox","at":[46.673,0.511,36.537],"size":[13,6.7,4.4],"color":"rubber","r":1.5},
+    {"id":"streaming-output-selector","shape":"rbox","at":[5.491,38.615,32.724],"size":[4.5,8,4.6],"color":"control","r":1.2},
+    {"id":"usb-c-data","shape":"rbox","at":[-18,-99.45,18.8],"size":[12,2.1,5.6],"color":"nickel","r":0.8,"faces":{"back":"panel:yamaha-ag06mk2-usb-c-recess"}},
+    {"id":"usb-c-power","shape":"rbox","at":[5.1,-99.45,18.8],"size":[12,2.1,5.6],"color":"nickel","r":0.8,"faces":{"back":"panel:yamaha-ag06mk2-usb-c-recess"}}
+  ],
+  "x-pixel-profiles": [
+    {"part":"side-rail-left","bevel":0.24,"outline":[[0,0.24],[0.014,0.1],[0.06,0.018],[0.16,0],[0.91,0],[0.978,0.025],[1,0.14],[1,0.42],[0.991,0.48],[0.97,0.52],[0.47,0.716],[0.374,0.849],[0.14,0.973],[0.026,1],[0.006,0.96],[0,0.84]]},
+    {"part":"side-rail-right","bevel":0.24,"outline":[[1,0.24],[0.986,0.1],[0.94,0.018],[0.84,0],[0.09,0],[0.022,0.025],[0,0.14],[0,0.42],[0.009,0.48],[0.03,0.52],[0.53,0.716],[0.626,0.849],[0.86,0.973],[0.974,1],[0.994,0.96],[1,0.84]]}
   ]
 }

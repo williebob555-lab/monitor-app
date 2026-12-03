@@ -137,3 +137,13 @@ This file contains active and near-term tasks only. Read it with the required do
 - [ ] Implement plug-to-port room cable editing and elastic routing over bridges. The proposed scene and core contract is in `docs/ARCHITECTURE.md` under Room cable routing proposal.
 - [x] Author the Tecmojo 11120102 open frame and its separate 1U vented shelf. Allow replacing an existing room rack's model while keeping its placements.
 - [ ] Have core use each rack shape's mounting datum for slot projection and support mounting separate accessory shapes by rack unit. Cover the Tecmojo frame's upper units and independently mounted shelves.
+- [x] Rework the Studio-5 from Schecter's straight-on reference, seat the bass and a reference XLR microphone on separate stands, and add a music project space with the POD Go, a reference Fender amp, and a rack-mounted 828.
+- [ ] Match the reference Fender amp and handheld XLR shape to Wilson's exact amp and an owned microphone once identified.
+- [ ] Test a consistent scene pixel grid and material style across a furnished room at phone and tablet sizes before changing the default view.
+- [ ] Add owned cable entry and match the three music setup links to available stock by connector ends and routed length. Persist each assignment and show missing or unknown requirements.
+- [x] Add a reusable solid geometry workflow for pixel art, use depth-tested hardware in the Studio-5, and let people trace a shape and the local model draft it from the same format.
+- [ ] Reauthor the remaining catalog in the new art style and inspect each model's silhouette, ports, supports and surface materials at room distance and close up.
+- [ ] Benchmark the new room image and verify continuous camera motion and readability on Wilson's installed phone and tablet.
+- [x] Record the confirmed visual system direction and the approved Studio-5 image in the collaboration handoff for Claude.
+- [x] Add the original M-Audio BX5a with original-model front and rear references.
+- [ ] Rebuild the trombone from Wilson's photo of the bell-down instrument with a rotary valve and nested F-attachment tubing.

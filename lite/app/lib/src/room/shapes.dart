@@ -9,7 +9,9 @@ import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'editor.dart' show roomDimensions;
+import 'outline_editor.dart';
 import 'panel_art.dart';
+import 'pixel_profiles.dart';
 import 'pixels.dart';
 import 'scene.dart';
 
@@ -87,7 +89,7 @@ class _ShapeViewState extends State<ShapeView> {
       return GestureDetector(
         onPanUpdate: (d) => setState(() {
           _yaw = (_yaw - d.delta.dx * 0.5) % 360;
-          _pitch = (_pitch + d.delta.dy * 0.3).clamp(0.0, 89.0);
+          _pitch = (_pitch + d.delta.dy * 0.3).clamp(-70.0, 89.0);
         }),
         child: ClipRect(child: CustomPaint(
           size: Size(box.maxWidth, box.maxHeight),
@@ -98,6 +100,7 @@ class _ShapeViewState extends State<ShapeView> {
             panels: const {},
             faceArt: widget.faceArt,
             tags: false,
+            shell: _pitch >= 0,
             dpr: MediaQuery.devicePixelRatioOf(context),
           ),
         )),
@@ -156,9 +159,10 @@ class ShapePageState extends State<ShapePage> {
     }
     final p = <String>[];
     final s = ShapeDef.parse(j, p);
+    if (s != null) p.addAll(PixelProfiles.of(s).problems);
     setState(() {
       problems = p;
-      if (s != null) shape = s;
+      if (s != null && p.isEmpty) shape = s;
     });
   }
 
@@ -167,7 +171,24 @@ class ShapePageState extends State<ShapePage> {
     final root = widget.root;
     final d = describe.text.trim();
     if (root == null || d.isEmpty) return;
-    final id = requestAi(root, widget.me, 'shape', text: d);
+    final id = requestAi(root, widget.me, 'shape', text: '''
+$d
+
+Model the whole solid and the visible hardware from front, side and back
+references. Give flat faces a material and add texture only where it
+describes a real surface. Keep sockets and controls seated in the case.
+For a curved solid, make one box part for its measured envelope and add
+"x-pixel-profiles": [{"part": "body", "outline": [[0.1,0],[0.9,0],[1,0.3],[0.8,1],[0.1,0.9],[0,0.4]], "bevel": 0.14}].
+Each outline point is [x across the front, z up] from 0 to 1 inside the
+part. Use a simple outline of 3 to 160 points without repeating the first
+point. The app gives it a front, back, sides and bevel from the part depth.
+Adjust the outline to the specific object. Use full parts for hardware
+that protrudes. Use "x-pixel-rods" for a round part that bends, with entries
+{"part": "rod", "diameter": 0.1, "path": [[0.5,0.5,0],[0.6,0.3,1]]}.
+Give it an envelope part named "rod". Diameter is relative to the part's
+smallest dimension. Each path point is normalized [x,y,z].
+Mark dimensions estimated when you have no measurements.
+''');
     setState(() {
       asking = id;
       note = 'Asked the local model. It answers within a few minutes when wc-alpha or wc-beta is up.';
@@ -192,6 +213,13 @@ class ShapePageState extends State<ShapePage> {
       });
       check();
     });
+  }
+
+  Future<void> trace() async {
+    final next = await traceShape(context);
+    if (next == null || !mounted) return;
+    text.text = prettyShapeJson(next.toJson());
+    check();
   }
 
   void save() {
@@ -233,6 +261,12 @@ class ShapePageState extends State<ShapePage> {
           if (note != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(note!, style: TextStyle(color: px('cyan', 3), fontSize: 13))),
           if (widget.edit) ...[
             const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: trace, icon: const Icon(Icons.gesture), label: const Text('Start from an outline'),
+              ),
+            ),
             if (widget.root != null)
               Row(children: [
                 Expanded(

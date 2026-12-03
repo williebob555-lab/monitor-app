@@ -106,12 +106,14 @@ class Textures {
   static final _making = <String, Future<ui.Image>>{};
   static ui.Image? _wood;
   static final _shapeFaces = <String, ui.Image>{};
+  static final _shapePixels = <String, FacePixels>{};
 
   /// The finish's picture if it has been made (starts making it if not).
   static ui.Image? floor(String id) => _get('floor:$id', floorPattern(id));
   static ui.Image? wall(String id) => _get('wall:$id', wallPattern(id));
   static ui.Image? get wood => _wood;
   static ui.Image? shapeFace(String name) => _shapeFaces[name];
+  static FacePixels? shapePixels(String name) => _shapePixels[name];
   static double floorMm(String id) => floorPattern(id).$3;
   static double wallMm(String id) => wallPattern(id).$3;
 
@@ -130,6 +132,14 @@ class Textures {
           frame.image.dispose();
         } else {
           _shapeFaces[name] = frame.image;
+          if (frame.image.width * frame.image.height <= 2 * 1024 * 1024) {
+            final rgba = await frame.image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+            if (rgba != null) {
+              _shapePixels[name] = FacePixels(frame.image.width, frame.image.height, rgba.buffer.asUint8List(
+                rgba.offsetInBytes, rgba.lengthInBytes,
+              ));
+            }
+          }
         }
       } finally {
         codec.dispose();
@@ -180,4 +190,21 @@ class Textures {
     ..isAntiAlias = false
     ..shader = ui.ImageShader(img, TileMode.repeated, TileMode.repeated, Float64List.fromList([mm, 0, 0, 0, 0, mm, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]),
         filterQuality: FilterQuality.none);
+}
+
+class FacePixels {
+  const FacePixels(this.width, this.height, this._rgba);
+  final int width, height;
+  final Uint8List _rgba;
+
+  int sample(double u, double v, int base) {
+    final x = (u * width).floor().clamp(0, width - 1);
+    final y = (v * height).floor().clamp(0, height - 1);
+    final i = (y * width + x) * 4;
+    final a = _rgba[i + 3];
+    if (a == 0) return base;
+    if (a == 255) return 0xff000000 | (_rgba[i] << 16) | (_rgba[i + 1] << 8) | _rgba[i + 2];
+    int over(int chan, int shift) => (_rgba[i + chan] * a + ((base >> shift) & 255) * (255 - a)) ~/ 255;
+    return 0xff000000 | (over(0, 16) << 16) | (over(1, 8) << 8) | over(2, 0);
+  }
 }

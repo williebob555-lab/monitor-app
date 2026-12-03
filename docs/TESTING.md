@@ -522,4 +522,8 @@ With `SHAPE_SHEET_IDS=line-6-pod-go`, set `SHAPE_SHEET_SIDE=1` to inspect the ga
 
 The Tecmojo catalog test replaces a starter rack through **Rack model**, reloads through `RoomStore`, and checks the 16U capacity, published dimensions, position, and preserved slot. Render `SHAPE_SHEET_IDS=tecmojo-11120102-16u,tecmojo-11120102-shelf` to inspect the open frame and the independent shelf.
 
+Run `flutter test test/solid_art_test.dart test/shapes_page_test.dart` from `lite/app`. The tests check depth ordering on overlapping surfaces, closed mesh validation, creating and saving a traced model through the app, and loading the music setup with its instrument stands and 828. The room fixture also checks five strings reach the tuning head and that the bottom jack uses the bottom face. Set `MUSIC_SETUP_SHOT` to a PNG path to capture the configured space.
+
+Set `SHAPE_SHEET_DETAIL=1` for a larger capture. Set `SHAPE_SHEET_PITCH` to a negative angle to inspect the bottom, and change `SHAPE_SHEET_YAW` to check the rear. Judge each new model with the same room painter, at room distance and close up.
+
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.

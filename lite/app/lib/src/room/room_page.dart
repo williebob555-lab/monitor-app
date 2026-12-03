@@ -19,6 +19,16 @@ import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
 
+const _musicPlacements = <(String, String, double, double, String?)>[
+  ('bass-stand', 'bass-floor-stand', 520, 650, null),
+  ('bass', 'schecter-stiletto-studio-5', 520, 650, 'bass-stand'),
+  ('pedal', 'line-6-pod-go', 855, 1040, null),
+  ('amp', 'fender-rumble-40-v3', 1020, 510, null),
+  ('audio-rack', 'tecmojo-11120102-16u', 1840, 495, null),
+  ('mic-stand', 'tripod-mic-stand', 1470, 1200, null),
+  ('mic', 'xlr-handheld-reference', 1470, 1200, 'mic-stand'),
+];
+
 /// Where the camera is: the whole room, one object, one rack slot, or a
 /// monitor's screen. Back steps out one level.
 class RoomFocus {
@@ -169,7 +179,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
         final dir = panelDirFor(root, s);
         final key = RoomPainter.slotKey(o, s);
         if (dir == null) {
-          panels.remove(key);
+          final bundled = PanelArt.bundledFor(s);
+          if (bundled == null) {
+            panels.remove(key);
+          } else {
+            panels[key] = bundled;
+          }
           continue;
         }
         PanelArt.load(dir).then((a) {
@@ -619,7 +634,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
   }
 
   /// Makes a new space and goes there.
-  Future<void> newSpace({String name = 'Projects', String layout = 'open'}) async {
+  Future<void> newSpace({String name = 'Projects', String layout = 'open', bool musicSetup = false}) async {
     final s = store;
     if (s == null) {
       setState(() => saveError = 'No Monitor folder yet: set it up in Setup to keep your spaces.');
@@ -631,7 +646,26 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
     for (var n = 2; s.get(unique) != null; n++) {
       unique = '$id-$n';
     }
-    final r = Room(id: unique, name: name, layout: layout, left: layout == 'open' ? 2400 : 3600, right: layout == 'open' ? 1800 : 3600, floor: layout == 'open' ? 'concrete' : 'planks-oak');
+    final r = Room(
+      id: unique, name: name, layout: layout,
+      left: layout == 'open' ? 2400 : 3600,
+      right: layout == 'open' ? 1800 : 3600,
+      floor: musicSetup ? 'carpet-blue' : (layout == 'open' ? 'concrete' : 'planks-oak'),
+    );
+    if (musicSetup) {
+      for (final (id, shapeId, a, b, on) in _musicPlacements) {
+        final shape = catalog.library[shapeId];
+        if (shape == null) {
+          setState(() => saveError = 'The music setup is missing a shape. Reopen the room to reload the catalog.');
+          return;
+        }
+        final (w, d, h) = shape.size;
+        r.objects.add(RoomObject(id: id, shape: shapeId, kind: shape.kind, name: shape.name, a: a, b: b, w: w, d: d, h: h, on: on));
+      }
+      final rack = r.object('audio-rack')!;
+      rack.units = 16;
+      rack.slots.add(RackSlot(u: (10, 10), name: 'MOTU 828 (2024)', product: 'motu-828-2024'));
+    }
     if (starter) save(); // keep the main room before leaving it
     switchTo(s.put(r));
   }
@@ -652,12 +686,23 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin 
               onTap: () => Navigator.of(context).pop(r),
             ),
           ListTile(leading: const Icon(Icons.add), title: const Text('New project space'), onTap: () => Navigator.of(context).pop('new')),
+          if (_musicPlacements.every((p) => catalog.library[p.$2] != null))
+            ListTile(
+              leading: const Icon(Icons.music_note),
+              title: const Text('New music setup'),
+              subtitle: const Text('Bass, POD Go, reference amp and mic, and rack-mounted 828'),
+              onTap: () => Navigator.of(context).pop('music'),
+            ),
         ]),
       ),
     );
     if (!mounted || picked == null) return;
     if (picked is Room) {
       if (picked.id != room.id) switchTo(picked);
+      return;
+    }
+    if (picked == 'music') {
+      await newSpace(name: 'Music setup', musicSetup: true);
       return;
     }
     final name = TextEditingController(text: 'Projects');

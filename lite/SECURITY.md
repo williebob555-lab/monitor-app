@@ -17,6 +17,12 @@ uses host networking and publishes nothing.
 The shape preview opens a source link in the system browser only after a
 tap. It accepts HTTP and HTTPS source addresses with a hostname.
 
+The artwork renderer bounds profile points, rods, and triangle meshes
+before drawing these optional extensions. Invalid artwork uses the
+validated regular shape. Embedded geometry refers to existing parts
+and uses normalized coordinates, with textures loaded from the existing
+shape-face assets.
+
 ## What a reader accepts from the folder
 
 Each device writes only inside `devices/<its id>/`, the shared `model/`

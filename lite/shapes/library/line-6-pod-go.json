@@ -52,7 +52,10 @@
       "color": "body",
       "faces": {
         "top": "panel:line-6-pod-go-deck",
-        "back": "panel:line-6-pod-go-rear"
+        "back": "panel:line-6-pod-go-rear",
+        "front": "panel:line-6-pod-go-case-front",
+        "left": "panel:line-6-pod-go-case-side",
+        "right": "panel:line-6-pod-go-case-side"
       },
       "low": 0.7544444444444445
     },
@@ -120,7 +123,11 @@
       "at": [7.5, -91.8, 51.5],
       "size": [12, 12, 6],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "lower-encoder",
@@ -128,7 +135,11 @@
       "at": [7.5, -59.5, 49.7],
       "size": [12, 12, 6],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "volume-knob",
@@ -136,7 +147,11 @@
       "at": [56, -92.5, 51.6],
       "size": [20, 20, 10],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "parameter-knob-1",
@@ -144,7 +159,11 @@
       "at": [-131.9, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "parameter-knob-2",
@@ -152,7 +171,11 @@
       "at": [-107.3, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "parameter-knob-3",
@@ -160,7 +183,11 @@
       "at": [-82.7, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "parameter-knob-4",
@@ -168,7 +195,11 @@
       "at": [-58.1, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "parameter-knob-5",
@@ -176,7 +207,11 @@
       "at": [-33.5, -30.1, 48],
       "size": [11.5, 11.5, 5],
       "color": "knob",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
     },
     {
       "id": "bank-up-switch",
@@ -184,7 +219,11 @@
       "at": [-152.4, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     },
     {
       "id": "switch-c-switch",
@@ -192,7 +231,11 @@
       "at": [-82.7, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     },
     {
       "id": "switch-d-switch",
@@ -200,7 +243,11 @@
       "at": [-12.3, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     },
     {
       "id": "mode-switch",
@@ -208,7 +255,11 @@
       "at": [57.4, 16.8, 45.3],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     },
     {
       "id": "bank-down-switch",
@@ -216,7 +267,11 @@
       "at": [-150.4, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     },
     {
       "id": "switch-a-switch",
@@ -224,7 +279,11 @@
       "at": [-82, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     },
     {
       "id": "switch-b-switch",
@@ -232,7 +291,11 @@
       "at": [-12.3, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     },
     {
       "id": "tap-switch",
@@ -240,7 +303,11 @@
       "at": [57.4, 87.6, 41.2],
       "size": [9, 9, 7],
       "color": "metal",
-      "sides": 12
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
     }
   ],
   "tags": [

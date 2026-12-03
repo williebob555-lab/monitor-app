@@ -13,6 +13,94 @@ nothing about a speaker or a NAS is in the code.
 
 Format reference: lite/FORMAT.md "Shapes". Code: `lite/core/lib/src/shape.dart`.
 
+## Building a model for the pixel-art room
+
+1. Start with the front, side, and back of the real object. For equipment,
+   get the bottom view if that's where a connector, foot, mount, or release
+   lives. Save the sources and mark what you measured, read, or estimated.
+2. Draw the silhouette before adding decoration. Use a plain solid for a
+   regular case, a shaped solid for a curved contour, and a closed mesh
+   for a shape that changes in all three directions. Place both ends of
+   a slender part where they really attach. Build the controls, jacks,
+   panels, and supports that change the silhouette as solids.
+3. Paint identifying surfaces in a small set of colors. Use clusters of
+   pixels for wood grain, woven fabric, rubber and metal, with a tighter
+   highlight on polished surfaces and a broader muted highlight on matte
+   ones. Continue the same grain across one body. Leave enough space
+   around each jack or control for it to read at room distance.
+4. Check the shape in the app preview. Turn through the front, sides,
+   back, and bottom, and place it in a room. Compare identifying details
+   at room distance and close up. Check the clearance under moving parts,
+   what touches the stand or surface, and whether each port is reachable.
+
+Use **Make one → Start from an outline** to build a solid without entering
+a shape file. Enter the outside dimensions, choose the material, and tap
+points around the front. **Preview in 3D** builds both sides, the depth,
+and a beveled edge. Drag the result to check it, then use **Save to my
+shapes**.
+
+For a local model, use **Describe it** in the same editor. Give it the
+object's real dimensions, the front and rear hardware, the material and
+finish, and the references you want it to follow. The request includes
+the contour instructions. A model can draft the shape file directly
+with the recipe below. It can use the existing panel textures by name.
+New painted PNGs can be added to the app's shape-face assets.
+
+### Solid artwork in a shape file
+
+Each extension names one of the shape's existing parts, which gives its
+dimensions, position, rotation and base material in the usual way. The
+positions below are fractions of the part's dimensions. Zero is the
+left edge, back edge, or bottom. One is the opposite edge.
+
+```json
+{
+  "v": 1,
+  "id": "beveled-wood-sample",
+  "name": "Beveled wood sample",
+  "kind": "box",
+  "size": [260, 42, 340],
+  "basis": "estimated",
+  "parts": [
+    {
+      "id": "body", "shape": "box", "at": [0, 0, 0], "size": [260, 42, 340],
+      "color": "warm.3", "faces": {"front": "wood", "back": "wood"}
+    }
+  ],
+  "x-pixel-profiles": [
+    {
+      "part": "body", "bevel": 0.14,
+      "outline": [[0.12, 0], [0.88, 0], [1, 0.25], [0.74, 1], [0.22, 0.9], [0, 0.52]]
+    }
+  ]
+}
+```
+
+- `x-pixel-profiles` closes each simple outline of 3–160 unique `[x,z]`
+  points using the part's depth. Give each of the at most eight profiles
+  a different part. `bevel` is a fraction from 0 to 0.4.
+- `x-pixel-rods` builds a closed round cross section along a `path` of
+  2–8 `[x,y,z]` points. Set `diameter` as a fraction of the part's smallest
+  dimension, above 0 and up to 0.5. Up to 24 rods can share an envelope.
+  Use this for strings, bars, tubing and hardware that changes direction.
+- `x-pixel-meshes` accepts up to four meshes with distinct `part` names,
+  `vertices` as normalized `[x,y,z]` points, and `triangles` as triples of
+  zero-based vertex indices. Each mesh is one closed solid with 4–256
+  vertices and 4–512 consistently wound triangles. Use the part's color
+  for the surface and add separate textured parts for faceplates or
+  identifying hardware. Join vertices along seams before exporting.
+- Leave the regular part dimensions in the file. The room still uses
+  them for placement, fitting, and picking. The solid artwork controls
+  visible geometry and occlusion within the object.
+
+The [Studio-5 source](../lite/shapes/library/schecter-stiletto-studio-5.json)
+shows a continuous drawn body, a second profile for the headstock, five
+three-dimensional strings tied to the bridge, nut and tuning posts,
+and separate hardware. For a simpler rectangular case, the
+[Fender combo](../lite/shapes/library/fender-rumble-40-v3.json) shows how
+to build the case and recess the controls, then paint its front, rear and
+top materials.
+
 ## The file
 
 ```json
@@ -64,6 +152,9 @@ Format reference: lite/FORMAT.md "Shapes". Code: `lite/core/lib/src/shape.dart`.
   containers), `drawers` (a file service's cabinet), and `panel:<name>`: pixel-art
   panel from the panel pipeline (`panels/<name>/`), the faithful way to
   draw a real front.
+  A compound shape with the `fine detail` tag gets a single dark outer
+  outline behind its parts. Use it for joined surfaces, where outlining the
+  individual parts would put dark seams across the finished object.
 * **Snaps**: `surface` (things stand here: shelves, desk tops; `at` and
   `size [w, d]`), `rack` (19-inch rails), `wall`, `stack`.
 * **How it knows its sizes** (`basis`): `measured` (someone measured it),

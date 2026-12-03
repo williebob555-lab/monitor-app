@@ -377,3 +377,10 @@ This file records completed user-visible, operational, architectural, packaging,
 - The POD Go treadle sits on a separate pivot with visible space for travel above the chassis.
 - The POD Go has a joined treadle, a pivot seated in the sloped case, and rear jacks drawn flush to the back panel.
 - The Modelled catalog includes the Tecmojo 11120102 16U open frame and a separate 1U vented shelf. The room editor can change an existing rack's model while retaining its placed equipment.
+- **New music setup** in Spaces makes an editable project room with the reworked five-string Studio-5 on a separate padded stand, the POD Go, a reference Fender combo, and a reference handheld XLR microphone on a tripod stand beside a rack-mounted MOTU 828 (2024).
+- The bass uses original pixel textures for the bubinga, laminate, fretboard, and bridge. The renderer draws its dark outline around the assembled model so the joints between body sections read as wood.
+- The room and object viewer share a higher-definition pixel grid. Curved outlines, rods and closed triangle meshes can be defined in shape files. Solid artwork resolves what is visible per pixel as the model turns.
+- **Start from an outline** builds a solid in the app from a traced front outline, outside dimensions, and a material. The local model request includes the same solid outline format.
+- The Studio-5 includes five continuous 3D strings, separate bridge saddles, rounded knobs, a bottom output jack, and a bottom strap button. The POD Go, reference Fender combo, and reference handheld microphone have updated surface artwork.
+- The black Pixel 9 Pro XL and Galaxy Tab S9 FE+ have updated rear hardware and face textures. Their camera details stay on the rear when the live display is visible.
+- The original M-Audio Studiophile BX5a is available in the shape catalog with modeled drivers and separate front and rear artwork.
