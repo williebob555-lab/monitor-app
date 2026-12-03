@@ -378,7 +378,14 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       starter = false;
       // Things the app placed by guess, saved before the editor kept
       // things apart, are moved out of each other (and saved that way).
-      if (widget.initial == null && untangleGuesses(room)) WidgetsBinding.instance.addPostFrameCallback((_) => save());
+      if (widget.initial == null) {
+        // Then it comes to rest (OBJECT-RULES): nothing floating, off the
+        // edge of what it stands on, or inside something; again only the
+        // app's own guesses move.
+        final untangled = untangleGuesses(room);
+        final settled = settleRoom(room, only: (o) => o.guess);
+        if (untangled || settled.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => save());
+      }
     } else {
       room = starterRoom(st.reports, st.things, panels: _panelNames());
       starter = true;
