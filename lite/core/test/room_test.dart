@@ -186,10 +186,15 @@ void main() {
       final room = Room(id: 'r', name: 'R', objects: [
         RoomObject(id: 'a', kind: 'box', name: 'A', a: 500, b: 500, w: 400, d: 400, h: 400),
         RoomObject(id: 'b', kind: 'box', name: 'B', a: 900, b: 500, w: 400, d: 400, h: 400),
-        RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1500, b: 400, w: 1400, d: 700, h: 740),
-        RoomObject(id: 'pc', kind: 'tower', name: 'PC', a: 1500, b: 400, w: 210, d: 450, h: 460),
+        RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1900, b: 400, w: 1400, d: 700, h: 740),
+        RoomObject(id: 'pc', kind: 'tower', name: 'PC', a: 1900, b: 400, w: 210, d: 450, h: 460),
       ]);
       expect(room.check(), isEmpty);
+      // Not through a desk's leg, though.
+      room.object('pc')!
+        ..a = 1900 - 700 + 40
+        ..b = 400 + 350 - 40;
+      expect(room.check(), ['Desk and PC overlap.']);
     });
   });
 
