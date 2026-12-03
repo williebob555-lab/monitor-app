@@ -12,9 +12,37 @@ import 'solid_art.dart';
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services}) : services = services ?? _none;
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts})
+      : services = services ?? _none,
+        staleFor = staleFor ?? _never,
+        restarts = restarts ?? _unknown;
 
   static List<String> _none(String id) => const [];
+  static Duration? _never(String id) => null;
+  static double? _unknown(String id) => null;
+
+  /// How long ago a device or thing last reported, when that is too long
+  /// ago to trust (stale is not down); null while it is fresh.
+  final Duration? Function(String id) staleFor;
+
+  /// A container's starts per day over the last 7 days (its `ct.restarts`
+  /// pattern), null when not known.
+  final double? Function(String id) restarts;
+
+  /// What a container's poster crate says about it.
+  Crate crate(String id) => crateOf(
+        name: (name(id) ?? id).replaceFirst(RegExp(r'^ctr-[0-9a-f]+-'), ''),
+        state: value(id, 'ct.state'),
+        status: value(id, 'ct.status'),
+        health: value(id, 'ct.health'),
+        cpu: value(id, 'ct.cpu'),
+        mem: value(id, 'ct.mem'),
+        http: value(id, 'ct.http'),
+        image: value(id, 'ct.image'),
+        url: value(id, 'ct.url'),
+        staleFor: staleFor(id),
+        restartsPerDay: restarts(id),
+      );
 
   /// The services (containers) running on a device, by id: each gets its
   /// own small light on the unit, so status is on the thing itself.
@@ -777,61 +805,140 @@ class RoomPainter extends CustomPainter {
 
   // ---- things that stand for software ----
 
-  /// A poster of a computer's containers as stacked shipping containers
-  /// on a quay: coloured while running, grey when stopped, amber or red
-  /// with a mark when they need attention. A crane, the sea, the
-  /// computer's name and "5/6" on the paper.
+  /// A poster of a computer's containers: a manifest of crates, one row
+  /// per container. Each crate is coloured by its state (its own colour
+  /// while running, amber while its health check starts, red when
+  /// unhealthy, dark when stopped, faded grey when its computer has gone
+  /// quiet) with a lamp at its door, and beside it the container's name,
+  /// a CPU bar with its %, memory, how long it has been up (or stopped),
+  /// starts this week when it keeps restarting, and NO PAGE when its page
+  /// stopped answering. The header says the computer and the count, or how
+  /// long ago it was last heard from (stale is not down).
   void _poster(Canvas c, RoomObject o, double w, double h) {
     final m = math.max(10.0, w * 0.04);
     final paper = Rect.fromLTWH(m, m, w - 2 * m, h - 2 * m);
     final host = o.observes == null ? null : live.running([o.observes!]);
-    final up = host != null && (live.level(host) ?? Level.inactive) != Level.inactive;
-    c.drawRect(paper, fill(px('blue', up ? 4 : 2)));
-    final quay = paper.top + paper.height * 0.78;
-    c.drawRect(Rect.fromLTRB(paper.left, quay, paper.right, paper.bottom), fill(px('blue', up ? 2 : 1)));
-    c.drawRect(Rect.fromLTRB(paper.left, quay - 6, paper.right, quay + 10), fill(px('grey', 5)));
-    final dot = math.max(1.0, paper.width / 70);
-    final title = (host == null ? o.name : live.name(host) ?? o.name).toUpperCase();
-    pixelText(c, title.length > 10 ? title.substring(0, 10) : title, paper.left + 3 * dot, paper.top + 3 * dot, dot, px('grey', 13));
-    // The crane on the right.
-    final cx = paper.right - paper.width * 0.12;
-    c.drawRect(Rect.fromLTWH(cx, paper.top + paper.height * 0.18, paper.width * 0.04, quay - paper.top - paper.height * 0.18), fill(px('amber', 3)));
-    c.drawRect(Rect.fromLTWH(paper.left + paper.width * 0.3, paper.top + paper.height * 0.18, cx - paper.left - paper.width * 0.3 + paper.width * 0.08, paper.width * 0.03), fill(px('amber', 3)));
     final ids = host == null ? const <String>[] : live.services(host);
-    if (ids.isEmpty) {
-      pixelText(c, 'NO CONTAINERS', paper.left + 3 * dot, quay - 12 * dot, dot * 0.8, px('grey', 10));
-      return;
-    }
-    const perRow = 2;
-    final cw = (paper.width * 0.72) / perRow, ch = cw * 0.42;
-    const colours = [('orange', 3), ('green', 3), ('violet', 3), ('cyan', 2), ('amber', 4), ('blue', 5)];
-    var running = 0;
-    for (final (i, id) in ids.indexed) {
-      final row = i ~/ perRow, col = i % perRow;
-      final x = paper.left + paper.width * 0.04 + col * cw + (row.isOdd ? cw * 0.15 : 0);
-      final y = quay - 6 - (row + 1) * ch;
-      if (y < paper.top + 12 * dot) break;
-      final lvl = live.level(id) ?? Level.inactive;
-      if (lvl == Level.ok) running++;
-      final (ramp, step) = switch (lvl) {
-        Level.fault => ('red', 3),
-        Level.warn => ('amber', 3),
-        Level.inactive => ('grey', 4),
+    final crates = [for (final id in ids) (id, live.crate(id))];
+    final quiet = host == null ? null : live.staleFor(host) ?? crates.map((x) => x.$2.staleFor).nonNulls.firstOrNull;
+    c.drawRect(paper, fill(px('grey', 2)));
+    // The header band: the computer, and how its containers are doing.
+    final hh = paper.height * 0.145;
+    final head = Rect.fromLTWH(paper.left, paper.top, paper.width, hh);
+    c.drawRect(head, fill(quiet != null ? px('grey', 4) : px('blue', 2)));
+    final hd = math.min(hh / 12, paper.width / 70);
+    final title = (host == null ? o.name : live.name(host) ?? o.name).toUpperCase();
+    final maxTitle = ((paper.width - 6 * hd) / (6 * hd)).floor().clamp(1, 20);
+    pixelText(c, title.length > maxTitle ? title.substring(0, maxTitle) : title, head.left + 3 * hd, head.top + 1.5 * hd, hd, px('grey', 13));
+    var sd = hd * 0.75;
+    final up = crates.where((x) => x.$2.state == CrateState.running || x.$2.state == CrateState.starting).length;
+    final down = crates.where((x) => x.$2.state == CrateState.stopped).length;
+    final bad = crates.where((x) => x.$2.state == CrateState.unhealthy).length;
+    final summary = quiet != null
+        ? 'LAST HEARD ${shortAge(quiet)} AGO'
+        : crates.isEmpty
+            ? 'NO CONTAINERS'
+            : [if (up > 0) '$up UP', if (bad > 0) '$bad UNHEALTHY', if (down > 0) '$down STOPPED'].join(' ');
+    // Small enough to fit on one line.
+    final fits = (head.width - 6 * hd) / math.max(1, pixelTextWidth(summary, 1, font: font3x5));
+    if (sd > fits) sd = fits;
+    pixelText(c, summary, head.left + 3 * hd, head.top + 1.5 * hd + 9 * hd, sd, quiet != null ? px('amber', 4) : px('grey', 13), font: font3x5);
+    if (crates.isEmpty) return;
+
+    // The rows.
+    final top = head.bottom + paper.height * 0.02;
+    final space = paper.bottom - top - paper.height * 0.02;
+    final shown = math.min(crates.length, math.max(1, (space / (paper.width * 0.12)).floor()));
+    final more = crates.length - shown;
+    final rows = more > 0 ? shown - 1 : shown;
+    final rh = math.min(space / math.max(rows + (more > 0 ? 1 : 0), 3), paper.width * 0.24);
+    final cw = paper.width * 0.3;
+    final tx = paper.left + paper.width * 0.04 + cw + paper.width * 0.04;
+    final tw = paper.right - paper.width * 0.03 - tx;
+    // A fourth line (image and port) when only a few rows share the paper.
+    final roomy = rows <= 4;
+    // Three lines of words (four when roomy), centred in the row.
+    final lines = roomy ? 26 : 19;
+    final dot = math.min(rh / (lines + 4), tw / 52);
+    // Running crates in calm colours only: amber and red mean trouble.
+    const colours = [('blue', 5), ('cyan', 2), ('violet', 3), ('green', 3), ('pink', 3)];
+    for (var i = 0; i < rows; i++) {
+      final (id, k) = crates[i];
+      final y = top + i * rh;
+      final stale = k.state == CrateState.stale;
+      final (ramp, step) = switch (k.state) {
+        CrateState.unhealthy => ('red', 3),
+        CrateState.starting => ('amber', 3),
+        CrateState.stopped => ('grey', 4),
+        CrateState.stale => ('grey', 6),
         _ => colours[id.hashCode.abs() % colours.length],
       };
-      final box = Rect.fromLTWH(x + 1, y + 1, cw - 2, ch - 2);
+      // The crate: corrugated sides, doors at the right end with the lamp.
+      final box = Rect.fromLTWH(paper.left + paper.width * 0.04, y + rh * 0.12, cw, rh * 0.76);
       c.drawRect(box, fill(px(ramp, step)));
-      // Corrugation and the doors at one end.
-      for (var k = box.left + cw * 0.08; k < box.right - cw * 0.2; k += cw * 0.08) {
-        c.drawRect(Rect.fromLTWH(k, box.top + 2, math.max(1, cw * 0.02), box.height - 4), fill(px(ramp, step - 1)));
+      for (var x = box.left + cw * 0.07; x < box.right - cw * 0.26; x += cw * 0.09) {
+        c.drawRect(Rect.fromLTWH(x, box.top + box.height * 0.1, math.max(1, cw * 0.025), box.height * 0.8), fill(px(ramp, step - 1)));
       }
-      c.drawRect(Rect.fromLTWH(box.right - cw * 0.18, box.top + 2, cw * 0.16, box.height - 4), fill(px(ramp, step - 1)));
-      if (lvl == Level.fault || lvl == Level.warn) {
-        pixelText(c, '!', box.center.dx - 2.5 * dot, box.center.dy - 3.5 * dot, dot, px('grey', 13));
+      final door = Rect.fromLTWH(box.right - cw * 0.24, box.top + box.height * 0.1, cw * 0.2, box.height * 0.8);
+      c.drawRect(door, fill(px(ramp, step - 1)));
+      final lampLevel = switch (k.state) {
+        CrateState.running => k.pageDown ? Level.warn : Level.ok,
+        CrateState.starting => Level.warn,
+        CrateState.unhealthy => Level.fault,
+        CrateState.stopped => Level.fault,
+        CrateState.stale => Level.inactive,
+      };
+      final (lampOn, lampOff) = ledFor(lampLevel);
+      final lamp = Rect.fromCenter(center: door.center, width: door.width * 0.5, height: door.width * 0.5);
+      c.drawRect(lamp.inflate(dot * 0.6), fill(px('grey', 1)));
+      c.drawRect(lamp, fill(stale ? lampOff : lampOn));
+      if (stale) {
+        // Faded: dust stripes across a crate nobody has checked lately.
+        for (var x = box.left; x < box.right; x += cw * 0.18) {
+          c.drawRect(Rect.fromLTWH(x, box.top, cw * 0.06, box.height), fill(px('grey', 5).withValues(alpha: 0.6)));
+        }
+      }
+
+      // The words beside it.
+      final ink = stale ? px('grey', 8) : px('grey', 13);
+      final ny = y + (rh - lines * dot) / 2;
+      final dim = stale ? px('grey', 7) : px('grey', 10);
+      final maxChars = (tw / (4 * dot)).floor().clamp(1, 40);
+      final name = k.name.toUpperCase();
+      pixelText(c, name.length > maxChars ? name.substring(0, maxChars) : name, tx, ny, dot, ink, font: font3x5);
+      // CPU: a bar out of 100 % and the number; memory after it.
+      final ly = ny + 7 * dot;
+      final barW = tw * 0.36;
+      c.drawRect(Rect.fromLTWH(tx, ly, barW, 5 * dot), fill(px('grey', 1)));
+      if (k.cpu != null) {
+        final f = (k.cpu! / 100).clamp(0.0, 1.0);
+        final barColour = stale ? px('grey', 6) : k.cpu! >= 80 ? px('red', 3) : k.cpu! >= 40 ? px('amber', 3) : px('green', 3);
+        c.drawRect(Rect.fromLTWH(tx, ly, math.max(dot, barW * f), 5 * dot), fill(barColour));
+      }
+      final cpuText = k.state == CrateState.stopped ? '' : k.cpu == null ? 'CPU ?' : '${k.cpu! < 10 ? k.cpu!.toStringAsFixed(1) : k.cpu!.round()}%';
+      final mem = k.memMb == null ? '' : k.memMb! >= 1024 ? ' ${(k.memMb! / 1024).toStringAsFixed(1)}G' : ' ${k.memMb!.round()}M';
+      pixelText(c, '$cpuText$mem', tx + barW + 2 * dot, ly, dot, dim, font: font3x5);
+      // How long: up, stopped, or last seen; then what needs a look.
+      final ty = ly + 7 * dot;
+      final when = switch (k.state) {
+        CrateState.stale => 'SEEN ${shortAge(k.staleFor!)} AGO',
+        CrateState.stopped => k.uptime == null ? 'STOPPED' : 'STOPPED ${k.uptime}',
+        CrateState.unhealthy => 'UNHEALTHY',
+        CrateState.starting => 'STARTING',
+        _ => k.uptime == null ? 'UP' : 'UP ${k.uptime}',
+      };
+      var x = tx + pixelText(c, when, tx, ty, dot, k.state == CrateState.stopped || k.state == CrateState.unhealthy ? px('red', 4) : dim, font: font3x5);
+      if ((k.restarts ?? 0) >= 2) x += pixelText(c, ' ${k.restarts}X START', x, ty, dot, px('amber', 4), font: font3x5);
+      if (k.pageDown && !stale) pixelText(c, ' NO PAGE', x, ty, dot, px('amber', 4), font: font3x5);
+      // With room to spare (a few containers): what it runs, and its port.
+      if (roomy && (k.image != null || k.port != null)) {
+        final what = [if (k.port != null) ':${k.port}', if (k.image != null) k.image!.toUpperCase()].join(' ');
+        pixelText(c, what.length > maxChars ? what.substring(0, maxChars) : what, tx, ty + 7 * dot, dot, px('grey', stale ? 6 : 8), font: font3x5);
       }
     }
-    final count = '$running/${ids.length}';
-    pixelText(c, count, paper.right - pixelTextWidth(count, dot) - 3 * dot, paper.bottom - 10 * dot, dot, px('grey', 13));
+    if (more > 0) {
+      pixelText(c, '+$more MORE', tx, top + rows * rh + rh * 0.3, dot, px('grey', 10), font: font3x5);
+    }
   }
 
   /// A filing cabinet standing for a file service (the FileBrowser Quantum
@@ -1035,8 +1142,12 @@ class RoomPainter extends CustomPainter {
       // How many of its services run, e.g. "RIGHT RACK 5/6".
       final hosts = isRack ? [for (final s in o.slots) if (s.observes != null) s.observes!] : [?live.running(o.ids)];
       final svc = [for (final h in hosts) ...live.services(h)];
-      final up = svc.where((id) => live.level(id) == Level.ok).length;
-      items.add((top.$1, top.$2, '${o.name.toUpperCase()}${svc.isEmpty ? '' : ' $up/${svc.length}'}', lvl));
+      // Containers not heard from lately are not counted as down: "1/1
+      // 2 D OLD" instead of "0/1".
+      final quiet = [for (final id in svc) ?live.staleFor(id)];
+      final up = svc.where((id) => live.staleFor(id) == null ? live.level(id) == Level.ok : live.crate(id).was == CrateState.running).length;
+      final old = quiet.isEmpty ? '' : ' ${shortAge(quiet.reduce((a, b) => a > b ? a : b))} OLD';
+      items.add((top.$1, top.$2, '${o.name.toUpperCase()}${svc.isEmpty ? '' : ' $up/${svc.length}$old'}', lvl));
     }
     items.sort((a, b) => b.$2.compareTo(a.$2));
     for (final (x, y, text, lvl) in items) {

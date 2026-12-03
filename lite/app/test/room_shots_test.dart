@@ -135,6 +135,12 @@ void main() {
       page().back();
       await tester.pumpAndSettle();
     }
+    for (final (i, poster) in room.objects.where((o) => o.kind == 'poster').indexed) {
+      await tester.tapAt(at(boxesOf(room, poster).first.centre));
+      await shot('6-poster-${i + 1}');
+      page().back();
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.byTooltip('Edit the room'));
     await shot('7-edit-corner');
     // Decorate: brick on the left wall, foam on the right, dark planks.

@@ -16,6 +16,10 @@ class RoomPalette extends StatefulWidget {
   const RoomPalette({super.key, required this.catalog, required this.onTap, required this.onMore, this.putAway = false, this.root, this.onDoor, this.onWindow});
   final ShapeCatalog catalog;
   final VoidCallback? onDoor, onWindow;
+
+  /// True while a picture dragged from the palette is over the room: the
+  /// thing itself is in the room then, so the picture steps aside.
+  static final overRoom = ValueNotifier(false);
   final ValueChanged<ShapeDef> onTap;
   final VoidCallback onMore;
 
@@ -123,7 +127,13 @@ class _RoomPaletteState extends State<RoomPalette> {
                   children: [
                     Icon(Icons.inventory_2_outlined, color: px('red', 4)),
                     const SizedBox(width: 8),
-                    Flexible(child: Text('Let go to put it away', overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 13), fontSize: 15))),
+                    Flexible(
+                      child: Text(
+                        'Let go to put it away',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: px('grey', 13), fontSize: 15),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -165,8 +175,8 @@ class _Tile extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: px('grey', lifted ? 3 : 1),
-        border: Border.all(color: px(lifted ? 'cyan' : 'grey', lifted ? 3 : 4)),
+        color: px('grey', lifted ? 4 : 3),
+        border: Border.all(color: px(lifted ? 'cyan' : 'grey', lifted ? 3 : 5)),
       ),
       child: Column(
         children: [
@@ -195,13 +205,15 @@ class _Tile extends StatelessWidget {
       dragAnchorStrategy: (d, context, position) => const Offset(width / 2, height / 2),
       feedback: Material(
         type: MaterialType.transparency,
-        child: Opacity(opacity: 0.85, child: card(lifted: true)),
+        child: ValueListenableBuilder(
+          valueListenable: RoomPalette.overRoom,
+          builder: (context, over, child) => Opacity(opacity: over ? 0 : 0.85, child: child),
+          child: card(lifted: true),
+        ),
       ),
       childWhenDragging: Opacity(opacity: 0.4, child: card()),
-      child: Tooltip(
-        message: shape.name,
-        child: InkWell(onTap: onTap, child: card()),
-      ),
+      onDragEnd: (_) => RoomPalette.overRoom.value = false,
+      child: InkWell(onTap: onTap, child: card()),
     );
   }
 }

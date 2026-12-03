@@ -60,7 +60,25 @@ RoomLive liveFrom(AppState st) => RoomLive(
           ? readValue(st.reports[id] ?? st.things[id]?.report, key)
           : null,
       services: (id) => servicesOf(st, id),
+      staleFor: (id) {
+        final s = st.statusOf(id);
+        return s == null || s.fresh ? null : s.age;
+      },
+      restarts: (id) => _restarts(st, id),
     );
+
+/// A container's `ct.restarts` pattern, read at most once a minute (the
+/// painter asks every frame; the file changes every 6 hours).
+final _restartCache = <String, (DateTime, double?)>{};
+double? _restarts(AppState st, String id) {
+  if (!id.startsWith('ctr-')) return null;
+  final now = DateTime.now();
+  final hit = _restartCache[id];
+  if (hit != null && now.difference(hit.$1) < const Duration(minutes: 1)) return hit.$2;
+  final v = readPatterns(st.dirOf(id))?.patterns.where((p) => p.key == 'ct.restarts').firstOrNull?.value;
+  _restartCache[id] = (now, v);
+  return v;
+}
 
 /// Containers on device [id] (directly, or in its Compose projects), by
 /// name, for the service lights on the unit.
@@ -172,6 +190,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     final box = context.findRenderObject() as RenderBox?;
     final scene = _sceneBox.currentContext?.findRenderObject() as RenderBox?;
     if (c == null || box == null || scene == null) return;
+    RoomPalette.overRoom.value = true;
     final local = scene.globalToLocal(global);
     final (a, b) = floorAt(c, local.dx - _size.width / 2, local.dy - _size.height / 2);
     setState(() {
@@ -189,6 +208,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   void _incomingLeave() {
+    RoomPalette.overRoom.value = false;
     if (_incoming == null) return;
     setState(() {
       room.objects.removeWhere((x) => x.id == _incoming);
@@ -198,6 +218,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   void _incomingDrop() {
+    RoomPalette.overRoom.value = false;
     final o = _incoming == null ? null : room.object(_incoming!);
     _incoming = null;
     if (o == null) return;

@@ -16,6 +16,7 @@ export 'src/update.dart';
 export 'src/format.dart';
 export 'src/history.dart';
 export 'src/patterns.dart';
+export 'src/crates.dart';
 export 'src/gaps.dart';
 export 'src/model.dart';
 export 'src/project.dart';
