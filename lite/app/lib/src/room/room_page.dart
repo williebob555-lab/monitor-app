@@ -193,6 +193,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     final box = context.findRenderObject() as RenderBox?;
     final scene = _sceneBox.currentContext?.findRenderObject() as RenderBox?;
     if (c == null || box == null || scene == null) return;
+    RoomPalette.overRoom.value = true;
     final local = scene.globalToLocal(global);
     final (a, b) = floorAt(c, local.dx - _size.width / 2, local.dy - _size.height / 2);
     setState(() {
@@ -210,6 +211,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   void _incomingLeave() {
+    RoomPalette.overRoom.value = false;
     if (_incoming == null) return;
     setState(() {
       room.objects.removeWhere((x) => x.id == _incoming);
@@ -219,6 +221,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   void _incomingDrop() {
+    RoomPalette.overRoom.value = false;
     final o = _incoming == null ? null : room.object(_incoming!);
     _incoming = null;
     if (o == null) return;
