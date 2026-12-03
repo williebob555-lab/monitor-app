@@ -99,6 +99,7 @@ class RoomPainter extends CustomPainter {
     this.spin = 0,
     this.pixel = 0,
     this.openAll = false,
+    this.thumb = false,
   });
 
   final Room room;
@@ -131,6 +132,9 @@ class RoomPainter extends CustomPainter {
 
   /// Draws drawers and trays pulled out (previews), not only while busy.
   final bool openAll;
+
+  /// Just the thing, on nothing (the palette's pictures).
+  final bool thumb;
 
   /// Open (drawers out) while the service it stands for is at work.
   bool _isOpen(RoomObject o) {
@@ -178,10 +182,10 @@ class RoomPainter extends CustomPainter {
   }
 
   void _scene(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, fill(px('grey', 1)));
+    if (!thumb) canvas.drawRect(Offset.zero & size, fill(px('grey', 1)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    _shell(canvas);
+    if (!thumb) _shell(canvas);
     _cables(canvas);
     for (final b in sceneOrder(room, cam, open: _isOpen)) {
       _box(canvas, b);

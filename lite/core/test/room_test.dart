@@ -502,4 +502,41 @@ void main() {
     expect(a.a, 1600);
     expect(collisions(r, a), isEmpty);
   });
+
+  test('what stands on a thing moves and turns with it; a thing lands on the surface under it', () {
+    final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 1000, w: 1400, d: 700, h: 740);
+    final screen = RoomObject(id: 'screen', kind: 'monitor', name: 'Screen', a: 1000, b: 900, w: 600, d: 200, h: 450, on: 'desk');
+    final laptop = RoomObject(id: 'laptop', kind: 'laptop', name: 'Laptop', a: 1300, b: 1100, w: 330, d: 230, h: 20, on: 'desk');
+    r.objects.addAll([desk, screen, laptop]);
+    expect(riders(r, desk).map((o) => o.id), unorderedEquals(['screen', 'laptop']));
+    // The desk slides 500 mm: both come along.
+    desk.a += 500;
+    carryRiders(r, desk, 500, 0);
+    expect((screen.a, screen.b), (1500, 900));
+    expect((laptop.a, laptop.b), (1800, 1100));
+    // A quarter turn about the desk's middle: the screen stays behind it.
+    desk.rot = 90;
+    carryRiders(r, desk, 0, 0, turn: 90);
+    expect(screen.a, closeTo(desk.a - 100 * desk.front.$1, 1e-6));
+    expect(screen.rot, 90);
+    expect(screen.b, closeTo(1000, 1e-6));
+    // The laptop dragged off the desk lands on the floor...
+    laptop
+      ..a = 3000
+      ..b = 3000;
+    expect(landOn(r, laptop), isTrue);
+    expect(laptop.on, isNull);
+    // ...and dragged back over it, onto the desk again.
+    laptop
+      ..a = 1500
+      ..b = 1000;
+    landOn(r, laptop);
+    expect(laptop.on, 'desk');
+    // Furniture stays on the floor even when it passes over the desk.
+    final shelf = RoomObject(id: 'shelf', kind: 'shelf', name: 'Shelf', a: 1500, b: 1000, w: 300, d: 300, h: 600);
+    r.objects.add(shelf);
+    landOn(r, shelf);
+    expect(shelf.on, isNull);
+  });
 }

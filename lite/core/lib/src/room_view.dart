@@ -97,6 +97,15 @@ class RoomCamera {
   return (u * fb + v * fa, -u * fa + v * fb);
 }
 
+/// The floor point (a, b) under screen point ([x], [y]) (px from the
+/// screen centre).
+(double, double) floorAt(RoomCamera cam, double x, double y) {
+  final t = cam.target;
+  final (sx, sy, _) = cam.project((t.$1, t.$2, 0));
+  final (da, db) = floorDelta(cam, x - sx, y - sy);
+  return (t.$1 + da, t.$2 + db);
+}
+
 /// Which surface of the room shell is under ([x], [y]): 'floor',
 /// 'left-wall', 'right-wall', or null.
 String? pickSurface(Room room, RoomCamera cam, double x, double y) {

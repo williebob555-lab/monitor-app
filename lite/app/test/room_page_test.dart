@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/src/host.dart';
+import 'package:monitor_lite/src/room/palette.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
 import 'package:monitor_lite/src/state.dart';
 import 'package:monitor_lite/src/theme.dart';
@@ -73,6 +74,24 @@ Offset at(WidgetTester tester, P3 p) {
   final box = tester.getTopLeft(find.byKey(RoomPage.sceneKey));
   final size = tester.getSize(find.byKey(RoomPage.sceneKey));
   return box + Offset(size.width / 2 + x, size.height / 2 + y);
+}
+
+/// The palette's picture of [name], found with its search.
+Finder tile(String name) => find.descendant(of: find.byType(RoomPalette), matching: find.byWidgetPredicate((w) => w is Draggable<ShapeDef> && w.data!.name == name));
+
+Future<void> search(WidgetTester tester, String name) async {
+  if (find.byTooltip('Close search').evaluate().isEmpty) {
+    await tester.tap(find.byTooltip('Search things'));
+    await tester.pump();
+  }
+  await tester.enterText(find.descendant(of: find.byType(RoomPalette), matching: find.byType(TextField)), name);
+  await tester.pump();
+}
+
+Future<void> tapTile(WidgetTester tester, String name) async {
+  await search(tester, name);
+  await tester.tap(tile(name).first);
+  await tester.pump();
 }
 
 void main() {
@@ -258,7 +277,8 @@ void main() {
     expect(RoomStore(st.folder.root, 'x').get('room')!.wallLeft, 'brick');
 
     // The floor, then both walls at once.
-    await tester.tapAt(at(tester, (s.room.left * 0.75, s.room.right * 0.75, 0)));
+    // Clear of the desk, and above the palette.
+    await tester.tapAt(at(tester, (s.room.left * 0.5, s.room.right * 0.5, 0)));
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Grey tiles'));
@@ -276,10 +296,7 @@ void main() {
     // A shelf from the tray lands in the middle, selected; dragged near the
     // right wall it backs onto it.
     final before = page(tester).room.objects.length;
-    await tester.ensureVisible(find.widgetWithText(ActionChip, 'Shelf'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(ActionChip, 'Shelf'));
-    await tester.pump();
+    await tapTile(tester, 'Shelf');
     final shelf = page(tester).room.objects.last;
     expect(page(tester).room.objects.length, before + 1);
     expect(shelf.kind, 'shelf');
@@ -380,5 +397,71 @@ void main() {
     final moved = page(tester).room.object('rack-right')!;
     expect(moved.b, greaterThan(b0 + 100)); // it went as far as it could
     expect(collisions(page(tester).room, moved), isEmpty);
+  });
+
+  testWidgets('palette: drag a picture into the room, and a thing back onto the palette to put it away', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final n = page(tester).room.objects.length;
+    await search(tester, 'Shelf');
+    // Up out of the palette and onto clear floor.
+    final spot = at(tester, (2600, 1800, 0));
+    final g = await tester.startGesture(tester.getCenter(tile('Shelf').first));
+    await g.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await g.moveTo(spot);
+    await tester.pump();
+    // It is in the room already while still under the finger.
+    expect(page(tester).room.objects.length, n + 1);
+    await g.up();
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    final shelf = s.room.objects.last;
+    expect(s.room.objects.length, n + 1);
+    expect(shelf.kind, 'shelf');
+    expect(shelf.on, isNull);
+    expect(collisions(s.room, shelf), isEmpty);
+    expect((shelf.a - 2600).abs() + (shelf.b - 1800).abs(), lessThan(400));
+    expect(RoomStore(st.folder.root, 'x').get('room')!.object(shelf.id), isNotNull);
+
+    // Back onto the palette: put away, with Undo.
+    final h = await tester.startGesture(at(tester, (shelf.a, shelf.b, shelf.h / 2)));
+    await h.moveBy(const Offset(0, 5));
+    await tester.pump();
+    await h.moveTo(tester.getCenter(find.byType(RoomPalette)));
+    await tester.pump();
+    expect(find.text('Let go to put it away'), findsOneWidget);
+    await h.up();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(page(tester).room.object(shelf.id), isNull);
+    expect(page(tester).room.objects.length, n);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(page(tester).room.object(shelf.id), isNotNull);
+  });
+
+  testWidgets('editing: a tap that misses only lets go of the selected thing', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    // ignore: invalid_use_of_protected_member
+    s.setState(() => s.selected = 'desk');
+    await tester.pumpAndSettle();
+    await tester.tapAt(at(tester, (s.room.left * 0.6, 0, s.room.height * 0.8)));
+    // Past the double-tap wait (a double tap opens the selected thing).
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(page(tester).selected, isNull);
+    expect(find.text('Left wall'), findsNothing);
+    // With nothing selected, the same tap opens the wall's finishes.
+    await tester.tapAt(at(tester, (s.room.left * 0.6, 0, s.room.height * 0.8)));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+    await tester.pumpAndSettle();
+    expect(find.text('Left wall'), findsOneWidget);
   });
 }
