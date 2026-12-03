@@ -247,4 +247,44 @@ ex-guess,Guessed box,mini-pc,100,100,40,,,,,,,,"measured with a ruler, roughly"
     final (wx, wy, _) = cam.project((1000, 0, 1500));
     expect(pickSurface(area, cam, wx, wy), isNot('left-wall'));
   });
+
+  test('solid geometry is checked with the shape: a bad outline or an open mesh refuses the file', () {
+    Map<String, Object?> base(Map<String, Object?> solid) => {
+          'id': 'blob',
+          'name': 'Blob',
+          'kind': 'box',
+          'size': [100, 100, 100],
+          'palette': {'body': 'grey.5'},
+          'parts': [
+            {'id': 'body', 'shape': 'box', 'at': [0, 0, 0], 'size': [100, 100, 100]},
+          ],
+          ...solid,
+        };
+    final good = base({
+      'x-pixel-profiles': [
+        {'part': 'body', 'outline': [[0, 0], [1, 0], [0.5, 1]], 'bevel': 0.1},
+      ],
+    });
+    expect(validateShape(good), isEmpty);
+    final shape = ShapeDef.parse(good)!;
+    expect(ShapeSolids.of(shape).parts, {'body'});
+
+    // A crossing outline and a mesh with a hole are refused before the room
+    // ever sees them.
+    expect(validateShape(base({
+      'x-pixel-profiles': [
+        {'part': 'body', 'outline': [[0, 0], [1, 1], [1, 0], [0, 1]]},
+      ],
+    })), isNotEmpty);
+    expect(validateShape(base({
+      'x-pixel-meshes': [
+        {'part': 'body', 'vertices': [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]], 'triangles': [[0, 2, 1], [0, 1, 3], [0, 3, 2]]},
+      ],
+    })).join(), contains('closed'));
+    expect(validateShape(base({
+      'x-pixel-rods': [
+        {'part': 'nope', 'diameter': 0.1, 'path': [[0, 0, 0], [1, 1, 1]]},
+      ],
+    })), isNotEmpty);
+  });
 }

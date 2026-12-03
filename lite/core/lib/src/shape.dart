@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'model.dart';
 import 'panelart/palette.dart';
+import 'solids.dart';
 
 /// Shapes (FORMAT.md "Shapes", docs/SHAPES.md): what a thing in the room
 /// view looks like, as data. A shape is a short list of primitives (box,
@@ -526,6 +527,8 @@ List<String> validateShape(Object? j) {
       }
     }
   }
+
+  out.addAll(ShapeSolids.check(j));
 
   final parts = j['parts'];
   if (parts is! List || parts.isEmpty || parts.length > shapeMaxParts) {
