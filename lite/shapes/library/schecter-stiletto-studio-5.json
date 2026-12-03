@@ -238,6 +238,6 @@
     }
   ],
   "ports": [
-    {"id": "out", "kind": "jack-635", "at": [130.7, -1.5, 37.7], "dir": [0.3, 0, -1], "label": "Output"}
+    {"id": "out", "kind": "jack-635", "at": [130.7, -1.5, 37.7], "on": "contoured-body", "label": "Output"}
   ]
 }

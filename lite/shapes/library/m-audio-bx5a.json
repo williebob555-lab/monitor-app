@@ -340,6 +340,6 @@
   ],
   "tags": ["speaker","studio monitor","bx5a","fine detail"],
   "ports": [
-    {"id": "input", "kind": "xlr3", "at": [0, -100, 70], "dir": [0, -1, 0], "label": "Balanced input"}
+    {"id": "input", "kind": "xlr3", "at": [0, -100, 70], "label": "Balanced input"}
   ]
 }

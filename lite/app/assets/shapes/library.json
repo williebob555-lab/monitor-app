@@ -3150,7 +3150,6 @@
           "id": "input",
           "kind": "jack-635",
           "at": [-169, -101, 390],
-          "dir": [0, 0, 1],
           "label": "Input"
         }
       ],
@@ -4386,14 +4385,12 @@
           "id": "guitar-in",
           "kind": "jack-635",
           "at": [120, -115.5, 27],
-          "dir": [0, -1, 0],
           "label": "Guitar In"
         },
         {
           "id": "amp-out",
           "kind": "jack-635",
           "at": [40, -115.5, 27],
-          "dir": [0, -1, 0],
           "label": "Amp Out"
         }
       ],
@@ -6447,7 +6444,6 @@
           "id": "input",
           "kind": "xlr3",
           "at": [0, -100, 70],
-          "dir": [0, -1, 0],
           "label": "Balanced input"
         }
       ],
@@ -7666,7 +7662,7 @@
           "id": "out",
           "kind": "jack-635",
           "at": [130.7, -1.5, 37.7],
-          "dir": [0.3, 0, -1],
+          "on": "contoured-body",
           "label": "Output"
         }
       ],
@@ -8758,7 +8754,7 @@
           "id": "xlr-out",
           "kind": "xlr3",
           "at": [0, 0, 0],
-          "dir": [0, 0, -1],
+          "on": "xlr-insert",
           "label": "XLR"
         }
       ],

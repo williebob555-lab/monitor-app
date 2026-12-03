@@ -147,6 +147,64 @@ void main() {
     expect(again.toJson().containsKey('cables'), isFalse);
   });
 
+  test('a plug leaves square to the surface its socket is in, whatever the file says', () {
+    final lib = _room().library;
+    // No dir in the file: the side the socket is on decides.
+    final j = lib['pedal']!.toJson();
+    ((j['ports'] as List).single as Map).remove('dir');
+    final pedal = ShapeDef.parse(j)!;
+    expect(shapePorts(pedal).single.dir, (-1.0, 0.0, 0.0));
+    // A dir that isn't square to that side is refused.
+    ((j['ports'] as List).single as Map)['dir'] = [-1, 0.6, 0];
+    expect(validateShape(j).join(' '), contains('off square'));
+    // A socket in mid-air has no surface to leave.
+    ((j['ports'] as List).single as Map)
+      ..remove('dir')
+      ..['at'] = [-100, 0, 79 + 40];
+    expect(ShapeDef.parse({...j, 'size': [300, 200, 200]}), isNull);
+  });
+
+  test('the plug body is rigid, the boot eases the bend, and nowhere is tighter than the minimum bend radius', () {
+    final room = _room();
+    _plug(room, 3000);
+    final c = roomCables(room, const []).single;
+    final (out, outDir) = portInRoom(room, room.object('pedal')!, 'out')!;
+    // The plug body (55 mm for a 1/4" jack) is drawn and points straight out.
+    final (from, to, r) = c.route!.plugs.first;
+    expect(from, out);
+    final body = (to.$1 - from.$1, to.$2 - from.$2, to.$3 - from.$3);
+    expect(math.sqrt(body.$1 * body.$1 + body.$2 * body.$2 + body.$3 * body.$3), closeTo(55, 0.5));
+    expect((body.$1 * outDir.$1 + body.$2 * outDir.$2 + body.$3 * outDir.$3) / 55, closeTo(1, 1e-6));
+    expect(r, greaterThan(3));
+    // Every point within the plug body stays on its axis.
+    for (final p in c.path.take(4)) {
+      final d = (p.$1 - out.$1, p.$2 - out.$2, p.$3 - out.$3);
+      final along = d.$1 * outDir.$1 + d.$2 * outDir.$2 + d.$3 * outDir.$3;
+      if (along > 55) break;
+      final off = (d.$1 - along * outDir.$1, d.$2 - along * outDir.$2, d.$3 - along * outDir.$3);
+      expect(math.sqrt(off.$1 * off.$1 + off.$2 * off.$2 + off.$3 * off.$3), lessThan(0.5));
+    }
+    // No kinks: away from the bridge's edges (which it wraps, as a real
+    // cable does), the sharpest turn between neighbouring segments stays
+    // within the minimum bend radius (30 mm here: about 35° per 18 mm
+    // segment); and through the boot the bend only starts to build.
+    var sharpest = 0.0, boot = 0.0;
+    for (var i = 1; i + 1 < c.path.length; i++) {
+      final a = c.path[i - 1], b = c.path[i], d = c.path[i + 1];
+      final u = (b.$1 - a.$1, b.$2 - a.$2, b.$3 - a.$3), v = (d.$1 - b.$1, d.$2 - b.$2, d.$3 - b.$3);
+      final lu = math.sqrt(u.$1 * u.$1 + u.$2 * u.$2 + u.$3 * u.$3), lv = math.sqrt(v.$1 * v.$1 + v.$2 * v.$2 + v.$3 * v.$3);
+      final cos = (u.$1 * v.$1 + u.$2 * v.$2 + u.$3 * v.$3) / (lu * lv);
+      final turn = math.acos(cos.clamp(-1.0, 1.0)) * 180 / math.pi;
+      final atEdge = (b.$1 - 1500).abs() < 100 && b.$3 > 150;
+      if (!atEdge) sharpest = math.max(sharpest, turn);
+      // Body and boot: the first and last 100 mm (55 + 45) of an 18 mm
+      // segment cable.
+      if (i <= 5 || i >= c.path.length - 6) boot = math.max(boot, turn);
+    }
+    expect(sharpest, lessThan(36));
+    expect(boot, lessThan(12));
+  });
+
   test('a cable is drawn as a closed tube with faces pointing out', () {
     final faces = tubeFaces([(0, 0, 10), (100, 0, 10), (200, 0, 30)], 4);
     expect(faces, hasLength(2 * 6));

@@ -34,6 +34,10 @@ class ShapeSolids {
     return ShapeSolids._read(j, ids).problems;
   }
 
+  /// The outline of part [part]'s extruded profile, as fractions of the
+  /// part (x across, z up), or null when it has none.
+  List<(double, double)>? outline(String part) => _profiles[part]?.outline;
+
   /// The part ids that have solid geometry.
   Set<String> get parts => {..._profiles.keys, ..._rods.keys, ..._meshes.keys};
 

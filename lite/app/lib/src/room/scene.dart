@@ -437,8 +437,32 @@ class RoomPainter extends CustomPainter {
         final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (_turnedLeft(f) ? 1 : 0));
         surfaces.add(_flat(f, px(ramp, step + light - (dim ? 2 : 0)), first + i));
       }
+      // The plugs: a rigid body square out of each socket, then a tapered
+      // boot where the cable leaves it, in dark rubber.
+      final path = k.path;
+      for (final (end, (from, to, r)) in (k.route?.plugs ?? const <(P3, P3, double)>[]).indexed) {
+        final body = math.max(r, radius * 1.6);
+        final boot = <P3>[to];
+        var along = 0.0;
+        final pts = end == 0 ? path : path.reversed.toList();
+        final reach = _dist(from, to);
+        for (var j = 1; j < pts.length && along < reach + 30; j++) {
+          along += _dist(pts[j - 1], pts[j]);
+          if (along > reach) boot.add(pts[j]);
+        }
+        for (final (part, rr) in [([from, to], body), (boot, math.max(radius * 1.3, body * .6))]) {
+          if (part.length < 2) continue;
+          for (final f in tubeFaces(part, rr, sides: 8)) {
+            final nz = f.normal.$3;
+            final light = nz > .55 ? 2 : (nz < -.55 ? 0 : (_turnedLeft(f) ? 1 : 0));
+            surfaces.add(_flat(f, px('grey', 1 + light - (dim ? 1 : 0)), first + i));
+          }
+        }
+      }
     }
   }
+
+  static double _dist(P3 p, P3 q) => math.sqrt(math.pow(p.$1 - q.$1, 2) + math.pow(p.$2 - q.$2, 2) + math.pow(p.$3 - q.$3, 2));
 
   // ---- objects ----
 

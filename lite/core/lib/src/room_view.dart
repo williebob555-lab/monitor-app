@@ -887,14 +887,15 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
     return perPair[pair] = (perPair[pair] ?? -1) + 1;
   }
 
-  (P3, P3) plug((RoomObject, RackSlot?) e, String? port, double off) {
+  (P3, P3, PlugSize) plug((RoomObject, RackSlot?) e, String? port, double off) {
     if (port != null && e.$2 == null) {
       final p = portInRoom(room, e.$1, port);
-      if (p != null) return p;
+      final kind = shapePorts(room.library.forObject(e.$1.shape, e.$1.kind)).where((q) => q.id == port).firstOrNull?.kind;
+      if (p != null) return (p.$1, p.$2, plugSize(kind));
     }
     final at = _cableEnd(room, e.$1, e.$2, off);
     final (fa, fb) = e.$1.front;
-    return (at, (-fa, -fb, 0.0));
+    return (at, (-fa, -fb, 0.0), plugSize(null));
   }
 
   for (final c in roomCableDecls(room)) {
@@ -902,9 +903,9 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
     if (ao == null || bo == null) continue;
     final a = (ao, null as RackSlot?), b = (bo, null as RackSlot?);
     final n = lane(ao, bo);
-    final (pa, da) = plug(a, c.from.port, n * 25.0);
-    final (pb, db) = plug(b, c.to.port, n * 25.0);
-    final route = settleCable(room, pa, da, pb, db, length: c.length, lengthSrc: c.lengthSrc, clips: c.clips, radius: (c.diameter ?? 6) / 2);
+    final (pa, da, sa) = plug(a, c.from.port, n * 25.0);
+    final (pb, db, sb) = plug(b, c.to.port, n * 25.0);
+    final route = settleCable(room, pa, da, pb, db, length: c.length, lengthSrc: c.lengthSrc, clips: c.clips, radius: (c.diameter ?? 6) / 2, aPlug: sa, bPlug: sb);
     final ends = [end(a), end(b)]..sort();
     seen.add('${ends[0]}|${ends[1]}|${c.via}');
     final reportFrom = byId[ao.observes ?? ''], reportTo = byId[bo.observes ?? ''];
@@ -936,9 +937,9 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
       if (!seen.add('${ends[0]}|${ends[1]}|${l.via}')) continue;
       final n = lane(a.$1, b.$1);
       final live = r.connected != false && byId[l.to]?.connected != false;
-      final (pa, da) = plug(a, null, n * 25.0);
-      final (pb, db) = plug(b, null, n * 25.0);
-      final route = settleCable(room, pa, da, pb, db, radius: 3);
+      final (pa, da, sa) = plug(a, null, n * 25.0);
+      final (pb, db, sb) = plug(b, null, n * 25.0);
+      final route = settleCable(room, pa, da, pb, db, radius: 3, aPlug: sa, bPlug: sb);
       out.add(RoomCable(
         fromId: r.id,
         toId: l.to,

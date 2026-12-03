@@ -45,6 +45,6 @@
   ],
   "tags": ["reference","microphone","xlr","dynamic","vocal","fine detail"],
   "ports": [
-    {"id": "xlr-out", "kind": "xlr3", "at": [0, 0, 0], "dir": [0, 0, -1], "label": "XLR"}
+    {"id": "xlr-out", "kind": "xlr3", "at": [0, 0, 0], "on": "xlr-insert", "label": "XLR"}
   ]
 }

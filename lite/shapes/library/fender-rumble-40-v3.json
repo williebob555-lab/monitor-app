@@ -57,6 +57,6 @@
   ],
   "tags": ["reference","fender","bass","instrument amplifier","combo","fine detail","perforated"],
   "ports": [
-    {"id": "input", "kind": "jack-635", "at": [-169, -101, 390], "dir": [0, 0, 1], "label": "Input"}
+    {"id": "input", "kind": "jack-635", "at": [-169, -101, 390], "label": "Input"}
   ]
 }

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'room.dart';
 import 'room_view.dart';
 import 'shape.dart';
+import 'solids.dart';
 
 // Cables in the room: where they plug in, how long they are, and how they
 // hang. The design is ChatGPT's (docs/ARCHITECTURE.md "Room cable routing
@@ -21,40 +22,155 @@ import 'shape.dart';
 
 /// One socket on a shape: [at] in the shape's millimetres (x across its
 /// front from the centre, y from the centre towards the front, z up from
-/// its bottom), [dir] the way a plug comes out of it, [kind] a connector
-/// id from the library (`jack-635`, `xlr3`, `usb-c`, `iec-c13` ...).
+/// its bottom), [kind] a connector id from the library (`jack-635`,
+/// `xlr3`, `usb-c`, `iec-c13` ...). A plug always leaves square to the
+/// surface the socket is in: [dir] is that surface's outward normal, found
+/// from the shape's own geometry ([portSurface]; part [on] when named).
+/// A `dir` in the file is only a check (and the way out for a socket
+/// floating clear of every part).
 class ShapePort {
-  ShapePort({required this.id, required this.kind, required this.at, required this.dir, this.label});
+  ShapePort({required this.id, required this.kind, required this.at, required this.dir, this.label, this.on, this.declared});
   final String id, kind;
   final P3 at, dir;
-  final String? label;
+  final String? label, on;
 
-  static const keys = {'id', 'kind', 'at', 'dir', 'label'};
+  /// The `dir` the file gives, if any.
+  final P3? declared;
+
+  static const keys = {'id', 'kind', 'at', 'dir', 'on', 'label'};
 
   Map<String, Object?> toJson() => {
         'id': id,
         'kind': kind,
         'at': [at.$1, at.$2, at.$3],
-        'dir': [dir.$1, dir.$2, dir.$3],
+        if (declared case final d?) 'dir': [d.$1, d.$2, d.$3],
+        if (on != null) 'on': on,
         if (label != null) 'label': label,
       };
 }
+
+final _portCache = Expando<List<ShapePort>>();
 
 /// The ports of [shape] (none when it declares none).
 List<ShapePort> shapePorts(ShapeDef shape) {
   final list = shape.extra['ports'];
   if (list is! List) return const [];
-  return [
+  return _portCache[shape] ??= [
     for (final p in list)
-      if (p is Map && _p3(p['at']) != null && _p3(p['dir']) != null)
-        ShapePort(
-          id: p['id'] as String,
-          kind: p['kind'] as String,
-          at: _p3(p['at'])!,
-          dir: _unit(_p3(p['dir'])!),
-          label: p['label'] as String?,
-        ),
+      if (p is Map && _p3(p['at']) != null)
+        () {
+          final at = _p3(p['at'])!, on = p['on'] as String?;
+          final declared = _p3(p['dir']) == null ? null : _unit(_p3(p['dir'])!);
+          final surface = portSurface(shape, at, on: on);
+          return ShapePort(
+            id: p['id'] as String,
+            kind: p['kind'] as String,
+            at: at,
+            dir: surface != null && surface.gap <= portReach ? surface.normal : declared ?? (0, -1, 0),
+            label: p['label'] as String?,
+            on: on,
+            declared: declared,
+          );
+        }(),
   ];
+}
+
+/// How far (mm) a socket may sit from the surface it plugs through: deep
+/// enough for a recessed jack.
+const portReach = 12.0;
+
+/// The surface of [shape] nearest [at] (on part [on] only, when given):
+/// its outward normal in the shape's frame, the part, and the gap in mm.
+/// Boxes, cylinders and extruded profiles are exact; a wedge counts as its
+/// box.
+({P3 normal, String part, double gap})? portSurface(ShapeDef shape, P3 at, {String? on}) {
+  final solids = ShapeSolids.of(shape);
+  ({P3 normal, String part, double gap})? best;
+  double over(double v, double half) => math.max(0, v.abs() - half);
+  for (final part in shape.parts) {
+    if (on != null && part.id != on) continue;
+    final t = part.rot * math.pi / 180, c = math.cos(t), s = math.sin(t);
+    final dx = at.$1 - part.at.$1, dy = at.$2 - part.at.$2;
+    final lx = dx * c + dy * s, ly = -dx * s + dy * c, lz = at.$3 - part.at.$3;
+    final (w, d, h) = part.size;
+    final cands = <(double, P3)>[];
+    final outline = solids.outline(part.id);
+    if (outline != null && outline.length >= 3) {
+      final path = [for (final (x, z) in outline) ((x - .5) * w, z * h)];
+      var area = 0.0;
+      for (var i = 0; i < path.length; i++) {
+        final p = path[i], q = path[(i + 1) % path.length];
+        area += p.$1 * q.$2 - q.$1 * p.$2;
+      }
+      final ccw = area > 0;
+      var inside = false;
+      for (var i = 0, j = path.length - 1; i < path.length; j = i++) {
+        final (xi, zi) = path[i];
+        final (xj, zj) = path[j];
+        if ((zi > lz) != (zj > lz) && lx < (xj - xi) * (lz - zi) / (zj - zi) + xi) inside = !inside;
+      }
+      for (var i = 0; i < path.length; i++) {
+        final p = path[i], q = path[(i + 1) % path.length];
+        final ex = q.$1 - p.$1, ez = q.$2 - p.$2, el = ex * ex + ez * ez;
+        if (el < 1e-9) continue;
+        final u = (((lx - p.$1) * ex + (lz - p.$2) * ez) / el).clamp(0.0, 1.0);
+        final cx = p.$1 + ex * u - lx, cz = p.$2 + ez * u - lz;
+        final flat = math.sqrt(cx * cx + cz * cz), l = math.sqrt(el);
+        final n = ccw ? (ez / l, 0.0, -ex / l) : (-ez / l, 0.0, ex / l);
+        cands.add((math.sqrt(flat * flat + math.pow(over(ly, d / 2), 2)), n));
+      }
+      if (inside) {
+        cands.add(((ly - d / 2).abs(), (0, 1, 0)));
+        cands.add(((ly + d / 2).abs(), (0, -1, 0)));
+      }
+    } else if (part.shape == 'cylinder') {
+      final r = w / 2, radial = math.sqrt(lx * lx + ly * ly);
+      final side = radial < 1e-9 ? (0.0, -1.0, 0.0) : (lx / radial, ly / radial, 0.0);
+      cands.add((math.sqrt(math.pow(radial - r, 2) + math.pow(over(lz - h / 2, h / 2), 2)), side));
+      final cap = math.max(0.0, radial - r);
+      cands.add((math.sqrt(math.pow(lz - h, 2) + cap * cap), (0, 0, 1)));
+      cands.add((math.sqrt(lz * lz + cap * cap), (0, 0, -1)));
+    } else {
+      final ox = over(lx, w / 2), oy = over(ly, d / 2), oz = over(lz - h / 2, h / 2);
+      double g(double a, double b, double cc) => math.sqrt(a * a + b * b + cc * cc);
+      cands.add((g(lx - w / 2, oy, oz), (1, 0, 0)));
+      cands.add((g(lx + w / 2, oy, oz), (-1, 0, 0)));
+      cands.add((g(ly - d / 2, ox, oz), (0, 1, 0)));
+      cands.add((g(ly + d / 2, ox, oz), (0, -1, 0)));
+      cands.add((g(lz - h, ox, oy), (0, 0, 1)));
+      cands.add((g(lz, ox, oy), (0, 0, -1)));
+    }
+    for (final (gap, n) in cands) {
+      if (best == null || gap < best.gap) {
+        best = (normal: _unit((n.$1 * c - n.$2 * s, n.$1 * s + n.$2 * c, n.$3)), part: part.id, gap: gap);
+      }
+    }
+  }
+  return best;
+}
+
+/// What is wrong with where the ports of [shape] sit: a socket must be on
+/// (or recessed just into) a surface, and a `dir` in the file must be
+/// square to it.
+List<String> checkPortSurfaces(ShapeDef shape) {
+  final out = <String>[];
+  final ids = {for (final p in shape.parts) p.id};
+  for (final (i, p) in shapePorts(shape).indexed) {
+    if (p.on != null && !ids.contains(p.on)) {
+      out.add('ports[$i] (${p.id}): on names no part ("${p.on}").');
+      continue;
+    }
+    final s = portSurface(shape, p.at, on: p.on);
+    if (s == null || s.gap > portReach) {
+      if (p.declared == null) out.add('ports[$i] (${p.id}): is ${s == null ? 'not near any part' : '${s.gap.round()} mm from the nearest surface'}; put it on the face it plugs through.');
+      continue;
+    }
+    if (p.declared case final d?) {
+      final angle = math.acos(_dot(d, s.normal).clamp(-1.0, 1.0)) * 180 / math.pi;
+      if (angle > 15) out.add('ports[$i] (${p.id}): dir is ${angle.round()}° off square to the ${s.part} surface it is on; leave dir out and the plug leaves square to it.');
+    }
+  }
+  return out;
 }
 
 /// What is wrong with the `ports` of shape file [j] (empty when fine).
@@ -89,7 +205,8 @@ List<String> checkPorts(Map<Object?, Object?> j) {
     } else if (size != null && (at.$1.abs() > size.$1 / 2 + 1 || at.$2.abs() > size.$2 / 2 + 1 || at.$3 < -1 || at.$3 > size.$3 + 1)) {
       out.add('ports[$i]: is outside the shape\'s size.');
     }
-    if (dir == null || _len(dir) < 1e-6) out.add('ports[$i]: dir must be a direction [x, y, z], e.g. [0, 1, 0] out of the front.');
+    if (p['dir'] != null && (dir == null || _len(dir) < 1e-6)) out.add('ports[$i]: dir must be a direction [x, y, z], e.g. [0, 1, 0] out of the front.');
+    if (p['on'] != null && p['on'] is! String) out.add('ports[$i]: on must be a part id.');
   }
   return out;
 }
@@ -214,12 +331,37 @@ void unplugCable(Room room, String id) {
   if ((room.extra['cables'] as List).isEmpty) room.extra.remove('cables');
 }
 
+// ---- plugs ----
+
+/// What sticks out of a socket: the plug's rigid body ([body] mm long,
+/// [radius] mm), then its strain relief boot ([boot] mm), which bends but
+/// stiffly, so the cable eases into its curve instead of kinking at the
+/// plug. Typical straight plugs; by connector family.
+typedef PlugSize = ({double body, double radius, double boot});
+
+PlugSize plugSize(String? kind) {
+  final k = kind ?? '';
+  if (k.startsWith('jack-635') || k.startsWith('ts-635') || k.startsWith('trs-635')) return (body: 55, radius: 6.5, boot: 45);
+  if (k.startsWith('xlr')) return (body: 60, radius: 10, boot: 40);
+  if (k.startsWith('jack-35') || k.startsWith('trs-35')) return (body: 30, radius: 4, boot: 25);
+  if (k.startsWith('usb-c')) return (body: 22, radius: 4, boot: 20);
+  if (k.startsWith('usb')) return (body: 30, radius: 6, boot: 22);
+  if (k.startsWith('iec') || k.startsWith('nema') || k.startsWith('ac')) return (body: 45, radius: 12, boot: 35);
+  if (k.startsWith('rj45')) return (body: 28, radius: 7, boot: 22);
+  if (k.startsWith('hdmi') || k.startsWith('dp')) return (body: 35, radius: 8, boot: 25);
+  return (body: 30, radius: 5, boot: 25);
+}
+
 // ---- hanging a cable ----
 
-/// A settled cable: [points] from one plug to the other in room mm.
+/// A settled cable ([settleCable]): [points] from one plug to the other in room mm.
 class CableRoute {
-  CableRoute(this.points, {required this.length, required this.lengthSrc, this.shortBy = 0});
+  CableRoute(this.points, {required this.length, required this.lengthSrc, this.shortBy = 0, this.plugs = const []});
   final List<P3> points;
+
+  /// The two plug bodies, socket to back of the plug, with their radius:
+  /// drawn thicker than the cable.
+  final List<(P3, P3, double)> plugs;
 
   /// The free length used, and where it came from: measured, declared,
   /// nominal, or estimated (unknown, drawn with some slack).
@@ -239,17 +381,18 @@ final _routes = <String, CableRoute>{};
 /// [room]: gravity, the floor, the walls and the parts of the objects in
 /// the way, with [clips] holding it. [length] null: the route plus some
 /// slack, estimated. Deterministic, and cached on its inputs.
-CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length, String lengthSrc = 'declared', List<P3> clips = const [], double radius = 3}) {
+CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length, String lengthSrc = 'declared', List<P3> clips = const [], double radius = 3, PlugSize? aPlug, PlugSize? bPlug}) {
   final obstacles = _obstacles(room);
-  final key = [a, aDir, b, bDir, length, clips, radius, room.walled, obstacles.signature].join('|');
+  final pa = aPlug ?? plugSize(null), pb = bPlug ?? plugSize(null);
+  final key = [a, aDir, b, bDir, length, clips, radius, pa, pb, room.walled, obstacles.signature].join('|');
   final cached = _routes[key];
   if (cached != null) return cached;
   if (_routes.length > 256) _routes.clear();
 
   // The route a person would take first: out of each plug, down to the
   // floor, along it. Its length is the least the cable can be.
-  final stub = 40.0;
-  final a1 = _add(a, _scale(aDir, stub)), b1 = _add(b, _scale(bDir, stub));
+  // Out of each socket: the plug's body, then its boot, straight out.
+  final a1 = _add(a, _scale(aDir, pa.body + pa.boot)), b1 = _add(b, _scale(bDir, pb.body + pb.boot));
   final lift = radius;
   final guide = <P3>[a, a1, (a1.$1, a1.$2, lift), for (final c in clips) c, (b1.$1, b1.$2, lift), b1, b];
   final guideLength = _pathLength(guide);
@@ -257,7 +400,7 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
   final free = length ?? guideLength * 1.12;
   final src = length == null ? 'estimated' : lengthSrc;
 
-  final n = (free / 35).round().clamp(12, 90);
+  final n = (free / 18).round().clamp(16, 180);
   final rest = free / n;
   // Slack lies in a gentle curve on the floor, as a cable dropped there
   // does, rather than bunched up: the longest floor run is bowed sideways
@@ -265,15 +408,29 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
   final laid = free > guideLength * 1.01 ? _bowed(guide, free) : guide;
   var pts = _resample(laid, n + 1, free);
   final pinned = List<bool>.filled(pts.length, false);
-  final stubIdx = math.max(1, (stub / rest).round()).clamp(1, (pts.length - 1) ~/ 3);
-  pinned[0] = pinned[pts.length - 1] = true;
+  final last = pts.length - 1;
+  final minBend = math.max(25.0, radius * 10);
+  final aBody = math.max(1, (pa.body / rest).ceil()).clamp(1, last ~/ 3);
+  final bBody = math.max(1, (pb.body / rest).ceil()).clamp(1, last ~/ 3);
+  final stubIdx = math.max(aBody, bBody);
+  pinned[0] = pinned[last] = true;
   pts[0] = a;
-  pts[pts.length - 1] = b;
-  // The plug holds the first bit of cable straight out of the socket.
-  final holds = <int, P3>{0: a, pts.length - 1: b};
-  for (var i = 1; i <= stubIdx; i++) {
+  pts[last] = b;
+  // The plug body is rigid: the cable leaves it square to the socket.
+  final holds = <int, P3>{0: a, last: b};
+  for (var i = 1; i <= aBody; i++) {
     holds[i] = _add(a, _scale(aDir, rest * i));
-    holds[pts.length - 1 - i] = _add(b, _scale(bDir, rest * i));
+  }
+  for (var i = 1; i <= bBody; i++) {
+    holds[last - i] = _add(b, _scale(bDir, rest * i));
+  }
+  // Then the strain relief: stiff where it leaves the plug, easing to the
+  // cable's own stiffness over twice the boot's length.
+  final stiff = List<double>.filled(pts.length, 0);
+  for (var i = 0; i < pts.length; i++) {
+    final fromA = (i - aBody) * rest, fromB = (last - bBody - i) * rest;
+    double k(double s, double boot) => s <= 0 || s >= 2 * boot ? 0 : 0.95 * (1 - s / (2 * boot));
+    stiff[i] = math.max(k(fromA, pa.boot), k(fromB, pb.boot));
   }
   for (final c in clips) {
     var best = 0, bestD = double.infinity;
@@ -324,7 +481,7 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
     }
     prev = pts;
     pts = next;
-    for (var pass = 0; pass < 6; pass++) {
+    for (var pass = 0; pass < 10; pass++) {
       // A little stiffness: each point leans towards the line between its
       // neighbours, so the cable curves instead of kinking.
       for (var i = 1; i + 1 < pts.length; i++) {
@@ -345,6 +502,35 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
         pts[i] = _add(pts[i], _scale(d, diff * wa));
         pts[i + 1] = _sub(pts[i + 1], _scale(d, diff * wb));
       }
+      // Strain relief: near a plug, each point is pulled onto the line the
+      // cable already follows, from that plug's side.
+      for (var i = 2; i < pts.length - 2; i++) {
+        if (pinned[i] || stiff[i] == 0) continue;
+        final fromA = i - aBody <= last - bBody - i;
+        final p1 = fromA ? pts[i - 1] : pts[i + 1], p2 = fromA ? pts[i - 2] : pts[i + 2];
+        final ahead = _add(p1, _scale(_unit(_sub(p1, p2)), rest));
+        pts[i] = _add(pts[i], _scale(_sub(ahead, pts[i]), stiff[i]));
+      }
+      // A cable can't bend tighter than its minimum bend radius (about
+      // five jacket diameters): a sharper turn is opened up.
+      for (var i = 1; i + 1 < pts.length; i++) {
+        if (pinned[i]) continue;
+        final u = _sub(pts[i], pts[i - 1]), v = _sub(pts[i + 1], pts[i]);
+        final lu = _len(u), lv = _len(v);
+        if (lu < 1e-9 || lv < 1e-9) continue;
+        final turn = math.acos((_dot(u, v) / (lu * lv)).clamp(-1.0, 1.0));
+        // In the boot the radius is larger still: it eases the bend.
+        final most = rest / (minBend * (1 + 6 * stiff[i]));
+        if (turn <= most) continue;
+        // Straighten the joint from both sides: the middle point moves
+        // towards its neighbours' midpoint and they move back half as far.
+        final mid = _scale(_add(pts[i - 1], pts[i + 1]), 0.5);
+        final fix = _scale(_sub(mid, pts[i]), 1 - most / turn);
+        final ends = (pinned[i - 1] ? 0 : 1) + (pinned[i + 1] ? 0 : 1);
+        pts[i] = _add(pts[i], _scale(fix, ends == 0 ? 1.0 : 2 / 3));
+        if (!pinned[i - 1]) pts[i - 1] = _sub(pts[i - 1], _scale(fix, 1 / 3));
+        if (!pinned[i + 1]) pts[i + 1] = _sub(pts[i + 1], _scale(fix, 1 / 3));
+      }
       for (var i = 0; i < pts.length; i++) {
         if (pinned[i]) continue;
         var p = pts[i];
@@ -360,6 +546,10 @@ CableRoute settleCable(Room room, P3 a, P3 aDir, P3 b, P3 bDir, {double? length,
   final used = _pathLength(pts);
   final route = CableRoute(
     pts,
+    plugs: [
+      (a, _add(a, _scale(aDir, pa.body)), pa.radius),
+      (b, _add(b, _scale(bDir, pb.body)), pb.radius),
+    ],
     length: free,
     lengthSrc: src,
     shortBy: used > free * 1.02 || straight > free ? math.max(used, straight) - free : 0,

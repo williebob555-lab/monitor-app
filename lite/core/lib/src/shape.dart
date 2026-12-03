@@ -312,7 +312,10 @@ class ShapeDef implements Versioned {
     final p = problems ?? <String>[];
     p.addAll(validateShape(j));
     if (p.isNotEmpty) return null;
-    final m = j as Map;
+    return ShapeDef._build(j as Map);
+  }
+
+  static ShapeDef _build(Map m) {
     final t = m['t'];
     return ShapeDef(
       id: m['id'] as String,
@@ -652,6 +655,8 @@ List<String> validateShape(Object? j) {
       }
     }
   }
+  // Where the sockets sit needs the parts, so only once the rest reads.
+  if (out.isEmpty && j['ports'] != null) out.addAll(checkPortSurfaces(ShapeDef._build(j)));
   return out;
 }
 

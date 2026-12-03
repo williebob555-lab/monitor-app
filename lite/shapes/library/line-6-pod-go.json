@@ -317,7 +317,7 @@
     "floor processor"
   ],
   "ports": [
-    {"id": "guitar-in", "kind": "jack-635", "at": [120, -115.5, 27], "dir": [0, -1, 0], "label": "Guitar In"},
-    {"id": "amp-out", "kind": "jack-635", "at": [40, -115.5, 27], "dir": [0, -1, 0], "label": "Amp Out"}
+    {"id": "guitar-in", "kind": "jack-635", "at": [120, -115.5, 27], "label": "Guitar In"},
+    {"id": "amp-out", "kind": "jack-635", "at": [40, -115.5, 27], "label": "Amp Out"}
   ]
 }
