@@ -1,0 +1,237 @@
+{
+ "v": 1,
+ "id": "store-ceiling-joist",
+ "name": "Ceiling joist",
+ "kind": "beam",
+ "size": [
+  5000,
+  120,
+  300
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "Generic store stock, typical size",
+   "seen": "2026-12-04",
+   "note": "Typical open-web steel joist, 300 mm deep, in 5 m sections."
+  }
+ ],
+ "palette": {
+  "steel": "grey.1"
+ },
+ "parts": [
+  {
+   "id": "top-chord",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    260
+   ],
+   "size": [
+    5000,
+    120,
+    40
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "bottom-chord",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    5000,
+    120,
+    40
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-1",
+   "shape": "box",
+   "at": [
+    -2200.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-2",
+   "shape": "box",
+   "at": [
+    -1800.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-3",
+   "shape": "box",
+   "at": [
+    -1400.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-4",
+   "shape": "box",
+   "at": [
+    -1000.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-5",
+   "shape": "box",
+   "at": [
+    -600.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-6",
+   "shape": "box",
+   "at": [
+    -200.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-7",
+   "shape": "box",
+   "at": [
+    200.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-8",
+   "shape": "box",
+   "at": [
+    600.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-9",
+   "shape": "box",
+   "at": [
+    1000.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-10",
+   "shape": "box",
+   "at": [
+    1400.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-11",
+   "shape": "box",
+   "at": [
+    1800.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "web-12",
+   "shape": "box",
+   "at": [
+    2200.0,
+    0,
+    40
+   ],
+   "size": [
+    30,
+    40,
+    220
+   ],
+   "color": "steel"
+  }
+ ],
+ "tags": [
+  "fixture"
+ ]
+}

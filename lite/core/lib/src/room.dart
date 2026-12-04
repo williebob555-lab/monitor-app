@@ -20,8 +20,12 @@ import 'topology.dart';
 /// ever hides behind a wall.
 const roomStates = ['active', 'archived'];
 
-/// Space layouts: `corner` (two walls) and `open` (floor only).
-const roomLayouts = ['corner', 'open'];
+/// Space layouts: `corner` (two walls, the other two sides cut away so
+/// the overhead view sees in), `open` (floor only) and `closed` (four
+/// walls and a ceiling: a space you stand inside in first person, like
+/// the music store; seen from above, the walls and ceiling facing away
+/// from the camera are not drawn).
+const roomLayouts = ['corner', 'open', 'closed'];
 
 /// Kinds the room view draws as something specific. Any other kind is kept
 /// and drawn as a plain box.
@@ -50,7 +54,12 @@ const wallFinishes = {
   'wood-panels': 'Wood panels',
   'acoustic-foam': 'Acoustic foam',
   'stripes': 'Striped wallpaper',
+  'paint-white': 'White paint',
 };
+
+/// Whose a thing is: real gear he has, something he could buy (it wears a
+/// price tag), or virtual furniture (decoration, never real).
+const ownStates = ['owned', 'buy', 'virtual'];
 
 /// Kinds that hold rack slots.
 const rackKinds = {'rack'};
@@ -130,6 +139,7 @@ class RoomObject {
     List<RackSlot>? slots,
     this.guess = false,
     this.shape,
+    this.own,
     Map<String, Object?>? extra,
   })  : alsoObserves = alsoObserves ?? [],
         slots = slots ?? [],
@@ -179,9 +189,22 @@ class RoomObject {
   /// equipment set), stretched to [w] x [d] x [h]. Null: the shape named
   /// like its [kind].
   String? shape;
+
+  /// Whose it is (Wilson 2026-12-03): `owned` (real gear he has), `buy`
+  /// (could buy: wears a price tag) or `virtual` (decorative, not real).
+  /// Null: not marked, read as [ownership]'s default.
+  String? own;
+
+  /// What it sells as: the product id its price tag reads (`product` in
+  /// the file), else its shape.
+  String? get product => extra['product'] is String ? extra['product'] as String : shape;
+
+  /// [own], or `owned` when unmarked (what stood in a room before the
+  /// store was his).
+  String get ownership => own ?? 'owned';
   final Map<String, Object?> extra;
 
-  static const _known = {'id', 'kind', 'name', 'at', 'size', 'rot', 'on', 'observes', 'alsoObserves', 'shows', 'item', 'units', 'slots', 'guess', 'shape'};
+  static const _known = {'id', 'kind', 'name', 'at', 'size', 'rot', 'on', 'observes', 'alsoObserves', 'shows', 'item', 'units', 'slots', 'guess', 'shape', 'own'};
 
   static RoomObject? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -214,6 +237,7 @@ class RoomObject {
       slots: [if (j['slots'] is List) ...(j['slots'] as List).map(RackSlot.fromJson).whereType<RackSlot>()],
       guess: j['guess'] == true,
       shape: str('shape') != null && validModelId(str('shape')!) ? str('shape') : null,
+      own: ownStates.contains(j['own']) ? j['own'] as String : null,
       extra: {for (final e in j.entries) if (e.key is String && !_known.contains(e.key)) e.key as String: e.value},
     );
   }
@@ -235,6 +259,7 @@ class RoomObject {
         if (slots.isNotEmpty) 'slots': [for (final s in slots) s.toJson()],
         if (guess) 'guess': true,
         if (shape != null) 'shape': shape,
+        if (own != null) 'own': own,
       };
 
   /// Every telemetry id this object stands for.
@@ -332,6 +357,9 @@ class Room implements Versioned {
 
   /// True when it has walls (the corner layout).
   bool get walled => layout != 'open';
+
+  /// True when it has all four walls and a ceiling.
+  bool get closed => layout == 'closed';
 
   /// The shapes objects are drawn with (not saved in the file): the app
   /// sets it from the shared folder; otherwise [ShapeLibrary.active].

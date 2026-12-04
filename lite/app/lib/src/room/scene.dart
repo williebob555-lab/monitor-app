@@ -98,6 +98,7 @@ class RoomPainter extends CustomPainter {
     this.openAll = false,
     this.hits,
     this.thumb = false,
+    this.priceTags = const {},
   });
 
   final Room room;
@@ -141,6 +142,11 @@ class RoomPainter extends CustomPainter {
   final RoomHits? hits;
   /// Just the thing, on nothing (the palette's pictures).
   final bool thumb;
+
+  /// Price tags to hang on things that could be bought (`own: buy`), by
+  /// object id: what the tag says ([PriceTag.label]) and, on its second
+  /// line, how old the price is or "no price yet".
+  final Map<String, (String, String)> priceTags;
 
   /// Open (drawers out) while the service it stands for is at work.
   bool _isOpen(RoomObject o) {
@@ -224,7 +230,10 @@ class RoomPainter extends CustomPainter {
       if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
         for (final (i, part) in parts.indexed) {
           for (final face in faces[i]) {
-            surfaces.add(SceneSurface(_solidFace(part, face), owner));
+            final d = part.decorOn(face.side);
+            surfaces.add(d == 'light'
+                ? SceneSurface((geometry: face, colour: px('amber', 4), artwork: null, hairline: false, grain: false, glass: null), owner, glow: true)
+                : SceneSurface(_solidFace(part, face), owner, clear: d == 'clear'));
           }
         }
         continue;
@@ -234,6 +243,7 @@ class RoomPainter extends CustomPainter {
       }
     }
     final scale = pixel > 0 ? 1 / pixel : 1.0;
+    if (!thumb) _priceTags(owners, surfaces);
     _cables(surfaces, owners.length, scale);
     final edges = [
       for (final o in owners)
@@ -246,8 +256,10 @@ class RoomPainter extends CustomPainter {
             _ => 0xff17131f,
           },
     ];
+    final lights = _lights(objects);
     final hits = paintScene(canvas, size, cam, surfaces,
         scale: scale,
+        lighting: lights.isEmpty ? null : SceneLighting(lights, ambient: room.closed ? .7 : .8),
         edge: (owner) => // Cables (owners past the objects) get no outline: a thin jacket
         // would be all ink.
         owner < 0 || owner >= edges.length ? null : edges[owner],
@@ -274,6 +286,82 @@ class RoomPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// Every lamp in the room as a light: each part with a `light` face
+  /// shines from that face's middle the way it faces. A shape tagged
+  /// `spotlight` throws a narrow cone, `led strip` a wide soft wash, any
+  /// other lamp a wide cone.
+  List<SceneLight> _lights(Map<RoomObject, List<SceneBox>> objects) {
+    final out = <SceneLight>[];
+    for (final MapEntry(key: o, value: parts) in objects.entries) {
+      final tags = room.library.forObject(o.shape, o.kind).tags;
+      for (final b in parts) {
+        for (final f in b.faces()) {
+          if (b.decorOn(f.side) != 'light') continue;
+          final c = f.corners;
+          final mid = (
+            c.map((p) => p.$1).reduce((x, y) => x + y) / c.length,
+            c.map((p) => p.$2).reduce((x, y) => x + y) / c.length,
+            c.map((p) => p.$3).reduce((x, y) => x + y) / c.length,
+          );
+          final n = f.normal;
+          final at = (mid.$1 + n.$1 * 20, mid.$2 + n.$2 * 20, mid.$3 + n.$3 * 20);
+          if (tags.contains('spotlight')) {
+            out.add(SceneLight(at, dir: n, cone: math.cos(24 * math.pi / 180), power: 2.4, range: 7000));
+          } else if (tags.contains('led strip')) {
+            out.add(SceneLight(at, dir: n, cone: math.cos(80 * math.pi / 180), power: .32, range: 1400, tint: (.92, .97, 1.0)));
+          } else {
+            out.add(SceneLight(at, dir: n, cone: math.cos(65 * math.pi / 180), power: 1.6, range: 8000));
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /// A paper price tag on everything that could be bought, a real thing in
+  /// the room: it hangs on a thread from big things (a guitar's lower
+  /// bout, a rack unit's ear) and stands as a shelf label in front of
+  /// small ones (pedals). Up close its price reads; far away it is a white
+  /// speck, like a real tag.
+  void _priceTags(List<RoomObject> owners, List<SceneSurface> surfaces) {
+    for (final (owner, o) in owners.indexed) {
+      final tag = priceTags[o.id];
+      if (tag == null || o.ownership != 'buy') continue;
+      final base = room.baseOf(o);
+      final (fa, fb) = o.front;
+      final (xa, xb) = o.across;
+      P3 at(double x, double y, double z) => (o.a + xa * x + fa * y, o.b + xb * x + fb * y, base + z);
+      final small = o.h < 150;
+      const tw = 64.0, th = 40.0;
+      // Where the tag's top edge is, in the object's own frame.
+      final x = small ? 0.0 : o.w * .22;
+      final y = small ? o.d / 2 + 24 : o.d / 2 + 4;
+      final top = small ? th : math.min(o.h * .14, 160.0);
+      final tagTop = small ? th : top - 22;
+      final origin = at(x - tw / 2, y, tagTop);
+      final right = (xa * tw, xb * tw, 0.0);
+      const down = (0.0, 0.0, -th);
+      final front = Face('front', origin, right, down);
+      final back = Face('back', at(x + tw / 2, y - .5, tagTop), (-xa * tw, -xb * tw, 0.0), down);
+      final paper = px('grey', 13), edge = px('grey', 11);
+      surfaces.add(SceneSurface((geometry: front, colour: paper, artwork: null, hairline: false, grain: false, glass: null), owner, draw: (c) => _face(c, front, (c, w, h) {
+            c.drawRect(Rect.fromLTWH(0, 0, w, 5), fill(px('red', 2)));
+            c.drawRect(Rect.fromLTWH(w / 2 - 2.5, 7, 5, 5), fill(edge));
+            final (price, note) = tag;
+            final dot = math.min(3.0, (w - 8) / math.max(1, pixelTextWidth(price, 1)));
+            pixelText(c, price, (w - pixelTextWidth(price, dot)) / 2, 14, dot, px('grey', 1));
+            final d2 = math.min(1.6, (w - 6) / math.max(1, pixelTextWidth(note, 1, font: font3x5)));
+            pixelText(c, note, (w - pixelTextWidth(note, d2, font: font3x5)) / 2, h - 5 * d2 - 3, d2, px('grey', 6), font: font3x5);
+          })));
+      surfaces.add(SceneSurface((geometry: back, colour: edge, artwork: null, hairline: false, grain: false, glass: null), owner));
+      if (!small) {
+        // The thread up to where it is tied on.
+        final thread = Face('strand', at(x - .6, y, top), (xa * 1.2, xb * 1.2, 0.0), (0.0, 0.0, -(top - tagTop)));
+        surfaces.add(SceneSurface((geometry: thread, colour: px('grey', 10), artwork: null, hairline: true, grain: false, glass: null), owner));
+      }
+    }
+  }
+
   void _contactShadows(Canvas canvas) {
     const steps = 20;
     final ink = fill(px('grey', 0).withValues(alpha: .29));
@@ -295,6 +383,7 @@ class RoomPainter extends CustomPainter {
   /// The floor and walls as surfaces of the depth pass ([owner] -1), their
   /// finishes drawn with the canvas where they show.
   void _shell(Canvas c, List<SceneSurface> surfaces, List<void Function()> overlays) {
+    if (cam.perspective) return _shellInside(surfaces);
     final (floor, lw, rw) = roomShell(room);
     final fl = Textures.floor(room.floor);
     surfaces.add(_flat(floor, fl == null ? px('warm', 2) : px('warm', 1), -1, (c) => _face(c, floor, (c, w, h) {
@@ -351,9 +440,45 @@ class RoomPainter extends CustomPainter {
         }
       })));
     }
+    // A closed room's other walls and ceiling: only those facing the
+    // camera, so from above they never block the view in.
+    for (final f in roomEnclosure(room)) {
+      if (!f.visibleFor(cam) || (f.side != 'ceiling' && cam.pitch > 80)) continue;
+      final ceiling = f.side == 'ceiling';
+      final finish = room.extra['ceiling'] is String ? room.extra['ceiling'] as String : 'open-black';
+      final wi = ceiling ? null : Textures.wall(room.wallLeft);
+      surfaces.add(_flat(f, ceiling ? (finish == 'open-black' ? px('grey', 0) : px('grey', 9)) : px('grey', 6), -1, (c) => _face(c, f, (c, w, h) {
+        if (ceiling) return;
+        c.drawRect(Rect.fromLTWH(0, 0, w, h), wi == null ? fill(px('grey', 6)) : Textures.tiled(wi, Textures.wallMm(room.wallLeft)));
+        c.drawRect(Rect.fromLTWH(0, h - 90, w, 90), fill(px('warm', 1)));
+        c.drawRect(Rect.fromLTWH(0, h - 90, w, 12), fill(px('warm', 2)));
+      })));
+    }
     // The corner edge.
     final a = cam.project((0, 0, 0)), b = cam.project((0, 0, room.height));
-    if (cam.pitch <= 80 && room.walled) _corner = (Offset(a.$1, a.$2), Offset(b.$1, b.$2));
+    if (cam.pitch <= 80 && room.walled && !cam.perspective) _corner = (Offset(a.$1, a.$2), Offset(b.$1, b.$2));
+  }
+
+  /// Standing inside (first person): floor, walls and ceiling textured
+  /// per pixel in the depth pass, so they foreshorten exactly and fade to
+  /// their average colour far away instead of crawling.
+  void _shellInside(List<SceneSurface> surfaces) {
+    final (floor, lw, rw) = roomShell(room);
+    SceneSurface tiled(Face f, String key, (int, int, double, Color Function(int, int)) p, Color base) => SceneSurface(
+          (geometry: f, colour: base, artwork: TiledPixels(key, p, f.width, f.height), hairline: false, grain: false, glass: null),
+          -1,
+        );
+    surfaces.add(tiled(floor, 'floor:${room.floor}', floorPattern(room.floor), px('warm', 1)));
+    if (!room.walled) return;
+    for (final f in [lw, rw, ...roomEnclosure(room)]) {
+      if (!f.visibleFor(cam)) continue;
+      if (f.side == 'ceiling') {
+        surfaces.add(_flat(f, px('grey', 0), -1));
+        continue;
+      }
+      final finish = f.side == 'right-wall' ? room.wallRight : room.wallLeft;
+      surfaces.add(tiled(f, 'wall:$finish', wallPattern(finish), px('grey', 6)));
+    }
   }
 
   /// Screen px per mm along a face, roughly (for line widths in face space).
@@ -498,7 +623,9 @@ class RoomPainter extends CustomPainter {
 
   Color _rimColour(Face face, String ramp, int tone) {
     final normal = face.normal;
-    final across = (cam.project(_plus(face.origin, normal)).$1 - cam.project(face.origin).$1) / cam.zoom;
+    final across = cam.perspective
+        ? -(normal.$1 * .45 + normal.$2 * .89)
+        : (cam.project(_plus(face.origin, normal)).$1 - cam.project(face.origin).$1) / cam.zoom;
     final diffuse = ((normal.$3 * .55 - across * .45) * 8).round() / 8;
     return Color.lerp(px(ramp, tone), px(ramp, tone + diffuse.sign.toInt()), diffuse.abs() * .45)!;
   }
@@ -541,6 +668,14 @@ class RoomPainter extends CustomPainter {
           room.library.forObject(o.shape, o.kind).tags.contains('perforated');
       if (cutout) {
         overlays.add(() => _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade)));
+        continue;
+      }
+      if (decor == 'light') {
+        surfaces.add(SceneSurface((geometry: f, colour: px('amber', 4), artwork: null, hairline: false, grain: false, glass: null), owner, glow: true));
+        continue;
+      }
+      if (decor == 'clear') {
+        surfaces.add(SceneSurface((geometry: f, colour: px('cyan', 4), artwork: null, hairline: false, grain: false, glass: null), owner, clear: true));
         continue;
       }
       final hatch = editing && o.guess && f.side == 'top';
@@ -705,6 +840,10 @@ class RoomPainter extends CustomPainter {
   /// True when the face's normal points to the left of the screen.
   bool _turnedLeft(Face f) {
     final n = f.normal;
+    // Standing inside, the light is fixed in the room (from the entrance
+    // side, high up), so a face's shade never changes as you walk around
+    // it.
+    if (cam.perspective) return n.$1 * .45 + n.$2 * .89 > 0;
     final o = cam.project(f.origin), p = cam.project(_plus(f.origin, (n.$1 * 100, n.$2 * 100, n.$3 * 100)));
     return p.$1 < o.$1;
   }

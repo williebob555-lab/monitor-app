@@ -137,6 +137,34 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   // Room-view orbit: how far the person has turned the corner view.
   double _orbit = 0;
 
+  /// Standing inside a closed space (the music store), first person:
+  /// where, which way and how far down the person is looking.
+  double _walkA = 0, _walkB = 0, _walkYaw = 270, _walkPitch = 6;
+
+  /// True while walking around inside a closed space (not editing).
+  bool get inside => room.closed && !editing;
+
+  /// Stands at ([a], [b]) looking along [yaw] / [pitch] (tests).
+  @visibleForTesting
+  void setStandingForTest({required double a, required double b, required double yaw, double pitch = 6}) {
+    setState(() {
+      stack.removeRange(1, stack.length);
+      _walkA = a;
+      _walkB = b;
+      _walkYaw = yaw;
+      _walkPitch = pitch;
+      cam = viewFor(focus);
+    });
+  }
+
+  /// Stands at the entrance of a closed space, looking in.
+  void _enter() {
+    _walkA = room.left / 2;
+    _walkB = room.right - 900;
+    _walkYaw = 270;
+    _walkPitch = 6;
+  }
+
   /// Zoom on the whole-room views (1 = everything fits), and how far the
   /// view has been slid along the floor (mm) while zoomed in. Pinch, the
   /// mouse wheel or the +/- buttons (Wilson 2026-12-01: "no way to zoom").
@@ -152,7 +180,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   /// where it is.
   void setZoom(double z, {Offset at = Offset.zero}) {
     final c = cam;
-    if (c == null || _glide.isAnimating) return;
+    if (c == null || _glide.isAnimating || inside) return;
     final nz = z.clamp(minZoom, maxZoom);
     if ((nz - _zoom).abs() < 1e-4) return;
     final k = 1 - _zoom / nz;
@@ -332,6 +360,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     _spinTimer?.cancel();
     st.removeListener(_changed);
     _glide.dispose();
+    _noticeTimer?.cancel();
     super.dispose();
   }
 
@@ -369,10 +398,79 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     }
   }
 
+  /// Products in the shared folder (model/products), whose offers are the
+  /// prices on the tags.
+  Map<String, Product> products = {};
+
+  /// What each could-buy thing's tag says: the price, and its shop and age
+  /// or "no price yet".
+  Map<String, (String, String)> get priceTags {
+    final now = DateTime.now().toUtc();
+    return {
+      for (final o in room.objects)
+        if (o.ownership == 'buy')
+          o.id: switch (PriceTag.of(o.product == null ? null : products[o.product])) {
+            final t when t.price == null => ('?', 'NO PRICE YET'),
+            final t => (t.label, '${t.shop!.toUpperCase()} ${(t.age(now) ?? '').toUpperCase()}'.trim()),
+          },
+    };
+  }
+
+  /// The card's line about a could-buy thing's price: where it came from
+  /// and when, or that there is none yet.
+  String priceLine(RoomObject o) {
+    final t = PriceTag.of(o.product == null ? null : products[o.product]);
+    if (t.price == null) return 'Could buy. No price yet: the tag fills in when Amazon, eBay or Walmart has one.';
+    final age = t.age(DateTime.now().toUtc());
+    final how = t.source == 'entered' ? 'entered by hand' : 'fetched';
+    return 'Could buy. ${t.label} at ${t.shop}${age == null ? '' : ', seen ${age == 'today' ? 'today' : '$age ago'}'} ($how).';
+  }
+
+  /// Puts a copy of [o] in the main room, standing clear on the floor near
+  /// the middle, still wearing its price tag: see how it looks at home
+  /// before buying it.
+  void takeHome(RoomObject o) {
+    final s = store;
+    final home = spaces().where((r) => r.walled && !r.closed).firstOrNull;
+    if (s == null || home == null) {
+      setState(() => saveError = 'No room of yours to take it to yet.');
+      return;
+    }
+    final j = o.toJson()
+      ..['id'] = roomObjectId(home, o.shape ?? o.kind)
+      ..['at'] = [home.left / 2, home.right / 2]
+      ..remove('on');
+    final c = RoomObject.fromJson(j)!;
+    home.objects.add(c);
+    settle(home, c);
+    try {
+      s.put(home);
+      setState(() => saveError = null);
+      _notify('${o.name} is in ${home.name} now, price tag and all.');
+    } catch (e) {
+      setState(() => saveError = 'Could not save ${home.name}: $e');
+    }
+  }
+
+  /// Marks [o] as his: the tag comes off.
+  void markOwned(RoomObject o) {
+    setState(() => o.own = 'owned');
+    save();
+  }
+
+  /// The main corner room first, then closed spaces (the store), then
+  /// open project areas.
+  static int _spaceOrder(Room r) => r.closed ? 1 : (r.walled ? 0 : 2);
+
   void _load() {
     store = st.folder.exists ? RoomStore(st.folder.root, st.host.id) : null;
+    try {
+      products = st.folder.exists ? {for (final p in ProductStore(st.folder.root, st.host.id).list()) p.id: p} : {};
+    } catch (_) {
+      products = {};
+    }
     // The corner room first: it is the main room; project areas after.
-    final saved = widget.initial ?? (store?.list()?..sort((a, b) => (a.walled ? 0 : 1).compareTo(b.walled ? 0 : 1)))?.firstOrNull;
+    final saved = widget.initial ?? (store?.list()?..sort((a, b) => _spaceOrder(a).compareTo(_spaceOrder(b))))?.firstOrNull;
     if (saved != null) {
       room = saved;
       starter = false;
@@ -449,6 +547,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
           : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true));
     }
     final o = f.object == null ? null : room.object(f.object!);
+    if (room.closed) {
+      final focal = firstPersonFocal(w, h);
+      if (o == null) return RoomCamera.eye(eye: (_walkA, _walkB, eyeHeight), yaw: _walkYaw, pitch: _walkPitch, focal: focal);
+      final s = standBefore(room, o, w, h);
+      return RoomCamera.eye(eye: (s.a, s.b, s.eye), yaw: s.yaw, pitch: s.pitch, focal: focal);
+    }
     if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit));
     if (f.screen) return screenViewpoint(room, o, w, h);
     if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h));
@@ -672,6 +776,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       if (surface != null) chooseFinish(surface);
       return;
     }
+    if (inside) {
+      _tapInside(c, x, y);
+      return;
+    }
     final f = focus;
     final cur = f.object == null ? null : room.object(f.object!);
     if (f.screen && cur != null && (glassRect(cur)?.contains(p) ?? false)) {
@@ -710,6 +818,78 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     glideTo(RoomFocus.object(o.id));
   }
 
+  /// First person: a tap on a thing walks up to it; on the floor, walks
+  /// there (stopping short of anything in the way); on a wall or the
+  /// ceiling, turns to look that way.
+  void _tapInside(RoomCamera c, double x, double y) {
+    final o = _pick(c, x, y);
+    if (o != null) {
+      if (focus.object == o.id) {
+        if (o.ids.isNotEmpty) _openDetails(live.running(o.ids));
+        return;
+      }
+      _standHere(c);
+      stack.removeRange(1, stack.length);
+      glideTo(RoomFocus.object(o.id));
+      return;
+    }
+    final ray = c.rayAt(x, y);
+    final spot = floorUnder(c, x, y);
+    setState(() {
+      _standHere(c);
+      if (spot != null) {
+        final (a, b) = walkTarget(room, (c.eye.$1, c.eye.$2), spot);
+        _walkA = a;
+        _walkB = b;
+        // Face the way you walked, looking ahead (not at your feet).
+        if ((a - c.eye.$1).abs() + (b - c.eye.$2).abs() > 100) _walkYaw = math.atan2(b - c.eye.$2, a - c.eye.$1) * 180 / math.pi % 360;
+        _walkPitch = 6;
+      } else {
+        _walkYaw = math.atan2(ray.$2, ray.$1) * 180 / math.pi % 360;
+      }
+      stack.removeRange(1, stack.length);
+    });
+    _glideWalk();
+  }
+
+  /// Makes where the camera is now the place the person stands (after
+  /// walking up to something, before turning or walking on).
+  void _standHere(RoomCamera c) {
+    if (!c.perspective) return;
+    _walkA = c.eye.$1;
+    _walkB = c.eye.$2;
+    _walkYaw = c.yaw;
+    _walkPitch = c.pitch;
+  }
+
+  /// The mouse wheel walks forward and back the way you are looking.
+  void _stepForward(double mm) {
+    final c = cam;
+    if (c == null || _glide.isAnimating) return;
+    setState(() {
+      _standHere(c);
+      stack.removeRange(1, stack.length);
+      final y = _walkYaw * math.pi / 180;
+      final (a, b) = walkTarget(room, (_walkA, _walkB), (_walkA + math.cos(y) * mm, _walkB + math.sin(y) * mm));
+      _walkA = a;
+      _walkB = b;
+      cam = viewFor(focus);
+    });
+  }
+
+  /// Glides to the standing view, slower for a longer walk.
+  void _glideWalk() {
+    final from = cam;
+    final to = viewFor(focus);
+    final dist = from == null ? 0.0 : math.sqrt(math.pow(from.target.$1 - to.target.$1, 2) + math.pow(from.target.$2 - to.target.$2, 2));
+    _glide.duration = Duration(milliseconds: (500 + dist * .35).clamp(500, 1600).round());
+    setState(() {
+      _from = from ?? to;
+      _to = to;
+    });
+    _glide.forward(from: 0).whenComplete(() => _glide.duration = const Duration(milliseconds: 650));
+  }
+
   RoomLive get live => liveFrom(st);
 
   void _openDetails(String? id) {
@@ -742,6 +922,19 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     final c = cam;
     if (c == null) return;
     // A thing dragged over the palette goes back in it when let go.
+    if (inside) {
+      if (_glide.isAnimating) return;
+      // Drag to look around: the view follows the finger like grabbing
+      // the scene, standing where you are.
+      setState(() {
+        _standHere(c);
+        stack.removeRange(1, stack.length);
+        _walkYaw = (_walkYaw + delta.dx * 0.22) % 360;
+        _walkPitch = (_walkPitch + delta.dy * 0.18).clamp(-40.0, 60.0);
+        cam = viewFor(focus);
+      });
+      return;
+    }
     final over = _dragging != null && global != null && _overPaletteAt(global);
     if (over != _overPalette) setState(() => _overPalette = over);
     if (_dragging == null && roomLevel && _zoom > 1.0001 && !_glide.isAnimating) {
@@ -832,6 +1025,18 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   String? saveError;
+
+  /// A short note at the top (what Take home did); gone after a few seconds.
+  String? notice;
+  Timer? _noticeTimer;
+
+  void _notify(String text) {
+    _noticeTimer?.cancel();
+    setState(() => notice = text);
+    _noticeTimer = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => notice = null);
+    });
+  }
 
   /// Writes the room to the shared folder (a new revision).
   void save() {
@@ -938,7 +1143,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   // ---- spaces ----
 
   /// Every space in the folder: the corner room and project areas.
-  List<Room> spaces() => (store?.list() ?? [room])..sort((a, b) => (a.walled ? 0 : 1).compareTo(b.walled ? 0 : 1));
+  List<Room> spaces() => (store?.list() ?? [room])..sort((a, b) => _spaceOrder(a).compareTo(_spaceOrder(b)));
 
   void switchTo(Room r) {
     setState(() {
@@ -947,6 +1152,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       selected = null;
       stack.removeRange(1, stack.length);
       _orbit = 0;
+      _zoom = 1;
+      _pan = (0, 0);
+      if (r.closed) _enter();
     });
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
@@ -992,6 +1200,20 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     switchTo(s.put(r));
   }
 
+  /// Goes into the music store, stocking it the first time.
+  void openStore() {
+    final s = store;
+    var r = s?.get(storeId);
+    if (r == null) {
+      r = musicStore(catalog.library);
+      if (s != null) {
+        if (starter) save(); // keep the main room before leaving it
+        r = s.put(r);
+      }
+    }
+    switchTo(r);
+  }
+
   Future<void> chooseSpace() async {
     final all = spaces();
     final picked = await showModalBottomSheet<Object>(
@@ -1007,6 +1229,13 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
               selected: r.id == room.id,
               onTap: () => Navigator.of(context).pop(r),
             ),
+          if (!all.any((r) => r.id == storeId))
+            ListTile(
+              leading: const Icon(Icons.storefront_outlined),
+              title: const Text('Music store'),
+              subtitle: const Text('Walk in and browse guitars, racks and cases'),
+              onTap: () => Navigator.of(context).pop('store'),
+            ),
           ListTile(leading: const Icon(Icons.add), title: const Text('New project space'), onTap: () => Navigator.of(context).pop('new')),
           if (_musicPlacements.every((p) => catalog.library[p.$2] != null))
             ListTile(
@@ -1021,6 +1250,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     if (!mounted || picked == null) return;
     if (picked is Room) {
       if (picked.id != room.id) switchTo(picked);
+      return;
+    }
+    if (picked == 'store') {
+      openStore();
       return;
     }
     if (picked == 'music') {
@@ -1176,7 +1409,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
               onPointerCancel: (e) => _finger(e.pointer, null),
               onPointerHover: (e) => _hoverAt(e.localPosition),
               onPointerSignal: (e) {
-                if (e is PointerScrollEvent && roomLevel) setZoom(_zoom * math.exp(-e.scrollDelta.dy / 500), at: e.localPosition - Offset(_size.width / 2, _size.height / 2));
+                if (e is PointerScrollEvent && inside) {
+                  _stepForward(-e.scrollDelta.dy * 2);
+                } else if (e is PointerScrollEvent && roomLevel) {
+                  setZoom(_zoom * math.exp(-e.scrollDelta.dy / 500), at: e.localPosition - Offset(_size.width / 2, _size.height / 2));
+                }
               },
               child: GestureDetector(
                 // Drags start where the finger went down, so a quick drag
@@ -1208,8 +1445,13 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                             editing: editing,
                             dpr: _dpr,
                             spin: spin,
-                            pixel: RoomPainter.pixelFor(size, close: !editing && f.object != null),
+                            // Standing inside, one art grid at every distance:
+                            // things show more detail as you walk up to them
+                            // because they are bigger, never by switching
+                            // levels (no popping).
+                            pixel: inside ? size.shortestSide / 360 : RoomPainter.pixelFor(size, close: !editing && f.object != null),
                             hits: hits,
+                            priceTags: priceTags,
                           ),
                   ),
                 ),
@@ -1217,7 +1459,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
               ),
             ),
             ),
-            if ((starter && !editing && stack.length == 1) || saveError != null)
+            if ((starter && !editing && stack.length == 1) || saveError != null || notice != null)
               Positioned(left: 12, right: 12, top: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [
                 if (starter && !editing && stack.length == 1)
                   _StarterNote(onKeep: save, onEdit: () {
@@ -1226,10 +1468,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                   }),
                 if (saveError case final error?)
                   Padding(padding: const EdgeInsets.only(top: 4), child: _Note(error, C.fault)),
+                if (notice case final n?)
+                  Padding(padding: const EdgeInsets.only(top: 4), child: _Note(n, px('green', 3))),
               ])),
             // On the right edge, half way down: clear of the notes at the top
             // and the editing tray at the bottom.
-            if (roomLevel && cam != null)
+            if (roomLevel && cam != null && !inside)
               Positioned(
                 right: 8,
                 top: size.height * 0.36,
@@ -1422,7 +1666,9 @@ class _InfoCard extends StatelessWidget {
         '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
-      if (id == null && object.kind != 'rack') 'Not linked to a device. Link it under Edit.',
+      if (object.ownership == 'buy') page.priceLine(object),
+      if (object.ownership == 'virtual') 'Virtual: here for the look, not real gear.',
+      if (id == null && object.kind != 'rack' && object.ownership == 'owned' && !page.room.closed) 'Not linked to a device. Link it under Edit.',
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
@@ -1441,6 +1687,10 @@ class _InfoCard extends StatelessWidget {
           width: double.infinity,
           child: Wrap(alignment: WrapAlignment.end, children: [
             TextButton(onPressed: page.back, child: const Text('Back')),
+            if (object.ownership == 'buy' && page.room.closed)
+              TextButton(onPressed: () => page.takeHome(object), child: const Text('Take home')),
+            if (object.ownership == 'buy')
+              TextButton(onPressed: () => page.markOwned(object), child: const Text('I own this')),
             if (focus.screen && page.remoteFor(object).$1 != null)
               TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
             if (focus.screen && page.hasDesktop(object))

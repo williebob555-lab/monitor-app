@@ -39,7 +39,10 @@ const realityRules = {
   'racks': 'Rack slots fit in their rack and don\'t share a unit.',
 };
 
-const _onWalls = {'door', 'window', 'poster', 'picture', 'clock'};
+const _onWalls = {'door', 'window', 'poster', 'picture', 'clock', 'hanger'};
+
+/// Kinds hung from the ceiling: held by whatever reaches their top.
+const _fromCeiling = {'ceiling-light', 'truss', 'beam'};
 
 /// What in [room] couldn't be so in a real room. [reports] are the device
 /// files (their links are cables too).
@@ -113,7 +116,8 @@ List<RealityProblem> checkShapeReality(ShapeDef shape) {
   }
   // Parts as boxes (a turned part by the box around it), joined when they
   // touch within 1.5 mm. Whatever isn't joined to a part on the ground (or,
-  // for a thing on a wall, to its back) floats.
+  // for a thing on a wall, to its back; hung from the ceiling, its top)
+  // floats.
   // A radial part counts each copy; a leaning one spans from its foot to
   // its tipped top.
   final parts = [for (final p in shape.parts) ...p.copies()];
@@ -136,9 +140,10 @@ List<RealityProblem> checkShapeReality(ShapeDef shape) {
   }
 
   final wall = _onWalls.contains(shape.kind);
+  final hung = _fromCeiling.contains(shape.kind);
   final held = <int>{
     for (var i = 0; i < boxes.length; i++)
-      if (boxes[i].$5 <= slack || (wall && boxes[i].$3 <= -shape.size.$2 / 2 + slack)) i,
+      if (boxes[i].$5 <= slack || (wall && boxes[i].$3 <= -shape.size.$2 / 2 + slack) || (hung && boxes[i].$6 >= shape.size.$3 - slack)) i,
   };
   final todo = [...held];
   while (todo.isNotEmpty) {
