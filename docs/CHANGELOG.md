@@ -391,3 +391,5 @@ This file records completed user-visible, operational, architectural, packaging,
 
 - Add a four-tier wire shelf with real lattice decks and placement surfaces. Rebuild the original BX5a with its silver driver plate, recessed woven cone, deep rear duct and three typed rear sockets.
 - Add a maple worktable, low walnut display table, claret display case and three-hanger guitar wall to the room catalog.
+
+- Refine the BX5a with a rounded cabinet lip, inset baffle, tweeter waveguide opening, and stepped pixel shading for its vinyl, driver plate and cone.

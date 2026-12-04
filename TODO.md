@@ -156,3 +156,5 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Model a four-tier wire shelf as a reusable room asset and refine the original BX5a from original-model references.
 
 - [x] Add reusable studio and retail furniture models for work, display and instrument storage.
+
+- [x] Replace the BX5a front slab with an inset baffle and revise its material artwork for the pixel-art room.

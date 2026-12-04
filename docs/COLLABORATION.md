@@ -167,6 +167,10 @@ snaps. The guitar wall has three physical yokes. Attach the instrument
 to the fixture and position it through the matching yoke geometry.
 See the [modeling guide](SHAPES.md).
 
+### BX5a front revision
+
+The BX5a body now wraps around the edge of the inset front baffle. The continuous cabinet contours and stepped vinyl, metal and cone textures are in the same shape id for existing placements. Review the material separation at room distance and in the close-up before copying this treatment to more equipment.
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated

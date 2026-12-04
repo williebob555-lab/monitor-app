@@ -61,6 +61,13 @@ void main() {
     expect(lip, lessThan(plate));
 
     final front = viewFrom(270);
+    final cabinetLip = _hitY(front, 502.3, 247.4, fromFront: true);
+    final insetBaffle = _hitY(front, 560, 203.8, fromFront: true);
+    expect(
+      cabinetLip - insetBaffle,
+      inExclusiveRange(1.2, 4),
+      reason: 'The dark baffle sits just behind the rounded cabinet lip.',
+    );
     final surround = _hitY(front, 559.9, 84.2, fromFront: true);
     final outerCone = _hitY(front, 540.0, 84.2, fromFront: true);
     final innerCone = _hitY(front, 520.45, 84.2, fromFront: true);
