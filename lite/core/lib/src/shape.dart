@@ -777,7 +777,7 @@ final List<Map<String, Object?>> builtinShapeJson = [
     'v': 1, 'id': 'tower', 'name': 'Computer', 'kind': 'tower', 'size': [210, 450, 460], 'basis': 'estimated',
     'palette': {'body': 'grey.3'},
     'parts': [
-      _part('body', 'box', [0, 0, 0], [210, 450, 460], faces: {'front': 'tower'}),
+      _part('body', 'box', [0, 0, 0], [210, 450, 460], faces: {'front': 'tower', 'back': 'panel:tower-rear'}),
     ],
     'snaps': [_surface('top', [0, 0, 460], [210, 450])],
     // A usual ATX back: the board's I/O high up, a graphics card below it,

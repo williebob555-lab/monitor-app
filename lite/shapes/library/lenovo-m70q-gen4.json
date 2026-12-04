@@ -1,0 +1,179 @@
+{
+ "v": 1,
+ "id": "lenovo-m70q-gen4",
+ "name": "Lenovo ThinkCentre M70q Gen 4",
+ "kind": "mini-pc",
+ "size": [
+  179,
+  182.9,
+  36.5
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "url": "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q_Gen_4/ThinkCentre_M70q_Gen_4_Spec.html",
+   "what": "dimensions, Raven black, front: USB-C, 2 USB-A, audio combo; rear: Ethernet, 2 USB 3.2 Gen 2, USB 2.0, HDMI 2.1, USB 3.2 Gen 1, DisplayPort 1.4, power",
+   "seen": "2026-12-04"
+  },
+  {
+   "what": "layout",
+   "seen": "2026-12-04",
+   "note": "Port order from Lenovo's numbered overview; positions estimated, not yet checked against a photo."
+  }
+ ],
+ "maker": "Lenovo",
+ "model": "ThinkCentre M70q Gen 4",
+ "tags": [
+  "mini pc",
+  "lenovo",
+  "fine detail"
+ ],
+ "palette": {
+  "case": "grey.1",
+  "panel": "grey.1"
+ },
+ "parts": [
+  {
+   "id": "case",
+   "shape": "rbox",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    179,
+    179.9,
+    36.5
+   ],
+   "color": "case",
+   "r": 3
+  },
+  {
+   "id": "front-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    89.95,
+    2
+   ],
+   "size": [
+    177,
+    1.5,
+    32.5
+   ],
+   "color": "panel",
+   "faces": {
+    "front": "panel:lenovo-m70q-gen4-front"
+   }
+  },
+  {
+   "id": "back-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    -89.95,
+    2
+   ],
+   "size": [
+    177,
+    1.5,
+    32.5
+   ],
+   "color": "panel",
+   "faces": {
+    "back": "panel:lenovo-m70q-gen4-back"
+   }
+  }
+ ],
+ "ports": [
+  {
+   "id": "power-in",
+   "kind": "dc-5521",
+   "at": [
+    74.5,
+    -91.45,
+    18.5
+   ],
+   "label": "Power",
+   "on": "back-panel"
+  },
+  {
+   "id": "displayport",
+   "kind": "displayport",
+   "at": [
+    43.5,
+    -91.45,
+    15.5
+   ],
+   "label": "DisplayPort",
+   "on": "back-panel"
+  },
+  {
+   "id": "hdmi",
+   "kind": "hdmi-a",
+   "at": [
+    25.5,
+    -91.45,
+    11.5
+   ],
+   "label": "HDMI",
+   "on": "back-panel"
+  },
+  {
+   "id": "usb-1",
+   "kind": "usb-a",
+   "at": [
+    26.5,
+    -91.45,
+    22.5
+   ],
+   "label": "USB",
+   "on": "back-panel"
+  },
+  {
+   "id": "usb-2",
+   "kind": "usb-a",
+   "at": [
+    6.5,
+    -91.45,
+    22.5
+   ],
+   "label": "USB 2.0",
+   "on": "back-panel"
+  },
+  {
+   "id": "usb-3",
+   "kind": "usb-a",
+   "at": [
+    6.5,
+    -91.45,
+    11.5
+   ],
+   "label": "USB",
+   "on": "back-panel"
+  },
+  {
+   "id": "usb-4",
+   "kind": "usb-a",
+   "at": [
+    -11.5,
+    -91.45,
+    11.5
+   ],
+   "label": "USB",
+   "on": "back-panel"
+  },
+  {
+   "id": "lan",
+   "kind": "rj45",
+   "at": [
+    -31.5,
+    -91.45,
+    18.5
+   ],
+   "label": "Ethernet",
+   "on": "back-panel"
+  }
+ ]
+}

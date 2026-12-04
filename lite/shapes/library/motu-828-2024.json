@@ -1,0 +1,360 @@
+{
+ "v": 1,
+ "id": "motu-828-2024",
+ "name": "MOTU 828 (2024)",
+ "kind": "audio-interface",
+ "size": [
+  482,
+  311,
+  44
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "url": "https://www.soundonsound.com/node/4931501",
+   "what": "front panel: 2 combo inputs with gain, 48V and pad, 3.9 in colour display, menu encoder, main volume, A/B, talkback, mute and mono, 2 headphone outputs, power",
+   "seen": "2026-12-04"
+  },
+  {
+   "url": "https://fullcompass.com/prod/630010-motu-828-28x32-usb3-audio-interface-with-mixing-and-effects",
+   "what": "dimensions and rear connectors",
+   "seen": "2026-12-04"
+  },
+  {
+   "what": "layout",
+   "seen": "2026-12-04",
+   "note": "Positions estimated from the published lists, not yet checked against a photo."
+  }
+ ],
+ "maker": "MOTU",
+ "model": "828 (2024)",
+ "tags": [
+  "audio interface",
+  "motu",
+  "rack",
+  "fine detail"
+ ],
+ "palette": {
+  "case": "grey.2",
+  "panel": "grey.1"
+ },
+ "parts": [
+  {
+   "id": "chassis",
+   "shape": "box",
+   "at": [
+    0,
+    -3,
+    0
+   ],
+   "size": [
+    430,
+    305,
+    44
+   ],
+   "color": "case"
+  },
+  {
+   "id": "front-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    154.0,
+    0
+   ],
+   "size": [
+    482,
+    3,
+    44
+   ],
+   "color": "panel",
+   "faces": {
+    "front": "panel:motu-828-2024-front"
+   }
+  },
+  {
+   "id": "back-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    -154.75,
+    0
+   ],
+   "size": [
+    430,
+    1.5,
+    44
+   ],
+   "color": "panel",
+   "faces": {
+    "back": "panel:motu-828-2024-back"
+   }
+  }
+ ],
+ "ports": [
+  {
+   "id": "usb",
+   "kind": "usb-c",
+   "at": [
+    163.0,
+    -155.5,
+    22
+   ],
+   "label": "USB-C",
+   "on": "back-panel"
+  },
+  {
+   "id": "power-in",
+   "kind": "iec-c14",
+   "at": [
+    193.0,
+    -155.5,
+    22
+   ],
+   "label": "Power",
+   "on": "back-panel"
+  },
+  {
+   "id": "main-l",
+   "kind": "xlr3",
+   "at": [
+    -11.0,
+    -155.5,
+    22
+   ],
+   "label": "Main out L",
+   "on": "back-panel"
+  },
+  {
+   "id": "main-r",
+   "kind": "xlr3",
+   "at": [
+    -39.0,
+    -155.5,
+    22
+   ],
+   "label": "Main out R",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-1",
+   "kind": "trs-635",
+   "at": [
+    -65.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 1",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-1",
+   "kind": "trs-635",
+   "at": [
+    -65.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 1",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-2",
+   "kind": "trs-635",
+   "at": [
+    -83.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 2",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-2",
+   "kind": "trs-635",
+   "at": [
+    -83.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 2",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-3",
+   "kind": "trs-635",
+   "at": [
+    -101.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 3",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-3",
+   "kind": "trs-635",
+   "at": [
+    -101.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 3",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-4",
+   "kind": "trs-635",
+   "at": [
+    -119.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 4",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-4",
+   "kind": "trs-635",
+   "at": [
+    -119.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 4",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-5",
+   "kind": "trs-635",
+   "at": [
+    -137.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 5",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-5",
+   "kind": "trs-635",
+   "at": [
+    -137.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 5",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-6",
+   "kind": "trs-635",
+   "at": [
+    -155.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 6",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-6",
+   "kind": "trs-635",
+   "at": [
+    -155.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 6",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-7",
+   "kind": "trs-635",
+   "at": [
+    -173.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 7",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-7",
+   "kind": "trs-635",
+   "at": [
+    -173.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 7",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-in-8",
+   "kind": "trs-635",
+   "at": [
+    -191.0,
+    -155.5,
+    31
+   ],
+   "label": "Line in 8",
+   "on": "back-panel"
+  },
+  {
+   "id": "line-out-8",
+   "kind": "trs-635",
+   "at": [
+    -191.0,
+    -155.5,
+    13
+   ],
+   "label": "Line out 8",
+   "on": "back-panel"
+  },
+  {
+   "id": "in-1",
+   "kind": "xlr3",
+   "at": [
+    -189.0,
+    155.5,
+    22
+   ],
+   "label": "Input 1",
+   "on": "front-panel"
+  },
+  {
+   "id": "in-2",
+   "kind": "xlr3",
+   "at": [
+    -139.0,
+    155.5,
+    22
+   ],
+   "label": "Input 2",
+   "on": "front-panel"
+  },
+  {
+   "id": "phones-1",
+   "kind": "trs-635",
+   "at": [
+    129.0,
+    155.5,
+    13
+   ],
+   "label": "Headphones 1",
+   "on": "front-panel"
+  },
+  {
+   "id": "phones-2",
+   "kind": "trs-635",
+   "at": [
+    169.0,
+    155.5,
+    13
+   ],
+   "label": "Headphones 2",
+   "on": "front-panel"
+  }
+ ]
+}

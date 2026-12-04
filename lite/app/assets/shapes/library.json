@@ -3,6 +3,146 @@
   "name": "Modelled",
   "shapes": [
     {
+      "ports": [
+        {
+          "id": "outlet-1",
+          "kind": "nema-5-15",
+          "at": [22.0, -184.0, 230],
+          "label": "Battery + surge 1",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-2",
+          "kind": "nema-5-15",
+          "at": [-22.0, -184.0, 230],
+          "label": "Battery + surge 2",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-3",
+          "kind": "nema-5-15",
+          "at": [22.0, -184.0, 190],
+          "label": "Battery + surge 3",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-4",
+          "kind": "nema-5-15",
+          "at": [-22.0, -184.0, 190],
+          "label": "Battery + surge 4",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-5",
+          "kind": "nema-5-15",
+          "at": [22.0, -184.0, 150],
+          "label": "Battery + surge 5",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-6",
+          "kind": "nema-5-15",
+          "at": [-22.0, -184.0, 150],
+          "label": "Battery + surge 6",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-7",
+          "kind": "nema-5-15",
+          "at": [22.0, -184.0, 110],
+          "label": "Surge only 7",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-8",
+          "kind": "nema-5-15",
+          "at": [-22.0, -184.0, 110],
+          "label": "Surge only 8",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-9",
+          "kind": "nema-5-15",
+          "at": [22.0, -184.0, 70],
+          "label": "Surge only 9",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-10",
+          "kind": "nema-5-15",
+          "at": [-22.0, -184.0, 70],
+          "label": "Surge only 10",
+          "on": "back-panel"
+        },
+        {
+          "id": "usb",
+          "kind": "usb-b",
+          "at": [22.0, -184.0, 10],
+          "label": "USB (data)",
+          "on": "back-panel"
+        }
+      ],
+      "v": 1,
+      "id": "apc-br1500ms2",
+      "name": "APC Back-UPS Pro BR1500MS2",
+      "kind": "ups",
+      "size": [100, 368, 260],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://www.mouser.com/datasheet/2/357/1/BR1500MS2_document-3053125.pdf",
+          "what": "dimensions (H 26 x W 10 x D 36.8 cm), black, front LCD, USB-A and USB-C charging, 10 NEMA 5-15R (6 battery, 4 surge), RJ45 and coax protection",
+          "seen": "2026-12-04"
+        },
+        {
+          "what": "layout",
+          "note": "Positions estimated from the datasheet's lists, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "APC",
+      "model": "BR1500MS2",
+      "palette": {
+        "case": "grey.1",
+        "panel": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "case",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [100, 364, 260],
+          "color": "case",
+          "r": 6
+        },
+        {
+          "id": "front-panel",
+          "shape": "panel",
+          "at": [0, 183, 0],
+          "size": [100, 2, 260],
+          "color": "panel",
+          "faces": {
+            "front": "panel:apc-br1500ms2-front"
+          }
+        },
+        {
+          "id": "back-panel",
+          "shape": "panel",
+          "at": [0, -183, 0],
+          "size": [100, 2, 260],
+          "color": "panel",
+          "faces": {
+            "back": "panel:apc-br1500ms2-back"
+          }
+        }
+      ],
+      "tags": [
+        "ups",
+        "apc",
+        "fine detail"
+      ]
+    },
+    {
       "v": 1,
       "id": "bass-floor-stand",
       "name": "Padded bass floor stand",
@@ -3037,6 +3177,137 @@
       ]
     },
     {
+      "ports": [
+        {
+          "id": "outlet-1",
+          "kind": "nema-5-15",
+          "at": [185.0, -118.1, 22.7],
+          "label": "Battery + surge 1",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-2",
+          "kind": "nema-5-15",
+          "at": [145.0, -118.1, 22.7],
+          "label": "Battery + surge 2",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-3",
+          "kind": "nema-5-15",
+          "at": [105.0, -118.1, 22.7],
+          "label": "Battery + surge 3",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-4",
+          "kind": "nema-5-15",
+          "at": [65.0, -118.1, 22.7],
+          "label": "Battery + surge 4",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-5",
+          "kind": "nema-5-15",
+          "at": [25.0, -118.1, 22.7],
+          "label": "Surge only 5",
+          "on": "back-panel"
+        },
+        {
+          "id": "outlet-6",
+          "kind": "nema-5-15",
+          "at": [-15.0, -118.1, 22.7],
+          "label": "Surge only 6",
+          "on": "back-panel"
+        },
+        {
+          "id": "usb",
+          "kind": "usb-b",
+          "at": [-57.0, -118.1, 22.7],
+          "label": "USB (HID)",
+          "on": "back-panel"
+        },
+        {
+          "id": "net-in",
+          "kind": "rj45",
+          "at": [-119.0, -118.1, 22.7],
+          "label": "RJ45 in",
+          "on": "back-panel"
+        },
+        {
+          "id": "net-out",
+          "kind": "rj45",
+          "at": [-139.0, -118.1, 22.7],
+          "label": "RJ45 out",
+          "on": "back-panel"
+        }
+      ],
+      "v": 1,
+      "id": "cyberpower-or500lcdrm1u",
+      "name": "CyberPower OR500LCDRM1U",
+      "kind": "ups",
+      "size": [439.4, 236.2, 45.7],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://www.manualsdir.com/manuals/60029/cyberpower-systems-649532715015-or500lcdrm1u.html",
+          "what": "metal 1U case, blue LCD, 6 outlets (4 battery + surge, 2 surge only), USB, DB9 serial, RJ11/RJ45 in and out, resettable breaker, 10 ft NEMA 5-15P cord",
+          "seen": "2026-12-04"
+        },
+        {
+          "url": "https://www.bhphotovideo.com/c/product/981763-REG/cyberpower_or500lcdrm1u_500va_ups_smart_app.html",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        },
+        {
+          "what": "layout",
+          "note": "Positions estimated from the published lists, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "CyberPower",
+      "model": "OR500LCDRM1U",
+      "palette": {
+        "case": "grey.1",
+        "panel": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "chassis",
+          "shape": "box",
+          "at": [0, -3, 0],
+          "size": [430, 230.2, 45.7],
+          "color": "case"
+        },
+        {
+          "id": "front-panel",
+          "shape": "panel",
+          "at": [0, 116.6, 0],
+          "size": [439.4, 3, 45.7],
+          "color": "panel",
+          "faces": {
+            "front": "panel:cyberpower-or500lcdrm1u-front"
+          }
+        },
+        {
+          "id": "back-panel",
+          "shape": "panel",
+          "at": [0, -117.4, 0],
+          "size": [430, 1.5, 45.7],
+          "color": "panel",
+          "faces": {
+            "back": "panel:cyberpower-or500lcdrm1u-back"
+          }
+        }
+      ],
+      "tags": [
+        "ups",
+        "cyberpower",
+        "rack",
+        "fine detail"
+      ]
+    },
+    {
       "v": 1,
       "id": "desk-lamp-arm",
       "name": "Desk lamp",
@@ -3670,6 +3941,116 @@
           "lean": 15,
           "radial": 4
         }
+      ]
+    },
+    {
+      "ports": [
+        {
+          "id": "usb",
+          "kind": "usb-c",
+          "at": [46.0, -58.5, 24],
+          "label": "USB",
+          "on": "back-panel"
+        },
+        {
+          "id": "out-r",
+          "kind": "trs-635",
+          "at": [24.0, -58.5, 26],
+          "label": "Output R",
+          "on": "back-panel"
+        },
+        {
+          "id": "out-l",
+          "kind": "trs-635",
+          "at": [4.0, -58.5, 26],
+          "label": "Output L",
+          "on": "back-panel"
+        },
+        {
+          "id": "in-2",
+          "kind": "xlr3",
+          "at": [-32.0, -58.5, 25],
+          "label": "Input 2",
+          "on": "back-panel"
+        },
+        {
+          "id": "in-1",
+          "kind": "xlr3",
+          "at": [-64.0, -58.5, 25],
+          "label": "Input 1",
+          "on": "back-panel"
+        },
+        {
+          "id": "headphones",
+          "kind": "trs-635",
+          "at": [78.0, 58.5, 32],
+          "label": "Headphones",
+          "on": "front-panel"
+        }
+      ],
+      "v": 1,
+      "id": "focusrite-scarlett-2i2-g4",
+      "name": "Focusrite Scarlett 2i2 (4th gen)",
+      "kind": "audio-interface",
+      "size": [180, 120, 47.5],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://userguides.focusrite.com/hc/en-gb/articles/19640363197458-2i2-4th-Gen-hardware-features",
+          "what": "front and back controls and connectors, in order",
+          "seen": "2026-12-04"
+        },
+        {
+          "url": "https://focusrite.com/products/scarlett-2i2",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        },
+        {
+          "what": "layout",
+          "note": "Scarlett red anodised case with black front and back panels; controls in the user guide's order, positions estimated, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "Focusrite",
+      "model": "Scarlett 2i2 4th Gen",
+      "palette": {
+        "case": "red.0",
+        "panel": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "case",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [180, 117, 47.5],
+          "color": "case",
+          "r": 6
+        },
+        {
+          "id": "front-panel",
+          "shape": "panel",
+          "at": [0, 59.2, 3],
+          "size": [176, 1.5, 41],
+          "color": "panel",
+          "faces": {
+            "front": "panel:focusrite-scarlett-2i2-g4-front"
+          }
+        },
+        {
+          "id": "back-panel",
+          "shape": "panel",
+          "at": [0, -59.2, 3],
+          "size": [176, 1.5, 41],
+          "color": "panel",
+          "faces": {
+            "back": "panel:focusrite-scarlett-2i2-g4-back"
+          }
+        }
+      ],
+      "tags": [
+        "audio interface",
+        "focusrite",
+        "fine detail"
       ]
     },
     {
@@ -4401,6 +4782,205 @@
         "computer",
         "laptop",
         "notebook"
+      ]
+    },
+    {
+      "ports": [
+        {
+          "id": "input",
+          "kind": "xlr3",
+          "at": [0.0, -120.5, 150],
+          "label": "Combo input (XLR / 1/4\")",
+          "on": "rear-plate"
+        },
+        {
+          "id": "power-in",
+          "kind": "iec-c14",
+          "at": [-22.0, -120.5, 55],
+          "label": "Power",
+          "on": "rear-plate"
+        }
+      ],
+      "v": 1,
+      "id": "krk-rokit-5-g4",
+      "name": "KRK Rokit 5 G4",
+      "kind": "speaker",
+      "size": [190, 241, 285],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://www.recordingmag.com/resources/featured-reviews/krk-rokit-5-g4/",
+          "what": "dimensions, yellow woven Kevlar woofer and tweeter, front slot port, rear LCD, encoder and combo input",
+          "seen": "2026-12-04"
+        },
+        {
+          "what": "layout",
+          "note": "Front and rear arrangement from the review and the product line; positions estimated, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "KRK",
+      "model": "RP5 G4",
+      "palette": {
+        "case": "grey.1",
+        "baffle": "grey.1",
+        "plate": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "cabinet",
+          "shape": "rbox",
+          "at": [0, -2, 0],
+          "size": [190, 233, 285],
+          "color": "case",
+          "r": 10
+        },
+        {
+          "id": "front-baffle",
+          "shape": "rbox",
+          "at": [0, 117.5, 0],
+          "size": [190, 6, 285],
+          "color": "baffle",
+          "faces": {
+            "front": "panel:krk-rokit-5-g4-front"
+          },
+          "r": 3
+        },
+        {
+          "id": "rear-plate",
+          "shape": "panel",
+          "at": [0, -119.5, 5],
+          "size": [180, 2, 275],
+          "color": "plate",
+          "faces": {
+            "back": "panel:krk-rokit-5-g4-rear"
+          }
+        }
+      ],
+      "tags": [
+        "speaker",
+        "studio monitor",
+        "krk",
+        "fine detail"
+      ]
+    },
+    {
+      "ports": [
+        {
+          "id": "power-in",
+          "kind": "dc-5521",
+          "at": [74.5, -91.45, 18.5],
+          "label": "Power",
+          "on": "back-panel"
+        },
+        {
+          "id": "displayport",
+          "kind": "displayport",
+          "at": [43.5, -91.45, 15.5],
+          "label": "DisplayPort",
+          "on": "back-panel"
+        },
+        {
+          "id": "hdmi",
+          "kind": "hdmi-a",
+          "at": [25.5, -91.45, 11.5],
+          "label": "HDMI",
+          "on": "back-panel"
+        },
+        {
+          "id": "usb-1",
+          "kind": "usb-a",
+          "at": [26.5, -91.45, 22.5],
+          "label": "USB",
+          "on": "back-panel"
+        },
+        {
+          "id": "usb-2",
+          "kind": "usb-a",
+          "at": [6.5, -91.45, 22.5],
+          "label": "USB 2.0",
+          "on": "back-panel"
+        },
+        {
+          "id": "usb-3",
+          "kind": "usb-a",
+          "at": [6.5, -91.45, 11.5],
+          "label": "USB",
+          "on": "back-panel"
+        },
+        {
+          "id": "usb-4",
+          "kind": "usb-a",
+          "at": [-11.5, -91.45, 11.5],
+          "label": "USB",
+          "on": "back-panel"
+        },
+        {
+          "id": "lan",
+          "kind": "rj45",
+          "at": [-31.5, -91.45, 18.5],
+          "label": "Ethernet",
+          "on": "back-panel"
+        }
+      ],
+      "v": 1,
+      "id": "lenovo-m70q-gen4",
+      "name": "Lenovo ThinkCentre M70q Gen 4",
+      "kind": "mini-pc",
+      "size": [179, 182.9, 36.5],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q_Gen_4/ThinkCentre_M70q_Gen_4_Spec.html",
+          "what": "dimensions, Raven black, front: USB-C, 2 USB-A, audio combo; rear: Ethernet, 2 USB 3.2 Gen 2, USB 2.0, HDMI 2.1, USB 3.2 Gen 1, DisplayPort 1.4, power",
+          "seen": "2026-12-04"
+        },
+        {
+          "what": "layout",
+          "note": "Port order from Lenovo's numbered overview; positions estimated, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "Lenovo",
+      "model": "ThinkCentre M70q Gen 4",
+      "palette": {
+        "case": "grey.1",
+        "panel": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "case",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [179, 179.9, 36.5],
+          "color": "case",
+          "r": 3
+        },
+        {
+          "id": "front-panel",
+          "shape": "panel",
+          "at": [0, 90, 2],
+          "size": [177, 1.5, 32.5],
+          "color": "panel",
+          "faces": {
+            "front": "panel:lenovo-m70q-gen4-front"
+          }
+        },
+        {
+          "id": "back-panel",
+          "shape": "panel",
+          "at": [0, -90, 2],
+          "size": [177, 1.5, 32.5],
+          "color": "panel",
+          "faces": {
+            "back": "panel:lenovo-m70q-gen4-back"
+          }
+        }
+      ],
+      "tags": [
+        "mini pc",
+        "lenovo",
+        "fine detail"
       ]
     },
     {
@@ -6575,6 +7155,352 @@
         "speaker",
         "studio monitor",
         "bx5a",
+        "fine detail"
+      ]
+    },
+    {
+      "ports": [
+        {
+          "id": "usb",
+          "kind": "usb-c",
+          "at": [163.0, -155.5, 22],
+          "label": "USB-C",
+          "on": "back-panel"
+        },
+        {
+          "id": "power-in",
+          "kind": "iec-c14",
+          "at": [193.0, -155.5, 22],
+          "label": "Power",
+          "on": "back-panel"
+        },
+        {
+          "id": "main-l",
+          "kind": "xlr3",
+          "at": [-11.0, -155.5, 22],
+          "label": "Main out L",
+          "on": "back-panel"
+        },
+        {
+          "id": "main-r",
+          "kind": "xlr3",
+          "at": [-39.0, -155.5, 22],
+          "label": "Main out R",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-1",
+          "kind": "trs-635",
+          "at": [-65.0, -155.5, 31],
+          "label": "Line in 1",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-1",
+          "kind": "trs-635",
+          "at": [-65.0, -155.5, 13],
+          "label": "Line out 1",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-2",
+          "kind": "trs-635",
+          "at": [-83.0, -155.5, 31],
+          "label": "Line in 2",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-2",
+          "kind": "trs-635",
+          "at": [-83.0, -155.5, 13],
+          "label": "Line out 2",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-3",
+          "kind": "trs-635",
+          "at": [-101.0, -155.5, 31],
+          "label": "Line in 3",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-3",
+          "kind": "trs-635",
+          "at": [-101.0, -155.5, 13],
+          "label": "Line out 3",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-4",
+          "kind": "trs-635",
+          "at": [-119.0, -155.5, 31],
+          "label": "Line in 4",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-4",
+          "kind": "trs-635",
+          "at": [-119.0, -155.5, 13],
+          "label": "Line out 4",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-5",
+          "kind": "trs-635",
+          "at": [-137.0, -155.5, 31],
+          "label": "Line in 5",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-5",
+          "kind": "trs-635",
+          "at": [-137.0, -155.5, 13],
+          "label": "Line out 5",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-6",
+          "kind": "trs-635",
+          "at": [-155.0, -155.5, 31],
+          "label": "Line in 6",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-6",
+          "kind": "trs-635",
+          "at": [-155.0, -155.5, 13],
+          "label": "Line out 6",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-7",
+          "kind": "trs-635",
+          "at": [-173.0, -155.5, 31],
+          "label": "Line in 7",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-7",
+          "kind": "trs-635",
+          "at": [-173.0, -155.5, 13],
+          "label": "Line out 7",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-in-8",
+          "kind": "trs-635",
+          "at": [-191.0, -155.5, 31],
+          "label": "Line in 8",
+          "on": "back-panel"
+        },
+        {
+          "id": "line-out-8",
+          "kind": "trs-635",
+          "at": [-191.0, -155.5, 13],
+          "label": "Line out 8",
+          "on": "back-panel"
+        },
+        {
+          "id": "in-1",
+          "kind": "xlr3",
+          "at": [-189.0, 155.5, 22],
+          "label": "Input 1",
+          "on": "front-panel"
+        },
+        {
+          "id": "in-2",
+          "kind": "xlr3",
+          "at": [-139.0, 155.5, 22],
+          "label": "Input 2",
+          "on": "front-panel"
+        },
+        {
+          "id": "phones-1",
+          "kind": "trs-635",
+          "at": [129.0, 155.5, 13],
+          "label": "Headphones 1",
+          "on": "front-panel"
+        },
+        {
+          "id": "phones-2",
+          "kind": "trs-635",
+          "at": [169.0, 155.5, 13],
+          "label": "Headphones 2",
+          "on": "front-panel"
+        }
+      ],
+      "v": 1,
+      "id": "motu-828-2024",
+      "name": "MOTU 828 (2024)",
+      "kind": "audio-interface",
+      "size": [482, 311, 44],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://www.soundonsound.com/node/4931501",
+          "what": "front panel: 2 combo inputs with gain, 48V and pad, 3.9 in colour display, menu encoder, main volume, A/B, talkback, mute and mono, 2 headphone outputs, power",
+          "seen": "2026-12-04"
+        },
+        {
+          "url": "https://fullcompass.com/prod/630010-motu-828-28x32-usb3-audio-interface-with-mixing-and-effects",
+          "what": "dimensions and rear connectors",
+          "seen": "2026-12-04"
+        },
+        {
+          "what": "layout",
+          "note": "Positions estimated from the published lists, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "MOTU",
+      "model": "828 (2024)",
+      "palette": {
+        "case": "grey.2",
+        "panel": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "chassis",
+          "shape": "box",
+          "at": [0, -3, 0],
+          "size": [430, 305, 44],
+          "color": "case"
+        },
+        {
+          "id": "front-panel",
+          "shape": "panel",
+          "at": [0, 154, 0],
+          "size": [482, 3, 44],
+          "color": "panel",
+          "faces": {
+            "front": "panel:motu-828-2024-front"
+          }
+        },
+        {
+          "id": "back-panel",
+          "shape": "panel",
+          "at": [0, -154.8, 0],
+          "size": [430, 1.5, 44],
+          "color": "panel",
+          "faces": {
+            "back": "panel:motu-828-2024-back"
+          }
+        }
+      ],
+      "tags": [
+        "audio interface",
+        "motu",
+        "rack",
+        "fine detail"
+      ]
+    },
+    {
+      "ports": [
+        {
+          "id": "usb",
+          "kind": "usb-c",
+          "at": [57.5, -54.0, 23],
+          "label": "USB-C",
+          "on": "back-panel"
+        },
+        {
+          "id": "out-r",
+          "kind": "trs-635",
+          "at": [-36.5, -54.0, 24],
+          "label": "Output R",
+          "on": "back-panel"
+        },
+        {
+          "id": "out-l",
+          "kind": "trs-635",
+          "at": [-66.5, -54.0, 24],
+          "label": "Output L",
+          "on": "back-panel"
+        },
+        {
+          "id": "in-1",
+          "kind": "xlr3",
+          "at": [-77.5, 54.0, 27],
+          "label": "Input 1",
+          "on": "front-panel"
+        },
+        {
+          "id": "in-2",
+          "kind": "xlr3",
+          "at": [-49.5, 54.0, 27],
+          "label": "Input 2",
+          "on": "front-panel"
+        },
+        {
+          "id": "headphones",
+          "kind": "trs-635",
+          "at": [78.5, 54.0, 12],
+          "label": "Headphones",
+          "on": "front-panel"
+        }
+      ],
+      "v": 1,
+      "id": "motu-m2",
+      "name": "MOTU M2",
+      "kind": "audio-interface",
+      "size": [191, 111, 45],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://www.soundonsound.com/reviews/motu-m4-m2",
+          "what": "front and rear controls and connectors (metal case, colour LCD meters, rear MIDI, TRS and RCA outputs, power switch)",
+          "seen": "2026-12-04"
+        },
+        {
+          "url": "https://www.thomann.co.uk/motu_m2.htm",
+          "what": "dimensions",
+          "seen": "2026-12-01"
+        },
+        {
+          "what": "layout",
+          "note": "Positions estimated from the review's list, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "MOTU",
+      "model": "M2",
+      "palette": {
+        "case": "grey.2",
+        "panel": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "case",
+          "shape": "rbox",
+          "at": [0, 0, 0],
+          "size": [191, 108, 45],
+          "color": "case",
+          "r": 4
+        },
+        {
+          "id": "front-panel",
+          "shape": "panel",
+          "at": [0, 54.7, 3],
+          "size": [187, 1.5, 39],
+          "color": "panel",
+          "faces": {
+            "front": "panel:motu-m2-front"
+          }
+        },
+        {
+          "id": "back-panel",
+          "shape": "panel",
+          "at": [0, -54.7, 3],
+          "size": [187, 1.5, 39],
+          "color": "panel",
+          "faces": {
+            "back": "panel:motu-m2-back"
+          }
+        }
+      ],
+      "tags": [
+        "audio interface",
+        "motu",
         "fine detail"
       ]
     },
@@ -27468,6 +28394,93 @@
         "audio",
         "studio",
         "usb",
+        "fine detail"
+      ]
+    },
+    {
+      "ports": [
+        {
+          "id": "input-xlr",
+          "kind": "xlr3",
+          "at": [34.0, -111.0, 110],
+          "label": "XLR input",
+          "on": "rear-plate"
+        },
+        {
+          "id": "input-trs",
+          "kind": "trs-635",
+          "at": [-30.0, -111.0, 110],
+          "label": "TRS input",
+          "on": "rear-plate"
+        },
+        {
+          "id": "power-in",
+          "kind": "iec-c14",
+          "at": [-30.0, -111.0, 47],
+          "label": "Power",
+          "on": "rear-plate"
+        }
+      ],
+      "v": 1,
+      "id": "yamaha-hs5",
+      "name": "Yamaha HS5",
+      "kind": "speaker",
+      "size": [170, 222, 285],
+      "basis": "estimated",
+      "sources": [
+        {
+          "url": "https://www.thomann.co.uk/yamaha_hs_5.htm",
+          "what": "dimensions (170 W x 285 H x 222 D mm), rear XLR and TRS inputs, level, room control and high trim",
+          "seen": "2026-12-04"
+        },
+        {
+          "what": "layout",
+          "note": "White woofer cone on a black cabinet, rear bass port; positions estimated, not yet checked against a photo.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "maker": "Yamaha",
+      "model": "HS5",
+      "palette": {
+        "case": "grey.1",
+        "baffle": "grey.1",
+        "plate": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "cabinet",
+          "shape": "rbox",
+          "at": [0, -2, 0],
+          "size": [170, 214, 285],
+          "color": "case",
+          "r": 4
+        },
+        {
+          "id": "front-baffle",
+          "shape": "rbox",
+          "at": [0, 108, 0],
+          "size": [170, 6, 285],
+          "color": "baffle",
+          "faces": {
+            "front": "panel:yamaha-hs5-front"
+          },
+          "r": 3
+        },
+        {
+          "id": "rear-plate",
+          "shape": "panel",
+          "at": [0, -110, 5],
+          "size": [160, 2, 275],
+          "color": "plate",
+          "faces": {
+            "back": "panel:yamaha-hs5-rear"
+          }
+        }
+      ],
+      "tags": [
+        "speaker",
+        "studio monitor",
+        "yamaha",
         "fine detail"
       ]
     }
