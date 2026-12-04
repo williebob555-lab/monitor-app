@@ -695,7 +695,8 @@ List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
   final parts = boxesOf(room, rack);
   final body = parts.where((b) => b.decor.containsValue('rack')).firstOrNull ?? parts.first;
   final front = body.faces().firstWhere((f) => f.side == (s.face == 'rear' ? 'back' : 'front'));
-  final (top, bottom) = slotSpan(rack, s);
+  final frame = room.library.forObject(rack.shape, rack.kind);
+  final (top, bottom) = slotSpan(rack, s, frame: frame);
   P3 at(double u, double v) => _add(_add(front.origin, _scale(front.right, u / front.width)), _scale(front.down, v / front.height));
   // 19 in panels inside the rack's posts: rails 482.6 mm apart, centred.
   final pw = math.min(482.6, front.width - 20);
@@ -703,9 +704,37 @@ List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
   return [at(x0, top), at(x0 + pw, top), at(x0 + pw, bottom), at(x0, bottom)];
 }
 
+/// A catalog unit placed against the rail plane of its slot.
+RoomObject? mountedSlot(Room room, RoomObject rack, RackSlot slot) {
+  final model = room.library[slot.product ?? ''];
+  if (model == null || !model.tags.contains('rack-unit-body')) return null;
+  final (w, d, h) = model.size;
+  final slotHeight = slot.units * rackUnitMm;
+  // The shape bundle rounds millimetres to tenths.
+  if (d > rack.d || h - slotHeight > .051) return null;
+  final quad = slotQuad(room, rack, slot);
+  if (quad == null) return null;
+  final rails = model.snaps.where((snap) => snap.kind == 'rack').firstOrNull;
+  final mountingY = rails?.at.$2 ?? d / 2;
+  final facing = rack.front;
+  final sign = slot.face == 'rear' ? -1 : 1;
+  return RoomObject(
+    id: '${rack.id}/${slot.face}/${slot.u.$1}',
+    name: model.name,
+    kind: model.kind,
+    shape: model.id,
+    a: (quad[0].$1 + quad[1].$1) / 2 - sign * facing.$1 * mountingY,
+    b: (quad[0].$2 + quad[1].$2) / 2 - sign * facing.$2 * mountingY,
+    z: quad[2].$3,
+    rot: (rack.rot + (sign < 0 ? 180 : 0)) % 360,
+    w: w, d: d, h: math.min(h, slotHeight),
+  );
+}
+
 /// Top and bottom (mm down from the rack's top) of slot [s].
-(double, double) slotSpan(RoomObject rack, RackSlot s) {
-  const foot = 60.0;
+(double, double) slotSpan(RoomObject rack, RackSlot s, {ShapeDef? frame}) {
+  final rails = frame?.snaps.where((snap) => snap.kind == 'rack').firstOrNull;
+  final foot = rails == null || frame == null ? 60.0 : rails.at.$3 * rack.h / frame.size.$3;
   final bottom = rack.h - foot - (s.u.$1 - 1) * rackUnitMm;
   final top = rack.h - foot - s.u.$2 * rackUnitMm;
   return (top, bottom);
@@ -992,7 +1021,8 @@ P3 _cableEnd(Room room, RoomObject o, RackSlot? s, double off) {
     b = math.max(b, 60.0);
   }
   final base = room.baseOf(o);
-  final (top, bottom) = s == null ? (0.0, 0.0) : slotSpan(o, s);
+  final frame = room.library.forObject(o.shape, o.kind);
+  final (top, bottom) = s == null ? (0.0, 0.0) : slotSpan(o, s, frame: frame);
   final z = s == null ? base + math.min(o.h / 3, 60.0) : base + o.h - (top + bottom) / 2;
   return (a, b, z);
 }

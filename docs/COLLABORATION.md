@@ -171,6 +171,22 @@ See the [modeling guide](SHAPES.md).
 
 The BX5a body now wraps around the edge of the inset front baffle. The continuous cabinet contours and stepped vinyl, metal and cone textures are in the same shape id for existing placements. Wilson found the coarser BX5a pass acceptable. It uses a 32 × 32 cone texture and a small number of tones per surface. Check the silhouette, material separation and small highlights at room distance before applying this treatment elsewhere.
 
+### Owned equipment and rack priority (2026-12-04)
+
+Prioritize Wilson's owned items and the cases, racks and other hardware
+that support them. Use real make and model identities with manufacturer
+references for purchasable equipment. The display layout remains
+editable by Wilson. Use the approved bass to compare edge contrast,
+pixel clusters, and small hardware details at the same room scale
+before sharing a preview. For rack previews check the cover, fasteners,
+and rear clearance with the equipment actually placed.
+
+The current Tecmojo rack keeps its existing shape id. The nominal tray
+and the supported configuration (`tecmojo-11120102-shelf-supported`)
+are individually placeable accessories. The rack's `rack` snap defines
+the front mounting plane. `motu-828-2024` now carries a full 1U model
+under the existing product id. It renders at the slot's rail plane.
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated

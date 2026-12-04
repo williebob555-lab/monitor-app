@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/src/room/panel_art.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/scene.dart';
 
@@ -146,6 +147,332 @@ void main() {
     }
   });
 
+  test(
+    'the DM3 has nine faders and the published rear input and output banks',
+    () {
+      final shape = library['yamaha-dm3']!;
+      expect(
+        shape.parts.where((p) => p.id.startsWith('fader-cap-')),
+        hasLength(9),
+      );
+      final ports = shapePorts(shape);
+      expect(ports.where((p) => p.kind == 'xlr3'), hasLength(24));
+      expect(ports.where((p) => p.kind == 'jack-635'), hasLength(4));
+      final rear = ports.first.dir;
+      expect(rear.$2, lessThan(-.95));
+      expect(rear.$3, inExclusiveRange(.2, .3));
+      final room = Room(id: 'dm3-contour', name: 'DM3 profile')
+        ..shapes = library;
+      final mixer = _placed(shape, 'dm3', 500, 500);
+      room.objects.add(mixer);
+      final section = boxesOf(
+        room,
+        mixer,
+      ).singleWhere((box) => box.part == 'section-drawn-chassis');
+      const side = RoomCamera(
+        target: (500, 500, 70),
+        yaw: 0,
+        pitch: 0,
+        zoom: 1,
+      );
+      final joints = ShapeSolids.of(shape)
+          .faces(section, side)
+          .expand((face) => face.corners);
+      expect(
+        joints.any((p) => (p.$2 - 328.7).abs() < .5 && (p.$3 - 136).abs() < .2),
+        isTrue,
+      );
+      expect(
+        joints.where((p) => p.$2 < 290).map((p) => p.$3),
+        everyElement(lessThan(10)),
+      );
+      expect(checkShapeReality(shape).map((p) => p.text), isEmpty);
+    },
+  );
+
+  test('Mother-32 patch cords leave perpendicular to the angled panel', () {
+    final shape = library['moog-mother-32']!;
+    final room = Room(id: 'patch-panel', name: 'Mother-32')..shapes = library;
+    final instrument = _placed(shape, 'mother-32', 600, 600)..rot = 32;
+    room.objects.add(instrument);
+    final casework = boxesOf(
+      room,
+      instrument,
+    ).singleWhere((box) => box.part == 'metal-desktop-shell');
+    final panel = casework.faces().singleWhere((face) => face.side == 'top');
+    final ports = shapePorts(shape).where((p) => p.id.startsWith('patch-'));
+    expect(ports, hasLength(32));
+    expect(panel.normal.$3, lessThan(.99));
+    for (final port in ports) {
+      final (at, dir) = portInRoom(room, instrument, port.id)!;
+      final (nx, ny, nz) = panel.normal;
+      expect(dir.$1 * nx + dir.$2 * ny + dir.$3 * nz, closeTo(1, .000001));
+      final (a, b, z) = panel.origin;
+      final offset = (at.$1 - a) * nx + (at.$2 - b) * ny + (at.$3 - z) * nz;
+      expect(offset, inExclusiveRange(.1, 3.5));
+    }
+    expect(checkShapeReality(shape).map((p) => p.text), isEmpty);
+  });
+
+  test('the catalog monitor pedestal supports a BX5a at the rubber feet', () {
+    final shape = library['konig-meyer-26740']!;
+    final room = Room(id: 'listening-test', name: 'Listening')
+      ..shapes = library;
+    final pedestal = _placed(shape, 'monitor-pedestal', 700, 600);
+    final monitor = _placed(library['m-audio-bx5a']!, 'monitor', 700, 600)
+      ..on = pedestal.id;
+    room.objects.addAll([pedestal, monitor]);
+    expect(room.baseOf(monitor), 1050);
+    expect(room.check(), isEmpty);
+    for (final id in [
+      'on-stage-ks7190',
+      'konig-meyer-26740',
+      'auralex-propanel-b224-obsidian',
+    ]) {
+      expect(
+        checkShapeReality(library[id]!).map((p) => p.text),
+        isEmpty,
+        reason: id,
+      );
+    }
+  });
+
+  Room tecmojoAssembly() {
+    final room = Room(
+      id: 'tecmojo-16u-sample',
+      name: 'Tecmojo rack configuration',
+      left: 1500,
+      right: 1470,
+      height: 1550,
+      floor: 'planks-oak',
+      wallLeft: 'paint-blue',
+      wallRight: 'wood-panels',
+    )..shapes = library;
+    final rack = _placed(
+      library['tecmojo-11120102-16u']!,
+      'audio-rack',
+      640,
+      470,
+    )..units = 16;
+    rack.slots.add(
+      RackSlot(u: (10, 10), name: 'MOTU 828 (2024)', product: 'motu-828-2024'),
+    );
+    room.objects.add(rack);
+    final shelfShape = library['tecmojo-11120102-shelf-supported']!;
+    for (final u in [4, 7]) {
+      final shelf = _placed(shelfShape, 'shelf-U$u', rack.a, rack.b)
+        ..on = rack.id
+        ..z = .4 + (u - 1) * rackUnitMm - room.topOf(rack);
+      room.objects.add(shelf);
+      if (u == 7) {
+        final pedal = _placed(
+          library['line-6-pod-go']!,
+          'pod-go',
+          rack.a,
+          rack.b + 78.1,
+        )..on = shelf.id;
+        room.objects.add(pedal);
+      }
+    }
+    return room;
+  }
+
+  test('the separate Tecmojo shelf spans both rail planes with its included supports', () {
+    final room = tecmojoAssembly();
+    expect(room.check(), isEmpty);
+    final frame = library['tecmojo-11120102-16u']!;
+    final shelf = library['tecmojo-11120102-shelf-supported']!;
+    final rack = room.objects.first;
+    final slot = rack.slots.single;
+    final unit = mountedSlot(room, rack, slot);
+    expect(
+      unit,
+      isNotNull,
+      reason: 'A nominal 1U model fits after serialization.',
+    );
+    final body = boxesOf(
+      room,
+      unit!,
+    ).singleWhere((part) => part.part == 'steel-chassis');
+    expect(body.d, greaterThan(290));
+    expect(room.baseOf(unit), closeTo(.4 + 9 * rackUnitMm, .001));
+    final flange = frame.parts.singleWhere(
+      (part) => part.id == 'left-front-tapped-flange',
+    );
+    final ear = boxesOf(
+      room,
+      unit,
+    ).singleWhere((part) => part.part == 'faceplate');
+    expect(
+      ear.b - ear.d / 2,
+      closeTo(rack.b + flange.at.$2 + flange.size.$2 / 2, .1),
+    );
+    final cover = frame.parts.singleWhere(
+      (part) => part.id == 'inset-cover-left',
+    );
+    final rim = frame.parts.singleWhere((part) => part.id == 'upper-left-rail');
+    expect(
+      rim.at.$3 + rim.size.$3 - cover.at.$3 - cover.size.$3,
+      greaterThan(8),
+    );
+    expect(checkShapeReality(shelf).map((problem) => problem.text), isEmpty);
+    final railY = frame.snaps.singleWhere((snap) => snap.kind == 'rack').at.$2;
+    final rails = shelf.snaps.where((snap) => snap.kind == 'rack');
+    expect(rails.map((snap) => snap.at.$2), [railY, -railY]);
+    final shelfEar = shelf.parts.singleWhere((part) => part.id == 'left-ear');
+    expect(shelfEar.at.$2 - shelfEar.size.$2 / 2, closeTo(railY, .1));
+    final bend = shelf.parts.singleWhere(
+      (part) => part.id == 'left-inside-bend',
+    );
+    final deck = shelf.parts.singleWhere((part) => part.id == 'vented-tray');
+    final wall = shelf.parts.singleWhere((part) => part.id == 'left-sidewall');
+    expect(bend.at.$3, lessThan(deck.at.$3 + deck.size.$3));
+    expect(
+      bend.at.$1 - bend.size.$1 / 2,
+      lessThan(wall.at.$1 + wall.size.$1 / 2),
+    );
+    final shelfScrew = shelf.parts.singleWhere(
+      (part) => part.id == 'left-mounting-screw-0',
+    );
+    expect(shelfScrew.at.$1, closeTo(-232.55, .1));
+    expect(
+      shelfScrew.at.$2 + shelfScrew.size.$2 / 2,
+      greaterThan(shelfEar.at.$2 + shelfEar.size.$2 / 2),
+    );
+    for (final id in ['top-front-beam', 'bottom-front-beam']) {
+      final plate = frame.parts.singleWhere((part) => part.id == id);
+      expect(plate.size.$2, lessThan(3));
+      expect(plate.at.$2 - plate.size.$2 / 2, closeTo(railY, .1));
+      expect(
+        frame.parts.where(
+          (part) => part.id.startsWith(id) && part.id.contains('screw'),
+        ),
+        hasLength(4),
+      );
+    }
+    expect(
+      room.baseOf(room.object('pod-go')!),
+      closeTo(.4 + 6 * rackUnitMm + 5, .001),
+    );
+  });
+
+  final rackPreview = Platform.environment['OWNED_RACK_SHOT'];
+  testWidgets(
+    'Tecmojo and owned gear mounting preview',
+    skip: rackPreview == null,
+    (tester) async {
+      await tester.runAsync(Textures.loadAll);
+      await tester.runAsync(Textures.loadShapeFaces);
+      final room = tecmojoAssembly();
+      final rack = room.objects.first;
+      final slot = rack.slots.single;
+      final panel = PanelArt.bundledFor(slot)!;
+      const view = Size(730, 720);
+      const camera = RoomCamera(
+        target: (640, 490, 405),
+        yaw: 239,
+        pitch: 24,
+        zoom: .69,
+      );
+      await _capture(
+        tester,
+        room,
+        camera,
+        view,
+        rackPreview!,
+        panels: {RoomPainter.slotKey(rack, slot): panel},
+      );
+    },
+  );
+
+  final rearRackPreview = Platform.environment['OWNED_RACK_REAR_SHOT'];
+  testWidgets(
+    'Tecmojo rear mount and 828 chassis preview',
+    skip: rearRackPreview == null,
+    (tester) async {
+      await tester.runAsync(Textures.loadAll);
+      await tester.runAsync(Textures.loadShapeFaces);
+      final room = tecmojoAssembly()..layout = 'open';
+      const view = Size(730, 720);
+      const camera = RoomCamera(
+        target: (640, 490, 405),
+        yaw: 45,
+        pitch: 29,
+        zoom: .69,
+      );
+      await _capture(tester, room, camera, view, rearRackPreview!);
+    },
+  );
+
+  final catalogPreview = Platform.environment['CATALOG_SHOT'];
+
+  testWidgets(
+    'listening and synth display with catalog products',
+    skip: catalogPreview == null,
+    (tester) async {
+      await tester.runAsync(Textures.loadAll);
+      await tester.runAsync(Textures.loadShapeFaces);
+      final room = Room(
+        id: 'catalog-sample',
+        name: 'Listening and synth display',
+        left: 3100,
+        right: 2060,
+        height: 2370,
+        floor: 'planks-oak',
+        wallLeft: 'paint-blue',
+        wallRight: 'wood-panels',
+      )..shapes = library;
+      RoomObject put(
+        String shape,
+        String id,
+        double a,
+        double b, {
+        double z = 0,
+        double rot = 0,
+        RoomObject? on,
+      }) {
+        final object = _placed(library[shape]!, id, a, b)
+          ..z = z
+          ..rot = rot
+          ..on = on?.id;
+        room.objects.add(object);
+        return object;
+      }
+
+      for (final (i, a) in [430.0, 1160.0, 1890.0, 2620.0].indexed) {
+        put('auralex-propanel-b224-obsidian', 'panel-$i', a, 25.4, z: 795);
+      }
+      final left = put('konig-meyer-26740', 'left-stand', 475, 412);
+      final right = put('konig-meyer-26740', 'right-stand', 2525, 412);
+      put('m-audio-bx5a', 'left-bx5a', left.a, left.b, on: left);
+      put('m-audio-bx5a', 'right-bx5a', right.a, right.b, on: right);
+      final worktop = put(
+        'maple-studio-worktable',
+        'demo-worktable',
+        1440,
+        915,
+      );
+      put('yamaha-dm3', 'demo-dm3', 1020, 935, on: worktop);
+      put('moog-mother-32', 'demo-moog', 1705, 990, rot: 8, on: worktop);
+      put('on-stage-ks7190', 'keyboard-stand', 2525, 1515, rot: 12);
+      put('rug-diamond', 'floor-rug', 1590, 1430);
+      expect(room.check(), isEmpty);
+      const camera = RoomCamera(
+        target: (1490, 745, 1060),
+        yaw: 245,
+        pitch: 27,
+        zoom: .295,
+      );
+      await _capture(
+        tester,
+        room,
+        camera,
+        const Size(1090, 800),
+        catalogPreview!,
+      );
+    },
+  );
+
   final furniturePreview = Platform.environment['FURNITURE_SHOT'];
 
   testWidgets(
@@ -272,8 +599,9 @@ Future<void> _capture(
   Room room,
   RoomCamera camera,
   Size view,
-  String path,
-) async {
+  String path, {
+  Map<String, PanelArt> panels = const {},
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = view;
   addTearDown(tester.view.reset);
@@ -287,7 +615,7 @@ Future<void> _capture(
           room: room,
           cam: camera,
           tags: false,
-          panels: const {},
+          panels: panels,
           dpr: 1,
           live: RoomLive(
             level: (_) => Level.ok,

@@ -1,0 +1,36 @@
+{
+  "v": 1,
+  "id": "auralex-propanel-b224-obsidian",
+  "name": "Auralex ProPanel B224 Obsidian",
+  "kind": "picture",
+  "size": [609.6,50.8,1219.2],
+  "basis": "spec",
+  "sources": [
+    {"url":"https://auralex.com/content/performance/propanels.pdf","what":"Auralex ProPanel manufacturer spec sheet","note":"2 × 24 × 48 inch beveled panel in Obsidian. The bevel depth uses the manufacturer-linked B224 mounting report.","seen":"2026-12-03"}
+  ],
+  "palette": {"fabric":"grey.2"},
+  "parts": [
+    {"id":"wrapped-glass-fiber-panel","shape":"box","at":[0,0,0],"size":[609.6,50.8,1219.2],"color":"fabric","faces":{"front":"panel:auralex-b224-obsidian"}}
+  ],
+  "maker": "Auralex",
+  "model": "ProPanel B224 Obsidian",
+  "tags": ["fine detail","catalog product","wall mount","mesh surface artwork"],
+  "x-pixel-meshes": [
+    {
+      "part": "wrapped-glass-fiber-panel",
+      "vertices": [
+        [0,0,0], [1,0,0], [1,0,1], [0,0,1], [0,0.5,0], [1,0.5,0],
+        [1,0.5,1], [0,0.5,1], [0.041667,1,0.020833], [0.958333,1,0.020833], [0.958333,1,0.979167], [0.041667,1,0.979167]
+      ],
+      "triangles": [
+        [0,2,1], [0,3,2], [8,9,10], [8,10,11], [0,1,5], [0,5,4],
+        [1,2,6], [1,6,5], [2,3,7], [2,7,6], [3,0,4], [3,4,7],
+        [4,5,9], [4,9,8], [5,6,10], [5,10,9], [6,7,11], [6,11,10],
+        [7,4,8], [7,8,11]
+      ]
+    }
+  ],
+  "snaps": [
+    {"id":"wall-back","kind":"wall","at":[0,-25.4,0]}
+  ]
+}

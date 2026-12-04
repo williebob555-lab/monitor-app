@@ -204,8 +204,7 @@ class RoomPainter extends CustomPainter {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
     final surfaces = <SceneSurface>[];
-    // Drawn after the depth pass, over it: an open-frame rack's faceplates
-    // and see-through panels have holes, so they hide nothing.
+    // Room annotations drawn after the depth pass.
     final overlays = <void Function()>[];
     if (shell && !thumb) _shell(canvas, surfaces, overlays);
     // No drawing order: the depth buffer settles who is in front.
@@ -231,7 +230,7 @@ class RoomPainter extends CustomPainter {
         continue;
       }
       for (final (i, part) in parts.indexed) {
-        _box(canvas, part, faces[i], owner, surfaces, overlays);
+        _box(part, faces[i], owner, surfaces);
       }
     }
     final scale = pixel > 0 ? 1 / pixel : 1.0;
@@ -558,14 +557,12 @@ class RoomPainter extends CustomPainter {
         draw: draw,
       );
 
-  void _box(Canvas c, SceneBox b, List<Face> faces, int owner, List<SceneSurface> surfaces, List<void Function()> overlays) {
+  void _box(SceneBox b, List<Face> faces, int owner, List<SceneSurface> surfaces) {
     final o = b.object;
     if (o.kind == 'rack' && b.decor.containsValue('rack') &&
         room.library.forObject(o.shape, o.kind).tags.contains('open-frame')) {
-      for (final face in faces) {
-        if (face.side == 'front' || face.side == 'back') {
-          overlays.add(() => _face(c, face, (c, w, h) => _rackFront(c, o, w, h, face.side == 'front' ? 'front' : 'rear', drawFrame: false)));
-        }
+      for (final slot in o.slots) {
+        _mountRackSlot(o, slot, owner, surfaces);
       }
       return;
     }
@@ -585,10 +582,14 @@ class RoomPainter extends CustomPainter {
       final base = px(ramp, step + shade - (dim ? 1 : 0));
       final decor = b.decorOn(f.side);
       final cutout = b.prim == 'panel' && decor != null && decor.startsWith('panel:') &&
-          Textures.shapeFace(decor.substring(6)) != null &&
-          room.library.forObject(o.shape, o.kind).tags.contains('perforated');
-      if (cutout) {
-        overlays.add(() => _face(c, f, (c, w, h) => _decor(c, decor, b, w, h, lvl, ramp, step + shade)));
+          room.library.forObject(o.shape, o.kind).tags.contains('perforated')
+          ? Textures.shapePixels(decor.substring(6))
+          : null;
+      if (cutout != null) {
+        surfaces.add(SceneSurface(
+          (geometry: f, colour: base, artwork: cutout.asCutout(), hairline: false, grain: false, glass: null),
+          owner,
+        ));
         continue;
       }
       final hatch = editing && o.guess && f.side == 'top';
@@ -1083,37 +1084,70 @@ class RoomPainter extends CustomPainter {
 
   // ---- racks ----
 
-  void _rackFront(Canvas c, RoomObject rack, double w, double h, String face, {bool drawFrame = true}) {
-    const foot = 60.0, cap = 40.0;
-    final pw = math.min(482.6, w - 20), x0 = (w - pw) / 2;
-    if (drawFrame) {
-      // The generic cabinet includes a backing surface and painted posts.
-      c.drawRect(Rect.fromLTWH(0, 0, w, h), fill(px('grey', 1)));
-      c.drawRect(Rect.fromLTWH(0, 0, w, cap), fill(px('grey', 4)));
-      c.drawRect(Rect.fromLTWH(0, h - foot, w, foot), fill(px('grey', 3)));
-      final units = rack.units ?? ((h - foot - cap) / rackUnitMm).floor();
-      final post = stroke(px('grey', 0), 1);
-      for (final px0 in [x0, x0 + pw - 16]) {
-        c.drawRect(Rect.fromLTWH(px0, cap, 16, h - foot - cap), fill(px('grey', 5)));
-        for (var u = 0; u < units; u++) {
-          final yb = h - foot - u * rackUnitMm;
-          for (final k in const [6.35, 22.225, 38.1]) {
-            c.drawRect(Rect.fromLTWH(px0 + 5, yb - k - 2, 6, 4), fill(px('grey', 1)));
+  void _mountRackSlot(RoomObject rack, RackSlot slot, int owner, List<SceneSurface> surfaces) {
+    final mounted = mountedSlot(room, rack, slot);
+    if (mounted != null) {
+      final def = room.library.forObject(mounted.shape, mounted.kind);
+      final solids = PixelProfiles.of(def);
+      final linked = panels[slotKey(rack, slot)];
+      final customPanel = !identical(linked, PanelArt.bundledFor(slot)) ? linked : null;
+      for (final part in boxesOf(room, mounted)) {
+        for (final face in solids.faces(part, cam)) {
+          if (customPanel != null && part.part == 'faceplate' && face.side == 'front') {
+            surfaces.add(_flat(face, px('grey', 3), owner, (c) => _face(
+              c, face, (c, w, h) => _paintSlot(c, rack, slot, Rect.fromLTWH(0, 0, w, h)),
+            )));
+          } else {
+            surfaces.add(SceneSurface(_solidFace(part, face, projectMesh: false), owner));
           }
         }
-        c.drawLine(Offset(px0, cap), Offset(px0, h - foot), post);
       }
+      return;
+    }
+    final quad = slotQuad(room, rack, slot);
+    if (quad == null) return;
+    final (a, b, _, d) = (quad[0], quad[1], quad[2], quad[3]);
+    final face = Face('front', a, (b.$1-a.$1,b.$2-a.$2,b.$3-a.$3), (d.$1-a.$1,d.$2-a.$2,d.$3-a.$3));
+    if (face.visibleFor(cam)) {
+      surfaces.add(_flat(face, px('grey', 3), owner, (c) => _face(
+        c, face, (c, w, h) => _paintSlot(c, rack, slot, Rect.fromLTWH(0, 0, w, h)),
+      )));
+    }
+  }
+
+  void _rackFront(Canvas c, RoomObject rack, double w, double h, String face) {
+    const foot = 60.0, cap = 40.0;
+    final pw = math.min(482.6, w - 20), x0 = (w - pw) / 2;
+    // The generic cabinet includes a backing surface and painted posts.
+    c.drawRect(Rect.fromLTWH(0, 0, w, h), fill(px('grey', 1)));
+    c.drawRect(Rect.fromLTWH(0, 0, w, cap), fill(px('grey', 4)));
+    c.drawRect(Rect.fromLTWH(0, h - foot, w, foot), fill(px('grey', 3)));
+    final units = rack.units ?? ((h - foot - cap) / rackUnitMm).floor();
+    final post = stroke(px('grey', 0), 1);
+    for (final px0 in [x0, x0 + pw - 16]) {
+      c.drawRect(Rect.fromLTWH(px0, cap, 16, h - foot - cap), fill(px('grey', 5)));
+      for (var u = 0; u < units; u++) {
+        final yb = h - foot - u * rackUnitMm;
+        for (final k in const [6.35, 22.225, 38.1]) {
+          c.drawRect(Rect.fromLTWH(px0 + 5, yb - k - 2, 6, 4), fill(px('grey', 1)));
+        }
+      }
+      c.drawLine(Offset(px0, cap), Offset(px0, h - foot), post);
     }
     for (final s in rack.slots.where((s) => s.face == face)) {
-      final (top, bottom) = slotSpan(rack, s);
-      final r = Rect.fromLTRB(x0, top, x0 + pw, bottom);
-      final art = panels[slotKey(rack, s)];
-      if (art != null) {
-        final id = s.observes;
-        art.paint(c, r, level: id == null ? null : live.level(id), read: id == null ? null : (key) => live.value(id, key));
-      } else {
-        _plainPanel(c, r, s);
-      }
+      final frame = room.library.forObject(rack.shape, rack.kind);
+      final (top, bottom) = slotSpan(rack, s, frame: frame);
+      _paintSlot(c, rack, s, Rect.fromLTRB(x0, top, x0 + pw, bottom));
+    }
+  }
+
+  void _paintSlot(Canvas c, RoomObject rack, RackSlot s, Rect r) {
+    final art = panels[slotKey(rack, s)];
+    if (art != null) {
+      final id = s.observes;
+      art.paint(c, r, level: id == null ? null : live.level(id), read: id == null ? null : (key) => live.value(id, key));
+    } else {
+      _plainPanel(c, r, s);
     }
   }
 

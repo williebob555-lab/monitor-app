@@ -185,6 +185,7 @@ class _ProjectedFace {
     final depth = origin.$3 + s * u.$3 + t * v.$3;
     if (depth >= depths[at]) return;
     final base = face.colour.toARGB32(), art = face.artwork;
+    if (art?.isHole(s, t) ?? false) return;
     if (face.glass case (final panel, final light)) {
       words[at] = _glass(s, t, base, panel, light);
     } else {

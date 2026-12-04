@@ -1,8 +1,10 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/src/room/pixel_profiles.dart';
+import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/scene.dart';
 import 'package:monitor_lite/src/room/solid_art.dart';
 
@@ -39,6 +41,50 @@ void main() {
         image.dispose();
         picture.dispose();
       }
+    },
+  );
+
+  test(
+    'a perforated shelf writes depth only where the sheet is solid',
+    () async {
+      const size = ui.Size(80, 80);
+      const camera = RoomCamera(target: (0, 0, 0), yaw: 270, pitch: 0, zoom: 1);
+      final metal = FacePixels(
+        2,
+        1,
+        Uint8List.fromList([90, 95, 103, 255, 0, 0, 0, 0]),
+      ).asCutout();
+      SolidFace face(
+        double depth,
+        double z,
+        double h,
+        ui.Color color, {
+        FacePixels? art,
+      }) => (
+        geometry: Face('front', (30, depth, z), (-60, 0, 0), (0, 0, -h)),
+        colour: color,
+        artwork: art,
+        grain: false,
+        hairline: false,
+        glass: null,
+      );
+      final room = face(0, 30, 60, const ui.Color(0xff284c89));
+      final shelf = face(10, 30, 60, const ui.Color(0xff5a5f67), art: metal);
+      final equipment = face(18, 10, 20, const ui.Color(0xffde9b40));
+      final recorder = ui.PictureRecorder();
+      final canvas = ui.Canvas(recorder)..translate(40, 40);
+      paintSolidArt(canvas, size, camera, [equipment, shelf, room]);
+      final picture = recorder.endRecording();
+      final image = await picture.toImage(80, 80);
+      final samples = (await image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      ))!;
+      int at(int x, int y) => samples.getUint32((y * 80 + x) * 4);
+      expect(at(20, 20), 0x5a5f67ff);
+      expect(at(60, 20), 0x284c89ff);
+      expect(at(20, 40), 0xde9b40ff);
+      image.dispose();
+      picture.dispose();
     },
   );
 
@@ -282,10 +328,18 @@ void main() {
     ]) {
       final recorder = ui.PictureRecorder();
       final canvas = ui.Canvas(recorder)..translate(40, 40);
-      final hits = paintScene(canvas, size, camera, order, edge: (owner) => 0xff17131f);
+      final hits = paintScene(
+        canvas,
+        size,
+        camera,
+        order,
+        edge: (owner) => 0xff17131f,
+      );
       final picture = recorder.endRecording();
       final image = await picture.toImage(80, 80);
-      final pixels = (await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba))!;
+      final pixels = (await image.toByteData(
+        format: ui.ImageByteFormat.rawStraightRgba,
+      ))!;
       expect(pixels.getUint32((40 * 80 + 40) * 4), 0xdc9c38ff);
       expect(pixels.getUint32((28 * 80 + 40) * 4), 0x2349bbff);
       // The front object's edge against the one behind it is outlined.

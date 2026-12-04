@@ -541,4 +541,9 @@ probes the BX5a baffle inset, cone and vent depths, checks its three rear socket
 directions, verifies consistent artwork sampling across triangles,
 compares shelf snaps to the wire decks and checks furniture joinery.
 Set `MODELS_SHOT` or `FURNITURE_SHOT` to a PNG path for a furnished room
-render of the equipment or studio furniture.
+render of the equipment or studio furniture. Use `OWNED_RACK_SHOT` and
+`OWNED_RACK_REAR_SHOT` for the Tecmojo assembly, and `CATALOG_SHOT` for a
+listening and synth display. The rack and renderer tests verify slot body
+fit, ear-to-rail contact, the recessed cover, the shelf folds and depth
+through perforations. The instrument tests verify the DM3 contour and
+the Mother-32 port normals.

@@ -150,6 +150,14 @@ part's front, back, or side artwork. A single front or rear image can
 wrap around a cone or recessed lip. Use individual top and side images
 for a cabinet. The model geometry defines silhouettes and depth.
 
+### Actual rack hardware
+
+The Tecmojo 16U cover sits below the frame and its cable grommets open
+through the panel. The 14-inch shelf and the version with rear support
+brackets are separate accessories. Use the `rack` snaps to line up the
+ear and frame surfaces. The `motu-828-2024` model uses the same product
+id as existing slots and its front ear snap sets the installed depth.
+
 ### Studio and retail furniture
 
 - `maple-studio-worktable` has a maple worktop, teal frame, shallow drawer

@@ -193,17 +193,25 @@ class Textures {
 }
 
 class FacePixels {
-  const FacePixels(this.width, this.height, this._rgba) : _projection = null;
-  const FacePixels._projected(this.width, this.height, this._rgba, this._projection);
+  const FacePixels(this.width, this.height, this._rgba)
+      : _projection = null, _cutout = false;
+  const FacePixels._mapped(this.width, this.height, this._rgba, this._projection, this._cutout);
   final int width, height;
   final Uint8List _rgba;
   final ((double, double), (double, double), (double, double))? _projection;
 
+  final bool _cutout;
+
   /// A face samples a subregion of one texture shared across the mesh.
   FacePixels project((double, double) origin, (double, double) right, (double, double) down) =>
-      FacePixels._projected(width, height, _rgba, (origin, right, down));
+      FacePixels._mapped(width, height, _rgba, (origin, right, down), _cutout);
 
-  int sample(double u, double v, int base) {
+  /// Transparent pixels let the scene show through actual cutouts.
+  FacePixels asCutout() => FacePixels._mapped(width, height, _rgba, _projection, true);
+
+  bool isHole(double u, double v) => _cutout && _rgba[_index(u, v) + 3] < 128;
+
+  int _index(double u, double v) {
     if (_projection case (final origin, final right, final down)) {
       final x = origin.$1 + u * (right.$1 - origin.$1) + v * (down.$1 - origin.$1);
       final y = origin.$2 + u * (right.$2 - origin.$2) + v * (down.$2 - origin.$2);
@@ -212,7 +220,11 @@ class FacePixels {
     }
     final x = (u * width).floor().clamp(0, width - 1);
     final y = (v * height).floor().clamp(0, height - 1);
-    final i = (y * width + x) * 4;
+    return (y * width + x) * 4;
+  }
+
+  int sample(double u, double v, int base) {
+    final i = _index(u, v);
     final a = _rgba[i + 3];
     if (a == 0) return base;
     if (a == 255) return 0xff000000 | (_rgba[i] << 16) | (_rgba[i + 1] << 8) | _rgba[i + 2];

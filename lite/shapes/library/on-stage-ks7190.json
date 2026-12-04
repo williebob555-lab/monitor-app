@@ -1,0 +1,54 @@
+{
+  "v": 1,
+  "id": "on-stage-ks7190",
+  "name": "On-Stage KS7190 single-X stand",
+  "kind": "stand",
+  "size": [620,336.55,760],
+  "basis": "spec",
+  "sources": [
+    {"url":"https://on-stage.com/documents/11183.pdf","what":"KS7190 manufacturer spec sheet","note":"25.4 mm square tubing and 336.55 mm arms. The model is shown at an illustrative 760 mm setting and 620 mm spread within the published adjustment ranges.","seen":"2026-12-03"}
+  ],
+  "palette": {"steel":"grey.3","edge":"grey.5","pad":"grey.1","black":"grey.0","nickel":"grey.8","cap":"grey.2"},
+  "parts": [
+    {"id":"floor-tube-0","shape":"rbox","at":[-286,0,5],"size":[25.4,305,25.4],"color":"steel","r":2},
+    {"id":"support-tube-0","shape":"rbox","at":[286,0,729],"size":[25.4,314,25.4],"color":"steel","r":2},
+    {"id":"diagonal-steel-tube-0","shape":"box","at":[-286,-12.7,22],"size":[25.4,25.4,710],"color":"steel","rot":90,"lean":-38.85609313030636},
+    {"id":"floor-boot-0--1","shape":"rbox","at":[-286,-144,0],"size":[34,38,32],"color":"pad","r":5},
+    {"id":"top-sleeve-0--1","shape":"rbox","at":[286,-145,727.59],"size":[33,46.55,32.41],"color":"pad","r":5},
+    {"id":"grip-rib-0--1--1","shape":"rbox","at":[286,-152,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-0--1-0","shape":"rbox","at":[286,-145,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-0--1-1","shape":"rbox","at":[286,-138,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"floor-boot-0-1","shape":"rbox","at":[-286,144,0],"size":[34,38,32],"color":"pad","r":5},
+    {"id":"top-sleeve-0-1","shape":"rbox","at":[286,145,727.59],"size":[33,46.55,32.41],"color":"pad","r":5},
+    {"id":"grip-rib-0-1--1","shape":"rbox","at":[286,138,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-0-1-0","shape":"rbox","at":[286,145,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-0-1-1","shape":"rbox","at":[286,152,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"floor-tube-1","shape":"rbox","at":[286,0,5],"size":[25.4,305,25.4],"color":"steel","r":2},
+    {"id":"support-tube-1","shape":"rbox","at":[-286,0,729],"size":[25.4,314,25.4],"color":"steel","r":2},
+    {"id":"diagonal-steel-tube-1","shape":"box","at":[286,12.7,22],"size":[25.4,25.4,710],"color":"steel","rot":90,"lean":38.85609313030636},
+    {"id":"floor-boot-1--1","shape":"rbox","at":[286,-144,0],"size":[34,38,32],"color":"pad","r":5},
+    {"id":"top-sleeve-1--1","shape":"rbox","at":[-286,-145,727.59],"size":[33,46.55,32.41],"color":"pad","r":5},
+    {"id":"grip-rib-1--1--1","shape":"rbox","at":[-286,-152,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-1--1-0","shape":"rbox","at":[-286,-145,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-1--1-1","shape":"rbox","at":[-286,-138,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"floor-boot-1-1","shape":"rbox","at":[286,144,0],"size":[34,38,32],"color":"pad","r":5},
+    {"id":"top-sleeve-1-1","shape":"rbox","at":[-286,145,727.59],"size":[33,46.55,32.41],"color":"pad","r":5},
+    {"id":"grip-rib-1-1--1","shape":"rbox","at":[-286,138,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-1-1-0","shape":"rbox","at":[-286,145,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"grip-rib-1-1-1","shape":"rbox","at":[-286,152,756.8],"size":[33,3,3.2],"color":"cap","r":1.1},
+    {"id":"indexed-hinge-plate","shape":"box","at":[0,26.5,351],"size":[72,8,72],"color":"steel"},
+    {"id":"hinge-washer","shape":"box","at":[0,34,373],"size":[34,8,34],"color":"nickel"},
+    {"id":"bullet-pull-knob","shape":"box","at":[0,45,365],"size":[51,25,51],"color":"pad"}
+  ],
+  "maker": "On-Stage",
+  "model": "KS7190 / 11183",
+  "tags": ["fine detail","catalog product"],
+  "x-pixel-profiles": [
+    {"part":"indexed-hinge-plate","outline":[[1,0.5],[0.982963,0.62941],[0.933013,0.75],[0.853553,0.853553],[0.75,0.933013],[0.62941,0.982963],[0.5,1],[0.37059,0.982963],[0.25,0.933013],[0.146447,0.853553],[0.066987,0.75],[0.017037,0.62941],[0,0.5],[0.017037,0.37059],[0.066987,0.25],[0.146447,0.146447],[0.25,0.066987],[0.37059,0.017037],[0.5,0],[0.62941,0.017037],[0.75,0.066987],[0.853553,0.146447],[0.933013,0.25],[0.982963,0.37059]],"bevel":0.12},
+    {"part":"hinge-washer","outline":[[1,0.5],[0.982963,0.62941],[0.933013,0.75],[0.853553,0.853553],[0.75,0.933013],[0.62941,0.982963],[0.5,1],[0.37059,0.982963],[0.25,0.933013],[0.146447,0.853553],[0.066987,0.75],[0.017037,0.62941],[0,0.5],[0.017037,0.37059],[0.066987,0.25],[0.146447,0.146447],[0.25,0.066987],[0.37059,0.017037],[0.5,0],[0.62941,0.017037],[0.75,0.066987],[0.853553,0.146447],[0.933013,0.25],[0.982963,0.37059]],"bevel":0.1},
+    {"part":"bullet-pull-knob","outline":[[1,0.5],[0.982963,0.62941],[0.933013,0.75],[0.853553,0.853553],[0.75,0.933013],[0.62941,0.982963],[0.5,1],[0.37059,0.982963],[0.25,0.933013],[0.146447,0.853553],[0.066987,0.75],[0.017037,0.62941],[0,0.5],[0.017037,0.37059],[0.066987,0.25],[0.146447,0.146447],[0.25,0.066987],[0.37059,0.017037],[0.5,0],[0.62941,0.017037],[0.75,0.066987],[0.853553,0.146447],[0.933013,0.25],[0.982963,0.37059]],"bevel":0.34}
+  ],
+  "snaps": [
+    {"id":"support-arms","kind":"surface","at":[0,0,760],"size":[605,284]}
+  ]
+}

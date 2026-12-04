@@ -394,3 +394,6 @@ This file records completed user-visible, operational, architectural, packaging,
 
 - Refine the BX5a with a rounded cabinet lip, inset baffle, tweeter waveguide opening, and stepped pixel shading for its vinyl, driver plate and cone.
 - Simplify the BX5a finish with a smaller palette and larger pixel clusters on the cabinet, driver plate and cone.
+
+- Add the Yamaha DM3, Moog Mother-32, On-Stage KS7190, K&M 26740, and Auralex ProPanel B224 from manufacturer references.
+- Seat the Tecmojo cover below its frame, show the shelf bends and mounting hardware, and draw the full MOTU 828 in the rack. Perforated shelves now obey the scene depth buffer.
