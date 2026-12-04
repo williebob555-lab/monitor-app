@@ -1,0 +1,283 @@
+// Spike: can the phone draw the packed music store (322 objects, about
+// 120k triangles, 36 lamps) at 60 fps on the GPU, at the pixel-art grid?
+//
+// The store is drawn with Flutter GPU into a small texture (320 art
+// pixels across the short side) with a real depth buffer, lit per pixel
+// in the store's banded, dithered style, then scaled up with sharp pixels.
+// The camera walks a loop through the store. On screen: frames per second,
+// frame interval and GPU raster times (median and 95th percentile).
+import 'dart:convert';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_gpu/gpu.dart' as gpu;
+import 'package:vector_math/vector_math.dart' as vm;
+
+void main() => runApp(const MaterialApp(debugShowCheckedModeBanner: false, home: Spike()));
+
+class Spike extends StatefulWidget {
+  const Spike({super.key});
+  @override
+  State<Spike> createState() => _SpikeState();
+}
+
+class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
+  late final Ticker _ticker;
+  _Store? _store;
+  String? _error;
+  ui.Image? _image;
+  final _intervals = <double>[], _encode = <double>[], _raster = <double>[], _build = <double>[];
+  Duration? _last;
+  int _copies = 1;
+  bool _fine = false;
+  double _t = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = createTicker(_tick);
+    SchedulerBinding.instance.addTimingsCallback(_timings);
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final bin = await rootBundle.load('assets/store.bin');
+      final info = jsonDecode(await rootBundle.loadString('assets/store.json')) as Map<String, Object?>;
+      final lib = await gpu.ShaderLibrary.fromAsset('build/shaderbundles/store.shaderbundle');
+      if (lib == null) throw StateError('shader bundle missing');
+      _store = _Store(bin, info, lib);
+      _ticker.start();
+    } catch (e, s) {
+      setState(() => _error = '$e\n$s');
+    }
+  }
+
+  void _timings(List<ui.FrameTiming> ts) {
+    for (final t in ts) {
+      _raster.add(t.rasterDuration.inMicroseconds / 1000);
+      _build.add(t.buildDuration.inMicroseconds / 1000);
+    }
+    _trim(_raster);
+    _trim(_build);
+  }
+
+  void _trim(List<double> l) {
+    if (l.length > 240) l.removeRange(0, l.length - 240);
+  }
+
+  void _tick(Duration now) {
+    final store = _store;
+    if (store == null || !mounted) return;
+    if (_last != null) {
+      final dt = (now - _last!).inMicroseconds / 1000;
+      _intervals.add(dt);
+      _trim(_intervals);
+      _t += dt / 1000;
+    }
+    _last = now;
+    final size = MediaQuery.sizeOf(context);
+    final k = _fine ? 1.0 : 320 / size.shortestSide;
+    final w = (size.width * k).round(), h = (size.height * k).round();
+    final sw = Stopwatch()..start();
+    try {
+      final img = store.render(w, h, _t, _copies);
+      _encode.add(sw.elapsedMicroseconds / 1000);
+      _trim(_encode);
+      setState(() => _image = img);
+    } catch (e, s) {
+      _ticker.stop();
+      setState(() => _error = '$e\n$s');
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    SchedulerBinding.instance.removeTimingsCallback(_timings);
+    super.dispose();
+  }
+
+  static String _stat(List<double> l) {
+    if (l.isEmpty) return '-';
+    final s = [...l]..sort();
+    double q(double f) => s[math.min(s.length - 1, (s.length * f).floor())];
+    return '${q(.5).toStringAsFixed(1)} / ${q(.95).toStringAsFixed(1)} ms';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = _store;
+    final img = _image;
+    final fps = _intervals.isEmpty ? 0 : 1000 / (_intervals.reduce((a, b) => a + b) / _intervals.length);
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(children: [
+        if (img != null) Positioned.fill(child: RawImage(image: img, fit: BoxFit.fill, filterQuality: FilterQuality.none)),
+        SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: DefaultTextStyle(
+              style: const TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'monospace', backgroundColor: Color(0xaa000000)),
+              child: _error != null
+                  ? SingleChildScrollView(child: Text('Error: $_error'))
+                  : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('GPU store spike  ${fps.toStringAsFixed(0)} fps'),
+                      Text('objects ${store?.objects ?? 0} x$_copies, triangles ${(store?.triangles ?? 0) * _copies}, lamps ${store?.lights ?? 0}'),
+                      Text('grid ${img?.width ?? 0}x${img?.height ?? 0}${_fine ? ' (full res)' : ' (art pixels)'}'),
+                      Text('frame interval p50/p95  ${_stat(_intervals)}'),
+                      Text('GPU raster     p50/p95  ${_stat(_raster)}'),
+                      Text('UI build       p50/p95  ${_stat(_build)}'),
+                      Text('encode+submit  p50/p95  ${_stat(_encode)}'),
+                    ]),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 8,
+          bottom: 24,
+          child: Column(children: [
+            FilledButton(onPressed: () => setState(() => _copies = _copies >= 4 ? 1 : _copies * 2), child: Text('Store x$_copies')),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: () => setState(() => _fine = !_fine), child: Text(_fine ? 'Full res' : 'Art pixels')),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// The store on the GPU: one vertex buffer of triangles (position,
+/// normal, colour), one pipeline, a depth buffer.
+class _Store {
+  _Store(ByteData bin, Map<String, Object?> info, gpu.ShaderLibrary lib)
+      : triangles = info['triangles'] as int,
+        objects = info['objects'] as int,
+        room = [for (final x in info['room'] as List) (x as num).toDouble()],
+        _lights = (info['lights'] as List).cast<Map<String, Object?>>(),
+        lights = (info['lights'] as List).length {
+    _vertices = gpu.gpuContext.createDeviceBufferWithCopy(bin);
+    final vert = lib['StoreVertex']!, frag = lib['StoreFragment']!;
+    _pipeline = gpu.gpuContext.createRenderPipeline(vert, frag);
+    _frameSlot = vert.getUniformSlot('FrameInfo');
+    _fragSlot = frag.getUniformSlot('FragInfo');
+    _fragInfo = _packLights();
+  }
+
+  final int triangles, objects, lights;
+  final List<double> room;
+  final List<Map<String, Object?>> _lights;
+  late final gpu.DeviceBuffer _vertices;
+  late final gpu.RenderPipeline _pipeline;
+  late final gpu.UniformSlot _frameSlot, _fragSlot;
+  late final ByteData _fragInfo;
+  final _host = gpu.gpuContext.createHostBuffer();
+  final _targets = <(gpu.Texture, gpu.Texture)>[];
+  int _flip = 0;
+
+  ByteData _packLights() {
+    final slot = _fragSlot;
+    final bytes = ByteData(slot.sizeInBytes ?? (16 * 2 + 32 * 48));
+    final pos = slot.getMemberOffsetInBytes('light_pos') ?? 32;
+    final dir = slot.getMemberOffsetInBytes('light_dir') ?? 32 + 512;
+    final tint = slot.getMemberOffsetInBytes('light_tint') ?? 32 + 1024;
+    final set = slot.getMemberOffsetInBytes('settings') ?? 16;
+    void v4(int at, double x, double y, double z, double w) {
+      bytes
+        ..setFloat32(at, x, Endian.little)
+        ..setFloat32(at + 4, y, Endian.little)
+        ..setFloat32(at + 8, z, Endian.little)
+        ..setFloat32(at + 12, w, Endian.little);
+    }
+
+    final n = math.min(32, _lights.length);
+    v4(set, .7, 6, n.toDouble(), 1.3);
+    for (var i = 0; i < n; i++) {
+      final l = _lights[i];
+      List<double> f(String k) => [for (final x in l[k] as List) (x as num).toDouble()];
+      final at = f('at'), d = f('dir'), t = f('tint');
+      v4(pos + 16 * i, at[0], at[1], at[2], (l['power'] as num).toDouble());
+      v4(dir + 16 * i, d[0], d[1], d[2], (l['cone'] as num).toDouble());
+      v4(tint + 16 * i, t[0], t[1], t[2], (l['range'] as num).toDouble());
+    }
+    return bytes;
+  }
+
+  (gpu.Texture, gpu.Texture) _target(int w, int h) {
+    _flip = (_flip + 1) % 2;
+    while (_targets.length < 2) {
+      _targets.add(_make(w, h));
+    }
+    var t = _targets[_flip];
+    if (t.$1.width != w || t.$1.height != h) _targets[_flip] = t = _make(w, h);
+    return t;
+  }
+
+  (gpu.Texture, gpu.Texture) _make(int w, int h) => (
+        gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, w, h),
+        gpu.gpuContext.createTexture(gpu.StorageMode.deviceTransient, w, h, format: gpu.gpuContext.defaultDepthStencilFormat),
+      );
+
+  /// One frame [t] seconds into the walk, [w] x [h] pixels.
+  ui.Image render(int w, int h, double t, int copies) {
+    final (color, depth) = _target(w, h);
+    // The walk: a slow loop through the middle of the store at eye
+    // height, looking ahead and a little across.
+    final (l, r) = (room[0], room[1]);
+    final a = t * .12;
+    final eye = vm.Vector3(l / 2 + l * .32 * math.cos(a), r / 2 + r * .3 * math.sin(a), 1600);
+    final yaw = a + math.pi / 2 + .5 * math.sin(t * .3);
+    final pitch = -.12;
+    final look = vm.Vector3(math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch));
+    final view = vm.makeViewMatrix(eye, eye + look, vm.Vector3(0, 0, 1));
+    // 50 degrees top to bottom on a portrait phone; depth 0 to 1.
+    final fovY = 2 * math.atan(math.max(math.tan(25 * math.pi / 180), (h / w) * math.tan(37.5 * math.pi / 180) * (w / h)));
+    final focal = h / 2 / math.tan(fovY / 2);
+    final proj = _perspective(fovY, w / h, 40, 20000);
+
+    final cmd = gpu.gpuContext.createCommandBuffer();
+    final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(
+      gpu.ColorAttachment(texture: color, clearValue: vm.Vector4(.05, .05, .07, 1)),
+      depthStencilAttachment: gpu.DepthStencilAttachment(texture: depth, depthClearValue: 1),
+    ));
+    pass
+      ..bindPipeline(_pipeline)
+      ..setDepthWriteEnable(true)
+      ..setDepthCompareOperation(gpu.CompareFunction.less)
+      ..setCullMode(gpu.CullMode.none);
+    final frag = ByteData(_fragInfo.lengthInBytes)..buffer.asUint8List().setAll(0, _fragInfo.buffer.asUint8List());
+    final eyeAt = _fragSlot.getMemberOffsetInBytes('eye') ?? 0;
+    frag
+      ..setFloat32(eyeAt, eye.x, Endian.little)
+      ..setFloat32(eyeAt + 4, eye.y, Endian.little)
+      ..setFloat32(eyeAt + 8, eye.z, Endian.little)
+      ..setFloat32(eyeAt + 12, focal, Endian.little);
+    pass.bindUniform(_fragSlot, _host.emplace(frag));
+    pass.bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: _vertices.sizeInBytes));
+    for (var c = 0; c < copies; c++) {
+      // Extra copies stand beside the store (stress only).
+      final model = vm.Matrix4.translationValues(0, c * (r + 500), 0);
+      final mvp = proj * view * model;
+      pass.bindUniform(_frameSlot, _host.emplace(ByteData.sublistView(Float32List.fromList(mvp.storage))));
+      pass.draw(triangles * 3);
+    }
+    cmd.submit();
+    _host.reset();
+    return color.asImage();
+  }
+
+  /// A perspective projection with depth 0 (near) to 1 (far).
+  static vm.Matrix4 _perspective(double fovY, double aspect, double near, double far) {
+    final f = 1 / math.tan(fovY / 2);
+    return vm.Matrix4.zero()
+      ..setEntry(0, 0, f / aspect)
+      ..setEntry(1, 1, f)
+      ..setEntry(2, 2, far / (near - far))
+      ..setEntry(2, 3, near * far / (near - far))
+      ..setEntry(3, 2, -1);
+  }
+}

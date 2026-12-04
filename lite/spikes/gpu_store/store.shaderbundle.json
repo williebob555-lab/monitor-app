@@ -1,0 +1,4 @@
+{
+  "StoreVertex": {"type": "vertex", "file": "shaders/store.vert"},
+  "StoreFragment": {"type": "fragment", "file": "shaders/store.frag"}
+}

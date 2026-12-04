@@ -1,0 +1,47 @@
+name: GPU store spike
+
+# Builds the GPU renderer spike (lite/spikes/gpu_store) as an installable
+# APK: the packed music store drawn with Flutter GPU, frame times on screen.
+# It has its own app id, so it installs beside Monitor App.
+on:
+  pull_request:
+    paths:
+      - 'lite/spikes/**'
+      - 'lite/app/test/gpu_export_test.dart'
+      - '.github/workflows/gpu-spike.yml'
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Export the packed store as triangles
+        working-directory: lite/app
+        run: |
+          flutter pub get
+          GPU_EXPORT=$GITHUB_WORKSPACE/lite/spikes/gpu_store/assets flutter test test/gpu_export_test.dart
+          ls -la $GITHUB_WORKSPACE/lite/spikes/gpu_store/assets
+      - name: Build the spike APK
+        working-directory: lite/spikes/gpu_store
+        run: |
+          flutter pub get
+          flutter build apk --release
+          mkdir -p ../../../out && cp build/app/outputs/flutter-apk/app-release.apk ../../../out/gpu-store-spike.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpu-store-spike
+          path: out/gpu-store-spike.apk
