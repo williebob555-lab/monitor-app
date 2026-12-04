@@ -18,7 +18,7 @@ void main() {
     final lit = RoomLighting(r, lights);
     const up = (0.0, 0.0, 1.0);
     // In front of the lamp, open floor: fully lit.
-    expect(lit.visibility(0, (1500, 2800, 0), up), closeTo(1, .01));
+    expect(lit.visibility(0, (1500, 2800, 0), up), greaterThan(.85)); // only the fade with distance
     // Right behind the box from the lamp: in shadow.
     expect(lit.visibility(0, (1500, 1150, 0), up), lessThan(.2));
     // Far to the side: lit.
