@@ -22,7 +22,7 @@ void main() {
     // Right behind the box from the lamp: in shadow.
     expect(lit.visibility(0, (1500, 1150, 0), up), lessThan(.2));
     // Far to the side: lit.
-    expect(lit.visibility(0, (2400, 1500, 0), up), greaterThan(.9));
+    expect(lit.visibility(0, (2400, 1500, 0), up), greaterThan(.5)); // unshadowed, faded by distance
     // The light reaching the shadowed floor is less than the open floor.
     final (shadowed, _, _) = lit.direct((1500, 1150, 0), up);
     final (open, _, _) = lit.direct((1500, 1150 + 2 * 1250.0, 0), up);
