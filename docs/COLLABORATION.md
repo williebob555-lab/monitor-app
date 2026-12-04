@@ -152,6 +152,21 @@ with a known rack height. Repeat bays as stock grows and render the bays
 near the current view. Verify installed-device behavior and complete
 cable assignment separately.
 
+### Model assets for the music store (2026-12-03)
+
+Wilson assigned store interaction to Claude and model assets to ChatGPT.
+Use `warehouse-wire-shelf` for the original four-tier rack fixture. Its
+four `surface` snaps are centered on the wire decks at 158, 568, 978,
+and 1388 mm. The top follows the existing room support rule. Use the
+named heights for lower-tier placement. The BX5a is linked by its existing
+`m-audio-bx5a` shape id and the existing XLR port id `input`. The model
+also exposes `trs-in` and `ac-in`. The new furniture shape ids are
+`maple-studio-worktable`, `walnut-display-table`, `claret-display-case`,
+and `walnut-guitar-wall`. The display case has three shelf surface
+snaps. The guitar wall has three physical yokes. Attach the instrument
+to the fixture and position it through the matching yoke geometry.
+See the [modeling guide](SHAPES.md).
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated

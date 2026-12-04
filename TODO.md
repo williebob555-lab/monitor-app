@@ -152,3 +152,7 @@ This file contains active and near-term tasks only. Read it with the required do
 
 - [x] Open Inventory directly from the room, browse stock by physical fixture, and record typed cable ends, length evidence and jacket color.
 - [ ] Match free owned cable stock to routes, persist assignments, and expand the stockroom connector models.
+
+- [x] Model a four-tier wire shelf as a reusable room asset and refine the original BX5a from original-model references.
+
+- [x] Add reusable studio and retail furniture models for work, display and instrument storage.

@@ -127,6 +127,42 @@ and separate hardware. For a simpler rectangular case, the
 to build the case and recess the controls, then paint its front, rear and
 top materials.
 
+### Warehouse shelf and original BX5a
+
+`warehouse-wire-shelf` is an original 1200 × 480 × 1560 mm fixture with
+four wire decks, matching trusses and split-sleeve collars. The `surface`
+snaps describe each deck's height and the usable area between the posts.
+The room currently uses the highest snap when a general object is set on
+the shelf. The lower snap coordinates are available to placement tools.
+
+`m-audio-bx5a` keeps the 176 × 200 × 250 mm size from the original
+manual. The black cabinet has the original one-piece silver driver plate,
+separate driver solids, and a rear vent that opens into the shell. The
+original `input` port id still identifies XLR. `trs-in` and `ac-in` identify
+the other rear sockets. The modeled rear duct extends about 115 mm into
+the cabinet. The center of the conical woofer sits about 24 mm behind its
+rolled surround. The driver, duct and hardware dimensions are model
+estimates. The outer cabinet size is from the original manual.
+
+Add the tag `mesh surface artwork` to opt into continuous `panel:<name>`
+texture on triangles. Each triangle samples the matching region of the
+part's front, back, or side artwork. A single front or rear image can
+wrap around a cone or recessed lip. Use individual top and side images
+for a cabinet. The model geometry defines silhouettes and depth.
+
+### Studio and retail furniture
+
+- `maple-studio-worktable` has a maple worktop, teal frame, shallow drawer
+  and a supported rear cable tray. The worktop snap is at 754 mm.
+- `walnut-display-table` has a walnut top and lower deck on vermilion
+  frames. The deck and top snaps are at 179 and 545 mm.
+- `claret-display-case` has three open bays over two drawers, brass shelf
+  edges and woven lining. The bays have snaps at 393, 788 and 1183 mm.
+- `walnut-guitar-wall` is a freestanding slatwall with three foam-lined
+  yokes. The yokes are 470 mm apart. Attach the instrument to the display
+  and set its offset so the headstock seats above the arms. The wall
+  snap locates the back of the fixture.
+
 ## The file
 
 ```json

@@ -1,0 +1,35 @@
+{
+  "v": 1,
+  "id": "walnut-display-table",
+  "name": "Walnut display table",
+  "kind": "table",
+  "size": [990,550,545],
+  "basis": "estimated",
+  "sources": [
+    {"what":"Original room furniture design","note":"Designed as a low retail display pedestal. Walnut boards, vermilion steel frames, and an inset lower deck.","seen":"2026-12-03"}
+  ],
+  "palette": {"walnut":"orange.1","red":"red.2","shadow":"orange.0","foot":"grey.1","metal":"warm.4"},
+  "parts": [
+    {"id":"foot-0-0","shape":"rbox","at":[-414,-198,0],"size":[48,49,11],"color":"foot","r":7},
+    {"id":"upright-0-0","shape":"rbox","at":[-414,-198,8],"size":[41,42,498],"color":"red","r":7},
+    {"id":"foot-0-1","shape":"rbox","at":[-414,198,0],"size":[48,49,11],"color":"foot","r":7},
+    {"id":"upright-0-1","shape":"rbox","at":[-414,198,8],"size":[41,42,498],"color":"red","r":7},
+    {"id":"upper-frame-0","shape":"rbox","at":[-414,0,465],"size":[41,435,42],"color":"red","r":6},
+    {"id":"lower-frame-0","shape":"rbox","at":[-414,0,119],"size":[41,435,40],"color":"red","r":6},
+    {"id":"foot-1-0","shape":"rbox","at":[414,-198,0],"size":[48,49,11],"color":"foot","r":7},
+    {"id":"upright-1-0","shape":"rbox","at":[414,-198,8],"size":[41,42,498],"color":"red","r":7},
+    {"id":"foot-1-1","shape":"rbox","at":[414,198,0],"size":[48,49,11],"color":"foot","r":7},
+    {"id":"upright-1-1","shape":"rbox","at":[414,198,8],"size":[41,42,498],"color":"red","r":7},
+    {"id":"upper-frame-1","shape":"rbox","at":[414,0,465],"size":[41,435,42],"color":"red","r":6},
+    {"id":"lower-frame-1","shape":"rbox","at":[414,0,119],"size":[41,435,40],"color":"red","r":6},
+    {"id":"shelf-rail-0","shape":"rbox","at":[0,-170,123],"size":[826,37,34],"color":"red","r":4},
+    {"id":"shelf-rail-1","shape":"rbox","at":[0,170,123],"size":[826,37,34],"color":"red","r":4},
+    {"id":"lower-deck","shape":"rbox","at":[0,0,154],"size":[870,390,25],"color":"walnut","r":9,"faces":{"top":"panel:furniture-walnut-top","front":"panel:furniture-walnut-edge","back":"panel:furniture-walnut-edge","left":"panel:furniture-walnut-edge","right":"panel:furniture-walnut-edge"}},
+    {"id":"display-top","shape":"rbox","at":[0,0,506],"size":[990,550,39],"color":"walnut","r":17,"faces":{"top":"panel:furniture-walnut-top","front":"panel:furniture-walnut-edge","back":"panel:furniture-walnut-edge","left":"panel:furniture-walnut-edge","right":"panel:furniture-walnut-edge"}}
+  ],
+  "tags": ["fine detail","furniture","display","table"],
+  "snaps": [
+    {"id":"lower-deck","kind":"surface","at":[0,0,179],"size":[782,350]},
+    {"id":"display-top","kind":"surface","at":[0,0,545],"size":[936,490]}
+  ]
+}

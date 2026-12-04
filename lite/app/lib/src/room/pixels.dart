@@ -193,11 +193,23 @@ class Textures {
 }
 
 class FacePixels {
-  const FacePixels(this.width, this.height, this._rgba);
+  const FacePixels(this.width, this.height, this._rgba) : _projection = null;
+  const FacePixels._projected(this.width, this.height, this._rgba, this._projection);
   final int width, height;
   final Uint8List _rgba;
+  final ((double, double), (double, double), (double, double))? _projection;
+
+  /// A face samples a subregion of one texture shared across the mesh.
+  FacePixels project((double, double) origin, (double, double) right, (double, double) down) =>
+      FacePixels._projected(width, height, _rgba, (origin, right, down));
 
   int sample(double u, double v, int base) {
+    if (_projection case (final origin, final right, final down)) {
+      final x = origin.$1 + u * (right.$1 - origin.$1) + v * (down.$1 - origin.$1);
+      final y = origin.$2 + u * (right.$2 - origin.$2) + v * (down.$2 - origin.$2);
+      u = x;
+      v = y;
+    }
     final x = (u * width).floor().clamp(0, width - 1);
     final y = (v * height).floor().clamp(0, height - 1);
     final i = (y * width + x) * 4;

@@ -222,9 +222,10 @@ class RoomPainter extends CustomPainter {
       final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
           d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
       if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
+        final projectMesh = shape.tags.contains('mesh surface artwork');
         for (final (i, part) in parts.indexed) {
           for (final face in faces[i]) {
-            surfaces.add(SceneSurface(_solidFace(part, face), owner));
+            surfaces.add(SceneSurface(_solidFace(part, face, projectMesh: projectMesh), owner));
           }
         }
         continue;
@@ -469,12 +470,14 @@ class RoomPainter extends CustomPainter {
   Path _facePath(Face f) => Path()
     ..addPolygon([for (final p in f.corners) if (cam.project(p) case (final x, final y, _)) Offset(x, y)], true);
 
-  SolidFace _solidFace(SceneBox part, Face face) {
+  SolidFace _solidFace(SceneBox part, Face face, {required bool projectMesh}) {
     final (ramp, step) = part.ink;
     final decoration = part.decorOn(face.side);
     final artwork = decoration != null && decoration.startsWith('panel:')
         ? Textures.shapePixels(decoration.substring(6))
-        : null;
+        : projectMesh && face.side == 'edge' && face.poly?.length == 3
+            ? _meshArtwork(part, face)
+            : null;
     final nz = face.normal.$3;
     final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (_turnedLeft(face) ? 1 : 0));
     final dim = focus != null && focus != part.object.id && !_onFocus(part.object);
@@ -493,6 +496,51 @@ class RoomPainter extends CustomPainter {
         level != null && level != Level.inactive ? px('grey', 2) : px('grey', 0),
         level == null || level == Level.inactive ? px('grey', 5) : ledFor(level).$2,
       ) : null,
+    );
+  }
+
+  FacePixels? _meshArtwork(SceneBox part, Face face) {
+    if (part.decor.isEmpty) return null;
+    final t = part.rot * math.pi / 180;
+    final c = math.cos(t), s = math.sin(t);
+    final (nx, ny, nz) = face.normal;
+    final across = -c * nx + s * ny;
+    final forward = s * nx + c * ny;
+    final side = switch ((across.abs(), forward.abs(), nz.abs())) {
+      (final a, final b, final z) when z >= b && z >= a => nz > 0 ? 'top' : 'bottom',
+      (final a, final b, _) when a > b => across > 0 ? 'right' : 'left',
+      _ => forward > 0 ? 'front' : 'back',
+    };
+    // A model can wrap one front/rear image into a recessed lip or surround.
+    final projection = part.decor.containsKey(side) || part.decor.length != 1
+        ? side
+        : part.decor.keys.single;
+    if (projection == 'front' && forward < -.15 ||
+        projection == 'back' && forward > .15) {
+      return null;
+    }
+    final name = part.decor[projection];
+    if (name == null || !name.startsWith('panel:')) return null;
+    final art = Textures.shapePixels(name.substring(6));
+    if (art == null) return null;
+
+    (double, double) uv(P3 p) {
+      final a = p.$1 - part.a, b = p.$2 - part.b;
+      final x = (-c * a + s * b) / part.w;
+      final y = (s * a + c * b) / part.d;
+      final z = 1 - (p.$3 - part.z) / part.h;
+      return switch (projection) {
+        'top' => (.5 + x, .5 + y),
+        'bottom' => (.5 + x, .5 - y),
+        'left' => (.5 + y, z),
+        'right' => (.5 - y, z),
+        'back' => (.5 - x, z),
+        _ => (.5 + x, z),
+      };
+    }
+
+    return art.project(
+      uv(face.origin), uv(_plus(face.origin, face.right)), uv(_plus(face.origin, face.down)),
     );
   }
 

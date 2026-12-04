@@ -535,3 +535,10 @@ checks preview, rotation, and saving from the measured form at phone width.
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.
 
 Run `flutter test test/inventory_stockroom_test.dart test/inventory_page_test.dart` from `lite/app`. The stockroom test taps a rendered fixture, filters stored cables by connector and opens a rack unit. The large-stock fixture pans across 12 bays and reaches the last item while keeping the wall straight on. It also saves a cable through the form and reads it from a second store. Set `STOCKROOM_SHOTS_DIR` to an existing directory for preview PNGs.
+
+Run `flutter test test/equipment_models_test.dart` from `lite/app`. It
+probes the BX5a cone and vent for depth, checks its three rear socket
+directions, verifies consistent artwork sampling across triangles,
+compares shelf snaps to the wire decks and checks furniture joinery.
+Set `MODELS_SHOT` or `FURNITURE_SHOT` to a PNG path for a furnished room
+render of the equipment or studio furniture.

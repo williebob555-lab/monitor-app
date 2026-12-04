@@ -786,3 +786,7 @@ rooms need no separate assembly reader.
 ### Keep inventory fixtures separate from physical placement
 
 The stockroom projects items into shelves, cable holders and rack slots for browsing. Selecting a fixture, filter or display position does not modify a saved room or claim that a cable is available for a route. Actual placements and assigned cables belong to their existing room and inventory records.
+
+### Room artwork on curved surfaces
+
+Shapes with the `mesh surface artwork` tag may project existing panel textures across their triangles. Use the part's millimetre dimensions and oriented faces to anchor the artwork. Keep geometry, sockets and contact points in the existing format so this art choice carries no placement or file version changes.

@@ -388,3 +388,6 @@ This file records completed user-visible, operational, architectural, packaging,
 - Shape authoring can build a true recessed round socket and sleeve in a rectangular front or rear panel from dimensions. The manual editor and the local model produce the same validated shape.
 
 - Open Inventory from the room to browse gear shelves, a cable wall and a rack display. Pick a connector to filter visible cables, and record the ends, color and length with its source.
+
+- Add a four-tier wire shelf with real lattice decks and placement surfaces. Rebuild the original BX5a with its silver driver plate, recessed woven cone, deep rear duct and three typed rear sockets.
+- Add a maple worktable, low walnut display table, claret display case and three-hanger guitar wall to the room catalog.
