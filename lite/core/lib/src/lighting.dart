@@ -80,6 +80,16 @@ class RoomLighting {
       if (parts.isEmpty) continue;
       _groups.add(_Group(o.id, parts));
     }
+    // Groups by the floor cells their bounds cover, so a ray tests only
+    // what it passes near however many things the room holds.
+    for (final (i, g) in _groups.indexed) {
+      for (var x = (g.bounds.lo.$1 / _bin).floor(); x <= (g.bounds.hi.$1 / _bin).floor(); x++) {
+        for (var y = (g.bounds.lo.$2 / _bin).floor(); y <= (g.bounds.hi.$2 / _bin).floor(); y++) {
+          (_bins[_binKey(x, y)] ??= []).add(i);
+        }
+      }
+    }
+    _stamp = List.filled(_groups.length, 0);
     if (room.walled) {
       final (floor, lw, rw) = roomShell(room);
       _planes.addAll([floor, lw, rw]);
@@ -95,6 +105,18 @@ class RoomLighting {
   final double cell;
 
   final _groups = <_Group>[];
+  static const _bin = 500.0;
+  final _bins = <int, List<int>>{};
+  late final List<int> _stamp;
+  var _ray = 0;
+
+  /// Cached answers, at most [cap] (then the cache starts over).
+  static const cap = 1500000;
+
+  /// How many rays have been cast (for the stress test and the perf log).
+  int rays = 0;
+
+  static int _binKey(int x, int y) => (x + 4096) * 8192 + (y + 4096);
   final _planes = <Face>[];
   final _shadow = <int, double>{};
   final _ambient = <int, double>{};
@@ -102,11 +124,72 @@ class RoomLighting {
   /// How much of light [i] reaches [at] on a surface facing [normal], 0 to
   /// 1, before distance and angle: 1 in full view of the whole source, 0
   /// fully behind something, in between in the soft edge.
-  double visibility(int i, P3 at, P3 normal) => _blend(at, normal, (p, k) => _shadow[_key(p, k, i + 1)] ??= _visibleAt(lights[i], p, normal));
+  double visibility(int i, P3 at, P3 normal) => _trim(_shadow) ?? _blend(at, normal, (p, k) => _shadow[_key(p, k, i + 1)] ??= _visibleAt(lights[i], p, normal));
 
   /// How open the sky over [at] is, 0 to 1: 1 on an open floor, less in a
   /// corner, under a desk, between close things.
-  double ambient(P3 at, P3 normal) => _blend(at, normal, (p, k) => _ambient[_key(p, k, 0)] ??= _openAt(p, normal));
+  double ambient(P3 at, P3 normal) => _trim(_ambient) ?? _blend(at, normal, (p, k) => _ambient[_key(p, k, 0)] ??= _openAt(p, normal));
+
+  final _shade = <int, (double, double, double, double)>{};
+
+  /// Everything a pixel needs in one lookup: the light from every source
+  /// (shadowed, faded) and the ambient share, worked out once per grid
+  /// point and blended. This is what the light pass calls per pixel.
+  (double, double, double, double) shade(P3 at, P3 normal) {
+    if (_shade.length > cap) _shade.clear();
+    final gx = at.$1 / cell, gy = at.$2 / cell, gz = at.$3 / cell;
+    final x0 = gx.floor(), y0 = gy.floor(), z0 = gz.floor();
+    final fx = gx - x0, fy = gy - y0, fz = gz - z0;
+    final nk = _normalKey(normal);
+    var r = 0.0, g = 0.0, b = 0.0, a = 0.0;
+    for (var c = 0; c < 8; c++) {
+      final dx = c & 1, dy = (c >> 1) & 1, dz = (c >> 2) & 1;
+      final w = (dx == 1 ? fx : 1 - fx) * (dy == 1 ? fy : 1 - fy) * (dz == 1 ? fz : 1 - fz);
+      if (w < 1e-6) continue;
+      final v = _shade[_gridKey(x0 + dx, y0 + dy, z0 + dz, nk)] ??= () {
+        final p = ((x0 + dx) * cell, (y0 + dy) * cell, (z0 + dz) * cell);
+        final off = _dot(_sub(p, at), normal);
+        final q = off < 2 ? _add(p, _scale(normal, 2 - off)) : p;
+        final (lr, lg, lb) = _directAt(q, normal);
+        return (lr, lg, lb, _openAt(q, normal));
+      }();
+      r += w * v.$1;
+      g += w * v.$2;
+      b += w * v.$3;
+      a += w * v.$4;
+    }
+    return (r, g, b, a);
+  }
+
+  (double, double, double) _directAt(P3 at, P3 normal) {
+    var r = 0.0, g = 0.0, b = 0.0;
+    for (final l in lights) {
+      final to = _sub(l.at, at);
+      final dist = _len(to);
+      if (dist >= l.range || dist < 1e-6) continue;
+      final dir = _scale(to, 1 / dist);
+      final lambert = _dot(dir, normal);
+      if (lambert <= 0) continue;
+      var k = l.intensity * lambert * _falloff(dist, l.range);
+      if (l.dir case final d?) {
+        final ahead = -_dot(dir, d);
+        if (ahead <= 0) continue;
+        k *= ahead;
+      }
+      if (k < .01) continue;
+      k *= _visibleAt(l, at, normal);
+      r += k * l.colour.$1;
+      g += k * l.colour.$2;
+      b += k * l.colour.$3;
+    }
+    return (r, g, b);
+  }
+
+  // Starts a full cache over (returns null: carry on).
+  static double? _trim(Map<int, double> cache) {
+    if (cache.length > cap) cache.clear();
+    return null;
+  }
 
   /// The light (0..1 per channel, may exceed 1 near a source) reaching
   /// [at] on a surface facing [normal]: every source, faded with distance,
@@ -208,11 +291,35 @@ class RoomLighting {
   }
 
   bool _blocked(P3 from, P3 to, {String? except}) {
+    rays++;
     final d = _sub(to, from);
-    for (final g in _groups) {
-      if (g.id == except || !g.bounds.hits(from, d)) continue;
-      for (final b in g.parts) {
-        if (b.hits(from, d)) return true;
+    // Walk the floor cells under the segment (Amanatides and Woo).
+    final ray = ++_ray;
+    var cx = (from.$1 / _bin).floor(), cy = (from.$2 / _bin).floor();
+    final ex = (to.$1 / _bin).floor(), ey = (to.$2 / _bin).floor();
+    final sx = d.$1 > 0 ? 1 : -1, sy = d.$2 > 0 ? 1 : -1;
+    final ddx = d.$1.abs() < 1e-12 ? double.infinity : _bin / d.$1.abs(), ddy = d.$2.abs() < 1e-12 ? double.infinity : _bin / d.$2.abs();
+    var tx = d.$1.abs() < 1e-12 ? double.infinity : ((sx > 0 ? (cx + 1) * _bin - from.$1 : from.$1 - cx * _bin) / d.$1.abs());
+    var ty = d.$2.abs() < 1e-12 ? double.infinity : ((sy > 0 ? (cy + 1) * _bin - from.$2 : from.$2 - cy * _bin) / d.$2.abs());
+    for (var steps = 0; steps < 4096; steps++) {
+      for (final i in _bins[_binKey(cx, cy)] ?? const <int>[]) {
+        if (_stamp[i] == ray) continue;
+        _stamp[i] = ray;
+        final g = _groups[i];
+        if (g.id == except || !g.bounds.hits(from, d)) continue;
+        for (final b in g.parts) {
+          if (b.hits(from, d)) return true;
+        }
+      }
+      if (cx == ex && cy == ey) break;
+      if (tx < ty) {
+        if (tx > 1) break;
+        cx += sx;
+        tx += ddx;
+      } else {
+        if (ty > 1) break;
+        cy += sy;
+        ty += ddy;
       }
     }
     for (final f in _planes) {
