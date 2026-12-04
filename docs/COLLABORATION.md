@@ -169,7 +169,7 @@ See the [modeling guide](SHAPES.md).
 
 ### BX5a front revision
 
-The BX5a body now wraps around the edge of the inset front baffle. The continuous cabinet contours and stepped vinyl, metal and cone textures are in the same shape id for existing placements. Review the material separation at room distance and in the close-up before copying this treatment to more equipment.
+The BX5a body now wraps around the edge of the inset front baffle. The continuous cabinet contours and stepped vinyl, metal and cone textures are in the same shape id for existing placements. Wilson found the coarser BX5a pass acceptable. It uses a 32 × 32 cone texture and a small number of tones per surface. Check the silhouette, material separation and small highlights at room distance before applying this treatment elsewhere.
 
 ### Object references and immediate work
 

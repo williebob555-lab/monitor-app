@@ -393,3 +393,4 @@ This file records completed user-visible, operational, architectural, packaging,
 - Add a maple worktable, low walnut display table, claret display case and three-hanger guitar wall to the room catalog.
 
 - Refine the BX5a with a rounded cabinet lip, inset baffle, tweeter waveguide opening, and stepped pixel shading for its vinyl, driver plate and cone.
+- Simplify the BX5a finish with a smaller palette and larger pixel clusters on the cabinet, driver plate and cone.

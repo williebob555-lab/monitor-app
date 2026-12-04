@@ -158,3 +158,4 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Add reusable studio and retail furniture models for work, display and instrument storage.
 
 - [x] Replace the BX5a front slab with an inset baffle and revise its material artwork for the pixel-art room.
+- [x] Simplify the BX5a artwork to larger pixel clusters at Wilson’s request.
