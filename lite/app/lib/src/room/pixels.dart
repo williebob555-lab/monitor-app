@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -46,6 +47,7 @@ double pixelTextWidth(String text, double dot, {PixelFont font = font5x7}) => fo
 /// The affine matrix that maps a face's own millimetres (u across, v down)
 /// to the screen, as [cam] sees it (centred on the canvas origin).
 Float64List faceMatrix(Face f, RoomCamera cam) {
+  if (cam.perspective) return _faceHomography(f, cam);
   final o = cam.project(f.origin);
   final r = cam.project((f.origin.$1 + f.right.$1, f.origin.$2 + f.right.$2, f.origin.$3 + f.right.$3));
   final d = cam.project((f.origin.$1 + f.down.$1, f.origin.$2 + f.down.$2, f.origin.$3 + f.down.$3));
@@ -53,6 +55,27 @@ Float64List faceMatrix(Face f, RoomCamera cam) {
   final ax = (r.$1 - o.$1) / w, ay = (r.$2 - o.$2) / w;
   final bx = (d.$1 - o.$1) / h, by = (d.$2 - o.$2) / h;
   return Float64List.fromList([ax, ay, 0, 0, bx, by, 0, 0, 0, 0, 1, 0, o.$1, o.$2, 0, 1]);
+}
+
+/// The first-person camera's face matrix: a full plane-to-screen
+/// homography (Skia draws with its perspective row), so wallpaper and panel
+/// detail foreshorten exactly like the depth pass.
+Float64List _faceHomography(Face f, RoomCamera cam) {
+  final o = cam.view(f.origin);
+  final r = cam.view((f.origin.$1 + f.right.$1, f.origin.$2 + f.right.$2, f.origin.$3 + f.right.$3));
+  final d = cam.view((f.origin.$1 + f.down.$1, f.origin.$2 + f.down.$2, f.origin.$3 + f.down.$3));
+  final w = f.width, h = f.height, k = cam.zoom;
+  // Camera space of face point (u, v): o + (r - o) u/w + (d - o) v/h.
+  // Screen (X, Y) = (k x / z, -k y / z): rows of a 3x3 in (u, v, 1).
+  final ru = ((r.$1 - o.$1) / w, (r.$2 - o.$2) / w, (r.$3 - o.$3) / w);
+  final dv = ((d.$1 - o.$1) / h, (d.$2 - o.$2) / h, (d.$3 - o.$3) / h);
+  // Column-major 4x4 with z passed through: x' = a u + b v + c, etc.
+  return Float64List.fromList([
+    k * ru.$1, -k * ru.$2, 0, ru.$3,
+    k * dv.$1, -k * dv.$2, 0, dv.$3,
+    0, 0, 1, 0,
+    k * o.$1, -k * o.$2, 0, o.$3,
+  ]);
 }
 
 /// A pattern for a finish: its size in texels, mm per texel, and the
@@ -96,6 +119,7 @@ Pattern wallPattern(String id) => switch (id) {
           final slope = flip ? cy - cx : cx - cy;
           return px('grey', slope > 0 ? 4 : slope == 0 ? 3 : 2);
         }),
+      'paint-white' => (32, 32, 20, (x, y) => (x * 7 + y * 11) % 61 == 3 ? px('grey', 11) : px('grey', 12)),
       'stripes' => (8, 8, 30, (x, y) => x % 4 < 2 ? px('grey', 9) : px('green', 1)),
       _ => (23, 19, 10, (x, y) => (x * 13 + y * 7) % 83 == 4 ? px('grey', 5) : px('grey', 6)),
     };
@@ -206,5 +230,82 @@ class FacePixels {
     if (a == 255) return 0xff000000 | (_rgba[i] << 16) | (_rgba[i + 1] << 8) | _rgba[i + 2];
     int over(int chan, int shift) => (_rgba[i + chan] * a + ((base >> shift) & 255) * (255 - a)) ~/ 255;
     return 0xff000000 | (over(0, 16) << 16) | (over(1, 8) << 8) | over(2, 0);
+  }
+}
+
+
+/// A finish (floor, wall) tiled across a whole face, one texel every [mm]
+/// millimetres, sampled per pixel by the depth pass. Far away a screen
+/// pixel covers many texels, so the sampler reads a pre-averaged level
+/// (box filters of 1, 2, 4 ... texels, wrapping) chosen from how many
+/// texels the pixel covers and blended between the two nearest: the
+/// pattern fades smoothly into its average instead of crawling while the
+/// camera moves.
+class TiledPixels extends FacePixels {
+  TiledPixels._(this.levels, this.tw, this.th, this.mm, this.faceW, this.faceH)
+      : super((faceW / mm).ceil().clamp(1, 1 << 20), (faceH / mm).ceil().clamp(1, 1 << 20), _empty);
+  static final _empty = Uint8List(4);
+
+  /// Box-filtered copies of the pattern, finest first, each [tw] x [th].
+  final List<Uint32List> levels;
+  final int tw, th;
+  final double mm, faceW, faceH;
+
+  static final _cache = <String, List<Uint32List>>{};
+
+  /// [pattern] across a face [faceW] x [faceH] mm.
+  factory TiledPixels(String key, Pattern pattern, double faceW, double faceH) {
+    final (w, h, mm, at) = pattern;
+    final levels = _cache[key] ??= _levels(w, h, at);
+    return TiledPixels._(levels, w, h, mm, faceW, faceH);
+  }
+
+  static List<Uint32List> _levels(int w, int h, Color Function(int x, int y) at) {
+    final base = Uint32List(w * h);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        base[y * w + x] = at(x, y).toARGB32();
+      }
+    }
+    final out = [base];
+    for (var k = 1; (1 << (k - 1)) < math.max(w, h); k++) {
+      final n = 1 << k;
+      final lvl = Uint32List(w * h);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          var r = 0, g = 0, b = 0;
+          for (var j = 0; j < n; j++) {
+            for (var i = 0; i < n; i++) {
+              final c = base[((y + j) % h) * w + (x + i) % w];
+              r += (c >> 16) & 255;
+              g += (c >> 8) & 255;
+              b += c & 255;
+            }
+          }
+          final m = n * n;
+          lvl[y * w + x] = 0xff000000 | ((r ~/ m) << 16) | ((g ~/ m) << 8) | (b ~/ m);
+        }
+      }
+      out.add(lvl);
+    }
+    return out;
+  }
+
+  @override
+  int sample(double u, double v, int base) => sampleCovering(u, v, 1);
+
+  /// The colour at face point ([u], [v]) (0..1 across the face) for a
+  /// screen pixel covering [texels] texels.
+  int sampleCovering(double u, double v, double texels) {
+    final x = (u * faceW / mm).floor() % tw, y = (v * faceH / mm).floor() % th;
+    final i = y * tw + x;
+    if (texels <= 1) return levels[0][i];
+    final l = math.log(texels) / math.ln2;
+    final l0 = l.floor().clamp(0, levels.length - 1), l1 = (l0 + 1).clamp(0, levels.length - 1);
+    final f = (l - l0).clamp(0.0, 1.0);
+    final a = levels[l0][i], b = levels[l1][i];
+    if (f == 0 || a == b) return a;
+    int ch(int shift) => ((((a >> shift) & 255) * (1 - f)) + (((b >> shift) & 255) * f)).round();
+    return 0xff000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0);
   }
 }

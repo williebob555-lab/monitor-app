@@ -22,9 +22,25 @@ import 'topology.dart';
 typedef P3 = (double, double, double);
 
 class RoomCamera {
-  const RoomCamera({required this.target, required this.yaw, required this.pitch, required this.zoom});
+  const RoomCamera({required this.target, required this.yaw, required this.pitch, required this.zoom, this.perspective = false});
 
-  /// The room point at the centre of the screen.
+  /// First person (Wilson 2026-12-03, the music store): a real perspective
+  /// camera standing at [eye] looking along [yaw] / [pitch], with
+  /// [focal] screen px for one mm at one mm away (from the field of view).
+  /// Things shrink with distance and parallel lines meet at vanishing
+  /// points. Faces behind the eye are clipped at [near].
+  const RoomCamera.eye({required P3 eye, required this.yaw, required this.pitch, required double focal})
+      : target = eye,
+        zoom = focal,
+        perspective = true;
+
+  /// The eye at a vertical field of view of [fov] degrees on a screen
+  /// [height] px tall.
+  factory RoomCamera.firstPerson({required P3 eye, required double yaw, double pitch = 0, double fov = 60, required double height}) =>
+      RoomCamera.eye(eye: eye, yaw: yaw, pitch: pitch, focal: height / 2 / math.tan(fov * math.pi / 360));
+
+  /// The room point at the centre of the screen; in [perspective], where
+  /// the eye is.
   final P3 target;
 
   /// Which way the camera looks on the floor plan, degrees: 225 looks into
@@ -35,11 +51,21 @@ class RoomCamera {
   /// down on the floor plan.
   final double pitch;
 
-  /// Screen pixels (logical) per millimetre.
+  /// Screen pixels (logical) per millimetre; in [perspective], the focal
+  /// length in px (px per mm at 1 mm away).
   final double zoom;
+
+  /// True for the first-person camera ([RoomCamera.eye]).
+  final bool perspective;
+
+  /// Nothing nearer the eye than this (mm) is drawn.
+  static const near = 40.0;
 
   static const cornerYaw = 225.0;
   static const roomPitch = 32.0;
+
+  /// Where the eye is ([target] in perspective).
+  P3 get eye => target;
 
   /// Floor-plan unit vectors.
   (double, double) get forward {
@@ -47,17 +73,62 @@ class RoomCamera {
     return (math.cos(y), math.sin(y));
   }
 
-  /// Screen position (logical px from the screen centre, y down) and depth
-  /// (mm, larger is further) of [p].
-  (double, double, double) project(P3 p) {
+  /// [p] in the camera's own axes: (right, up, depth), mm; depth is along
+  /// the view, larger is further.
+  P3 view(P3 p) {
     final (fa, fb) = forward;
     final ph = pitch * math.pi / 180;
     final s = math.sin(ph), c = math.cos(ph);
     final da = p.$1 - target.$1, db = p.$2 - target.$2, dz = p.$3 - target.$3;
-    final right = da * fb - db * fa;
-    final up = (da * fa + db * fb) * s + dz * c;
-    final depth = (da * fa + db * fb) * c - dz * s;
-    return (right * zoom, -up * zoom, depth);
+    final along = da * fa + db * fb;
+    return (da * fb - db * fa, along * s + dz * c, along * c - dz * s);
+  }
+
+  /// A direction (not a point) in the camera's axes.
+  P3 viewDir(P3 v) {
+    final o = view((target.$1 + v.$1, target.$2 + v.$2, target.$3 + v.$3));
+    return o;
+  }
+
+  /// Screen position of a camera-space point (see [view]).
+  (double, double, double) screen(P3 v) => perspective
+      ? (v.$1 * zoom / v.$3, -v.$2 * zoom / v.$3, v.$3)
+      : (v.$1 * zoom, -v.$2 * zoom, v.$3);
+
+  /// Screen position (logical px from the screen centre, y down) and depth
+  /// (mm, larger is further) of [p]. In [perspective], a point at or
+  /// behind the eye lands nowhere useful: clip first ([clipNear]).
+  (double, double, double) project(P3 p) {
+    if (!perspective) {
+      final (fa, fb) = forward;
+      final ph = pitch * math.pi / 180;
+      final s = math.sin(ph), c = math.cos(ph);
+      final da = p.$1 - target.$1, db = p.$2 - target.$2, dz = p.$3 - target.$3;
+      final right = da * fb - db * fa;
+      final up = (da * fa + db * fb) * s + dz * c;
+      final depth = (da * fa + db * fb) * c - dz * s;
+      return (right * zoom, -up * zoom, depth);
+    }
+    final v = view(p);
+    return screen((v.$1, v.$2, math.max(v.$3, near)));
+  }
+
+  /// The polygon [pts] cut to what lies in front of the near plane, in
+  /// camera space (orthographic cameras keep everything).
+  List<P3> clipNear(List<P3> pts) {
+    final v = [for (final p in pts) view(p)];
+    if (!perspective || v.every((p) => p.$3 >= near)) return v;
+    final out = <P3>[];
+    for (var i = 0; i < v.length; i++) {
+      final a = v[i], b = v[(i + 1) % v.length];
+      final ina = a.$3 >= near, inb = b.$3 >= near;
+      if (ina) out.add(a);
+      if (ina != inb) {
+        final t = (near - a.$3) / (b.$3 - a.$3);
+        out.add((a.$1 + (b.$1 - a.$1) * t, a.$2 + (b.$2 - a.$2) * t, near));
+      }
+    }
+    return out;
   }
 
   /// The camera's viewing direction in the room (unit, pointing away).
@@ -65,6 +136,28 @@ class RoomCamera {
     final (fa, fb) = forward;
     final ph = pitch * math.pi / 180;
     return (fa * math.cos(ph), fb * math.cos(ph), -math.sin(ph));
+  }
+
+  /// True when a surface through [at] with outward [normal] faces the
+  /// camera: against the view for orthographic, toward the eye in
+  /// perspective.
+  bool faces(P3 normal, P3 at) {
+    if (!perspective) return _dot(normal, look) < -1e-6;
+    return _dot(normal, (at.$1 - eye.$1, at.$2 - eye.$2, at.$3 - eye.$3)) < -1e-6;
+  }
+
+  /// The ray from the eye through screen point ([x], [y]) (px from the
+  /// centre), as a unit room direction. Orthographic: [look].
+  P3 rayAt(double x, double y) {
+    if (!perspective) return look;
+    final (fa, fb) = forward;
+    final ph = pitch * math.pi / 180;
+    final s = math.sin(ph), c = math.cos(ph);
+    final r = x / zoom, u = -y / zoom;
+    // right = (fb, -fa, 0); up = (fa s, fb s, c); fwd = (fa c, fb c, -s)
+    final d = (fb * r + fa * s * u + fa * c, -fa * r + fb * s * u + fb * c, c * u - s);
+    final l = _len(d);
+    return (d.$1 / l, d.$2 / l, d.$3 / l);
   }
 
   /// The camera part way ([t] 0..1) from this one to [to]: yaw the short
@@ -80,13 +173,14 @@ class RoomCamera {
       yaw: (yaw + dy * t) % 360,
       pitch: l(pitch, to.pitch),
       zoom: z,
+      perspective: t < 1 ? perspective && to.perspective : to.perspective,
     );
   }
 
-  RoomCamera withZoom(double z) => RoomCamera(target: target, yaw: yaw, pitch: pitch, zoom: z);
+  RoomCamera withZoom(double z) => RoomCamera(target: target, yaw: yaw, pitch: pitch, zoom: z, perspective: perspective);
 
   @override
-  String toString() => 'RoomCamera(${target.$1.round()},${target.$2.round()},${target.$3.round()} yaw ${yaw.toStringAsFixed(1)} pitch ${pitch.toStringAsFixed(1)} zoom ${zoom.toStringAsFixed(3)})';
+  String toString() => 'RoomCamera(${perspective ? 'eye ' : ''}${target.$1.round()},${target.$2.round()},${target.$3.round()} yaw ${yaw.toStringAsFixed(1)} pitch ${pitch.toStringAsFixed(1)} zoom ${zoom.toStringAsFixed(3)})';
 }
 
 /// How far along the floor (mm, as (da, db)) a drag of ([dx], [dy])
@@ -149,7 +243,7 @@ class Face {
   }
 
   /// True when it faces the camera.
-  bool visibleFor(RoomCamera cam) => _dot(normal, cam.look) < -1e-6;
+  bool visibleFor(RoomCamera cam) => cam.faces(normal, origin);
 
   List<P3> get corners => poly ?? [
         origin,
@@ -161,6 +255,33 @@ class Face {
 
 /// One part of an object in the room (a desk's top, a monitor's screen),
 /// placed: a primitive from its shape file at its size and position.
+/// A light in the room, world space (mm): a point light at [at], or a
+/// spot when [dir] (unit, the way it shines) is set, with [cone] the
+/// cosine of its half angle. [power] is its brightness 1 m away (1 adds a
+/// surface's own colour again), falling off with distance and gone past
+/// [range]; [tint] its colour as RGB multipliers; [radius] the size of
+/// the lamp, for soft shadows.
+class SceneLight {
+  const SceneLight(this.at, {this.dir, this.cone = 0, this.power = 1, this.range = 6000, this.tint = (1.0, .96, .86), this.radius = 30});
+  final P3 at;
+  final P3? dir;
+  final double cone, power, range, radius;
+  final (double, double, double) tint;
+}
+
+/// How a lit scene is lit: [ambient] everywhere plus [lights], cut into
+/// [steps] bands per unit (pixel-art banding). [visibility] (0..1, soft
+/// shadows) and [ambientAt] (occlusion: darker corners, undersides) are
+/// optional per-point hooks.
+class SceneLighting {
+  const SceneLighting(this.lights, {this.ambient = .6, this.steps = 6, this.visibility, this.ambientAt});
+  final List<SceneLight> lights;
+  final double ambient;
+  final int steps;
+  final double Function(P3 at, P3 normal, SceneLight light)? visibility;
+  final double Function(P3 at, P3 normal)? ambientAt;
+}
+
 class SceneBox {
   SceneBox({
     required this.object,
@@ -474,6 +595,20 @@ List<SceneBox> _shell(SceneBox whole, String open, double t) {
     Face('left-wall', (l, 0, h), (-l, 0, 0), (0, 0, -h)),
     Face('right-wall', (0, 0, h), (0, r, 0), (0, 0, -h)),
   );
+}
+
+/// A closed room's other two walls and its ceiling, as seen from inside:
+/// the far wall along a at b = [Room.right] ('front-wall'), the far wall
+/// along b at a = [Room.left] ('back-wall'), and the ceiling. Empty for
+/// other layouts.
+List<Face> roomEnclosure(Room room) {
+  if (!room.closed) return const [];
+  final l = room.left, r = room.right, h = room.height;
+  return [
+    Face('front-wall', (0, r, h), (l, 0, 0), (0, 0, -h)),
+    Face('back-wall', (l, r, h), (0, -r, 0), (0, 0, -h)),
+    Face('ceiling', (0, 0, h), (l, 0, 0), (0, r, 0)),
+  ];
 }
 
 /// Every box in the room in drawing order: objects furthest first (by the

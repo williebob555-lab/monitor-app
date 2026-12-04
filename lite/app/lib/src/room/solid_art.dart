@@ -127,8 +127,14 @@ class _ProjectedFace {
   final double det;
   final double textureBlend;
 
+  /// In perspective: the face's plane in camera space (origin, right,
+  /// down) and the camera's focal length, for solving each pixel's ray.
+  P3? _o, _r, _d, _n;
+  double _focal = 1;
+
   static _ProjectedFace? make(SolidFace face, RoomCamera camera) {
     final f = face.geometry;
+    if (camera.perspective) return _makePerspective(face, camera);
     final origin = camera.project(f.origin);
     final u = _sub(camera.project(_sum(f.origin, f.right)), origin);
     final v = _sub(camera.project(_sum(f.origin, f.down)), origin);
@@ -138,6 +144,10 @@ class _ProjectedFace {
       for (final p in f.corners)
         if (camera.project(p) case (final x, final y, _)) Offset(x, y),
     ];
+    return _finish(face, points, origin, u, v, det);
+  }
+
+  static _ProjectedFace? _finish(SolidFace face, List<Offset> points, P3 origin, P3 u, P3 v, double det) {
     final bounds = Rect.fromLTRB(
       points.map((p) => p.dx).reduce(math.min),
       points.map((p) => p.dy).reduce(math.min),
@@ -168,6 +178,43 @@ class _ProjectedFace {
     );
   }
 
+  /// A face seen by the first-person camera: cut at the near plane, its
+  /// outline projected, and each pixel later solved by casting the eye's
+  /// ray onto the face's plane (perspective-correct texture and depth).
+  static _ProjectedFace? _makePerspective(SolidFace face, RoomCamera camera) {
+    final f = face.geometry;
+    final clipped = camera.clipNear(f.corners);
+    if (clipped.length < 3) return null;
+    final points = [for (final c in clipped) if (camera.screen(c) case (final x, final y, _)) Offset(x, y)];
+    final o = camera.view(f.origin);
+    final r = _sub(camera.view(_sum(f.origin, f.right)), o);
+    final d = _sub(camera.view(_sum(f.origin, f.down)), o);
+    // The plane seen edge-on draws nothing.
+    final n = _cross(r, d);
+    if ((n.$1 * o.$1 + n.$2 * o.$2 + n.$3 * o.$3).abs() < 1e-6 * _len(n) * _len(o)) return null;
+    // Screen-space edges near the face's nearest visible point, for texture
+    // filtering only.
+    final at = clipped.reduce((a, b) => a.$3 < b.$3 ? a : b);
+    final sa = camera.screen(at);
+    final fu = (at.$1 + r.$1 / f.width, at.$2 + r.$2 / f.width, at.$3 + r.$3 / f.width);
+    final fd = (at.$1 + d.$1 / f.height, at.$2 + d.$2 / f.height, at.$3 + d.$3 / f.height);
+    final su = camera.screen(fu), sd = camera.screen(fd);
+    final u = ((su.$1 - sa.$1) * f.width, (su.$2 - sa.$2) * f.width, 0.0);
+    final v = ((sd.$1 - sa.$1) * f.height, (sd.$2 - sa.$2) * f.height, 0.0);
+    var det = u.$1 * v.$2 - u.$2 * v.$1;
+    if (det.abs() < 1e-7) det = 1e-7;
+    final out = _finish(face, points, camera.screen(o), u, v, det);
+    if (out == null) return null;
+    final nl = _len(n);
+    out
+      .._o = o
+      .._r = r
+      .._d = d
+      .._n = (n.$1 / nl, n.$2 / nl, n.$3 / nl)
+      .._focal = camera.zoom;
+    return out;
+  }
+
   List<double> crossings(double y) {
     final hits = <double>[];
     for (var i = 0; i < points.length; i++) {
@@ -179,12 +226,48 @@ class _ProjectedFace {
   }
 
   void sample(int x, int y, int at, Uint32List words, Float64List depths, [Int32List? ids, int id = 0]) {
-    final dx = x + .5 - origin.$1, dy = y + .5 - origin.$2;
-    final s = (dx * v.$2 - dy * v.$1) / det;
-    final t = (u.$1 * dy - u.$2 * dx) / det;
-    final depth = origin.$3 + s * u.$3 + t * v.$3;
+    final double s, t, depth;
+    if (_o case final o?) {
+      // The eye's ray through this pixel, (x/f, -y/f, 1), meets the plane
+      // o + s r + t d at depth k: solve the 3x3 by Cramer's rule.
+      final r = _r!, d = _d!;
+      final rx = (x + .5) / _focal, ry = -(y + .5) / _focal;
+      // s r + t d - k ray = -o
+      final det3 = _det(r, d, (-rx, -ry, -1.0));
+      if (det3.abs() < 1e-12) return;
+      final m = (-o.$1, -o.$2, -o.$3);
+      s = _det(m, d, (-rx, -ry, -1.0)) / det3;
+      t = _det(r, m, (-rx, -ry, -1.0)) / det3;
+      depth = _det(r, d, m) / det3;
+      if (depth < RoomCamera.near) return;
+      if (face.artwork case final TiledPixels tiled) {
+        // How much of the face this pixel covers: depth / focal mm across,
+        // stretched by how obliquely the ray meets the face.
+        final n = _n!;
+        final cos = (n.$1 * rx + n.$2 * ry + n.$3).abs() / math.sqrt(rx * rx + ry * ry + 1);
+        final foot = depth / _focal / math.max(cos, .08);
+        if (depth >= depths[at]) return;
+        words[at] = tiled.sampleCovering(s, t, foot / tiled.mm);
+        depths[at] = depth;
+        if (ids != null) ids[at] = id;
+        return;
+      }
+    } else {
+      final dx = x + .5 - origin.$1, dy = y + .5 - origin.$2;
+      s = (dx * v.$2 - dy * v.$1) / det;
+      t = (u.$1 * dy - u.$2 * dx) / det;
+      depth = origin.$3 + s * u.$3 + t * v.$3;
+    }
     if (depth >= depths[at]) return;
     final base = face.colour.toARGB32(), art = face.artwork;
+    if (art is TiledPixels) {
+      // Orthographic: every pixel covers the same area of the face.
+      final g = face.geometry;
+      words[at] = art.sampleCovering(s, t, math.sqrt(g.width * g.height / det.abs()) / art.mm);
+      depths[at] = depth;
+      if (ids != null) ids[at] = id;
+      return;
+    }
     if (face.glass case (final panel, final light)) {
       words[at] = _glass(s, t, base, panel, light);
     } else {
@@ -194,6 +277,40 @@ class _ProjectedFace {
     }
     depths[at] = depth;
     if (ids != null) ids[at] = id;
+  }
+
+  /// Clear glass over pixel [at] when it is in front of what is there: a
+  /// light tint, and a soft diagonal highlight band fixed on the pane.
+  void tint(int x, int y, int at, Uint32List words, Float64List depths) {
+    final (s, t, depth) = _solve(x, y);
+    if (depth.isNaN || depth >= depths[at] || words[at] == 0) return;
+    final g = face.geometry;
+    // One soft reflection band about every 1.2 m along the pane.
+    final band = ((s * g.width + t * g.height * .6) / 150) % 8;
+    final f = band < .9 ? .17 : .07;
+    final tint = face.colour.toARGB32();
+    final under = words[at];
+    int ch(int shift) => ((((under >> shift) & 255) * (1 - f)) + (((tint >> shift) & 255) * f)).round();
+    words[at] = 0xff000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+  }
+
+  /// Face coordinates and depth under pixel ([x], [y]); depth NaN when the
+  /// eye's ray misses the face's plane in front of it.
+  (double, double, double) _solve(int x, int y) {
+    if (_o case final o?) {
+      final r = _r!, d = _d!;
+      final rx = (x + .5) / _focal, ry = -(y + .5) / _focal;
+      final det3 = _det(r, d, (-rx, -ry, -1.0));
+      if (det3.abs() < 1e-12) return (0, 0, double.nan);
+      final m = (-o.$1, -o.$2, -o.$3);
+      final depth = _det(r, d, m) / det3;
+      if (depth < RoomCamera.near) return (0, 0, double.nan);
+      return (_det(m, d, (-rx, -ry, -1.0)) / det3, _det(r, m, (-rx, -ry, -1.0)) / det3, depth);
+    }
+    final dx = x + .5 - origin.$1, dy = y + .5 - origin.$2;
+    final s = (dx * v.$2 - dy * v.$1) / det;
+    final t = (u.$1 * dy - u.$2 * dx) / det;
+    return (s, t, origin.$3 + s * u.$3 + t * v.$3);
   }
 
   int _glass(double s, double t, int base, Color panel, Color light) {
@@ -247,6 +364,12 @@ class _ProjectedFace {
 
 P3 _sum(P3 a, P3 b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
 P3 _sub(P3 a, P3 b) => (a.$1 - b.$1, a.$2 - b.$2, a.$3 - b.$3);
+P3 _cross(P3 a, P3 b) => (a.$2 * b.$3 - a.$3 * b.$2, a.$3 * b.$1 - a.$1 * b.$3, a.$1 * b.$2 - a.$2 * b.$1);
+double _len(P3 a) => math.sqrt(a.$1 * a.$1 + a.$2 * a.$2 + a.$3 * a.$3);
+
+/// The determinant of the matrix with columns [a], [b], [c].
+double _det(P3 a, P3 b, P3 c) =>
+    a.$1 * (b.$2 * c.$3 - b.$3 * c.$2) - b.$1 * (a.$2 * c.$3 - a.$3 * c.$2) + c.$1 * (a.$2 * b.$3 - a.$3 * b.$2);
 
 
 // ---- the whole room on one depth buffer ----
@@ -258,9 +381,16 @@ P3 _sub(P3 a, P3 b) => (a.$1 - b.$1, a.$2 - b.$2, a.$3 - b.$3);
 /// own millimetres and clipped to exactly the pixels where this surface is
 /// the nearest thing.
 class SceneSurface {
-  SceneSurface(this.look, this.owner, {this.draw});
+  SceneSurface(this.look, this.owner, {this.draw, this.clear = false, this.glow = false});
+
+  /// Gives off its own light (a bulb, an LED strip): never shaded.
+  final bool glow;
   final SolidFace look;
   final int owner;
+
+  /// Clear glass: drawn after everything solid, tinting what is behind it
+  /// without hiding it (a display case's panes).
+  final bool clear;
   final void Function(Canvas canvas)? draw;
 }
 
@@ -300,6 +430,112 @@ class SceneHits {
   }
 }
 
+const _bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/// Lights every pixel of the depth pass: its point in the room is rebuilt
+/// from its depth, its normal is its surface's, and the light reaching it
+/// from each lamp (Lambert, a spot's cone, falloff with distance) is added
+/// to the ambient. The total is cut into [SceneLighting.steps] bands,
+/// dithered with a 4 x 4 pattern laid on the surface in 25 mm cells, so a
+/// light pool on the floor keeps its pixels as the camera walks.
+void _light(SceneLighting l, RoomCamera cam, List<SceneSurface> surfaces, Uint32List words, Float64List depths, Int32List ids, int left, int top, int width, int height) {
+  final (fa, fb) = cam.forward;
+  final ph = cam.pitch * math.pi / 180;
+  final sn = math.sin(ph), cs = math.cos(ph);
+  final right = (fb, -fa, 0.0), up = (fa * sn, fb * sn, cs), fwd = (fa * cs, fb * cs, -sn);
+  final o = cam.target;
+  final normals = <int, P3>{};
+  final axes = <int, (P3, P3, P3)>{};
+  for (var j = 0; j < height; j++) {
+    for (var i = 0; i < width; i++) {
+      final k = j * width + i, id = ids[k];
+      if (id < 0) continue;
+      final surface = surfaces[id];
+      if (surface.glow) continue;
+      final depth = depths[k];
+      final x = left + i + .5, y = top + j + .5;
+      final double cx, cy;
+      if (cam.perspective) {
+        cx = x / cam.zoom * depth;
+        cy = -y / cam.zoom * depth;
+      } else {
+        cx = x / cam.zoom;
+        cy = -y / cam.zoom;
+      }
+      final p = (o.$1 + right.$1 * cx + up.$1 * cy + fwd.$1 * depth, o.$2 + right.$2 * cx + up.$2 * cy + fwd.$2 * depth, o.$3 + right.$3 * cx + up.$3 * cy + fwd.$3 * depth);
+      final g = surface.look.geometry;
+      final n = normals[id] ??= g.normal;
+      final amb = l.ambient * (l.ambientAt?.call(p, n) ?? 1);
+      var r = 0.0, gg = 0.0, b = 0.0;
+      for (final light in l.lights) {
+        final dx = light.at.$1 - p.$1, dy = light.at.$2 - p.$2, dz = light.at.$3 - p.$3;
+        final d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > light.range * light.range) continue;
+        final d = math.sqrt(d2) + 1e-6;
+        final lx = dx / d, ly = dy / d, lz = dz / d;
+        var lam = n.$1 * lx + n.$2 * ly + n.$3 * lz;
+        if (lam <= 0) continue;
+        if (light.dir case final dir?) {
+          final c = -(lx * dir.$1 + ly * dir.$2 + lz * dir.$3);
+          if (c < light.cone) continue;
+          lam *= ((c - light.cone) / .08).clamp(0.0, 1.0);
+        }
+        var e = light.power * lam / (1 + d2 / 1e6);
+        if (l.visibility case final vis?) e *= vis(p, n, light);
+        if (e <= 0) continue;
+        r += e * light.tint.$1;
+        gg += e * light.tint.$2;
+        b += e * light.tint.$3;
+      }
+      final c = words[k];
+      if (r == 0 && gg == 0 && b == 0) {
+        // Ambient only: one flat level, nothing to dither.
+        int ch(int shift) => (((c >> shift) & 255) * amb).round().clamp(0, 255);
+        words[k] = 0xff000000 | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+        continue;
+      }
+      // The dither cell on the surface itself, one to two art pixels
+      // across: a power of two in mm, so it stays put on the surface while
+      // the camera moves and only halves or doubles at fixed distances.
+      final foot = cam.perspective ? depth / cam.zoom : 1 / cam.zoom;
+      var cell = 1.0;
+      while (cell < foot) {
+        cell *= 2;
+      }
+      final (go, gr, gd) = axes[id] ??= (g.origin, _unit(g.right), _unit(g.down));
+      final rel = (p.$1 - go.$1, p.$2 - go.$2, p.$3 - go.$3);
+      final u = ((rel.$1 * gr.$1 + rel.$2 * gr.$2 + rel.$3 * gr.$3) / cell).floor();
+      final v = ((rel.$1 * gd.$1 + rel.$2 * gd.$2 + rel.$3 * gd.$3) / cell).floor();
+      final th = (_bayer[(v & 3) * 4 + (u & 3)] + .5) / 16;
+      // Lamp light comes in bands over the ambient level, so a pool of
+      // light has a few crisp rings with dithered edges, and the unlit
+      // room stays flat.
+      double band(double x) {
+        final f = x * l.steps;
+        final lo = f.floor();
+        // Dither only across the middle of each step, so an evenly lit
+        // face is one solid level, not a checkerboard.
+        final t = ((f - lo - .3) / .4).clamp(0.0, 1.0);
+        return (t > th ? lo + 1 : lo) / l.steps;
+      }
+
+      int ch(int shift, double m) => (((c >> shift) & 255) * m).round().clamp(0, 255);
+      // One banding for the light's strength, its colour carried by the
+      // ratio between channels, so the bands of red, green and blue never
+      // step at different places (that fringes in colour). Lit faces top
+      // out at 1.3 x their colour, so a lit pedal keeps its paint.
+      final lum = (r + gg + b) / 3;
+      final q = math.min(band(lum), 1.3 - amb) / lum;
+      words[k] = 0xff000000 | (ch(16, amb + r * q) << 16) | (ch(8, amb + gg * q) << 8) | ch(0, amb + b * q);
+    }
+  }
+}
+
+P3 _unit(P3 a) {
+  final l = _len(a);
+  return l == 0 ? (0, 0, 0) : (a.$1 / l, a.$2 / l, a.$3 / l);
+}
+
 /// Draws every surface of the room on one art grid with one depth buffer,
 /// so a desk, a rack, a bass and the wall behind them hide each other per
 /// pixel, whatever order they come in. Then the canvas detail of each
@@ -314,6 +550,7 @@ SceneHits paintScene(
   double scale = 1,
   required int? Function(int owner) edge,
   void Function(Canvas canvas, Path Function(bool Function(SceneSurface s) which) region)? between,
+  SceneLighting? lighting,
 }) {
   // The grid is [scale] pixels to a logical px: the art's own pixels, so
   // nothing is computed finer than it is shown.
@@ -326,8 +563,13 @@ SceneHits paintScene(
   final depths = Float64List(words.length)..fillRange(0, words.length, double.infinity);
   final ids = Int32List(words.length)..fillRange(0, words.length, -1);
 
+  final panes = <_ProjectedFace>[];
   for (final (index, surface) in surfaces.indexed) {
     final face = _ProjectedFace.make(surface.look, camera);
+    if (surface.clear) {
+      if (face != null) panes.add(face);
+      continue;
+    }
     if (face == null) continue;
     if (face.bounds.right < left || face.bounds.left > right || face.bounds.bottom < top || face.bounds.top > bottom) continue;
     final y0 = math.max(top, face.bounds.top.floor());
@@ -351,6 +593,8 @@ SceneHits paintScene(
     }
   }
 
+  if (lighting != null) _light(lighting, camera, surfaces, words, depths, ids, left, top, width, height);
+
   // Owners per pixel, and the outline where an object meets something
   // farther away (or nothing).
   final owners = Int32List(words.length)..fillRange(0, words.length, -2);
@@ -367,6 +611,24 @@ SceneHits paintScene(
       if ((x > 0 && farther(i - 1)) || (x + 1 < width && farther(i + 1)) || (y > 0 && farther(i - width)) || (y + 1 < height && farther(i + width))) {
         words[i] = ink;
         ids[i] = -2 - ids[i]; // still this surface's, but drawn as outline
+      }
+    }
+  }
+
+  // Glass last: each pane tints what lies behind it, nearest panes on top
+  // of farther ones, and writes no depth so nothing behind it is lost.
+  for (final face in panes) {
+    final y0 = math.max(top, face.bounds.top.floor());
+    final y1 = math.min(bottom, face.bounds.bottom.ceil());
+    for (var y = y0; y < y1; y++) {
+      final row = (y - top) * width;
+      final crossings = face.crossings(y + .5);
+      for (var i = 0; i + 1 < crossings.length; i += 2) {
+        final x0 = math.max(left, (crossings[i] - .5).ceil());
+        final x1 = math.min(right, (crossings[i + 1] - .5).ceil());
+        for (var x = x0; x < x1; x++) {
+          face.tint(x, y, row + x - left, words, depths);
+        }
       }
     }
   }

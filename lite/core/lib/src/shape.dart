@@ -63,6 +63,8 @@ const shapeDecor = {
   'drawer': 'one drawer front: a handle and a label card lit while the linked file service runs',
   'files': 'folders standing in a drawer, seen from above: coloured tabs',
   'drawers': 'filing cabinet drawers: labels lit while the linked file service runs, the top drawer out while it is busy',
+  'light': 'a lamp\'s lit face (a bulb, a spotlight lens, an LED strip): glows, and in a lit space shines the way it faces',
+  'clear': 'clear glass (a display case pane): see-through, a faint tint and a highlight, hides nothing behind it',
   'rug': 'a woven rug: a border and a diamond pattern in the part\'s colour and its lighter steps',
   'books': 'a row of book spines in mixed bright colours and heights',
   'picture': 'a framed picture: a little pixel landscape (hills, sun, sky)',
