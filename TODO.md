@@ -152,3 +152,13 @@ This file contains active and near-term tasks only. Read it with the required do
 
 - [x] Open Inventory directly from the room, browse stock by physical fixture, and record typed cable ends, length evidence and jacket color.
 - [ ] Match free owned cable stock to routes, persist assignments, and expand the stockroom connector models.
+
+- [x] Model a four-tier wire shelf as a reusable room asset and refine the original BX5a from original-model references.
+
+- [x] Add reusable studio and retail furniture models for work, display and instrument storage.
+
+- [x] Replace the BX5a front slab with an inset baffle and revise its material artwork for the pixel-art room.
+- [x] Simplify the BX5a artwork to larger pixel clusters at Wilson’s request.
+
+- [x] Add sourced catalog models and trace the Yamaha DM3 from the dimensioned case section.
+- [x] Rebuild the owned Tecmojo mounting details and model the MOTU 828 chassis and controls.

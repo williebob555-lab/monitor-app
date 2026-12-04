@@ -293,7 +293,10 @@ surface details are filtered gradually with distance.
 The shape contract keeps its dimensions, placements and regular parts.
 The app reads solid artwork from its supported `x-` fields and uses
 per-pixel depth within those models to resolve the visibility of the
-hardware and surface details. The shared engine still owns picking
+hardware and surface details. Open racks place known catalog units against
+their modeled mounting plane and render them with surrounding parts in the
+same depth pass. Perforated panel pixels supply depth where the sheet is
+solid. The shared engine still owns picking
 and physical placement. The legacy room traces still use the positions
 supplied by core.
 

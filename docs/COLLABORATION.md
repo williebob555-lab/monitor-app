@@ -152,6 +152,41 @@ with a known rack height. Repeat bays as stock grows and render the bays
 near the current view. Verify installed-device behavior and complete
 cable assignment separately.
 
+### Model assets for the music store (2026-12-03)
+
+Wilson assigned store interaction to Claude and model assets to ChatGPT.
+Use `warehouse-wire-shelf` for the original four-tier rack fixture. Its
+four `surface` snaps are centered on the wire decks at 158, 568, 978,
+and 1388 mm. The top follows the existing room support rule. Use the
+named heights for lower-tier placement. The BX5a is linked by its existing
+`m-audio-bx5a` shape id and the existing XLR port id `input`. The model
+also exposes `trs-in` and `ac-in`. The new furniture shape ids are
+`maple-studio-worktable`, `walnut-display-table`, `claret-display-case`,
+and `walnut-guitar-wall`. The display case has three shelf surface
+snaps. The guitar wall has three physical yokes. Attach the instrument
+to the fixture and position it through the matching yoke geometry.
+See the [modeling guide](SHAPES.md).
+
+### BX5a front revision
+
+The BX5a body now wraps around the edge of the inset front baffle. The continuous cabinet contours and stepped vinyl, metal and cone textures are in the same shape id for existing placements. Wilson found the coarser BX5a pass acceptable. It uses a 32 × 32 cone texture and a small number of tones per surface. Check the silhouette, material separation and small highlights at room distance before applying this treatment elsewhere.
+
+### Owned equipment and rack priority (2026-12-04)
+
+Prioritize Wilson's owned items and the cases, racks and other hardware
+that support them. Use real make and model identities with manufacturer
+references for purchasable equipment. The display layout remains
+editable by Wilson. Use the approved bass to compare edge contrast,
+pixel clusters, and small hardware details at the same room scale
+before sharing a preview. For rack previews check the cover, fasteners,
+and rear clearance with the equipment actually placed.
+
+The current Tecmojo rack keeps its existing shape id. The nominal tray
+and the supported configuration (`tecmojo-11120102-shelf-supported`)
+are individually placeable accessories. The rack's `rack` snap defines
+the front mounting plane. `motu-828-2024` now carries a full 1U model
+under the existing product id. It renders at the slot's rail plane.
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated

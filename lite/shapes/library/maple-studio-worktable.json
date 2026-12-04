@@ -1,0 +1,51 @@
+{
+  "v": 1,
+  "id": "maple-studio-worktable",
+  "name": "Maple studio worktable",
+  "kind": "desk",
+  "size": [1450,700,754],
+  "basis": "estimated",
+  "sources": [
+    {"what":"Original room furniture design","note":"Designed for the virtual studio. A maple top on two welded powder-coated frames with a shallow drawer and cable tray.","seen":"2026-12-03"}
+  ],
+  "palette": {"maple":"orange.3","frame":"cyan.1","tray":"grey.3","foot":"grey.1","brass":"amber.2","joinery":"cyan.0"},
+  "parts": [
+    {"id":"maple-worktop","shape":"rbox","at":[0,0,719],"size":[1450,700,35],"color":"maple","r":15,"faces":{"top":"panel:furniture-maple-top","front":"panel:furniture-maple-edge","back":"panel:furniture-maple-edge","left":"panel:furniture-maple-edge","right":"panel:furniture-maple-edge"}},
+    {"id":"foot-0-0","shape":"rbox","at":[-611,-272,0],"size":[61,61,14],"color":"foot","r":8},
+    {"id":"steel-leg-0-0","shape":"rbox","at":[-611,-272,13],"size":[47,47,706],"color":"frame","r":7},
+    {"id":"levelling-ring-0-0","shape":"rbox","at":[-611,-272,12],"size":[48,48,8],"color":"joinery","r":6},
+    {"id":"foot-0-1","shape":"rbox","at":[-611,272,0],"size":[61,61,14],"color":"foot","r":8},
+    {"id":"steel-leg-0-1","shape":"rbox","at":[-611,272,13],"size":[47,47,706],"color":"frame","r":7},
+    {"id":"levelling-ring-0-1","shape":"rbox","at":[-611,272,12],"size":[48,48,8],"color":"joinery","r":6},
+    {"id":"side-top-beam-0","shape":"rbox","at":[-611,0,671],"size":[47,572,48],"color":"frame","r":6},
+    {"id":"side-lower-beam-0","shape":"rbox","at":[-611,0,180],"size":[42,557,35],"color":"frame","r":6},
+    {"id":"foot-1-0","shape":"rbox","at":[611,-272,0],"size":[61,61,14],"color":"foot","r":8},
+    {"id":"steel-leg-1-0","shape":"rbox","at":[611,-272,13],"size":[47,47,706],"color":"frame","r":7},
+    {"id":"levelling-ring-1-0","shape":"rbox","at":[611,-272,12],"size":[48,48,8],"color":"joinery","r":6},
+    {"id":"foot-1-1","shape":"rbox","at":[611,272,0],"size":[61,61,14],"color":"foot","r":8},
+    {"id":"steel-leg-1-1","shape":"rbox","at":[611,272,13],"size":[47,47,706],"color":"frame","r":7},
+    {"id":"levelling-ring-1-1","shape":"rbox","at":[611,272,12],"size":[48,48,8],"color":"joinery","r":6},
+    {"id":"side-top-beam-1","shape":"rbox","at":[611,0,671],"size":[47,572,48],"color":"frame","r":6},
+    {"id":"side-lower-beam-1","shape":"rbox","at":[611,0,180],"size":[42,557,35],"color":"frame","r":6},
+    {"id":"rear-stretcher","shape":"rbox","at":[0,-268,282],"size":[1185,36,49],"color":"joinery","r":5},
+    {"id":"rear-upper-crossmember","shape":"rbox","at":[0,-272,666],"size":[1190,49,53],"color":"frame","r":5},
+    {"id":"drawer-body","shape":"rbox","at":[-268,168,625],"size":[424,312,92],"color":"tray","r":7},
+    {"id":"drawer-front","shape":"rbox","at":[-268,323,632],"size":[430,24,76],"color":"frame","r":7,"faces":{"front":"panel:furniture-turquoise-enamel"}},
+    {"id":"drawer-slide-0","shape":"rbox","at":[-475,168,704],"size":[16,314,15],"color":"tray","r":3},
+    {"id":"drawer-slide-1","shape":"rbox","at":[-61,168,704],"size":[16,314,15],"color":"tray","r":3},
+    {"id":"handle-mount-0","shape":"rbox","at":[-325,339,659],"size":[16,10,14],"color":"brass","r":3},
+    {"id":"handle-mount-1","shape":"rbox","at":[-211,339,659],"size":[16,10,14],"color":"brass","r":3},
+    {"id":"handle","shape":"rbox","at":[-268,346,661],"size":[129,8,10],"color":"brass","r":4},
+    {"id":"tray-bracket-0","shape":"box","at":[-400,-235,619],"size":[32,29,66],"color":"tray"},
+    {"id":"tray-bracket-1","shape":"box","at":[400,-235,619],"size":[32,29,66],"color":"tray"},
+    {"id":"cable-tray","shape":"rbox","at":[0,-222,601],"size":[902,129,19],"color":"tray","r":4},
+    {"id":"tray-lip-0","shape":"rbox","at":[0,-277,616],"size":[902,14,37],"color":"tray","r":4},
+    {"id":"tray-lip-1","shape":"rbox","at":[0,-165,616],"size":[902,14,37],"color":"tray","r":4},
+    {"id":"tray-end-0","shape":"rbox","at":[-443,-223,616],"size":[16,110,37],"color":"tray","r":4},
+    {"id":"tray-end-1","shape":"rbox","at":[443,-223,616],"size":[16,110,37],"color":"tray","r":4}
+  ],
+  "tags": ["fine detail","furniture","studio desk","worktable"],
+  "snaps": [
+    {"id":"worktop","kind":"surface","at":[0,0,754],"size":[1390,650]}
+  ]
+}

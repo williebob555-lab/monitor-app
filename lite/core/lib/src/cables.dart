@@ -124,6 +124,29 @@ const portReach = 12.0;
         cands.add(((ly - d / 2).abs(), (0, 1, 0)));
         cands.add(((ly + d / 2).abs(), (0, -1, 0)));
       }
+    } else if (part.shape == 'wedge') {
+      final front = h * part.low;
+      final slope = d == 0 ? 0.0 : (h - front) / d;
+      final corners = [(-d / 2, 0.0), (d / 2, 0.0), (d / 2, front), (-d / 2, h)];
+      final normals = <P3>[(0, 0, -1), (0, 1, 0), _unit((0, slope, 1)), (0, -1, 0)];
+      var nearest = double.infinity;
+      for (var i = 0; i < corners.length; i++) {
+        final (y, z) = corners[i];
+        final (ey, ez) = corners[(i + 1) % corners.length];
+        final dy = ey - y, dz = ez - z;
+        final length = dy * dy + dz * dz;
+        if (length == 0) continue;
+        final u = (((ly - y) * dy + (lz - z) * dz) / length).clamp(0.0, 1.0);
+        final dyToEdge = ly - y - dy * u, dzToEdge = lz - z - dz * u;
+        final distance = dyToEdge * dyToEdge + dzToEdge * dzToEdge;
+        nearest = math.min(nearest, distance);
+        cands.add((math.sqrt(distance + math.pow(over(lx, w / 2), 2)), normals[i]));
+      }
+      final within = ly.abs() <= d / 2 && lz >= 0 && lz <= h - (ly + d / 2) * slope;
+      final sideGap = within ? 0.0 : nearest;
+      cands.add((math.sqrt(math.pow(lx - w / 2, 2) + sideGap), (1, 0, 0)));
+      cands.add((math.sqrt(math.pow(lx + w / 2, 2) + sideGap), (-1, 0, 0)));
+
     } else if (part.shape == 'cylinder') {
       final r = w / 2, radial = math.sqrt(lx * lx + ly * ly);
       final side = radial < 1e-9 ? (0.0, -1.0, 0.0) : (lx / radial, ly / radial, 0.0);

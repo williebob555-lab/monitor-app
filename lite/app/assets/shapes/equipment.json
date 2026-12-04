@@ -608,42 +608,6 @@
     },
     {
       "v": 1,
-      "id": "motu-828-2024",
-      "name": "MOTU 828 (2024)",
-      "kind": "audio-interface",
-      "size": [482, 311, 44],
-      "basis": "spec",
-      "sources": [
-        {
-          "url": "https://www.thomann.co.uk/motu_828_2024.htm",
-          "what": "dimensions",
-          "note": "Retailer page, W x D x H; 1U rack width",
-          "seen": "2026-12-01"
-        }
-      ],
-      "maker": "MOTU",
-      "model": "828 (2024)",
-      "palette": {
-        "body": "grey.2"
-      },
-      "parts": [
-        {
-          "id": "body",
-          "shape": "box",
-          "at": [0, 0, 0],
-          "size": [482, 311, 44],
-          "color": "body",
-          "faces": {
-            "front": "knobs"
-          }
-        }
-      ],
-      "tags": [
-        "motu"
-      ]
-    },
-    {
-      "v": 1,
       "id": "synology-ds1522plus",
       "name": "Synology DS1522+",
       "kind": "nas",

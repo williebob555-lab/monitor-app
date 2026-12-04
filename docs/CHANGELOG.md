@@ -388,3 +388,12 @@ This file records completed user-visible, operational, architectural, packaging,
 - Shape authoring can build a true recessed round socket and sleeve in a rectangular front or rear panel from dimensions. The manual editor and the local model produce the same validated shape.
 
 - Open Inventory from the room to browse gear shelves, a cable wall and a rack display. Pick a connector to filter visible cables, and record the ends, color and length with its source.
+
+- Add a four-tier wire shelf with real lattice decks and placement surfaces. Rebuild the original BX5a with its silver driver plate, recessed woven cone, deep rear duct and three typed rear sockets.
+- Add a maple worktable, low walnut display table, claret display case and three-hanger guitar wall to the room catalog.
+
+- Refine the BX5a with a rounded cabinet lip, inset baffle, tweeter waveguide opening, and stepped pixel shading for its vinyl, driver plate and cone.
+- Simplify the BX5a finish with a smaller palette and larger pixel clusters on the cabinet, driver plate and cone.
+
+- Add the Yamaha DM3, Moog Mother-32, On-Stage KS7190, K&M 26740, and Auralex ProPanel B224 from manufacturer references.
+- Seat the Tecmojo cover below its frame, show the shelf bends and mounting hardware, and draw the full MOTU 828 in the rack. Perforated shelves now obey the scene depth buffer.

@@ -1,0 +1,39 @@
+{
+  "v": 1,
+  "id": "konig-meyer-26740",
+  "name": "K&M 26740 monitor stand",
+  "kind": "stand",
+  "size": [450,450,1050],
+  "basis": "spec",
+  "sources": [
+    {"url":"https://www.k-m.de/kmPdf/datasheet?ordernumber=26740-022-55","what":"König & Meyer 26740 datasheet","note":"450 mm cast round base, 205 × 245 mm plate, 35 mm upper tube. Physical pose of 1050 mm lies within the published 950–1450 mm range. Minor hardware sized from manufacturer photos.","seen":"2026-12-03"}
+  ],
+  "palette": {"base":"grey.2","post":"grey.3","stem":"grey.5","grip":"grey.1","mount":"grey.4","pad":"grey.1","metal":"grey.8"},
+  "parts": [
+    {"id":"cast-round-base","shape":"cylinder","at":[0,0,0],"size":[450,450,24],"color":"base","sides":24,"taper":0.93},
+    {"id":"center-boss","shape":"cylinder","at":[0,0,20],"size":[94,94,28],"color":"mount","sides":16,"taper":0.81},
+    {"id":"lower-steel-post","shape":"cylinder","at":[0,0,45],"size":[45,45,731],"color":"post","sides":16},
+    {"id":"upper-telescoping-post","shape":"cylinder","at":[0,0,755],"size":[35,35,276],"color":"stem","sides":16},
+    {"id":"height-collar","shape":"cylinder","at":[0,0,762],"size":[57,57,39],"color":"grip","sides":16},
+    {"id":"locking-screw-stud","shape":"box","at":[0,28,773],"size":[13,18,13],"color":"metal"},
+    {"id":"locking-screw-knob","shape":"box","at":[0,41,765],"size":[29,19,29],"color":"grip"},
+    {"id":"safety-hook-neck","shape":"rbox","at":[22,-4,781],"size":[13,19,30],"color":"mount","r":4},
+    {"id":"safety-hook-return","shape":"rbox","at":[26,2,802],"size":[17,8,9],"color":"metal","r":2},
+    {"id":"plate-thread-boss","shape":"cylinder","at":[0,0,1021],"size":[51,51,22],"color":"mount","sides":16},
+    {"id":"monitor-bearing-plate","shape":"rbox","at":[0,0,1041],"size":[205,245,4],"color":"mount","r":1.8},
+    {"id":"rubber-bearing-point-0-0","shape":"cylinder","at":[-81,-102,1044],"size":[17,17,6],"color":"pad","sides":16},
+    {"id":"rubber-bearing-point-0-1","shape":"cylinder","at":[-81,102,1044],"size":[17,17,6],"color":"pad","sides":16},
+    {"id":"rubber-bearing-point-1-0","shape":"cylinder","at":[81,-102,1044],"size":[17,17,6],"color":"pad","sides":16},
+    {"id":"rubber-bearing-point-1-1","shape":"cylinder","at":[81,102,1044],"size":[17,17,6],"color":"pad","sides":16}
+  ],
+  "maker": "König & Meyer",
+  "model": "26740-022-55",
+  "tags": ["fine detail","catalog product"],
+  "x-pixel-profiles": [
+    {"part":"locking-screw-stud","outline":[[1,0.5],[0.982963,0.62941],[0.933013,0.75],[0.853553,0.853553],[0.75,0.933013],[0.62941,0.982963],[0.5,1],[0.37059,0.982963],[0.25,0.933013],[0.146447,0.853553],[0.066987,0.75],[0.017037,0.62941],[0,0.5],[0.017037,0.37059],[0.066987,0.25],[0.146447,0.146447],[0.25,0.066987],[0.37059,0.017037],[0.5,0],[0.62941,0.017037],[0.75,0.066987],[0.853553,0.146447],[0.933013,0.25],[0.982963,0.37059]],"bevel":0.14},
+    {"part":"locking-screw-knob","outline":[[1,0.5],[0.982963,0.62941],[0.933013,0.75],[0.853553,0.853553],[0.75,0.933013],[0.62941,0.982963],[0.5,1],[0.37059,0.982963],[0.25,0.933013],[0.146447,0.853553],[0.066987,0.75],[0.017037,0.62941],[0,0.5],[0.017037,0.37059],[0.066987,0.25],[0.146447,0.146447],[0.25,0.066987],[0.37059,0.017037],[0.5,0],[0.62941,0.017037],[0.75,0.066987],[0.853553,0.146447],[0.933013,0.25],[0.982963,0.37059]],"bevel":0.32}
+  ],
+  "snaps": [
+    {"id":"rubber-bearing-points","kind":"surface","at":[0,0,1050],"size":[205,245]}
+  ]
+}

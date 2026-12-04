@@ -1,0 +1,53 @@
+{
+  "v": 1,
+  "id": "claret-display-case",
+  "name": "Claret display case",
+  "kind": "shelf",
+  "size": [1020,460,1620],
+  "basis": "estimated",
+  "sources": [
+    {"what":"Original room furniture design","note":"An original open-front showcase with inset tiers, linen backing, lighting strips and two drawers.","seen":"2026-12-03"}
+  ],
+  "palette": {"claret":"pink.0","lip":"pink.1","lining":"warm.2","trim":"amber.2","light":"amber.4","dark":"violet.0","foot":"grey.2"},
+  "parts": [
+    {"id":"shadow-plinth","shape":"rbox","at":[0,-7,0],"size":[956,395,78],"color":"dark","r":9},
+    {"id":"base-carcase","shape":"rbox","at":[0,-6,67],"size":[1000,411,320],"color":"claret","r":9,"faces":{"left":"panel:furniture-claret-lacquer","right":"panel:furniture-claret-lacquer"}},
+    {"id":"case-side-0","shape":"rbox","at":[-491,0,373],"size":[38,430,1208],"color":"claret","r":6,"faces":{"left":"panel:furniture-claret-lacquer","right":"panel:furniture-claret-lacquer","front":"panel:furniture-claret-lacquer"}},
+    {"id":"edge-bead-0","shape":"rbox","at":[-491,208,392],"size":[11,11,1174],"color":"trim","r":3},
+    {"id":"case-side-1","shape":"rbox","at":[491,0,373],"size":[38,430,1208],"color":"claret","r":6,"faces":{"left":"panel:furniture-claret-lacquer","right":"panel:furniture-claret-lacquer","front":"panel:furniture-claret-lacquer"}},
+    {"id":"edge-bead-1","shape":"rbox","at":[491,208,392],"size":[11,11,1174],"color":"trim","r":3},
+    {"id":"solid-back","shape":"box","at":[0,-204,374],"size":[946,22,1207],"color":"claret","faces":{"back":"panel:furniture-claret-lacquer"}},
+    {"id":"woven-backing-0","shape":"box","at":[0,-191,393],"size":[940,7,371],"color":"lining","faces":{"front":"panel:furniture-warm-display-linen"}},
+    {"id":"tier-0","shape":"rbox","at":[0,-1,371],"size":[946,402,22],"color":"claret","r":5,"faces":{"top":"panel:furniture-claret-lacquer"}},
+    {"id":"tier-brass-edge-0","shape":"rbox","at":[0,201,377],"size":[923,8,9],"color":"trim","r":2},
+    {"id":"light-channel-0","shape":"rbox","at":[0,147,755],"size":[842,22,12],"color":"dark","r":3},
+    {"id":"light-strip-0","shape":"rbox","at":[0,148,754],"size":[811,10,2.5],"color":"light","r":1},
+    {"id":"woven-backing-1","shape":"box","at":[0,-191,788],"size":[940,7,371],"color":"lining","faces":{"front":"panel:furniture-warm-display-linen"}},
+    {"id":"tier-1","shape":"rbox","at":[0,-1,766],"size":[946,402,22],"color":"claret","r":5,"faces":{"top":"panel:furniture-claret-lacquer"}},
+    {"id":"tier-brass-edge-1","shape":"rbox","at":[0,201,772],"size":[923,8,9],"color":"trim","r":2},
+    {"id":"light-channel-1","shape":"rbox","at":[0,147,1150],"size":[842,22,12],"color":"dark","r":3},
+    {"id":"light-strip-1","shape":"rbox","at":[0,148,1149],"size":[811,10,2.5],"color":"light","r":1},
+    {"id":"woven-backing-2","shape":"box","at":[0,-191,1183],"size":[940,7,399],"color":"lining","faces":{"front":"panel:furniture-warm-display-linen"}},
+    {"id":"tier-2","shape":"rbox","at":[0,-1,1161],"size":[946,402,22],"color":"claret","r":5,"faces":{"top":"panel:furniture-claret-lacquer"}},
+    {"id":"tier-brass-edge-2","shape":"rbox","at":[0,201,1167],"size":[923,8,9],"color":"trim","r":2},
+    {"id":"light-channel-2","shape":"rbox","at":[0,147,1573],"size":[842,22,12],"color":"dark","r":3},
+    {"id":"light-strip-2","shape":"rbox","at":[0,148,1572],"size":[811,10,2.5],"color":"light","r":1},
+    {"id":"top-cap","shape":"rbox","at":[0,0,1579],"size":[1020,430,41],"color":"claret","r":12,"faces":{"top":"panel:furniture-claret-lacquer","front":"panel:furniture-claret-lacquer"}},
+    {"id":"drawer-reveal-0","shape":"rbox","at":[-244,197,101],"size":[483,21,245],"color":"dark","r":7},
+    {"id":"drawer-panel-0","shape":"rbox","at":[-244,207,108],"size":[469,14,229],"color":"claret","r":6,"faces":{"front":"panel:furniture-claret-lacquer"}},
+    {"id":"pull-mount-0-0","shape":"rbox","at":[-299,216,265],"size":[14,11,14],"color":"trim","r":3},
+    {"id":"pull-mount-0-1","shape":"rbox","at":[-189,216,265],"size":[14,11,14],"color":"trim","r":3},
+    {"id":"brass-pull-0","shape":"rbox","at":[-244,223,269],"size":[128,10,8],"color":"trim","r":3},
+    {"id":"drawer-reveal-1","shape":"rbox","at":[244,197,101],"size":[483,21,245],"color":"dark","r":7},
+    {"id":"drawer-panel-1","shape":"rbox","at":[244,207,108],"size":[469,14,229],"color":"claret","r":6,"faces":{"front":"panel:furniture-claret-lacquer"}},
+    {"id":"pull-mount-1-0","shape":"rbox","at":[189,216,265],"size":[14,11,14],"color":"trim","r":3},
+    {"id":"pull-mount-1-1","shape":"rbox","at":[299,216,265],"size":[14,11,14],"color":"trim","r":3},
+    {"id":"brass-pull-1","shape":"rbox","at":[244,223,269],"size":[128,10,8],"color":"trim","r":3}
+  ],
+  "tags": ["fine detail","furniture","open-front display case","store fixture"],
+  "snaps": [
+    {"id":"tier-0","kind":"surface","at":[0,-1,393],"size":[907,364]},
+    {"id":"tier-1","kind":"surface","at":[0,-1,788],"size":[907,364]},
+    {"id":"tier-2","kind":"surface","at":[0,-1,1183],"size":[907,364]}
+  ]
+}
