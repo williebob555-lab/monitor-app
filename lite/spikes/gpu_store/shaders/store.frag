@@ -17,8 +17,11 @@ in vec3 v_color;
 
 out vec4 frag_color;
 
-float bayer(int x, int y) {
-  int i = (y & 3) * 4 + (x & 3);
+// GLSL ES 1.0 (older GPUs, the emulator) has no bitwise operators, so
+// the cell position wraps with mod().
+float bayer(vec2 cell) {
+  vec2 m = mod(cell, 4.0);
+  int i = int(m.y) * 4 + int(m.x);
   // 0 8 2 10 / 12 4 14 6 / 3 11 1 9 / 15 7 13 5
   float v = 0.0;
   if (i == 0) v = 0.0; else if (i == 1) v = 8.0; else if (i == 2) v = 2.0; else if (i == 3) v = 10.0;
@@ -61,8 +64,7 @@ void main() {
     float cell = exp2(ceil(log2(max(foot, 1.0))));
     vec3 a = abs(n);
     vec2 uv = a.z > max(a.x, a.y) ? v_world.xy : (a.x > a.y ? v_world.yz : v_world.xz);
-    ivec2 c = ivec2(floor(uv / cell));
-    float th = bayer(c.x, c.y);
+    float th = bayer(floor(uv / cell));
     float steps = frag_info.settings.y;
     float f = lum * steps;
     float lo = floor(f);
