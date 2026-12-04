@@ -75,7 +75,20 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     if (l.length > 240) l.removeRange(0, l.length - 240);
   }
 
+  // A Ticker stops for good when its callback throws (it never schedules
+  // the next tick), so everything here is caught and shown on screen. The
+  // first ticks on Android can come before the window has a size; those
+  // are skipped instead of drawing into a 0 x 0 target.
   void _tick(Duration now) {
+    try {
+      _frame(now);
+    } catch (e, s) {
+      _ticker.stop();
+      setState(() => _error = '$e\n$s');
+    }
+  }
+
+  void _frame(Duration now) {
     final store = _store;
     if (store == null || !mounted) return;
     if (_last != null) {
@@ -100,19 +113,16 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     }
     _last = now;
     final size = MediaQuery.sizeOf(context);
+    if (size.shortestSide < 1) return;
     final k = _fine ? 1.0 : 320 / size.shortestSide;
     final w = (size.width * k).round(), h = (size.height * k).round();
     final sw = Stopwatch()..start();
-    try {
-      final img = store.render(w, h, _t, _copies);
-      _encode.add(sw.elapsedMicroseconds / 1000);
-      _trim(_encode);
-      setState(() => _image = img);
-    } catch (e, s) {
-      _ticker.stop();
-      setState(() => _error = '$e\n$s');
-    }
+    final img = store.render(w, h, _t, _copies);
+    _encode.add(sw.elapsedMicroseconds / 1000);
+    _trim(_encode);
+    setState(() => _image = img);
   }
+
 
   @override
   void dispose() {
