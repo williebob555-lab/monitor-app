@@ -4,7 +4,7 @@
  "name": "Mug",
  "kind": "mug",
  "size": [
-  130,
+  124,
   100,
   100
  ],
@@ -53,20 +53,52 @@
    "sides": 12
   },
   {
-   "id": "handle",
+   "id": "handle-top",
    "shape": "rbox",
    "at": [
-    45,
+    42,
     0,
-    25
+    68
    ],
    "size": [
-    30,
-    20,
-    55
+    34,
+    14,
+    12
    ],
    "color": "mug",
-   "r": 8
+   "r": 4
+  },
+  {
+   "id": "handle-bottom",
+   "shape": "rbox",
+   "at": [
+    42,
+    0,
+    22
+   ],
+   "size": [
+    34,
+    14,
+    12
+   ],
+   "color": "mug",
+   "r": 4
+  },
+  {
+   "id": "handle-grip",
+   "shape": "rbox",
+   "at": [
+    54,
+    0,
+    22
+   ],
+   "size": [
+    10,
+    14,
+    58
+   ],
+   "color": "mug",
+   "r": 4
   }
  ]
 }

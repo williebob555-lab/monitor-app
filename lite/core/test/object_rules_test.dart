@@ -48,6 +48,20 @@ void main() {
     expect(said, contains('Lamp stands on Desk, but its centre is off its top'));
   });
 
+  test('a handheld mic stands only in a mic stand', () {
+    final room = Room(id: 'r', name: 'R', left: 3000, right: 3000)
+      ..objects.addAll([
+        RoomObject(id: 'stand', kind: 'mic-stand', name: 'Stand', a: 1500, b: 1500, w: 584, d: 584, h: 1136),
+        RoomObject(id: 'mic', kind: 'microphone', name: 'Mic', a: 500, b: 500, w: 52, d: 52, h: 164),
+      ]);
+    expect(checkRoomReality(room).single.text, "Mic can't stand on its own; it belongs in a mic-stand.");
+    room.object('mic')!
+      ..on = 'stand'
+      ..a = 1500
+      ..b = 1500;
+    expect(checkRoomReality(room), isEmpty, reason: '${checkRoomReality(room)}');
+  });
+
   test('a box above the floor floats', () {
     final room = Room(id: 'r', name: 'R', left: 3000, right: 3000)
       ..objects.add(RoomObject(id: 'box', kind: 'box', name: 'Box', a: 1500, b: 1500, z: 200, w: 300, d: 300, h: 300));
