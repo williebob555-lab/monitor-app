@@ -217,7 +217,6 @@ class RoomPainter extends CustomPainter {
     // Drawn after the depth pass, over it: an open-frame rack's faceplates
     // and see-through panels have holes, so they hide nothing.
     final overlays = <void Function()>[];
-    if (shell && !thumb) _shell(canvas, surfaces, overlays);
     // No drawing order: the depth buffer settles who is in front.
     // Standing inside, only what the view can see is built: anything wholly
     // behind the eye or past a screen edge is left out before its parts
@@ -227,6 +226,8 @@ class RoomPainter extends CustomPainter {
       for (final o in room.objects)
         if (!const {'door', 'window'}.contains(o.kind) && _inView(o, size)) o: boxesOf(room, o, open: _isOpen(o)),
     };
+    final lights = thumb ? const <SceneLight>[] : _lights();
+    if (shell && !thumb) _shell(canvas, surfaces, overlays, lit: lights.isNotEmpty);
     final owners = objects.keys.toList();
     for (final (owner, MapEntry(key: object, value: parts)) in objects.entries.indexed) {
       final shape = room.library.forObject(object.shape, object.kind);
@@ -267,12 +268,11 @@ class RoomPainter extends CustomPainter {
             _ => 0xff17131f,
           },
     ];
-    final lights = _lights();
     if (sceneTiming) sceneTimes['build'] = clock.elapsedMicroseconds / 1000;
     if (sceneTiming) sceneTimes['surfaces'] = surfaces.length.toDouble();
     final hits = paintScene(canvas, size, cam, surfaces,
         scale: scale,
-        lighting: lights.isEmpty ? null : SceneLighting(lights, ambient: room.closed ? .7 : .8),
+        lighting: lights.isEmpty ? null : _lighting(lights),
         edge: (owner) => // Cables (owners past the objects) get no outline: a thin jacket
         // would be all ink.
         owner < 0 || owner >= edges.length ? null : edges[owner],
@@ -329,15 +329,80 @@ class RoomPainter extends CustomPainter {
   /// shines from that face's middle the way it faces. A shape tagged
   /// `spotlight` throws a narrow cone, `led strip` a wide soft wash, any
   /// other lamp a wide cone.
+  /// How the scene is lit: the store's fixtures and the room's own sources
+  /// ([roomLights]), with soft shadows and darker corners from
+  /// [RoomLighting], banded. A closed store is dim between its fixtures;
+  /// a room keeps its daylight look (the palette's own shading) and gains
+  /// pools of lamp and screen light, shadows and corners.
+  SceneLighting _lighting(List<SceneLight> lights) {
+    // Shadows and corner darkening on the CPU are too slow for a phone
+    // frame (a packed store: seconds per frame). Off until the scene draws
+    // on the GPU, where they become a shadow map and screen-space AO.
+    if (!cpuShadows) return SceneLighting(lights, ambient: room.closed ? .7 : 1.0);
+    final lit = _roomLighting(lights);
+    final index = Map<SceneLight, int>.identity();
+    for (final (i, l) in lights.indexed) {
+      index[l] = i;
+    }
+    return SceneLighting(
+      lights,
+      ambient: room.closed ? .7 : 1.0,
+      visibility: (p, n, l) => lit.visibility(index[l]!, p, n),
+      // Occlusion in a few hard bands: a corner or the floor under a desk
+      // steps darker in rings that stay put on the surface.
+      ambientAt: (p, n) => .62 + .38 * ((lit.ambient(p, n) * 5).round() / 5),
+    );
+  }
+
+  /// Soft shadows and ambient occlusion from [RoomLighting] (CPU).
+  static bool cpuShadows = false;
+
+  static final _litCache = <String, RoomLighting>{};
+
+  // One RoomLighting per arrangement of the room and its lights: its
+  // world-grid caches are reused frame after frame, rebuilt only when
+  // something moves or a light changes.
+  RoomLighting _roomLighting(List<SceneLight> lights) {
+    final key = StringBuffer('${room.id}|${room.left}|${room.right}|${room.layout}');
+    for (final o in room.objects) {
+      key.write('|${o.id},${o.shape},${o.a.round()},${o.b.round()},${o.z.round()},${o.rot.round()},${o.w.round()},${o.d.round()},${o.h.round()},${o.on}');
+    }
+    for (final l in lights) {
+      key.write('|L${l.at.$1.round()},${l.at.$2.round()},${l.at.$3.round()},${l.power}');
+    }
+    final k = key.toString();
+    final hit = _litCache[k];
+    if (hit != null) return hit;
+    if (_litCache.length > 4) _litCache.clear();
+    return _litCache[k] = RoomLighting(room, lights);
+  }
+
   /// Lamps light the room from off screen too, so every lamp in the
-  /// room counts, seen or not.
+  /// room counts, seen or not (only lamps are built for this, not the
+  /// whole room).
   List<SceneLight> _lights() {
     final out = <SceneLight>[];
-    for (final o in room.objects) {
-      final shape = room.library.forObject(o.shape, o.kind);
-      if (!shape.parts.any((p) => p.faces.values.contains('light'))) continue;
-      final tags = shape.tags;
-      for (final b in boxesOf(room, o, open: _isOpen(o))) {
+    final lamps = {
+      for (final o in room.objects)
+        if (room.library.forObject(o.shape, o.kind).parts.any((p) => p.faces.values.contains('light'))) o: boxesOf(room, o, open: _isOpen(o)),
+    };
+    // The room's own sources: lamps without a modelled bulb, screens that
+    // are on, daylight through windows.
+    final bulbs = {
+      for (final MapEntry(key: o, value: parts) in lamps.entries)
+        if (parts.any((b) => b.decor.values.contains('light'))) o.id,
+    };
+    out.addAll(roomLights(room, isOn: (o) {
+      if (bulbs.contains(o.id)) return false;
+      if (o.kind == 'lamp') return true;
+      final ids = o.ids;
+      if (ids.isEmpty) return false;
+      final level = live.levelOfAll(ids);
+      return level != Level.inactive;
+    }));
+    for (final MapEntry(key: o, value: parts) in lamps.entries) {
+      final tags = room.library.forObject(o.shape, o.kind).tags;
+      for (final b in parts) {
         for (final f in b.faces()) {
           if (b.decorOn(f.side) != 'light') continue;
           final c = f.corners;
@@ -425,12 +490,17 @@ class RoomPainter extends CustomPainter {
 
   /// The floor and walls as surfaces of the depth pass ([owner] -1), their
   /// finishes drawn with the canvas where they show.
-  void _shell(Canvas c, List<SceneSurface> surfaces, List<void Function()> overlays) {
+  void _shell(Canvas c, List<SceneSurface> surfaces, List<void Function()> overlays, {bool lit = false}) {
     if (cam.perspective) return _shellInside(surfaces);
     final (floor, lw, rw) = roomShell(room);
     final fl = Textures.floor(room.floor);
-    surfaces.add(_flat(floor, fl == null ? px('warm', 2) : px('warm', 1), -1, (c) => _face(c, floor, (c, w, h) {
-      c.drawRect(Rect.fromLTWH(0, 0, w, h), fl == null ? fill(px('warm', 2)) : Textures.tiled(fl, Textures.floorMm(room.floor)));
+    // Lit, the floor and wallpaper are drawn per pixel in the depth pass
+    // (TiledPixels) so light, shadow and corners fall on them; only trim
+    // (baseboards, doors, the plan grid) stays canvas detail.
+    SceneSurface tiled(Face f, String key, (int, int, double, Color Function(int, int)) p, Color base, void Function(Canvas c) draw) =>
+        SceneSurface((geometry: f, colour: base, artwork: TiledPixels(key, p, f.width, f.height), hairline: false, grain: false, glass: null), -1, draw: draw);
+    void floorDraw(Canvas c) => _face(c, floor, (c, w, h) {
+      if (!lit) c.drawRect(Rect.fromLTWH(0, 0, w, h), fl == null ? fill(px('warm', 2)) : Textures.tiled(fl, Textures.floorMm(room.floor)));
       if (editing) {
         // A 500 mm grid on the plan, for placing things.
         final g = stroke(px('warm', 1), onePx * 3 / _scaleOf(floor));
@@ -441,7 +511,10 @@ class RoomPainter extends CustomPainter {
           c.drawLine(Offset(0, y), Offset(w, y), g);
         }
       }
-    })));
+    });
+    surfaces.add(lit
+        ? tiled(floor, 'floor:${room.floor}', floorPattern(room.floor), px('warm', 1), floorDraw)
+        : _flat(floor, fl == null ? px('warm', 2) : px('warm', 1), -1, floorDraw));
     for (final wall in [lw, rw]) {
       if (!room.walled) break;
       if (cam.pitch > 80) {
@@ -453,12 +526,12 @@ class RoomPainter extends CustomPainter {
       if (!wall.visibleFor(cam)) continue;
       final finish = wall.side == 'left-wall' ? room.wallLeft : room.wallRight;
       final wi = Textures.wall(finish);
-      surfaces.add(_flat(wall, px('grey', 6), -1, (c) => _face(c, wall, (c, w, h) {
+      void wallDraw(Canvas c) => _face(c, wall, (c, w, h) {
         final wallpaper = wi == null ? fill(px('grey', 6)) : Textures.tiled(wi, Textures.wallMm(finish));
         if (wall.side == 'right-wall' && finish == 'paint-grey') {
           wallpaper.colorFilter = ColorFilter.mode(px('grey', 5), BlendMode.darken);
         }
-        c.drawRect(Rect.fromLTWH(0, 0, w, h), wallpaper);
+        if (!lit) c.drawRect(Rect.fromLTWH(0, 0, w, h), wallpaper);
         // Baseboard and a top edge.
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 90), fill(px('warm', 1)));
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 12), fill(px('warm', 2)));
@@ -481,7 +554,8 @@ class RoomPainter extends CustomPainter {
             c.drawRect(Rect.fromLTWH(r.center.dx - 10, r.top + 40, 20, r.height - 80), fill(px('grey', 9)));
           }
         }
-      })));
+      });
+      surfaces.add(lit ? tiled(wall, 'wall:$finish', wallPattern(finish), px('grey', 6), wallDraw) : _flat(wall, px('grey', 6), -1, wallDraw));
     }
     // A closed room's other walls and ceiling: only those facing the
     // camera, so from above they never block the view in.

@@ -109,6 +109,22 @@ engine changes on a Claude branch.
    at room distance and close up. Verify picks and drag operations
    through glides, and profile the installed phone and tablet.
 
+### Telemetry devices never run the 3D view (Wilson 2026-12-04)
+
+Servers and any device that only collects telemetry run `monitor-agent`
+(lite/core/bin/monitor_agent.dart, the Docker collector image). They never
+load the room renderer, lighting, models or the store.
+
+- Rendering lives in lite/app (Flutter). The agent's collection path must
+  never import the geometry helpers in core (room_view, lighting, cables,
+  object_rules, shapes). The agent is compiled AOT, so unused code is
+  dropped.
+- Shape and model files (lite/shapes, app/assets/shapes) ship only with
+  the app, never in the collector image.
+- After rendering changes, run `dart compile exe bin/monitor_agent.dart`
+  and compare the size with main. On 2026-12-04 it was 11.16 MB, against
+  11.08 MB on main, and none of the lighting code was in the binary.
+
 ### Object rules (both agents, 2026-12-03)
 
 Wilson: "You and chat are having a really hard time following logical

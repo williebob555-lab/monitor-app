@@ -583,7 +583,7 @@
       "id": "laptop",
       "name": "Laptop",
       "kind": "laptop",
-      "size": [330, 230, 220],
+      "size": [330, 300, 208],
       "basis": "estimated",
       "palette": {
         "body": "grey.7",
@@ -593,7 +593,7 @@
         {
           "id": "base",
           "shape": "box",
-          "at": [0, 0, 0],
+          "at": [0, 35, 0],
           "size": [330, 230, 14],
           "color": "body",
           "faces": {
@@ -604,12 +604,13 @@
         {
           "id": "screen",
           "shape": "box",
-          "at": [0, -110, 14],
-          "size": [330, 8, 206],
+          "at": [0, -75, 14],
+          "size": [330, 8, 194],
           "color": "lid",
           "faces": {
             "front": "glass"
-          }
+          },
+          "lean": -20
         }
       ]
     },

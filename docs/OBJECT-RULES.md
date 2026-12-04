@@ -48,7 +48,10 @@ cd lite/core && dart run tool/reality.dart /path/to/Monitor
 1. Run `tool/reality.dart` on the real folder. Fix or list every line.
 2. Render what changed from several sides: front, both sides, back and
    above, plus close-ups of contacts and plugs. Use `cable_shot_test.dart`
-   and `room_shots_test.dart`.
+   and `room_shots_test.dart`. Every model alone from six sides (front,
+   right, back, left, above, below):
+   `REVIEW_SHOT=/tmp/review flutter test test/review_shot_test.dart`
+   (`REVIEW_ONLY=id1,id2` for a few).
 3. Compare the renders with the reference photos and spec drawings in the
    project (`docs/art/`, project files). Where there is no photo, say the
    model is from dimensions only.

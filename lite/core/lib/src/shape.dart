@@ -796,11 +796,12 @@ final List<Map<String, Object?>> builtinShapeJson = [
     ],
   },
   {
-    'v': 1, 'id': 'laptop', 'name': 'Laptop', 'kind': 'laptop', 'size': [330, 230, 220], 'basis': 'estimated',
+    'v': 1, 'id': 'laptop', 'name': 'Laptop', 'kind': 'laptop', 'size': [330, 300, 208], 'basis': 'estimated',
     'palette': {'body': 'grey.7', 'lid': 'grey.6'},
     'parts': [
-      _part('base', 'box', [0, 0, 0], [330, 230, 14], faces: {'top': 'keys', 'front': 'led'}),
-      _part('screen', 'box', [0, -110, 14], [330, 8, 206], color: 'lid', faces: {'front': 'glass'}),
+      // Lid open about 110°, as a real one stands.
+      _part('base', 'box', [0, 35, 0], [330, 230, 14], faces: {'top': 'keys', 'front': 'led'}),
+      _part('screen', 'box', [0, -75, 14], [330, 8, 194], color: 'lid', faces: {'front': 'glass'}, lean: -20),
     ],
   },
   {

@@ -29,7 +29,7 @@ class RealityProblem {
 
 /// The rules, by id, in a sentence each (docs/OBJECT-RULES.md).
 const realityRules = {
-  'supported': 'Nothing floats: a thing stands on the floor, on a surface its centre is over, or hangs on a wall.',
+  'supported': 'Nothing floats or falls over: a thing stands on the floor, on a surface its centre is over, in what holds it (a mic in its stand), or hangs on a wall.',
   'solid': 'Nothing passes into anything else.',
   'inside': 'Everything is inside the room and under its ceiling.',
   'cable-ends': 'Every cable runs from a socket to a socket it fits, one plug per socket.',
@@ -43,6 +43,10 @@ const _onWalls = {'door', 'window', 'poster', 'picture', 'clock', 'hanger'};
 
 /// Kinds hung from the ceiling: held by whatever reaches their top.
 const _fromCeiling = {'ceiling-light', 'truss', 'beam'};
+
+/// Things that fall over unless something holds them: kind -> the kind that
+/// holds it (a handheld mic stands on its plug end only in a stand's clip).
+const _heldOnly = {'microphone': 'mic-stand'};
 
 /// What in [room] couldn't be so in a real room. [reports] are the device
 /// files (their links are cables too).
@@ -70,6 +74,9 @@ List<RealityProblem> checkRoomReality(Room room, {Iterable<Report> reports = con
         out.add(RealityProblem('supported', o.id, '${o.name} hangs in the air, ${math.min(toLeft, toRight).round()} mm from the nearest wall.'));
       }
       continue;
+    }
+    if (_heldOnly.containsKey(o.kind) && (o.on == null || room.object(o.on!)?.kind != _heldOnly[o.kind])) {
+      out.add(RealityProblem('supported', o.id, '${o.name} can\'t stand on its own; it belongs in a ${_heldOnly[o.kind]}.'));
     }
     if (o.on == null) {
       if (o.z.abs() > 1) out.add(RealityProblem('supported', o.id, '${o.name} floats ${o.z.round()} mm above the floor.'));

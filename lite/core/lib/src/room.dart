@@ -216,6 +216,9 @@ class RoomObject {
     final p = nums(at, 2), s = nums(size, 3);
     if (p == null || s == null || s.any((x) => x <= 0)) return null;
     final z = at is List && at.length > 2 && at[2] is num ? (at[2] as num).toDouble() : 0.0;
+    // A laptop saved at the old default size (lid straight up) was never
+    // sized by hand: it takes today's, lid open the way a real one stands.
+    if (kind == 'laptop' && s[0] == 330 && s[1] == 230 && s[2] == 220) s.setAll(0, [defaultSizes['laptop']!.$1, defaultSizes['laptop']!.$2, defaultSizes['laptop']!.$3]);
     String? str(String k) => j[k] is String && (j[k] as String).isNotEmpty ? j[k] as String : null;
     return RoomObject(
       id: id,
@@ -839,7 +842,7 @@ const defaultSizes = <String, (double, double, double)>{
   'table': (1200, 600, 740),
   'monitor': (610, 180, 420),
   'tower': (210, 450, 460),
-  'laptop': (330, 230, 220), // open
+  'laptop': (330, 300, 208), // open, lid at about 110°
   'phone': (80, 165, 10),
   'tablet': (250, 165, 8),
   'speaker': (180, 250, 300),
