@@ -44,15 +44,30 @@ jobs:
           flutter pub get
           flutter build apk --release
           mkdir -p ../../../out && cp build/app/outputs/flutter-apk/app-release.apk ../../../out/gpu-store-spike.apk
+          flutter build apk --release --dart-define=AUTO=true
+          cp build/app/outputs/flutter-apk/app-release.apk ../../../out/gpu-store-spike-auto.apk
       - uses: actions/upload-artifact@v4
         with:
           name: gpu-store-spike
           path: out/gpu-store-spike.apk
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run it on an emulator (picture and logged times)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: sh lite/spikes/gpu_store/tool/emulator_run.sh out
       - name: Publish as a pre-release (direct download on a phone)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=gpu-spike-${{ github.run_number }}
-          gh release create "$tag" out/gpu-store-spike.apk --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
+          gh release create "$tag" out/gpu-store-spike.apk out/emulator-x1.png out/emulator-x2.png out/emulator-x4.png out/emulator-log.txt --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
             --title "GPU store spike ${{ github.run_number }}" \
             --notes "Test build, not Monitor App: the packed music store drawn on the GPU, with frame times on screen. Installs beside Monitor App (its own app id). Uninstall it when done."

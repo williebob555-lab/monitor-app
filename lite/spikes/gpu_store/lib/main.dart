@@ -35,6 +35,11 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
   int _copies = 1;
   bool _fine = false;
   double _t = 0;
+  double _logged = 0;
+
+  /// Built with --dart-define=AUTO=true (the emulator check): steps the
+  /// store through x1, x2 and x4 every 10 s and logs the numbers.
+  static const _auto = bool.fromEnvironment('AUTO');
 
   @override
   void initState() {
@@ -78,6 +83,20 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
       _intervals.add(dt);
       _trim(_intervals);
       _t += dt / 1000;
+    }
+    if (_t - _logged >= 5) {
+      _logged = _t;
+      debugPrint('SPIKE t=${_t.toStringAsFixed(0)}s copies=$_copies grid=${_image?.width}x${_image?.height} '
+          'interval=${_stat(_intervals)} raster=${_stat(_raster)} build=${_stat(_build)} encode=${_stat(_encode)}');
+      if (_auto) {
+        final next = _t < 10 ? 1 : (_t < 20 ? 2 : 4);
+        if (next != _copies) {
+          _copies = next;
+          _intervals.clear();
+          _raster.clear();
+          _encode.clear();
+        }
+      }
     }
     _last = now;
     final size = MediaQuery.sizeOf(context);

@@ -1,0 +1,18 @@
+#!/bin/sh
+# On the CI emulator: install the AUTO build, let it walk 32 s (x1, x2, x4
+# copies of the store), take three screenshots and keep the logged frame
+# times. The emulator draws with SwiftShader (a CPU stand-in for a GPU), so
+# its times are far slower than a phone; this checks the picture and that
+# it runs, not the speed.
+set -x
+out=${1:-out}
+mkdir -p "$out"
+adb install -r "$out/gpu-store-spike-auto.apk"
+adb logcat -c
+adb shell am start -n art.monitorapp.gpu_store/.MainActivity
+sleep 8; adb exec-out screencap -p > "$out/emulator-x1.png"
+sleep 10; adb exec-out screencap -p > "$out/emulator-x2.png"
+sleep 12; adb exec-out screencap -p > "$out/emulator-x4.png"
+adb logcat -d > "$out/logcat.txt"
+grep -E "SPIKE|Impeller|flutter|GPU|Error|Exception" "$out/logcat.txt" | tail -80 > "$out/emulator-log.txt"
+ls -la "$out"
