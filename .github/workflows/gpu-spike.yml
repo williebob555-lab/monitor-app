@@ -17,6 +17,9 @@ env:
 jobs:
   apk:
     runs-on: ubuntu-latest
+    # Writes a pre-release with the APK, so a phone can download it directly.
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -45,3 +48,11 @@ jobs:
         with:
           name: gpu-store-spike
           path: out/gpu-store-spike.apk
+      - name: Publish as a pre-release (direct download on a phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=gpu-spike-${{ github.run_number }}
+          gh release create "$tag" out/gpu-store-spike.apk --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --title "GPU store spike ${{ github.run_number }}" \
+            --notes "Test build, not Monitor App: the packed music store drawn on the GPU, with frame times on screen. Installs beside Monitor App (its own app id). Uninstall it when done."
