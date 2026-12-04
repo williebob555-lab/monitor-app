@@ -302,8 +302,13 @@ class SceneBox {
     this.taper = 1,
     this.lean = 0,
     this.inner = const {},
+    this.color = 'body',
   });
   final RoomObject object;
+
+  /// The palette name the part is painted with (steel, glass, body ...):
+  /// what it is made of, for how it catches light ([shineOf]).
+  final String color;
 
   /// The part's id in its shape: body, top, leg-left, screen ...
   final String part;
@@ -509,6 +514,7 @@ List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
         rot: (o.rot + p.rot) % 360,
         prim: p.shape,
         ink: def.inkOf(from),
+        color: from.color,
         decor: p.faces,
         r: p.r,
         sides: p.sides,
@@ -552,6 +558,7 @@ List<SceneBox> _shell(SceneBox whole, String open, double t) {
       decor: {if (d != null) outer: d},
       lean: whole.lean,
       inner: {inside},
+      color: whole.color,
     ));
   }
 
@@ -1132,3 +1139,14 @@ P3 _cableEnd(Room room, RoomObject o, RackSlot? s, double off) {
   return (a, b, z);
 }
 
+/// How sharply a part catches light, from what it is made of: 0 for matte
+/// paint, wood, cloth and plastic; higher for metal and glass, the sharper
+/// the glint. Read from the part's palette name ([SceneBox.color]) and its
+/// face's decoration.
+double shineOf(String color, [String? decor]) {
+  if (decor == 'glass' || decor == 'screen' || decor == 'clear') return 60;
+  const metal = {'steel', 'chrome', 'nickel', 'metal', 'silver', 'brass', 'gold', 'screw', 'bolt', 'fret', 'frets', 'string', 'strings', 'hardware', 'aluminium', 'aluminum'};
+  if (color == 'glass' || color == 'lens') return 60;
+  if (metal.contains(color)) return 24;
+  return 0;
+}

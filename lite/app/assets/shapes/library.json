@@ -87,7 +87,7 @@
       "name": "APC Back-UPS Pro BR1500MS2",
       "kind": "ups",
       "size": [100, 368, 260],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://www.mouser.com/datasheet/2/357/1/BR1500MS2_document-3053125.pdf",
@@ -3247,7 +3247,7 @@
       "name": "CyberPower OR500LCDRM1U",
       "kind": "ups",
       "size": [439.4, 236.2, 45.7],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://www.manualsdir.com/manuals/60029/cyberpower-systems-649532715015-or500lcdrm1u.html",
@@ -3993,7 +3993,7 @@
       "name": "Focusrite Scarlett 2i2 (4th gen)",
       "kind": "audio-interface",
       "size": [180, 120, 47.5],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://userguides.focusrite.com/hc/en-gb/articles/19640363197458-2i2-4th-Gen-hardware-features",
@@ -4806,7 +4806,7 @@
       "name": "KRK Rokit 5 G4",
       "kind": "speaker",
       "size": [190, 241, 285],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://www.recordingmag.com/resources/featured-reviews/krk-rokit-5-g4/",
@@ -4928,7 +4928,7 @@
       "name": "Lenovo ThinkCentre M70q Gen 4",
       "kind": "mini-pc",
       "size": [179, 182.9, 36.5],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://psref.lenovo.com/syspool/Sys/PDF/ThinkCentre/ThinkCentre_M70q_Gen_4/ThinkCentre_M70q_Gen_4_Spec.html",
@@ -7334,7 +7334,7 @@
       "name": "MOTU 828 (2024)",
       "kind": "audio-interface",
       "size": [482, 311, 44],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://www.soundonsound.com/node/4931501",
@@ -7444,7 +7444,7 @@
       "name": "MOTU M2",
       "kind": "audio-interface",
       "size": [191, 111, 45],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://www.soundonsound.com/reviews/motu-m4-m2",
@@ -28426,7 +28426,7 @@
       "name": "Yamaha HS5",
       "kind": "speaker",
       "size": [170, 222, 285],
-      "basis": "estimated",
+      "basis": "spec",
       "sources": [
         {
           "url": "https://www.thomann.co.uk/yamaha_hs_5.htm",

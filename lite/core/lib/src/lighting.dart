@@ -20,9 +20,11 @@ List<SceneLight> roomLights(Room room, {bool Function(RoomObject o)? isOn}) {
     switch (o.kind) {
       case 'lamp':
         if (!on) continue;
-        // The bulb sits under the top of the shade.
+        // The bulb sits in the shade (its lower part), else under the top.
+        final shade = boxesOf(room, o).where((b) => const ['shade', 'bulb', 'head'].any(b.part.contains)).firstOrNull;
         final top = room.baseOf(o) + o.h;
-        out.add(SceneLight((o.a, o.b, top - math.min(80.0, o.h * .2)), tint: (1.0, .82, .58), power: 1.1, range: 2600, radius: 35));
+        final at = shade == null ? (o.a, o.b, top - math.min(80.0, o.h * .2)) : (shade.a, shade.b, shade.z + shade.h * .3);
+        out.add(SceneLight(at, tint: (1.0, .82, .58), power: room.closed ? .9 : .32, range: 2200, radius: 35));
       case 'window':
         final n = _wallNormal(room, o);
         if (n == null) continue;

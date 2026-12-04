@@ -8,8 +8,8 @@ Bundle with `cd lite/core && UPDATE_SHAPES=1 dart test test/shape_test.dart`.
 Sources: dimensions and the list of controls and connectors come from the
 maker's or a reviewer's page (see each shape's `sources`). Where a page
 gives no positions, the layout is laid out from the product's known
-arrangement and the shape says so in its note: `basis: estimated`, never
-`spec`, until it is checked against a photo.
+arrangement and the layout source says so in its note. `basis: spec`
+describes the size (from the spec sheet), not the panel layout.
 
 Sockets (`ports`) sit exactly where their painted holes are, so a cable
 plugs into what you see.
@@ -161,7 +161,7 @@ class Panel:
 
 class Shape:
     def __init__(self, id, name, kind, size, palette, sources, note, maker, model, tags):
-        self.j = {'v': 1, 'id': id, 'name': name, 'kind': kind, 'size': list(size), 'basis': 'estimated',
+        self.j = {'v': 1, 'id': id, 'name': name, 'kind': kind, 'size': list(size), 'basis': 'spec',
                   'sources': sources + [{'what': 'layout', 'seen': SEEN, 'note': note}],
                   'maker': maker, 'model': model, 'tags': list(tags), 'palette': palette, 'parts': [], 'ports': []}
         self.w, self.d, self.h = size

@@ -234,7 +234,7 @@ class RoomPainter extends CustomPainter {
             final d = part.decorOn(face.side);
             surfaces.add(d == 'light'
                 ? SceneSurface((geometry: face, colour: px('amber', 4), artwork: null, hairline: false, grain: false, glass: null), owner, glow: true)
-                : SceneSurface(_solidFace(part, face), owner, clear: d == 'clear'));
+                : SceneSurface(_solidFace(part, face), owner, clear: d == 'clear', shine: shineOf(part.color, d)));
           }
         }
         continue;
@@ -702,10 +702,12 @@ class RoomPainter extends CustomPainter {
   }
 
   /// A flat-coloured surface of the depth pass, with optional canvas detail.
-  SceneSurface _flat(Face f, Color colour, int owner, [void Function(Canvas c)? draw]) => SceneSurface(
+  SceneSurface _flat(Face f, Color colour, int owner, [void Function(Canvas c)? draw, double shine = 0, bool glow = false]) => SceneSurface(
         (geometry: f, colour: colour, artwork: null, hairline: false, grain: false, glass: null),
         owner,
         draw: draw,
+        shine: shine,
+        glow: glow,
       );
 
   void _box(Canvas c, SceneBox b, List<Face> faces, int owner, List<SceneSurface> surfaces, List<void Function()> overlays) {
@@ -732,7 +734,9 @@ class RoomPainter extends CustomPainter {
               'bottom' => -2,
               _ => _turnedLeft(f) ? 1 : -1,
             };
-      final base = px(ramp, step + shade - (dim ? 1 : 0));
+      // A lamp's shade glows: lit from inside, never shaded.
+      final lit = o.kind == 'lamp' && const ['shade', 'bulb', 'head'].any(b.part.contains);
+      final base = lit ? px('warm', f.side == 'bottom' ? 5 : 4 + (shade > 0 ? 1 : 0)) : px(ramp, step + shade - (dim ? 1 : 0));
       final decor = b.decorOn(f.side);
       final cutout = b.prim == 'panel' && decor != null && decor.startsWith('panel:') &&
           Textures.shapeFace(decor.substring(6)) != null &&
@@ -764,7 +768,7 @@ class RoomPainter extends CustomPainter {
             }
           });
         }
-      }));
+      }, shineOf(b.color, decor), lit));
     }
   }
 

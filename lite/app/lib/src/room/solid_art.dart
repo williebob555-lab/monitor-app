@@ -381,7 +381,11 @@ double _det(P3 a, P3 b, P3 c) =>
 /// own millimetres and clipped to exactly the pixels where this surface is
 /// the nearest thing.
 class SceneSurface {
-  SceneSurface(this.look, this.owner, {this.draw, this.clear = false, this.glow = false});
+  SceneSurface(this.look, this.owner, {this.draw, this.clear = false, this.glow = false, this.shine = 0});
+
+  /// How sharply it catches a light ([shineOf]): 0 matte; metal and glass
+  /// get a banded glint where a lamp's reflection meets the eye.
+  final double shine;
 
   /// Gives off its own light (a bulb, an LED strip): never shaded.
   final bool glow;
@@ -467,6 +471,18 @@ void _light(SceneLighting l, RoomCamera cam, List<SceneSurface> surfaces, Uint32
       final n = normals[id] ??= g.normal;
       final amb = l.ambient * (l.ambientAt?.call(p, n) ?? 1);
       var r = 0.0, gg = 0.0, b = 0.0;
+      // The glint: a lamp's mirror image on metal or glass, where the
+      // half-way vector between the light and the eye meets the normal.
+      var sr = 0.0, sg = 0.0, sb = 0.0;
+      final shine = surface.shine;
+      final P3 eye;
+      if (cam.perspective) {
+        final ex = o.$1 - p.$1, ey = o.$2 - p.$2, ez = o.$3 - p.$3;
+        final el = math.sqrt(ex * ex + ey * ey + ez * ez) + 1e-6;
+        eye = (ex / el, ey / el, ez / el);
+      } else {
+        eye = (-fwd.$1, -fwd.$2, -fwd.$3);
+      }
       for (final light in l.lights) {
         final dx = light.at.$1 - p.$1, dy = light.at.$2 - p.$2, dz = light.at.$3 - p.$3;
         final d2 = dx * dx + dy * dy + dz * dz;
@@ -483,6 +499,20 @@ void _light(SceneLighting l, RoomCamera cam, List<SceneSurface> surfaces, Uint32
         var e = light.power * lam / (1 + d2 / 1e6);
         if (l.visibility case final vis?) e *= vis(p, n, light);
         if (e <= 0) continue;
+        if (shine > 0) {
+          var hx = lx + eye.$1, hy = ly + eye.$2, hz = lz + eye.$3;
+          final hl = math.sqrt(hx * hx + hy * hy + hz * hz) + 1e-6;
+          hx /= hl;
+          hy /= hl;
+          hz /= hl;
+          final nh = n.$1 * hx + n.$2 * hy + n.$3 * hz;
+          if (nh > 0) {
+            final s = math.pow(nh, shine) * e / math.max(lam, .05);
+            sr += s * light.tint.$1;
+            sg += s * light.tint.$2;
+            sb += s * light.tint.$3;
+          }
+        }
         r += e * light.tint.$1;
         gg += e * light.tint.$2;
         b += e * light.tint.$3;
@@ -525,8 +555,23 @@ void _light(SceneLighting l, RoomCamera cam, List<SceneSurface> surfaces, Uint32
       // step at different places (that fringes in colour). Lit faces top
       // out at 1.3 x their colour, so a lit pedal keeps its paint.
       final lum = (r + gg + b) / 3;
-      final q = math.min(band(lum), 1.3 - amb) / lum;
-      words[k] = 0xff000000 | (ch(16, amb + r * q) << 16) | (ch(8, amb + gg * q) << 8) | ch(0, amb + b * q);
+      var q = math.min(band(lum), 1.3 - amb) / lum;
+      // A pale paint has little headroom: its lightest texels would clip
+      // to white and the light would spray white specks over a cream wall.
+      // Stop each pixel just short of white so it keeps its hue.
+      final peak = math.max((c >> 16) & 255, math.max((c >> 8) & 255, c & 255)) / 255;
+      final most = math.max(r, math.max(gg, b));
+      if (peak > 0 && most > 0) q = math.min(q, math.max(0.0, (.96 / peak - amb) / most));
+      var out = 0xff000000 | (ch(16, amb + r * q) << 16) | (ch(8, amb + gg * q) << 8) | ch(0, amb + b * q);
+      final sl = (sr + sg + sb) / 3;
+      if (sl > .12) {
+        // Two hard steps toward the light's colour, no dither: a glint is
+        // a crisp spot, the pixel-art way.
+        final f = sl > .4 ? .7 : .38;
+        int mix(int shift, double t) => ((((out >> shift) & 255) * (1 - f)) + 255 * math.min(1.0, t / sl) * f).round().clamp(0, 255);
+        out = 0xff000000 | (mix(16, sr) << 16) | (mix(8, sg) << 8) | mix(0, sb);
+      }
+      words[k] = out;
     }
   }
 }

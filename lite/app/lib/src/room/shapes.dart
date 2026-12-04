@@ -42,6 +42,7 @@ Future<ShapeCatalog> loadShapes(String? root, String me) async {
       final j = jsonDecode(await rootBundle.loadString(a));
       final (good, _) = parseShapeSet(j);
       lib.addAll(good);
+      _overrides(groups, good);
       groups.add((j is Map && j['name'] is String ? j['name'] as String : a.split('/').last, good));
     }
     await Textures.loadShapeFaces();
@@ -53,11 +54,21 @@ Future<ShapeCatalog> loadShapes(String? root, String me) async {
       takeInShapes(root, me);
       final mine = ShapeStore(root, me).list();
       lib.addAll(mine);
+      _overrides(groups, mine);
       if (mine.isNotEmpty) groups.add(('Your shapes', mine));
     } catch (_) {}
   }
   ShapeLibrary.active = lib;
   return ShapeCatalog(lib, groups);
+}
+
+/// A later set that defines the same id replaces the earlier shape, in the
+/// library and in the tray, so a shape is listed once.
+void _overrides(List<(String, List<ShapeDef>)> groups, List<ShapeDef> later) {
+  final ids = {for (final s in later) s.id};
+  for (final (_, shapes) in groups) {
+    shapes.removeWhere((s) => ids.contains(s.id));
+  }
 }
 
 /// One shape on its own, turning under the finger: what the room view will
