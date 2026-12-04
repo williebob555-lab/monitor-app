@@ -1,0 +1,248 @@
+{
+  "v": 1,
+  "id": "trombone-stand",
+  "name": "Trombone stand",
+  "kind": "trombone-stand",
+  "size": [
+    440,
+    440,
+    556
+  ],
+  "basis": "estimated",
+  "sources": [
+    {
+      "what": "Bell-peg stand",
+      "seen": "2026-12-04",
+      "note": "A common folding trombone stand: tripod base, a padded cone the bell sits down over, and a cup at the base for the slide bumper. Sized to hold the tenor trombone with its bell rim on the cone and its slide in the cup."
+    }
+  ],
+  "palette": {
+    "steel": "grey.3",
+    "pad": "grey.1",
+    "rubber": "grey.2"
+  },
+  "snaps": [
+    {
+      "id": "slide-cup",
+      "kind": "surface",
+      "at": [
+        51.5,
+        61.0,
+        40
+      ],
+      "size": [
+        40,
+        40
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "id": "tripod-hub",
+      "shape": "cylinder",
+      "at": [
+        -22.0,
+        -1.0,
+        20
+      ],
+      "size": [
+        64,
+        64,
+        56
+      ],
+      "color": "steel",
+      "sides": 12
+    },
+    {
+      "id": "leg-1",
+      "shape": "wedge",
+      "at": [
+        -22.0,
+        99.0,
+        4
+      ],
+      "size": [
+        26,
+        200,
+        36
+      ],
+      "color": "steel",
+      "rot": 0,
+      "low": 0.3
+    },
+    {
+      "id": "foot-1",
+      "shape": "rbox",
+      "at": [
+        -22.0,
+        195.0,
+        0
+      ],
+      "size": [
+        30,
+        40,
+        20
+      ],
+      "color": "rubber",
+      "r": 8,
+      "rot": 0
+    },
+    {
+      "id": "leg-2",
+      "shape": "wedge",
+      "at": [
+        -108.6,
+        -51.0,
+        4
+      ],
+      "size": [
+        26,
+        200,
+        36
+      ],
+      "color": "steel",
+      "rot": 120,
+      "low": 0.3
+    },
+    {
+      "id": "foot-2",
+      "shape": "rbox",
+      "at": [
+        -191.74,
+        -99.0,
+        0
+      ],
+      "size": [
+        30,
+        40,
+        20
+      ],
+      "color": "rubber",
+      "r": 8,
+      "rot": 120
+    },
+    {
+      "id": "leg-3",
+      "shape": "wedge",
+      "at": [
+        64.6,
+        -51.0,
+        4
+      ],
+      "size": [
+        26,
+        200,
+        36
+      ],
+      "color": "steel",
+      "rot": 240,
+      "low": 0.3
+    },
+    {
+      "id": "foot-3",
+      "shape": "rbox",
+      "at": [
+        147.74,
+        -99.0,
+        0
+      ],
+      "size": [
+        30,
+        40,
+        20
+      ],
+      "color": "rubber",
+      "r": 8,
+      "rot": 240
+    },
+    {
+      "id": "cup-arm",
+      "shape": "rbox",
+      "at": [
+        14.75,
+        30.0,
+        8
+      ],
+      "size": [
+        22,
+        96.2,
+        18
+      ],
+      "color": "steel",
+      "r": 6,
+      "rot": 310.1
+    },
+    {
+      "id": "slide-cup",
+      "shape": "cylinder",
+      "at": [
+        51.5,
+        61.0,
+        0
+      ],
+      "size": [
+        46,
+        46,
+        40
+      ],
+      "color": "pad",
+      "sides": 12,
+      "taper": 1.15
+    },
+    {
+      "id": "post",
+      "shape": "cylinder",
+      "at": [
+        -22.0,
+        -1.0,
+        76
+      ],
+      "size": [
+        22,
+        22,
+        404
+      ],
+      "color": "steel",
+      "sides": 10
+    },
+    {
+      "id": "peg-collar",
+      "shape": "cylinder",
+      "at": [
+        -22.0,
+        -1.0,
+        470
+      ],
+      "size": [
+        34,
+        34,
+        16
+      ],
+      "color": "rubber",
+      "sides": 12
+    },
+    {
+      "id": "bell-peg",
+      "shape": "cylinder",
+      "at": [
+        -22.0,
+        -1.0,
+        484
+      ],
+      "size": [
+        150,
+        150,
+        72
+      ],
+      "color": "pad",
+      "sides": 16,
+      "taper": 0.5
+    }
+  ],
+  "tags": [
+    "trombone",
+    "brass",
+    "stand",
+    "holder"
+  ]
+}

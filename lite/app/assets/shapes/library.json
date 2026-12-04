@@ -27415,6 +27415,142 @@
     },
     {
       "v": 1,
+      "id": "trombone-stand",
+      "name": "Trombone stand",
+      "kind": "trombone-stand",
+      "size": [440, 440, 556],
+      "basis": "estimated",
+      "sources": [
+        {
+          "what": "Bell-peg stand",
+          "note": "A common folding trombone stand: tripod base, a padded cone the bell sits down over, and a cup at the base for the slide bumper. Sized to hold the tenor trombone with its bell rim on the cone and its slide in the cup.",
+          "seen": "2026-12-04"
+        }
+      ],
+      "palette": {
+        "steel": "grey.3",
+        "pad": "grey.1",
+        "rubber": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "tripod-hub",
+          "shape": "cylinder",
+          "at": [-22, -1, 20],
+          "size": [64, 64, 56],
+          "color": "steel"
+        },
+        {
+          "id": "leg-1",
+          "shape": "wedge",
+          "at": [-22, 99, 4],
+          "size": [26, 200, 36],
+          "color": "steel",
+          "low": 0.3
+        },
+        {
+          "id": "foot-1",
+          "shape": "rbox",
+          "at": [-22, 195, 0],
+          "size": [30, 40, 20],
+          "color": "rubber",
+          "r": 8
+        },
+        {
+          "id": "leg-2",
+          "shape": "wedge",
+          "at": [-108.6, -51, 4],
+          "size": [26, 200, 36],
+          "rot": 120,
+          "color": "steel",
+          "low": 0.3
+        },
+        {
+          "id": "foot-2",
+          "shape": "rbox",
+          "at": [-191.7, -99, 0],
+          "size": [30, 40, 20],
+          "rot": 120,
+          "color": "rubber",
+          "r": 8
+        },
+        {
+          "id": "leg-3",
+          "shape": "wedge",
+          "at": [64.6, -51, 4],
+          "size": [26, 200, 36],
+          "rot": 240,
+          "color": "steel",
+          "low": 0.3
+        },
+        {
+          "id": "foot-3",
+          "shape": "rbox",
+          "at": [147.7, -99, 0],
+          "size": [30, 40, 20],
+          "rot": 240,
+          "color": "rubber",
+          "r": 8
+        },
+        {
+          "id": "cup-arm",
+          "shape": "rbox",
+          "at": [14.8, 30, 8],
+          "size": [22, 96.2, 18],
+          "rot": 310.1,
+          "color": "steel",
+          "r": 6
+        },
+        {
+          "id": "slide-cup",
+          "shape": "cylinder",
+          "at": [51.5, 61, 0],
+          "size": [46, 46, 40],
+          "color": "pad",
+          "taper": 1.2
+        },
+        {
+          "id": "post",
+          "shape": "cylinder",
+          "at": [-22, -1, 76],
+          "size": [22, 22, 404],
+          "color": "steel",
+          "sides": 10
+        },
+        {
+          "id": "peg-collar",
+          "shape": "cylinder",
+          "at": [-22, -1, 470],
+          "size": [34, 34, 16],
+          "color": "rubber"
+        },
+        {
+          "id": "bell-peg",
+          "shape": "cylinder",
+          "at": [-22, -1, 484],
+          "size": [150, 150, 72],
+          "color": "pad",
+          "sides": 16,
+          "taper": 0.5
+        }
+      ],
+      "snaps": [
+        {
+          "id": "slide-cup",
+          "kind": "surface",
+          "at": [51.5, 61, 40],
+          "size": [40, 40]
+        }
+      ],
+      "tags": [
+        "trombone",
+        "brass",
+        "stand",
+        "holder"
+      ]
+    },
+    {
+      "v": 1,
       "id": "wall-clock",
       "name": "Wall clock",
       "kind": "clock",

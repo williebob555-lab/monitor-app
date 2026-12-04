@@ -1,5 +1,5 @@
-// Lighting review (docs/OBJECT-RULES.md): a music corner lit by two lamps
-// and a screen, from four sides and close up, drawn by the room's own
+// Lighting review (docs/OBJECT-RULES.md): a music corner lit by a lamp
+// and a screen, a trombone resting bell-down on its stand, from four sides and close up, drawn by the room's own
 // painter. Glints on metal and glass, light pools, banding. For looking at,
 // not a check. Skipped unless LIGHT_SHOT is set to a folder:
 //
@@ -41,6 +41,8 @@ void main() {
         o('euphonium', 'brass-euphonium', 2100, 1300),
         o('lamp', 'lamp', 1000, 1000),
         o('monitor-l', 'krk-rokit-5-g4', 2200, 500, rot: 330),
+        o('trombone-stand', 'trombone-stand', 1000, 2000, rot: 20),
+        o('trombone', 'brass-tenor-trombone', 1000, 2000, rot: 20, on: 'trombone-stand'),
       ]);
     const dpr = 2.0, w = 700.0, h = 600.0;
     tester.view.physicalSize = const Size(w * dpr, h * dpr);
@@ -54,6 +56,7 @@ void main() {
       ('2-turned', RoomCamera(target: whole.target, yaw: whole.yaw + 35, pitch: whole.pitch, zoom: whole.zoom)),
       ('3-close-bass', RoomCamera(target: (1450, 800, 500), yaw: whole.yaw, pitch: whole.pitch, zoom: whole.zoom * 3)),
       ('4-close-brass', RoomCamera(target: (2050, 1300, 300), yaw: whole.yaw - 20, pitch: whole.pitch, zoom: whole.zoom * 3)),
+      ('6-close-trombone', RoomCamera(target: (1000, 2000, 500), yaw: whole.yaw + 10, pitch: whole.pitch, zoom: whole.zoom * 2.5)),
       ('5-close-stand', RoomCamera(target: (550, 1400, 700), yaw: whole.yaw + 20, pitch: whole.pitch, zoom: whole.zoom * 2.5)),
     ]) {
       final key = GlobalKey();
