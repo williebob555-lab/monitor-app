@@ -14,7 +14,7 @@ void main() {
   test('a lamp casts a shadow behind a box, soft at its edge', () {
     final r = room();
     final lights = roomLights(r);
-    expect(lights.single.from, 'lamp');
+    expect(lights, hasLength(1));
     final lit = RoomLighting(r, lights);
     const up = (0.0, 0.0, 1.0);
     // In front of the lamp, open floor: fully lit.

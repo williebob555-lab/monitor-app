@@ -9,19 +9,12 @@ import 'room_view.dart';
 // every camera and nothing crawls as the view moves. The scene's light
 // pass (paintScene) asks [RoomLighting] per pixel.
 
-/// One light: [at] in mm, [colour] as 0..1 RGB, [intensity] at the source,
-/// fading to nothing at [range] mm. A spot or panel light faces [dir]
-/// (null: all round) and lights the half-space in front of it, strongest
-/// straight ahead. [radius] is the size of the source: wider casts softer
-/// shadows (a screen is wide, a bulb small).
-typedef RoomLightSource = ({P3 at, (double, double, double) colour, double intensity, double range, P3? dir, double radius, String from});
-
 /// The lights a room has, from its things: lamps glow warm at their shade,
 /// screens that are on glow cool off their glass, windows let daylight in.
 /// [isOn] says whether a powered thing is on (a screen of a device that
 /// isn't reporting is dark).
-List<RoomLightSource> roomLights(Room room, {bool Function(RoomObject o)? isOn}) {
-  final out = <RoomLightSource>[];
+List<SceneLight> roomLights(Room room, {bool Function(RoomObject o)? isOn}) {
+  final out = <SceneLight>[];
   for (final o in room.objects) {
     final on = isOn?.call(o) ?? true;
     switch (o.kind) {
@@ -29,13 +22,13 @@ List<RoomLightSource> roomLights(Room room, {bool Function(RoomObject o)? isOn})
         if (!on) continue;
         // The bulb sits under the top of the shade.
         final top = room.baseOf(o) + o.h;
-        out.add((at: (o.a, o.b, top - math.min(80.0, o.h * .2)), colour: (1.0, .82, .58), intensity: 1.1, range: 2600.0, dir: null, radius: 35.0, from: o.id));
+        out.add(SceneLight((o.a, o.b, top - math.min(80.0, o.h * .2)), tint: (1.0, .82, .58), power: 1.1, range: 2600, radius: 35));
       case 'window':
         final n = _wallNormal(room, o);
         if (n == null) continue;
         // Daylight through the glass: a wide, soft panel light just inside.
         final z = room.baseOf(o) + o.h / 2;
-        out.add((at: (o.a + n.$1 * 60, o.b + n.$2 * 60, z), colour: (.82, .88, 1.0), intensity: .9, range: 5000.0, dir: (n.$1 * .8, n.$2 * .8, -.6), radius: math.max(o.w, o.h) / 2, from: o.id));
+        out.add(SceneLight((o.a + n.$1 * 60, o.b + n.$2 * 60, z), tint: (.82, .88, 1.0), power: .9, range: 5000, dir: (n.$1 * .8, n.$2 * .8, -.6), radius: math.max(o.w, o.h) / 2));
       default:
         if (!on) continue;
         // Anything with a lit screen.
@@ -44,7 +37,8 @@ List<RoomLightSource> roomLights(Room room, {bool Function(RoomObject o)? isOn})
             if (!const {'glass', 'screen'}.contains(b.decorOn(f.side)) || f.width < 60 || f.height < 40) continue;
             final n = f.normal;
             final c = _add(f.origin, _add(_scale(f.right, .5), _scale(f.down, .5)));
-            out.add((at: _add(c, _scale(n, 20)), colour: (.55, .72, 1.0), intensity: .45, range: 1100.0, dir: n, radius: math.max(f.width, f.height) / 2, from: o.id));
+            // A soft cool spill in front of the screen, mostly ahead.
+            out.add(SceneLight(_add(c, _scale(n, 20)), tint: (.6, .78, 1.0), power: .16, range: 900, dir: n, cone: .35, radius: math.max(f.width, f.height) / 2));
           }
         }
     }
@@ -99,7 +93,7 @@ class RoomLighting {
   }
 
   final Room room;
-  final List<RoomLightSource> lights;
+  final List<SceneLight> lights;
 
   /// Grid spacing, mm.
   final double cell;
@@ -124,7 +118,17 @@ class RoomLighting {
   /// How much of light [i] reaches [at] on a surface facing [normal], 0 to
   /// 1, before distance and angle: 1 in full view of the whole source, 0
   /// fully behind something, in between in the soft edge.
-  double visibility(int i, P3 at, P3 normal) => _trim(_shadow) ?? _blend(at, normal, (p, k) => _shadow[_key(p, k, i + 1)] ??= _visibleAt(lights[i], p, normal));
+  double visibility(int i, P3 at, P3 normal) =>
+      _trim(_shadow) ?? _fade(lights[i], at) * _blend(at, normal, (p, k) => _shadow[_key(p, k, i + 1)] ??= _visibleAt(lights[i], p, normal));
+
+  /// Light thins out smoothly to nothing at its range, never stops at a
+  /// hard edge.
+  static double _fade(SceneLight l, P3 at) {
+    final d = _len(_sub(l.at, at)) / l.range;
+    if (d >= 1) return 0;
+    final w = 1 - d * d;
+    return w * w;
+  }
 
   /// How open the sky over [at] is, 0 to 1: 1 on an open floor, less in a
   /// corner, under a desk, between close things.
@@ -170,17 +174,17 @@ class RoomLighting {
       final dir = _scale(to, 1 / dist);
       final lambert = _dot(dir, normal);
       if (lambert <= 0) continue;
-      var k = l.intensity * lambert * _falloff(dist, l.range);
+      var k = l.power * lambert / (1 + dist * dist / 1e6);
       if (l.dir case final d?) {
-        final ahead = -_dot(dir, d);
-        if (ahead <= 0) continue;
-        k *= ahead;
+        final c = -_dot(dir, d);
+        if (c < l.cone) continue;
+        k *= ((c - l.cone) / .08).clamp(0.0, 1.0);
       }
       if (k < .01) continue;
-      k *= _visibleAt(l, at, normal);
-      r += k * l.colour.$1;
-      g += k * l.colour.$2;
-      b += k * l.colour.$3;
+      k *= _visibleAt(l, at, normal) * _fade(l, at);
+      r += k * l.tint.$1;
+      g += k * l.tint.$2;
+      b += k * l.tint.$3;
     }
     return (r, g, b);
   }
@@ -204,26 +208,19 @@ class RoomLighting {
       final dir = _scale(to, 1 / dist);
       final lambert = _dot(dir, normal);
       if (lambert <= 0) continue;
-      var k = l.intensity * lambert * _falloff(dist, l.range);
+      var k = l.power * lambert / (1 + dist * dist / 1e6);
       if (l.dir case final d?) {
-        final ahead = -_dot(dir, d);
-        if (ahead <= 0) continue;
-        k *= ahead;
+        final c = -_dot(dir, d);
+        if (c < l.cone) continue;
+        k *= ((c - l.cone) / .08).clamp(0.0, 1.0);
       }
       if (k < .01) continue;
       k *= visibility(i, at, normal);
-      r += k * l.colour.$1;
-      g += k * l.colour.$2;
-      b += k * l.colour.$3;
+      r += k * l.tint.$1;
+      g += k * l.tint.$2;
+      b += k * l.tint.$3;
     }
     return (r, g, b);
-  }
-
-  static double _falloff(double d, double range) {
-    // Smooth inverse-square-ish fade that reaches 0 at range.
-    final x = d / range;
-    final w = (1 - x * x).clamp(0.0, 1.0);
-    return w * w / (1 + d * d / 250000);
   }
 
   // Trilinear blend of a cached value at the eight grid points round [at],
@@ -258,7 +255,7 @@ class RoomLighting {
 
   static int _key(P3 p, int k, int light) => k * 64 + light;
 
-  double _visibleAt(RoomLightSource l, P3 p, P3 n) {
+  double _visibleAt(SceneLight l, P3 p, P3 n) {
     // Rays to points spread over the source: the share that gets there.
     final to = _sub(l.at, p);
     final dist = _len(to);
@@ -270,10 +267,21 @@ class RoomLighting {
     for (final (s, t) in _disc) {
       final target = _add(l.at, _add(_scale(u, s * l.radius), _scale(v, t * l.radius)));
       // A source doesn't shade itself (a bulb inside its shade).
-      if (!_blocked(_add(p, _scale(n, 1.5)), target, except: l.from)) seen++;
+      if (!_blocked(_add(p, _scale(n, 1.5)), target, except: _ownerOf(l))) seen++;
     }
     return seen / _disc.length;
   }
+
+  final _owners = Map<SceneLight, String?>.identity();
+
+  // The thing a light sits in (a bulb in its shade, a fixture's face).
+  String? _ownerOf(SceneLight l) => _owners.putIfAbsent(l, () {
+        for (final g in _groups) {
+          final (lo, hi) = (g.bounds.lo, g.bounds.hi);
+          if (l.at.$1 >= lo.$1 - 30 && l.at.$1 <= hi.$1 + 30 && l.at.$2 >= lo.$2 - 30 && l.at.$2 <= hi.$2 + 30 && l.at.$3 >= lo.$3 - 30 && l.at.$3 <= hi.$3 + 30) return g.id;
+        }
+        return null;
+      });
 
   double _openAt(P3 p, P3 n) {
     // Rays over the hemisphere, out to a hand's span: the share that
