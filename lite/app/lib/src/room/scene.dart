@@ -296,6 +296,10 @@ class RoomPainter extends CustomPainter {
   /// a room keeps its daylight look (the palette's own shading) and gains
   /// pools of lamp and screen light, shadows and corners.
   SceneLighting _lighting(List<SceneLight> lights) {
+    // Shadows and corner darkening on the CPU are too slow for a phone
+    // frame (a packed store: seconds per frame). Off until the scene draws
+    // on the GPU, where they become a shadow map and screen-space AO.
+    if (!cpuShadows) return SceneLighting(lights, ambient: room.closed ? .7 : 1.0);
     final lit = _roomLighting(lights);
     final index = Map<SceneLight, int>.identity();
     for (final (i, l) in lights.indexed) {
@@ -310,6 +314,9 @@ class RoomPainter extends CustomPainter {
       ambientAt: (p, n) => .62 + .38 * ((lit.ambient(p, n) * 5).round() / 5),
     );
   }
+
+  /// Soft shadows and ambient occlusion from [RoomLighting] (CPU).
+  static bool cpuShadows = false;
 
   static final _litCache = <String, RoomLighting>{};
 
