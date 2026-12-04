@@ -178,9 +178,12 @@ class RoomPainter extends CustomPainter {
     final width = math.max(1, (size.width * k).ceil()), height = math.max(1, (size.height * k).ceil());
     final recorder = ui.PictureRecorder();
     final art = Canvas(recorder)..scale(width / size.width, height / size.height);
+    final clock = Stopwatch()..start();
     _paintRoom(art, size);
+    if (sceneTiming) sceneTimes['room'] = clock.elapsedMicroseconds / 1000;
     final picture = recorder.endRecording();
     final image = picture.toImageSync(width, height);
+    if (sceneTiming) sceneTimes['image'] = clock.elapsedMicroseconds / 1000 - sceneTimes['room']!;
     try {
       canvas.drawImageRect(
         image, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
@@ -209,22 +212,30 @@ class RoomPainter extends CustomPainter {
     if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
+    final clock = Stopwatch()..start();
     final surfaces = <SceneSurface>[];
     // Drawn after the depth pass, over it: an open-frame rack's faceplates
     // and see-through panels have holes, so they hide nothing.
     final overlays = <void Function()>[];
     if (shell && !thumb) _shell(canvas, surfaces, overlays);
     // No drawing order: the depth buffer settles who is in front.
+    // Standing inside, only what the view can see is built: anything wholly
+    // behind the eye or past a screen edge is left out before its parts
+    // are made (a packed store has hundreds of things, most of them off
+    // screen at any moment).
     final objects = <RoomObject, List<SceneBox>>{
       for (final o in room.objects)
-        if (!const {'door', 'window'}.contains(o.kind)) o: boxesOf(room, o, open: _isOpen(o)),
+        if (!const {'door', 'window'}.contains(o.kind) && _inView(o, size)) o: boxesOf(room, o, open: _isOpen(o)),
     };
     final owners = objects.keys.toList();
     for (final (owner, MapEntry(key: object, value: parts)) in objects.entries.indexed) {
       final shape = room.library.forObject(object.shape, object.kind);
       final profiles = PixelProfiles.of(shape);
       final fineDetail = !profiles.isEmpty || shape.tags.contains('fine detail');
-      final faces = [for (final part in parts) profiles.faces(part, cam)];
+      // A modelled part (mesh, rod, outline) far enough away to be under a
+      // few art pixels is drawn as its box: at that size the two cover
+      // the same pixels, and it saves hundreds of triangles a knob.
+      final faces = [for (final part in parts) _tiny(part, size) ? part.visibleFaces(cam) : profiles.faces(part, cam)];
       final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
           d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
       if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
@@ -256,7 +267,9 @@ class RoomPainter extends CustomPainter {
             _ => 0xff17131f,
           },
     ];
-    final lights = _lights(objects);
+    final lights = _lights();
+    if (sceneTiming) sceneTimes['build'] = clock.elapsedMicroseconds / 1000;
+    if (sceneTiming) sceneTimes['surfaces'] = surfaces.length.toDouble();
     final hits = paintScene(canvas, size, cam, surfaces,
         scale: scale,
         lighting: lights.isEmpty ? null : SceneLighting(lights, ambient: room.closed ? .7 : .8),
@@ -286,15 +299,45 @@ class RoomPainter extends CustomPainter {
     canvas.restore();
   }
 
+  /// Whether any of [o] can be on a [size] screen: always, except standing
+  /// inside (perspective), where a ball around it is tested against the
+  /// near plane and the four screen edges.
+  bool _inView(RoomObject o, Size size) {
+    if (!cam.perspective || thumb) return true;
+    final base = room.baseOf(o);
+    final r = math.sqrt(o.w * o.w + o.d * o.d + o.h * o.h) / 2 + 60;
+    final (x, y, depth) = cam.view((o.a, o.b, base + o.h / 2));
+    if (depth < RoomCamera.near - r) return false;
+    final f = cam.zoom, hw = size.width / 2, hh = size.height / 2;
+    final nw = math.sqrt(f * f + hw * hw), nh = math.sqrt(f * f + hh * hh);
+    if ((x * f - hw * depth) / nw > r || (-x * f - hw * depth) / nw > r) return false;
+    if ((y * f - hh * depth) / nh > r || (-y * f - hh * depth) / nh > r) return false;
+    return true;
+  }
+
+  /// A part under about three art pixels across from here.
+  bool _tiny(SceneBox part, Size size) {
+    if (!cam.perspective || thumb) return false;
+    final (_, _, depth) = cam.view((part.a, part.b, part.z + part.h / 2));
+    if (depth <= RoomCamera.near) return false;
+    final across = math.max(part.w, math.max(part.d, part.h)) * cam.zoom / depth;
+    final artPx = pixel > 0 ? pixel : 1.0;
+    return across < 3 * artPx;
+  }
+
   /// Every lamp in the room as a light: each part with a `light` face
   /// shines from that face's middle the way it faces. A shape tagged
   /// `spotlight` throws a narrow cone, `led strip` a wide soft wash, any
   /// other lamp a wide cone.
-  List<SceneLight> _lights(Map<RoomObject, List<SceneBox>> objects) {
+  /// Lamps light the room from off screen too, so every lamp in the
+  /// room counts, seen or not.
+  List<SceneLight> _lights() {
     final out = <SceneLight>[];
-    for (final MapEntry(key: o, value: parts) in objects.entries) {
-      final tags = room.library.forObject(o.shape, o.kind).tags;
-      for (final b in parts) {
+    for (final o in room.objects) {
+      final shape = room.library.forObject(o.shape, o.kind);
+      if (!shape.parts.any((p) => p.faces.values.contains('light'))) continue;
+      final tags = shape.tags;
+      for (final b in boxesOf(room, o, open: _isOpen(o))) {
         for (final f in b.faces()) {
           if (b.decorOn(f.side) != 'light') continue;
           final c = f.corners;
