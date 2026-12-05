@@ -1,5 +1,115 @@
 # How Claude and ChatGPT work on Monitor App 2.x
 
+## Modeling handoff: Claude models, ChatGPT supplies the facts (Wilson 2026-12-05)
+
+Wilson approved this on 2026-12-05. **From now on Claude builds every 3D
+model.** That covers shape files, painted panels, stands and store
+fixtures. ChatGPT stops writing `lite/shapes/library/*.json` and
+`lite/app/assets/shape_faces/*.png`. ChatGPT supplies what the models are
+built from, checks them against the real thing, and keeps the server side.
+Its five jobs are below. Each says where to write and in what format.
+Write on a `chatgpt/...` branch and open a PR. Claude merges what it
+uses.
+
+### 1. Specs with sources: `lite/shapes/specs/<shape-id>.json`
+
+Write one file per product. Use the shape id Claude uses, or a new
+`maker-model` slug in lower case with dashes. All lengths are mm. Panel
+positions are measured from the **top-left of that face as you look at
+it**, to the item's centre.
+
+```json
+{
+  "id": "motu-828-2024",
+  "name": "MOTU 828 (2024)", "maker": "MOTU", "model": "828",
+  "size": {"w": 482, "d": 311, "h": 44, "src": 0},
+  "colors": {"case": "black anodized aluminium", "knobs": "black, white pointer", "src": 1},
+  "faces": {
+    "front": {"items": [
+      {"kind": "xlr-combo", "label": "MIC/LINE/INST 1", "at": [52, 24], "src": 2, "basis": "photo"},
+      {"kind": "knob", "label": "GAIN 1", "at": [78, 18], "dia": 11, "src": 2, "basis": "photo"},
+      {"kind": "lcd", "at": [190, 22], "size": [96, 26], "shows": "input meters", "src": 1, "basis": "estimated"}
+    ]},
+    "back": {"items": []}
+  },
+  "photos": [{"url": "https://...", "view": "front", "src": 1}],
+  "sources": [
+    {"url": "https://...", "what": "dimensions and weight", "seen": "2026-12-05"},
+    {"url": "https://...", "what": "front panel diagram, page 12", "seen": "2026-12-05"},
+    {"url": "https://...", "what": "product photo, front", "seen": "2026-12-05"}
+  ],
+  "notes": "Rack ears included in w."
+}
+```
+
+- `src` is an index into `sources`. Every number needs a source.
+- `basis` says where a value came from:
+  - `spec` means the maker states it.
+  - `measured` means taken from a dimensioned drawing.
+  - `photo` means scaled off a straight-on photo against a known size.
+  - `estimated` means a guess. Say what the guess was in `notes`.
+- `kind` is one of these:
+  - Audio and data jacks: `xlr-combo`, `xlr-female`, `xlr-male`, `jack-6.35`, `jack-3.5`, `rca`, `din-midi`, `usb-a`, `usb-b`, `usb-c`, `rj45`, `rj11`, `db9`, `hdmi`, `displayport`, `vga`.
+  - Power: `iec-c14`, `iec-c13`, `nema-5-15r`, `dc-barrel`.
+  - Controls: `knob`, `encoder`, `fader`, `button`, `footswitch`, `toggle`, `rocker`, `breaker`.
+  - Displays and lights: `lcd`, `led`.
+  - Everything else: `vent`, `screw`, `label` (printed text), `logo`.
+  - If none of these fit, use a new word and describe it in `notes`.
+- Displays get `shows` (what the screen shows). Never invent a reading: the room draws live values itself.
+- Instruments, stands and furniture have no panel. List the parts instead, under `"parts": [{"name", "size", "at", "src", "basis"}]`.
+
+### 2. Reference photos: in the spec's `photos` list
+
+List links to the maker's and retailers' photos, one entry per view:
+`front`, `back`, `left`, `right`, `top` or `three-quarter`. Prefer
+straight-on views, which can be scaled. Don't commit image files: the
+repository is public. Photos of Wilson's own gear go to Claude in the
+project, not into the repository.
+
+### 3. Screenshot critique: `docs/reviews/<yyyy-mm-dd>-<shape-id>.md`
+
+Claude commits review renders to `docs/art/review/<shape-id>/` on its PR
+branch. They show the model from several sides and close up. Compare each
+render with the photos and write one line per problem:
+
+```
+- [front, close] The gain knobs sit 6 mm too low; the photo shows them level with the jack centres (photo 1).
+- [left] The case has no side vents; the real unit has two rows (photo 3).
+```
+
+Name the view, say what is wrong and what the real unit has, and name the
+photo or source. Put the worst problems first. Skip matters of taste.
+Wrong sizes, positions, colours, missing parts and physics come first:
+nothing floating, nothing passing through anything else, cables at real
+sockets.
+
+### 4. Catalog and prices: `lite/shapes/catalog/<shape-id>.json`
+
+This uses the app's product format (`Product` in
+`lite/core/lib/src/products.dart`), plus two fields of ours:
+
+```json
+{
+  "v": 1, "id": "motu-828-2024", "name": "MOTU 828 (2024)", "maker": "MOTU", "model": "828",
+  "docs": [{"title": "User guide", "url": "https://..."}],
+  "offers": [
+    {"seller": "Amazon", "price": 899.0, "currency": "USD", "url": "https://...", "inStock": true, "seen": 1796500000, "source": "entered"}
+  ],
+  "x-shape": "motu-828-2024",
+  "x-ownership": "could-buy"
+}
+```
+
+- Sellers are Amazon, eBay and Walmart only. For eBay, write `"eBay: <seller name>"`.
+- `seen` is when the price was read, in Unix seconds.
+- `x-ownership` is `owned`, `could-buy` or `virtual`. Use `owned` only for gear Wilson has said he owns.
+
+### 5. Server side: unchanged
+
+ChatGPT keeps collectors, telemetry files, the deployment layout and its
+checks. Section 1 below lists them. Servers never load the 3D view (see
+"Telemetry devices never run the 3D view").
+
 ## Current visual system handoff to Claude (2026-12-03)
 
 Wilson approved the [Honey Satin Studio-5 reference](art/room-style-studio-5.png)
