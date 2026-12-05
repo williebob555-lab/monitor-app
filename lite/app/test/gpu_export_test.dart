@@ -1,20 +1,107 @@
-// Writes the packed music store (store_stress_test.dart) as plain
-// triangles for the GPU spike in lite/spikes/gpu_store: every face of
-// every part, seen or not, in room millimetres with its palette colour,
-// plus the store's lamps. Skipped unless GPU_EXPORT names the output
-// folder (store.bin and store.json are written there).
+// Writes the packed music store (store_stress_test.dart) for the GPU spike
+// in lite/spikes/gpu_store: every face of every part as triangles in room
+// millimetres, with the CPU renderer's per-face palette tone, which object
+// it belongs to, and how it is painted (panel artwork, a tiled finish or
+// wood grain) through one texture atlas; plus the store's lamps.
+// Skipped unless GPU_EXPORT names the output folder (store.bin,
+// atlas.bin and store.json are written there).
+//
+// Per vertex, 19 floats: position (3), normal (3), colour (3), owner (1),
+// face point in mm (2), mm per texture repeat (2), atlas rect of the
+// finest level in atlas pixels (4), mode (1: 0 plain, 1 artwork clamped,
+// 2 tiled finish, 3 wood grain).
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:monitor_core/monitor_core.dart';
+import 'dart:ui' show Color;
+
+import 'package:monitor_core/monitor_core.dart' hide Pattern;
 import 'package:monitor_lite/src/room/pixel_profiles.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/shapes.dart';
 
 import 'store_stress_test.dart' show packedStore;
+
+/// Levels kept per atlas image: full, 1/2, 1/4, 1/8 (box filtered).
+const atlasLevels = 4;
+const atlasWidth = 2048;
+
+/// Images packed in rows; each image's level chain lies side by side.
+class _Atlas {
+  final rgba = <int, Uint8List>{};
+  final rects = <String, (int, int, int, int)>{};
+  int _x = 0, _y = 0, _row = 0;
+  final _rows = <(int, int, int, int, Uint8List)>[];
+
+  /// Adds [w] x [h] pixels [src] (RGBA) under [key]; [wrap] for tiling
+  /// finishes (their filtered levels wrap around).
+  (int, int, int, int) add(String key, int w, int h, Uint8List src, {bool wrap = false}) {
+    final hit = rects[key];
+    if (hit != null) return hit;
+    var levels = <(int, int, Uint8List)>[(w, h, src)];
+    for (var k = 1; k < atlasLevels; k++) {
+      final (pw, ph, p) = levels.last;
+      final nw = math.max(1, pw ~/ 2), nh = math.max(1, ph ~/ 2);
+      final out = Uint8List(nw * nh * 4);
+      for (var y = 0; y < nh; y++) {
+        for (var x = 0; x < nw; x++) {
+          // Premultiplied average of the 2 x 2 texels under this one.
+          var r = 0, g = 0, b = 0, a = 0;
+          for (var j = 0; j < 2; j++) {
+            for (var i = 0; i < 2; i++) {
+              var sx = x * 2 + i, sy = y * 2 + j;
+              sx = wrap ? sx % pw : math.min(sx, pw - 1);
+              sy = wrap ? sy % ph : math.min(sy, ph - 1);
+              final o = (sy * pw + sx) * 4;
+              final al = p[o + 3];
+              r += p[o] * al;
+              g += p[o + 1] * al;
+              b += p[o + 2] * al;
+              a += al;
+            }
+          }
+          final o = (y * nw + x) * 4;
+          if (a > 0) {
+            out[o] = r ~/ a;
+            out[o + 1] = g ~/ a;
+            out[o + 2] = b ~/ a;
+          }
+          out[o + 3] = a ~/ 4;
+        }
+      }
+      levels.add((nw, nh, out));
+    }
+    final span = levels.fold(0, (s, l) => s + l.$1);
+    if (_x + span > atlasWidth) {
+      _x = 0;
+      _y += _row;
+      _row = 0;
+    }
+    var x = _x;
+    for (final (lw, lh, p) in levels) {
+      _rows.add((x, _y, lw, lh, p));
+      x += lw;
+    }
+    final rect = (_x, _y, w, h);
+    _x += span;
+    _row = math.max(_row, h);
+    return rects[key] = rect;
+  }
+
+  (int, int, Uint8List) bake() {
+    final height = 1 << (math.log(math.max(1, _y + _row)) / math.ln2).ceil();
+    final out = Uint8List(atlasWidth * height * 4);
+    for (final (x0, y0, w, h, p) in _rows) {
+      for (var y = 0; y < h; y++) {
+        out.setRange(((y0 + y) * atlasWidth + x0) * 4, ((y0 + y) * atlasWidth + x0 + w) * 4, p, y * w * 4);
+      }
+    }
+    return (atlasWidth, height, out);
+  }
+}
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -24,49 +111,79 @@ void main() {
     await Textures.loadAll();
     await loadShapes(null, 'gpu');
     final room = packedStore(ShapeLibrary.active);
+    final atlas = _Atlas();
     final v = <double>[];
     var faces = 0;
     // Which object a triangle belongs to (0 = the room's shell), for the
     // outline pass.
     var owner = 0;
-    void tri(P3 a, P3 b, P3 c, P3 n, (double, double, double) col) {
-      for (final p in [a, b, c]) {
-        v
-          ..add(p.$1)
-          ..add(p.$2)
-          ..add(p.$3)
-          ..add(n.$1)
-          ..add(n.$2)
-          ..add(n.$3)
-          ..add(col.$1)
-          ..add(col.$2)
-          ..add(col.$3)
-          ..add(owner.toDouble());
+
+    (int, int, int, int) pattern(String key, Pattern p) {
+      final (w, h, _, at) = p;
+      final px = Uint8List(w * h * 4);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final c = at(x, y).toARGB32(), o = (y * w + x) * 4;
+          px
+            ..[o] = (c >> 16) & 255
+            ..[o + 1] = (c >> 8) & 255
+            ..[o + 2] = c & 255
+            ..[o + 3] = 255;
+        }
       }
+      return atlas.add(key, w, h, px, wrap: true);
     }
 
     (double, double, double) rgb(int argb) => (((argb >> 16) & 255) / 255, ((argb >> 8) & 255) / 255, (argb & 255) / 255);
-    void face(Face f, (double, double, double) col, {bool glow = false}) {
+
+    /// Face [f] as triangles: [col] its colour; [paint] how it is painted
+    /// (mode, mm per repeat, atlas rect).
+    void face(Face f, Color col, {bool glow = false, (int, (double, double), (int, int, int, int))? paint}) {
       final c = f.corners;
       if (c.length < 3) return;
       faces++;
       final n = glow ? (0.0, 0.0, 0.0) : f.normal;
+      final (cr, cg, cb) = rgb(col.toARGB32());
+      final o = f.origin;
+      final ru = f.width == 0 ? (0.0, 0.0, 0.0) : (f.right.$1 / f.width, f.right.$2 / f.width, f.right.$3 / f.width);
+      final du = f.height == 0 ? (0.0, 0.0, 0.0) : (f.down.$1 / f.height, f.down.$2 / f.height, f.down.$3 / f.height);
+      final (mode, (sw, sh), (ax, ay, aw, ah)) = paint ?? (0, (1.0, 1.0), (0, 0, 1, 1));
+      void vert(P3 p) {
+        final rel = (p.$1 - o.$1, p.$2 - o.$2, p.$3 - o.$3);
+        v.addAll([
+          p.$1, p.$2, p.$3, n.$1, n.$2, n.$3, cr, cg, cb, owner.toDouble(),
+          rel.$1 * ru.$1 + rel.$2 * ru.$2 + rel.$3 * ru.$3,
+          rel.$1 * du.$1 + rel.$2 * du.$2 + rel.$3 * du.$3,
+          sw, sh, ax.toDouble(), ay.toDouble(), aw.toDouble(), ah.toDouble(), mode.toDouble(),
+        ]);
+      }
+
       for (var i = 1; i + 1 < c.length; i++) {
-        tri(c[0], c[i], c[i + 1], n, col);
+        vert(c[0]);
+        vert(c[i]);
+        vert(c[i + 1]);
       }
     }
 
-    // The shell: floor, four walls, ceiling, facing in.
+    // The CPU renderer's tone per face: tops two steps lighter, bottoms
+    // one darker, faces turned toward the room's light one lighter.
+    int tone(Face f) {
+      final n = f.normal;
+      return n.$3 > .55 ? 2 : (n.$3 < -.55 ? -1 : (n.$1 * .45 + n.$2 * .89 > 0 ? 1 : 0));
+    }
+
+    // The shell: floor, four walls, ceiling, facing in, in the room's
+    // own finishes.
     final (l, r, h) = (room.left, room.right, room.height);
-    // The CPU store's shell tones: mid-grey carpet, light (not white) paint so
-    // spot pools still read on it, a dark ceiling deck.
-    final floor = rgb(px('grey', 4).toARGB32()), wall = rgb(px('grey', 9).toARGB32()), ceiling = rgb(px('grey', 1).toARGB32());
-    face(Face('floor', (0, 0, 0), (l, 0, 0), (0, r, 0)), floor);
-    face(Face('ceiling', (0, 0, h), (0, r, 0), (l, 0, 0)), ceiling);
-    face(Face('wall', (0, 0, h), (0, r, 0), (0, 0, -h)), wall);
-    face(Face('wall', (0, 0, h), (0, 0, -h), (l, 0, 0)), wall);
-    face(Face('wall', (l, r, h), (0, -r, 0), (0, 0, -h)), wall);
-    face(Face('wall', (l, r, h), (0, 0, -h), (-l, 0, 0)), wall);
+    final fp = floorPattern(room.floor), wp = wallPattern(room.wallLeft);
+    final floorPaint = (2, (fp.$1 * fp.$3, fp.$2 * fp.$3), pattern('floor:${room.floor}', fp));
+    final wallPaint = (2, (wp.$1 * wp.$3, wp.$2 * wp.$3), pattern('wall:${room.wallLeft}', wp));
+    face(Face('floor', (0, 0, 0), (l, 0, 0), (0, r, 0)), px('warm', 1), paint: floorPaint);
+    face(Face('ceiling', (0, 0, h), (0, r, 0), (l, 0, 0)), px('grey', 1));
+    face(Face('wall', (0, 0, h), (0, r, 0), (0, 0, -h)), px('grey', 6), paint: wallPaint);
+    face(Face('wall', (0, 0, h), (0, 0, -h), (l, 0, 0)), px('grey', 6), paint: wallPaint);
+    face(Face('wall', (l, r, h), (0, -r, 0), (0, 0, -h)), px('grey', 6), paint: wallPaint);
+    face(Face('wall', (l, r, h), (0, 0, -h), (-l, 0, 0)), px('grey', 6), paint: wallPaint);
 
     final lights = <Map<String, Object>>[];
     for (final (i, o) in room.objects.indexed) {
@@ -74,12 +191,12 @@ void main() {
       final shape = room.library.forObject(o.shape, o.kind);
       final solids = PixelProfiles.of(shape);
       for (final part in boxesOf(room, o)) {
-        final col = rgb(px(part.ink.$1, part.ink.$2).toARGB32());
+        final (ramp, step) = part.ink;
         for (final f in solids.allFaces(part) ?? part.faces()) {
           final d = part.decorOn(f.side);
           if (d == 'clear') continue;
           if (d == 'light') {
-            face(f, rgb(px('amber', 4).toARGB32()), glow: true);
+            face(f, px('amber', 4), glow: true);
             final c = f.corners;
             final mid = [for (var k = 0; k < 3; k++) c.map((p) => [p.$1, p.$2, p.$3][k]).reduce((x, y) => x + y) / c.length];
             final n = f.normal;
@@ -92,21 +209,34 @@ void main() {
             lights.add({'at': at, 'dir': [n.$1, n.$2, n.$3], 'cone': math.cos(deg * math.pi / 180), 'power': power, 'range': range, 'tint': tint});
             continue;
           }
-          face(f, col);
+          final col = px(ramp, step + tone(f));
+          final art = d != null && d.startsWith('panel:') ? Textures.shapePixels(d.substring(6)) : null;
+          if (art != null && art.width > 0) {
+            face(f, col, paint: (1, (f.width, f.height), atlas.add(d!, art.width, art.height, art.rgba)));
+          } else if (d == 'wood') {
+            face(f, col, paint: (3, (1.0, 1.0), (0, 0, 1, 1)));
+          } else {
+            face(f, col);
+          }
         }
       }
     }
     final bytes = Float32List.fromList(v);
+    final (aw, ah, apx) = atlas.bake();
     Directory(out!).createSync(recursive: true);
     File('$out/store.bin').writeAsBytesSync(bytes.buffer.asUint8List());
+    File('$out/atlas.bin').writeAsBytesSync(apx);
     File('$out/store.json').writeAsStringSync(jsonEncode({
       'objects': room.objects.length,
       'faces': faces,
-      'triangles': v.length ~/ 30,
+      'floats': 19,
+      'triangles': v.length ~/ 57,
       'room': [l, r, h],
+      'atlas': [aw, ah],
       'lights': lights,
     }));
     // ignore: avoid_print
-    print('objects ${room.objects.length}, faces $faces, triangles ${v.length ~/ 30}, lights ${lights.length}, ${(bytes.lengthInBytes / 1e6).toStringAsFixed(1)} MB');
+    print('objects ${room.objects.length}, faces $faces, triangles ${v.length ~/ 57}, lights ${lights.length}, '
+        'atlas ${aw}x$ah (${atlas.rects.length} images), ${(bytes.lengthInBytes / 1e6).toStringAsFixed(1)} MB');
   }, skip: out == null ? 'set GPU_EXPORT to an output folder' : false);
 }

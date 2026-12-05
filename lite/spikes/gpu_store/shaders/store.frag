@@ -9,6 +9,7 @@ uniform FragInfo {
   vec4 light_pos[48];   // xyz position, w power
   vec4 light_dir[48];   // xyz direction (0 = omni), w cos(cone half angle)
   vec4 light_tint[48];  // rgb tint, w range
+  vec4 atlas;           // xy atlas size in pixels
 }
 frag_info;
 
@@ -17,6 +18,12 @@ in vec3 v_normal;
 in vec3 v_color;
 in float v_owner;
 in float v_depth;
+in vec2 v_st;
+in vec2 v_scale;
+in vec4 v_rect;
+in float v_mode;
+
+uniform sampler2D atlas_tex;
 
 out vec4 frag_color;
 
@@ -34,6 +41,45 @@ float bayer(vec2 cell) {
   return (v + 0.5) / 16.0;
 }
 
+// One level of an image in the atlas, nearest texel. Level k sits right of
+// level k - 1, at half its size (see gpu_export_test.dart).
+vec4 level(vec2 f, float k) {
+  float x = v_rect.x;
+  float w = v_rect.z;
+  float h = v_rect.w;
+  for (int i = 0; i < 3; i++) {
+    if (float(i) >= k) break;
+    x += w;
+    w = max(1.0, floor(w / 2.0));
+    h = max(1.0, floor(h / 2.0));
+  }
+  vec2 texel = min(floor(f * vec2(w, h)), vec2(w, h) - 1.0);
+  return texture(atlas_tex, (vec2(x, v_rect.y) + texel + 0.5) / frag_info.atlas.xy);
+}
+
+// How the face is painted: its artwork or finish from the atlas, the
+// coarser level the farther away (blended between two, so nothing crawls
+// or pops), or wood grain; the vertex colour shows where the art is clear.
+vec3 paint(float foot_mm) {
+  vec3 base = v_color;
+  if (v_mode > 2.5) {
+    float lane = floor((v_st.x + sin(v_st.y / 24.0) * 1.6) / 3.0);
+    float tone = mod(lane * 19.0 + floor(v_st.y / 31.0) * 7.0, 13.0);
+    float n = tone < 3.0 ? -13.0 : (tone > 10.0 ? 10.0 : 0.0);
+    return clamp(base + n / 255.0, 0.0, 1.0);
+  }
+  if (v_mode < 0.5) return base;
+  vec2 f = v_st / v_scale;
+  f = v_mode > 1.5 ? fract(f) : clamp(f, 0.0, 0.9999);
+  float texel_mm = v_scale.x / v_rect.z;
+  float lod = clamp(log2(max(foot_mm / texel_mm, 1.0)), 0.0, 3.0);
+  float k = floor(lod);
+  vec4 a = level(f, k);
+  vec4 b = level(f, min(k + 1.0, 3.0));
+  vec4 t = mix(a, b, lod - k);
+  return mix(base, t.rgb, t.a);
+}
+
 void main() {
   // Lamp faces (no normal) glow at their own colour.
   if (dot(v_normal, v_normal) < 0.01) {
@@ -41,6 +87,8 @@ void main() {
     return;
   }
   vec3 n = normalize(v_normal);
+  float foot_mm = distance(frag_info.eye.xyz, v_world) / frag_info.eye.w * 1000.0;
+  vec3 albedo = paint(foot_mm);
   float amb = frag_info.settings.x;
   vec3 light = vec3(0.0);
   int count = int(frag_info.settings.z);
@@ -81,5 +129,5 @@ void main() {
     float q = min(banded, frag_info.settings.w - amb) / lum;
     mult = amb + light * q;
   }
-  frag_color = vec4(clamp(v_color * mult, 0.0, 1.0), 1.0);
+  frag_color = vec4(clamp(albedo * mult, 0.0, 1.0), 1.0);
 }

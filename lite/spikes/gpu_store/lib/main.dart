@@ -53,6 +53,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     try {
       final bin = await rootBundle.load('assets/store.bin');
       final info = jsonDecode(await rootBundle.loadString('assets/store.json')) as Map<String, Object?>;
+      info['atlasBytes'] = await rootBundle.load('assets/atlas.bin');
       final lib = await gpu.ShaderLibrary.fromAsset('build/shaderbundles/store.shaderbundle');
       if (lib == null) throw StateError('shader bundle missing');
       _store = _Store(bin, info, lib);
@@ -197,6 +198,18 @@ class _Store {
     _frameSlot = vert.getUniformSlot('FrameInfo');
     _fragSlot = frag.getUniformSlot('FragInfo');
     _fragInfo = _packLights();
+    // The texture atlas: every panel's artwork and the floor and wall
+    // finishes, each with its coarser levels beside it.
+    final size = [for (final x in info['atlas'] as List) (x as num).toInt()];
+    _atlas = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, size[0], size[1]);
+    _atlas.overwrite(info['atlasBytes']! as ByteData);
+    _atlasTex = frag.getUniformSlot('atlas_tex');
+    final at = _fragSlot.getMemberOffsetInBytes('atlas');
+    if (at != null) {
+      _fragInfo
+        ..setFloat32(at, size[0].toDouble(), Endian.little)
+        ..setFloat32(at + 4, size[1].toDouble(), Endian.little);
+    }
     _idPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['IdFragment']!);
     final quad = lib['QuadVertex']!, outline = lib['OutlineFragment']!;
     _outlinePipeline = gpu.gpuContext.createRenderPipeline(quad, outline);
@@ -206,6 +219,8 @@ class _Store {
     _quad = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(Float32List.fromList([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1])));
   }
 
+  late final gpu.Texture _atlas;
+  late final gpu.UniformSlot _atlasTex;
   late final gpu.RenderPipeline _idPipeline, _outlinePipeline;
   late final gpu.UniformSlot _outlineInfo, _colourTex, _idTex;
   late final gpu.DeviceBuffer _quad;
@@ -325,7 +340,11 @@ class _Store {
         ..setDepthWriteEnable(true)
         ..setDepthCompareOperation(gpu.CompareFunction.less)
         ..setCullMode(gpu.CullMode.none);
-      if (pipeline == _pipeline) pass.bindUniform(_fragSlot, fragView);
+      if (pipeline == _pipeline) {
+        pass
+          ..bindUniform(_fragSlot, fragView)
+          ..bindTexture(_atlasTex, _atlas);
+      }
       pass.bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: _vertices.sizeInBytes));
       for (final mvp in mvps) {
         pass.bindUniform(_frameSlot, mvp);

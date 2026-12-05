@@ -221,6 +221,9 @@ class FacePixels {
   final int width, height;
   final Uint8List _rgba;
 
+  /// The raw pixels, RGBA row by row (for the GPU texture atlas).
+  Uint8List get rgba => _rgba;
+
   int sample(double u, double v, int base) {
     final x = (u * width).floor().clamp(0, width - 1);
     final y = (v * height).floor().clamp(0, height - 1);

@@ -6,6 +6,10 @@ in vec3 v_normal;
 in vec3 v_color;
 in float v_owner;
 in float v_depth;
+in vec2 v_st;
+in vec2 v_scale;
+in vec4 v_rect;
+in float v_mode;
 
 out vec4 frag_color;
 
