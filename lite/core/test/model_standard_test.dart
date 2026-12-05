@@ -65,4 +65,35 @@ void main() {
     final off = gear({'snaps': [{'id': 'rack-ears', 'kind': 'rack', 'at': [0, 100, 0]}], 'x-rack': {'screws': [[-232.55, 22.0 + 4], [232.55, 38.1]]}});
     expect(checkModelStandard(off).map((p) => p.rule), contains('rack-holes'));
   });
+
+  test('in the Tecmojo, the 828 and the shelf hang on the rails by their ears, screws in the rail holes, clear of the rear', () {
+    final shapes = ShapeLibrary({for (final s in lib) s.id: s});
+    final frame = shapes.shapes['tecmojo-11120102-16u']!;
+    final rack = RoomObject(id: 'rack', kind: 'rack', name: 'Rack', shape: frame.id, a: 1000, b: 800, w: frame.size.$1, d: frame.size.$2, h: frame.size.$3, units: 16, slots: [
+      RackSlot(u: (5, 5), name: 'Shelf', product: 'tecmojo-11120102-shelf'),
+      RackSlot(u: (10, 10), name: 'MOTU 828', product: 'motu-828-2024'),
+    ]);
+    final room = Room(id: 'r', name: 'R', left: 3000, right: 3000)
+      ..shapes = shapes
+      ..objects.add(rack);
+    final gear = rackGear(room, rack);
+    final motu = gear.firstWhere((g) => g.shape == 'motu-828-2024');
+    final ears = rackEars(shapes.shapes['motu-828-2024']!)!;
+    final rails = frame.snaps.firstWhere((x) => x.id == 'rails').at;
+    // rot 0 faces +b: the 828's mounting plane is on the rack's.
+    expect(motu.b + ears.$2, closeTo(rack.b + rails.$2, .01));
+    expect(motu.z, closeTo(rails.$3 + 9 * rackUnitMm, .01));
+    final screws = gear.where((g) => g.kind == 'screw').toList();
+    expect(screws, hasLength(6));
+    for (final s in screws) {
+      // Every screw centre on a rail hole: 232.55 mm either side, at a hole height.
+      expect(((s.a - rack.a).abs() - 232.55).abs(), lessThan(.01));
+      final zc = s.z + s.h / 2 + .16 - rails.$3;
+      final inUnit = zc - (zc / rackUnitMm).floor() * rackUnitMm;
+      expect(rackHolesInUnit.any((h) => (h - inUnit).abs() < .01), isTrue, reason: '$zc');
+    }
+    expect(checkRackAssembly(room, rack), isEmpty);
+    rack.slots.add(RackSlot(u: (10, 10), name: 'Second', product: 'motu-828-2024'));
+    expect(checkRackAssembly(room, rack).single, contains('both in U10'));
+  });
 }
