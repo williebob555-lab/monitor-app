@@ -49,16 +49,16 @@ float bayer(vec2 cell) {
 // One level of an image in the atlas, nearest texel. Level k sits right of
 // level k - 1, at half its size (see gpu_export_test.dart).
 vec4 level(vec2 f, float k) {
-  float x = v_rect.x;
-  float w = v_rect.z;
-  float h = v_rect.w;
-  for (int i = 0; i < 3; i++) {
-    if (float(i) >= k) break;
-    x += w;
-    w = max(1.0, floor(w / 2.0));
-    h = max(1.0, floor(h / 2.0));
-  }
-  vec2 texel = min(floor(f * vec2(w, h)), vec2(w, h) - 1.0);
+  // Straight-line arithmetic, no loop: GLSL ES 1.0 only allows loops of
+  // a fixed form, and the emulator's GLES got this one wrong (every
+  // lookup landed on the atlas's first texel).
+  vec2 s0 = v_rect.zw;
+  vec2 s1 = max(vec2(1.0), floor(s0 / 2.0));
+  vec2 s2 = max(vec2(1.0), floor(s1 / 2.0));
+  vec2 s3 = max(vec2(1.0), floor(s2 / 2.0));
+  float x = v_rect.x + (k > 0.5 ? s0.x : 0.0) + (k > 1.5 ? s1.x : 0.0) + (k > 2.5 ? s2.x : 0.0);
+  vec2 size = k > 2.5 ? s3 : (k > 1.5 ? s2 : (k > 0.5 ? s1 : s0));
+  vec2 texel = min(floor(f * size), size - 1.0);
   return texture(atlas_tex, (vec2(x, v_rect.y) + texel + 0.5) / kAtlas);
 }
 
@@ -85,20 +85,18 @@ vec3 paint(float foot_mm) {
   return mix(base, t.rgb, t.a);
 }
 
-void main() {
+vec4 shade() {
   // Glass (drawn last, blended, no depth written): the CPU renderer's
   // tint, 17% in a reflection band about every 1.2 m along the pane, 7%
   // elsewhere; premultiplied.
   if (v_mode > 3.5) {
     float band = mod((v_st.x + v_st.y * 0.6) / 150.0, 8.0);
     float a = band < 0.9 ? 0.17 : 0.07;
-    frag_color = vec4(v_color * a, a);
-    return;
+    return vec4(v_color * a, a);
   }
   // Lamp faces (no normal) glow at their own colour.
   if (dot(v_normal, v_normal) < 0.01) {
-    frag_color = vec4(v_color, 1.0);
-    return;
+    return vec4(v_color, 1.0);
   }
   vec3 n = normalize(v_normal);
   float foot_mm = distance(frag_info.eye.xyz, v_world) / frag_info.eye.w * 1000.0;
@@ -108,16 +106,13 @@ void main() {
   // /128).
   // -3 the atlas itself across the screen (its top-left 512 x 1024).
   if (frag_info.settings.y < -2.5) {
-    frag_color = vec4(texture(atlas_tex, gl_FragCoord.xy / 1280.0).rgb, 1.0);
-    return;
+    return vec4(texture(atlas_tex, gl_FragCoord.xy / 1280.0).rgb, 1.0);
   }
   if (frag_info.settings.y < -1.5) {
-    frag_color = vec4(v_mode / 3.0, v_rect.x / 1024.0, v_rect.z / 128.0, 1.0);
-    return;
+    return vec4(v_mode / 3.0, v_rect.x / 1024.0, v_rect.z / 128.0, 1.0);
   }
   if (frag_info.settings.y < -0.5) {
-    frag_color = vec4(albedo, 1.0);
-    return;
+    return vec4(albedo, 1.0);
   }
   float amb = frag_info.settings.x;
   vec3 light = vec3(0.0);
@@ -179,5 +174,9 @@ void main() {
     float f = sl > 0.4 ? 0.7 : 0.38;
     c = mix(c, min(vec3(1.0), spec / sl), f);
   }
-  frag_color = vec4(c, 1.0);
+  return vec4(c, 1.0);
+}
+
+void main() {
+  frag_color = shade();
 }
