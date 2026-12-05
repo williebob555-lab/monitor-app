@@ -1,0 +1,875 @@
+{
+ "id": "motu-828-2024",
+ "name": "MOTU 828 (2024)",
+ "maker": "MOTU",
+ "model": "828",
+ "revision": "2024 (USB-C, 3.9 in display)",
+ "kind": "audio-interface",
+ "size": {
+  "w": 482.6,
+  "d": 311.15,
+  "h": 44.45,
+  "src": 1,
+  "basis": "spec"
+ },
+ "colors": {
+  "case": "black painted steel",
+  "panel": "black anodized aluminium",
+  "knobs": "silver aluminium caps",
+  "src": 2
+ },
+ "build": {
+  "form": "rack",
+  "chassisW": 438,
+  "src": 3,
+  "basis": "photo",
+  "note": "Chassis width scaled off the straight-on rear image (its height taken as 43.7 mm, the front image's)."
+ },
+ "faces": {
+  "front": {
+   "items": [
+    {
+     "kind": "logo",
+     "at": [
+      12.5,
+      22
+     ],
+     "src": 2,
+     "basis": "photo",
+     "text": "828",
+     "size": [
+      16,
+      5
+     ]
+    },
+    {
+     "kind": "xlr-combo",
+     "at": [
+      38.5,
+      24
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Input 1"
+    },
+    {
+     "kind": "xlr-combo",
+     "at": [
+      68.5,
+      24
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Input 2"
+    },
+    {
+     "kind": "label",
+     "at": [
+      53.5,
+      5
+     ],
+     "src": 2,
+     "basis": "photo",
+     "text": "MIC / LINE / INSTRUMENT",
+     "size": [
+      33,
+      3
+     ]
+    },
+    {
+     "kind": "knob",
+     "at": [
+      92,
+      12
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Phones 1 level",
+     "dia": 13
+    },
+    {
+     "kind": "knob",
+     "at": [
+      115.5,
+      12
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Phones 2 level",
+     "dia": 13
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      92,
+      30
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Phones 1",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      115.5,
+      30
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Phones 2",
+     "dia": 11
+    },
+    {
+     "kind": "knob",
+     "at": [
+      144.6,
+      11
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Gain 1",
+     "dia": 13
+    },
+    {
+     "kind": "knob",
+     "at": [
+      174.3,
+      11
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Gain 2",
+     "dia": 13
+    },
+    {
+     "kind": "label",
+     "at": [
+      160,
+      10.5
+     ],
+     "src": 2,
+     "basis": "photo",
+     "text": "GAIN",
+     "size": [
+      8,
+      3
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      139.3,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Pad 1",
+     "dia": 4.5,
+     "color": "blue.3"
+    },
+    {
+     "kind": "button",
+     "at": [
+      150.9,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "48V 1",
+     "dia": 4.5,
+     "color": "red.3"
+    },
+    {
+     "kind": "button",
+     "at": [
+      168.7,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Pad 2",
+     "dia": 4.5,
+     "color": "blue.3"
+    },
+    {
+     "kind": "button",
+     "at": [
+      180.4,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "48V 2",
+     "dia": 4.5,
+     "color": "red.3"
+    },
+    {
+     "kind": "button",
+     "at": [
+      202,
+      11.2
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "AB ON",
+     "size": [
+      11.4,
+      7.5
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      216,
+      11.2
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "MUTE",
+     "size": [
+      11.4,
+      7.5
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      202,
+      22
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "A",
+     "size": [
+      11.4,
+      7.5
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      216,
+      22
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "MONO",
+     "size": [
+      11.4,
+      7.5
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      202,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "B",
+     "size": [
+      11.4,
+      7.5
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      216,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "TALK",
+     "size": [
+      11.4,
+      7.5
+     ]
+    },
+    {
+     "kind": "lcd",
+     "at": [
+      293,
+      22
+     ],
+     "src": 2,
+     "basis": "photo",
+     "size": [
+      98,
+      36
+     ],
+     "shows": "input and output meters, phones and monitor levels, sample rate"
+    },
+    {
+     "kind": "encoder",
+     "at": [
+      376.3,
+      10.6
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Menu",
+     "dia": 13
+    },
+    {
+     "kind": "label",
+     "at": [
+      376,
+      23.5
+     ],
+     "src": 2,
+     "basis": "photo",
+     "text": "MENU",
+     "size": [
+      9,
+      3
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      368.3,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "BACK",
+     "size": [
+      10.8,
+      7
+     ]
+    },
+    {
+     "kind": "button",
+     "at": [
+      382.9,
+      33
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "SELECT",
+     "size": [
+      11,
+      7
+     ]
+    },
+    {
+     "kind": "knob",
+     "at": [
+      412.1,
+      21.1
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Main volume",
+     "dia": 28
+    },
+    {
+     "kind": "button",
+     "at": [
+      440.1,
+      22
+     ],
+     "src": 2,
+     "basis": "photo",
+     "label": "Power",
+     "dia": 15
+    },
+    {
+     "kind": "logo",
+     "at": [
+      464,
+      21.7
+     ],
+     "src": 2,
+     "basis": "photo",
+     "text": "MOTU",
+     "size": [
+      24,
+      5
+     ]
+    }
+   ]
+  },
+  "back": {
+   "items": [
+    {
+     "kind": "iec-c14",
+     "at": [
+      18.4,
+      22.6
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Power in",
+     "upright": true
+    },
+    {
+     "kind": "bnc",
+     "at": [
+      48.4,
+      14.4
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Word clock in"
+    },
+    {
+     "kind": "bnc",
+     "at": [
+      48.4,
+      29.4
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Word clock out"
+    },
+    {
+     "kind": "label",
+     "at": [
+      49,
+      6.5
+     ],
+     "src": 3,
+     "basis": "photo",
+     "text": "WORD CLOCK",
+     "size": [
+      19,
+      3
+     ]
+    },
+    {
+     "kind": "logo",
+     "at": [
+      69.1,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "text": "MOTU 828",
+     "size": [
+      15,
+      9
+     ]
+    },
+    {
+     "kind": "optical",
+     "at": [
+      87.4,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Optical B out"
+    },
+    {
+     "kind": "optical",
+     "at": [
+      100.6,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Optical B in"
+    },
+    {
+     "kind": "optical",
+     "at": [
+      113.5,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Optical A out"
+    },
+    {
+     "kind": "optical",
+     "at": [
+      126.2,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Optical A in"
+    },
+    {
+     "kind": "screw",
+     "at": [
+      135.4,
+      14
+     ],
+     "src": 3,
+     "basis": "photo",
+     "dia": 4
+    },
+    {
+     "kind": "usb-c",
+     "at": [
+      120.6,
+      31.4
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "USB"
+    },
+    {
+     "kind": "rca",
+     "at": [
+      149.9,
+      14.9
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "S/PDIF in"
+    },
+    {
+     "kind": "rca",
+     "at": [
+      149.9,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "S/PDIF out"
+    },
+    {
+     "kind": "din-midi",
+     "at": [
+      166.4,
+      26.3
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "MIDI out",
+     "dia": 15
+    },
+    {
+     "kind": "din-midi",
+     "at": [
+      185.5,
+      26.3
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "MIDI in",
+     "dia": 15
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      204.2,
+      29.7
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Foot switch",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      220.7,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 9",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      220.7,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 10",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      236.9,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 7",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      236.9,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 8",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      253.4,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 5",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      253.4,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 6",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      269.6,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 3",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      269.6,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line out 4",
+     "dia": 11
+    },
+    {
+     "kind": "screw",
+     "at": [
+      281.4,
+      13.7
+     ],
+     "src": 3,
+     "basis": "photo",
+     "dia": 4
+    },
+    {
+     "kind": "xlr-male",
+     "at": [
+      291.9,
+      22.8
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Main out R",
+     "dia": 24
+    },
+    {
+     "kind": "screw",
+     "at": [
+      305.3,
+      13.7
+     ],
+     "src": 3,
+     "basis": "photo",
+     "dia": 4
+    },
+    {
+     "kind": "xlr-male",
+     "at": [
+      315.9,
+      22.8
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Main out L",
+     "dia": 24
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      337,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 9",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      337,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 10",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      353.2,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 7",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      353.2,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 8",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      369.4,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 5",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      369.4,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 6",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      385.6,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 3",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      385.6,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Line in 4",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      402.8,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Send 2",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      402.8,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Return 2",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      419,
+      13
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Send 1",
+     "dia": 11
+    },
+    {
+     "kind": "jack-6.35",
+     "at": [
+      419,
+      29
+     ],
+     "src": 3,
+     "basis": "photo",
+     "label": "Return 1",
+     "dia": 11
+    }
+   ]
+  }
+ },
+ "photos": [
+  {
+   "url": "https://cdn-data.motu.com/django_prod/filer_public/b8/41/b84109ee-94fa-49e5-996b-3e6922ad0ccb/828_front_panel.png",
+   "view": "front",
+   "src": 2
+  },
+  {
+   "url": "https://cdn-data.motu.com/django_prod/filer_public/32/10/3210afc6-b110-421f-b687-15796e142b05/828_rear_panel.png",
+   "view": "back",
+   "src": 3
+  },
+  {
+   "url": "https://cdn-data.motu.com/django_prod/filer_public/31/c4/31c482eb-5815-4ffe-981a-87c49fde474b/828_front_iso_straight.png",
+   "view": "three-quarter",
+   "src": 0
+  }
+ ],
+ "sources": [
+  {
+   "url": "https://motu.com/products/motuaudio/828x/specs.html",
+   "what": "tech specs and product image gallery",
+   "seen": "2026-12-05"
+  },
+  {
+   "url": "https://fullcompass.com/prod/630010-motu-828-28x32-usb3-audio-interface-with-mixing-and-effects",
+   "what": "dimensions 19 x 12.25 x 1.75 in (enclosure only), front and rear connector and control lists",
+   "seen": "2026-12-05"
+  },
+  {
+   "url": "https://cdn-data.motu.com/django_prod/filer_public/b8/41/b84109ee-94fa-49e5-996b-3e6922ad0ccb/828_front_panel.png",
+   "what": "straight-on front panel image (3000 x 272 px, scaled to 482 mm wide); positions read on a 5 mm grid",
+   "seen": "2026-12-05"
+  },
+  {
+   "url": "https://cdn-data.motu.com/django_prod/filer_public/32/10/3210afc6-b110-421f-b687-15796e142b05/828_rear_panel.png",
+   "what": "straight-on rear panel image (3000 x 298 px); positions read on a 5 mm grid",
+   "seen": "2026-12-05"
+  }
+ ],
+ "notes": "Positions read by Claude off MOTU's straight-on panel images against a 5 mm grid: about +-1 mm. Rear image scale assumes the rear panel is 43.7 mm tall like the front. Power button drawn as a 15 mm round cap."
+}
