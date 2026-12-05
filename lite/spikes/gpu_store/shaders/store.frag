@@ -104,10 +104,10 @@ void main() {
   float foot_mm = distance(frag_info.eye.xyz, v_world) / frag_info.eye.w * 1000.0;
   vec3 albedo = paint(foot_mm);
   // Review aids (AUTO builds): steps -1 shows the painted colour unlit,
-  // -2 the paint mode (red), texture position (green, blue).
+  // -2 the paint mode (red), atlas rect x (green, /1024) and width (blue,
+  // /128).
   if (frag_info.settings.y < -1.5) {
-    vec2 f = v_st / max(v_scale, vec2(1e-3));
-    frag_color = vec4(v_mode / 3.0, fract(f), 1.0);
+    frag_color = vec4(v_mode / 3.0, v_rect.x / 1024.0, v_rect.z / 128.0, 1.0);
     return;
   }
   if (frag_info.settings.y < -0.5) {

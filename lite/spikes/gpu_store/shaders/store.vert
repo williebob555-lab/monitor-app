@@ -10,7 +10,10 @@ in vec3 color;
 in float owner;
 in vec2 st;
 in vec2 scale;
-in vec4 rect;
+// The atlas rect as two vec2 inputs: the GLES backend delivered a vec4
+// input as zeros (every lookup hit the atlas's first texel).
+in vec2 rect_at;
+in vec2 rect_size;
 in float shine;
 in float mode;
 
@@ -35,7 +38,7 @@ void main() {
   v_owner = owner;
   v_st = st;
   v_scale = scale;
-  v_rect = rect;
+  v_rect = vec4(rect_at, rect_size);
   v_shine = shine;
   v_mode = mode;
   gl_Position = frame_info.mvp * vec4(position, 1.0);
