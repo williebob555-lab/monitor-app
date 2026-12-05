@@ -208,5 +208,18 @@
    "label": "USB (data)",
    "on": "back-panel"
   }
+ ],
+ "x-readouts": [
+  {
+   "face": "front",
+   "key": "ups.charge",
+   "at": [
+    20,
+    28,
+    60,
+    36
+   ],
+   "unit": "%"
+  }
  ]
 }

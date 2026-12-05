@@ -1250,7 +1250,7 @@ class RoomPainter extends CustomPainter {
   // ---- racks ----
 
   void _rackFront(Canvas c, RoomObject rack, double w, double h, String face, {bool drawFrame = true}) {
-    const foot = 60.0, cap = 40.0;
+    final (foot, cap) = rackMargins(h, rack.units);
     final pw = math.min(482.6, w - 20), x0 = (w - pw) / 2;
     if (drawFrame) {
       // The generic cabinet includes a backing surface and painted posts.
@@ -1271,16 +1271,56 @@ class RoomPainter extends CustomPainter {
       }
     }
     for (final s in rack.slots.where((s) => s.face == face)) {
-      final (top, bottom) = slotSpan(rack, s);
+      final (top, bottom) = slotSpan(rack, s, h);
       final r = Rect.fromLTRB(x0, top, x0 + pw, bottom);
       final art = panels[slotKey(rack, s)];
       if (art != null) {
         final id = s.observes;
         art.paint(c, r, level: id == null ? null : live.level(id), read: id == null ? null : (key) => live.value(id, key));
-      } else {
+      } else if (!_shapePanel(c, r, s, face)) {
         _plainPanel(c, r, s);
       }
     }
+  }
+
+  /// A slot whose gear is in the shape library: its painted front, at its
+  /// real width, centred between the rails, with the status LED on the
+  /// ear. False when there is no such shape or its art is not loaded.
+  bool _shapePanel(Canvas c, Rect r, RackSlot s, String face) {
+    final d = room.library.forRackSlot(product: s.product, name: s.name, face: face);
+    final name = d == null ? null : ShapeLibrary.panelOf(d, face);
+    final img = name == null ? null : Textures.shapeFace(name);
+    if (d == null || img == null) return false;
+    final w = math.min(r.width, d.size.$1);
+    // A body narrower than the rails hangs on plain ears.
+    if (w < r.width - 1) {
+      c.drawRect(r, fill(px('grey', 1)));
+      for (final ex in [r.left, r.right - (r.width - w) / 2]) {
+        final ear = Rect.fromLTWH(ex, r.top, (r.width - w) / 2, r.height);
+        c.drawRect(ear, fill(px('grey', 5)));
+        for (var u = 0; u < s.units; u++) {
+          c.drawRect(Rect.fromLTWH(ear.center.dx - 4, r.bottom - u * rackUnitMm - 24, 8, 5), fill(px('grey', 1)));
+        }
+      }
+    }
+    final h = math.min(r.height, d.size.$3);
+    final dst = Rect.fromCenter(center: r.center, width: w, height: h);
+    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, Paint()..filterQuality = FilterQuality.none);
+    // Live readings on the panel's own display (the art leaves it blank).
+    final sx = dst.width / img.width, sy = dst.height / img.height;
+    for (final ro in (d.extra['x-readouts'] as List?) ?? const []) {
+      if (ro is! Map || ro['face'] != face || ro['at'] is! List || s.observes == null) continue;
+      final v = live.value(s.observes!, ro['key'] as String);
+      if (v == null) continue;
+      final at = [for (final n in ro['at'] as List) (n as num).toDouble()];
+      final text = '${v is num ? v.round() : v}${ro['unit'] ?? ''}'.toUpperCase();
+      final dot = math.min(at[3] * sy * .6 / 7, at[2] * sx * .9 / (6 * text.length));
+      pixelText(c, text, dst.left + at[0] * sx + 2 * sx, dst.top + at[1] * sy + (at[3] * sy - 7 * dot) / 2, dot, px('blue', 0));
+    }
+    if (s.observes case final id?) {
+      _led(c, r.left + 3, r.top + 6, math.max(6, (r.width - w) / 2 - 6).toDouble().clamp(6, 10), 5, live.level(id) ?? Level.inactive);
+    }
+    return true;
   }
 
   /// A slot with no panel art yet: a plain faceplate with ears, its name,

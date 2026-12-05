@@ -184,6 +184,10 @@ class Shape:
     def back_at(self, ix, iy, top):
         return (self.w / 2 - ix, -self.d / 2, top - iy)
 
+    def readout(self, face, key, x, y, w, h, unit=''):
+        # A live reading drawn on the painted panel, in panel pixels (mm).
+        self.j.setdefault('x-readouts', []).append({'face': face, 'key': key, 'at': [x, y, w, h], 'unit': unit})
+
     def save(self):
         if not self.j['ports']:
             del self.j['ports']
@@ -360,7 +364,7 @@ def rca(p, cx, cy, ring):
     p.disc(cx, cy, 1, rgb('grey', 0))
 
 
-def lcd(p, x, y, w, h, bars=True):
+def lcd(p, x, y, w, h, bars=False):
     p.rect(x - 1, y - 1, w + 2, h + 2, rgb('grey', 0))
     p.rect(x, y, w, h, rgb('blue', 0))
     if bars:
@@ -496,8 +500,9 @@ def cyberpower():
     f.vent(40, 8, 140, 30, 5)
     f.rect(200, 9, 62, 26, rgb('grey', 0))
     f.rect(202, 11, 58, 22, rgb('blue', 3))
-    f.text(206, 15, '100', rgb('blue', 0), 2)
-    f.text(206, 27, 'ON', rgb('blue', 1))
+    # The LCD is left blank: the room writes the live charge on it
+    # (x-readouts), never a made-up number.
+    s.readout('front', 'ups.charge', 202, 11, 58, 22, '%')
     f.disc(290, 22, 7, rgb('grey', 3))
     f.disc(290, 22, 3, rgb('green', 3))
     f.rect(310, 18, 12, 8, rgb('grey', 3))
@@ -536,9 +541,7 @@ def apc():
     f = Panel('apc-br1500ms2-front', w, h, rgb('grey', 1))
     f.rect(18, 26, 64, 40, rgb('grey', 0))
     f.rect(20, 28, 60, 36, rgb('blue', 3))
-    f.text(26, 34, 'LOAD', rgb('blue', 0))
-    f.rect(26, 44, 40, 4, rgb('blue', 0))
-    f.text(26, 52, 'BATT', rgb('blue', 0))
+    s.readout('front', 'ups.charge', 20, 28, 60, 36, '%')
     f.disc(50, 86, 8, rgb('grey', 3))
     f.disc(50, 86, 3, rgb('green', 3))
     f.usb_a(36, 112, blue=False)

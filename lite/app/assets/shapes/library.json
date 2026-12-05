@@ -82,6 +82,14 @@
           "on": "back-panel"
         }
       ],
+      "x-readouts": [
+        {
+          "face": "front",
+          "key": "ups.charge",
+          "at": [20, 28, 60, 36],
+          "unit": "%"
+        }
+      ],
       "v": 1,
       "id": "apc-br1500ms2",
       "name": "APC Back-UPS Pro BR1500MS2",
@@ -3240,6 +3248,14 @@
           "at": [-139.0, -118.1, 22.7],
           "label": "RJ45 out",
           "on": "back-panel"
+        }
+      ],
+      "x-readouts": [
+        {
+          "face": "front",
+          "key": "ups.charge",
+          "at": [202, 11, 58, 22],
+          "unit": "%"
         }
       ],
       "v": 1,

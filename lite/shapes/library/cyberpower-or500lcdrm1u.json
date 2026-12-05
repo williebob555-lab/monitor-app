@@ -191,5 +191,18 @@
    "label": "RJ45 out",
    "on": "back-panel"
   }
+ ],
+ "x-readouts": [
+  {
+   "face": "front",
+   "key": "ups.charge",
+   "at": [
+    202,
+    11,
+    58,
+    22
+   ],
+   "unit": "%"
+  }
  ]
 }

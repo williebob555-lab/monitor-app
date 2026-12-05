@@ -837,7 +837,7 @@ List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
   final parts = boxesOf(room, rack);
   final body = parts.where((b) => b.decor.containsValue('rack')).firstOrNull ?? parts.first;
   final front = body.faces().firstWhere((f) => f.side == (s.face == 'rear' ? 'back' : 'front'));
-  final (top, bottom) = slotSpan(rack, s);
+  final (top, bottom) = slotSpan(rack, s, front.height);
   P3 at(double u, double v) => _add(_add(front.origin, _scale(front.right, u / front.width)), _scale(front.down, v / front.height));
   // 19 in panels inside the rack's posts: rails 482.6 mm apart, centred.
   final pw = math.min(482.6, front.width - 20);
@@ -845,12 +845,25 @@ List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
   return [at(x0, top), at(x0 + pw, top), at(x0 + pw, bottom), at(x0, bottom)];
 }
 
-/// Top and bottom (mm down from the rack's top) of slot [s].
-(double, double) slotSpan(RoomObject rack, RackSlot s) {
-  const foot = 60.0;
-  final bottom = rack.h - foot - (s.u.$1 - 1) * rackUnitMm;
-  final top = rack.h - foot - s.u.$2 * rackUnitMm;
+/// Top and bottom (mm down from the top of the rack's front, [height] mm
+/// tall: the rails' face, or the whole rack) of slot [s].
+(double, double) slotSpan(RoomObject rack, RackSlot s, [double? height]) {
+  final h = height ?? rack.h;
+  final (foot, _) = rackMargins(h, rack.units);
+  final bottom = h - foot - (s.u.$1 - 1) * rackUnitMm;
+  final top = h - foot - s.u.$2 * rackUnitMm;
   return (top, bottom);
+}
+
+/// The plain space below U1 and above the top unit on a rack front [h] mm
+/// tall holding [units]: 60 and at least 40 mm when there is room, less
+/// when the rack's units fill its front (a 12U rack 640 mm tall), so U1 is
+/// never pushed off the bottom of the face.
+(double, double) rackMargins(double h, int? units) {
+  if (units == null) return (60, h - 60 - ((h - 100) / rackUnitMm).floor() * rackUnitMm);
+  final slack = math.max(0.0, h - units * rackUnitMm);
+  final foot = math.min(60.0, slack * .6);
+  return (foot, slack - foot);
 }
 
 /// The view of the whole room into its corner, fitted to a [w] x [h]
