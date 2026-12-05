@@ -162,3 +162,8 @@ This file contains active and near-term tasks only. Read it with the required do
 
 - [x] Add sourced catalog models and trace the Yamaha DM3 from the dimensioned case section.
 - [x] Rebuild the owned Tecmojo mounting details and model the MOTU 828 chassis and controls.
+
+### Equipment authoring
+
+- [x] Build and exercise reusable measured recipes for equipment cases and turned bodies, with independent orthographic probes. Use the ProDI and SM57 test records.
+- [ ] Verify a small local model on Wilson's RX 6600 with actual product measurements. Add builders and source-backed trials for rack joints, mixer decks and routed tubing.

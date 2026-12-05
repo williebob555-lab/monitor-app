@@ -295,6 +295,59 @@ A room file has `layout`: `corner` (two walls, the main room) or `open`
 room's name at the top; "New project space" makes an open one. Spaces are
 separate files in `model/rooms/`, the corner room listed first.
 
+## Measured equipment recipes
+
+Use the worked [Radial ProDI](../lite/shapes/examples/radial-prodi.json)
+for folded cases and [Shure SM57](../lite/shapes/examples/shure-sm57.json)
+for turned bodies. Keep a product's editable recipe beside its source
+observations. The recipe compiles into the existing shape format and
+uses the room's normal pixel renderer at every angle.
+
+1. Start with the exact model and maker's dimensions. Measure or estimate
+   controls and sockets from the corresponding face. Mark which numbers
+   are estimates in the source notes. A blank source or an invented
+   dimension provides no evidence.
+2. Start with "Make one" in the room. Paste the recipe, or describe the
+   measured facts and choose "Draft measured equipment". A case takes
+   wall thickness, panel inset, material and optional open side. A turned
+   body starts at one diameter and takes axial bands by length, end
+   diameter and finish. A band can include a fourth value of "ribbed".
+   The compiler builds the case or turns the bands. The model supplies
+   only the measurements and named options. Small models work best with
+   the values grouped under size, body and features as in the examples.
+3. List sockets, knobs and buttons on their actual mounting face. Front
+   and back use signed x and height above the base. Positive x points
+   right when facing the front and left when facing the rear. A socket
+   takes bore and depth, a connector type, and optional hex collar
+   width. A knob or button takes width, height and projection. Set round
+   on each button to true or false.
+   The turned body supports a centered bottom socket.
+4. Record separate observations from the maker's drawing or orthogonal
+   photos. The reference envelope uses the same millimetres. Each probe
+   specifies a view, across and up coordinates, and the first part the
+   ray should hit. A null part requires empty space. An optional near
+   and far depth interval verifies a recess. Include positive probes
+   on perpendicular axes and check a visible feature, a recess, and
+   the outside edge when the evidence supports it.
+5. Compile the recipe and reference together. Displaced parts and the
+   wrong depth can fail even when the shape itself is valid. Paste the
+   full checked record into the editor to preview and save it. For work
+   on the bundled library, export the reviewed shape into the library
+   using the regular bundle workflow below. Keep the editable recipe
+   and source observations for subsequent revisions.
+
+Run from lite/core.
+
+    dart run bin/shape_check.dart ../shapes/examples --out ../app/.dart_tool/equipment-trials --svg ../app/.dart_tool/equipment-trials
+
+A recipe by itself is a draft. The reference check verifies selected
+observations, and the source cannot be verified by the compiler. Inspect
+the final room render against the references and the approved Studio-5
+at room scale before sharing. The initial templates cover these two
+body families. A new physical family needs a reusable builder and its
+own failure cases. Complex mixer decks, rack joints and routed brass
+instruments still need their own builders.
+
 ## Checking and seeing a shape without the app
 
 ```

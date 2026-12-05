@@ -260,6 +260,35 @@ void main() {
     expect(ShapeStore(st.folder.root, 'laptop').get(shape.id)!.extra, shape.extra);
   });
 
+  testWidgets('measured equipment saves after the independent view checks pass', (tester) async {
+    final st = fixture(tester);
+    await tester.binding.setSurfaceSize(const Size(950, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(),
+      home: ShapePage(root: st.folder.root, me: 'laptop', edit: true)));
+    final editor = tester.state<ShapePageState>(find.byType(ShapePage));
+    final source = File('../shapes/examples/radial-prodi.json').readAsStringSync();
+    final wrong = jsonDecode(source) as Map;
+    wrong['recipe']['features'][0]['at'] = [-24, 15.5];
+    editor.text.text = jsonEncode(wrong);
+    editor.check();
+    await tester.pump();
+    expect(editor.shape?.id, isNot('radial-prodi-study'));
+    expect(editor.problems, contains(contains('expected input-well')));
+    expect(tester.widget<IconButton>(find.byWidgetPredicate((w) => w is IconButton && w.tooltip == 'Save to my shapes')).onPressed, isNull);
+
+    editor.text.text = source;
+    editor.check();
+    await tester.pump();
+    expect(editor.problems, isEmpty);
+    expect(find.byType(ShapeView), findsOneWidget);
+    await tester.tap(find.byTooltip('Save to my shapes'));
+    await tester.pump();
+    final saved = ShapeStore(st.folder.root, 'laptop').get('radial-prodi-study');
+    expect(saved, isNotNull);
+    expect(shapePorts(saved!).map((p) => p.id), unorderedEquals(['input', 'thru', 'output']));
+  });
+
   testWidgets('a measured socket enclosure previews and saves without JSON editing', (tester) async {
     final st = fixture(tester);
     await tester.binding.setSurfaceSize(const Size(420, 820));

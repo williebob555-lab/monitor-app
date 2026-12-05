@@ -126,4 +126,53 @@ void main() {
     expect(shapePorts(shape), isEmpty);
   });
 
+  test('equipment drafts use the small model and retry compiler errors', () async {
+    final device = pc('local', 'Local', models: 'qwen2.5:3b llama3.1:8b');
+    final id = requestAi(root.path, device.id, 'equipment',
+        text: 'Measured facts', small: true, now: now);
+    final raw = File('../shapes/examples/radial-prodi.json').readAsStringSync();
+    final recipe = (jsonDecode(raw) as Map)['recipe'] as Map;
+    var count = 0;
+    Future<(int, String)> model(String method, Uri url,
+        Map<String, String> headers, String? body) async {
+      expect(url, Uri.parse('http://127.0.0.1:11434/api/generate'));
+      final request = jsonDecode(body!) as Map;
+      expect(request['model'], 'qwen2.5:3b');
+      expect(request['format'], equipmentDraftFormat);
+      if (count++ == 0) {
+        return (200, jsonEncode({'response': jsonEncode({
+          ...recipe, 'size': [32, 108, 44],
+        })}));
+      }
+      expect(request['prompt'], contains('input overlaps the edge'));
+      return (200, jsonEncode({'response': jsonEncode(recipe)}));
+    }
+
+    await answerAiRequests(root.path, device.id, {device.id: device},
+        ['llama3.1:8b', 'qwen2.5:3b'], now, http: model);
+    expect(count, 2);
+    final answer = aiAnswer(root.path, id)!;
+    expect(answer['problems'], isNull);
+    expect((answer['recipe'] as Map)['basis'], 'estimated');
+    expect((answer['shape'] as Map)['id'], 'radial-prodi-study');
+  });
+
+  test('a missing measurement is reported with no geometry', () async {
+    final device = pc('local', 'Local');
+    final id = requestAi(root.path, device.id, 'equipment',
+        text: 'Box', small: true, now: now);
+    var count = 0;
+    Future<(int, String)> model(String method, Uri url,
+        Map<String, String> headers, String? body) async {
+      count++;
+      return (200, jsonEncode({'response': '{"missing":["case dimensions"]}'}));
+    }
+
+    await answerAiRequests(root.path, device.id, {device.id: device},
+        ['qwen2.5:3b'], now, http: model);
+    expect(count, 1);
+    final answer = aiAnswer(root.path, id)!;
+    expect(answer['shape'], isNull);
+    expect(answer['problems'], ['Missing: case dimensions']);
+  });
 }

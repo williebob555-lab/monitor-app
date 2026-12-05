@@ -799,3 +799,11 @@ its mounting infrastructure. Preserve a saved rack slot's product id
 when a full model becomes available. Use the frame's modeled rail snap
 to place the body and its artwork, with depth tested with the frame
 and shelves. Equipment with simple slot artwork uses the same depth pass.
+
+### Check equipment recipes against independent observations
+
+Keep product measurements and front, side, top or rear observations as
+authoring data. Require solid observations along two perpendicular axes
+when checking a recipe against a reference. Use the closest rendered
+face and its depth to check each observation. Keep model-generated
+recipes estimated until the product evidence has been reviewed.

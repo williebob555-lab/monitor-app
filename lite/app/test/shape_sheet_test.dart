@@ -27,6 +27,7 @@ void main() {
   final yaw = double.tryParse(Platform.environment['SHAPE_SHEET_YAW'] ?? '');
   final pitch = double.tryParse(Platform.environment['SHAPE_SHEET_PITCH'] ?? '');
   final detail = Platform.environment['SHAPE_SHEET_DETAIL'] == '1';
+  final trialFolder = Platform.environment['SHAPE_SHEET_FROM'];
   testWidgets('shape contact sheet', skip: out == null, (tester) async {
     final loader = FontLoader('Inter');
     for (final w in ['Regular']) {
@@ -36,6 +37,9 @@ void main() {
     await tester.runAsync(Textures.loadAll);
     await tester.runAsync(Textures.loadShapeFaces);
     final shapes = <ShapeDef>[
+      if (trialFolder != null)
+        for (final file in Directory(trialFolder).listSync().whereType<File>().where((f) => f.path.endsWith('.json')))
+          ...parseShapeSet(jsonDecode(file.readAsStringSync())).$1,
       ...builtinShapes.values.where((s) => !const {'door', 'window'}.contains(s.id)),
       for (final f in ['assets/shapes/equipment.json', 'assets/shapes/library.json']) ...parseShapeSet(jsonDecode(File(f).readAsStringSync())).$1,
     ].where((shape) => selected == null || selected.contains(shape.id)).toList();
