@@ -50,7 +50,9 @@
      ],
      "src": 2,
      "basis": "photo",
-     "label": "Input 1"
+     "label": "Input 1",
+     "id": "in-1",
+     "dia": 24
     },
     {
      "kind": "xlr-combo",
@@ -60,7 +62,9 @@
      ],
      "src": 2,
      "basis": "photo",
-     "label": "Input 2"
+     "label": "Input 2",
+     "id": "in-2",
+     "dia": 24
     },
     {
      "kind": "label",
@@ -107,7 +111,8 @@
      "src": 2,
      "basis": "photo",
      "label": "Phones 1",
-     "dia": 11
+     "dia": 11,
+     "id": "phones-1"
     },
     {
      "kind": "jack-6.35",
@@ -118,7 +123,8 @@
      "src": 2,
      "basis": "photo",
      "label": "Phones 2",
-     "dia": 11
+     "dia": 11,
+     "id": "phones-2"
     },
     {
      "kind": "knob",
@@ -216,7 +222,9 @@
      "size": [
       11.4,
       7.5
-     ]
+     ],
+     "text": "AB ON",
+     "color": "cyan.3"
     },
     {
      "kind": "button",
@@ -230,7 +238,9 @@
      "size": [
       11.4,
       7.5
-     ]
+     ],
+     "text": "MUTE",
+     "color": "red.3"
     },
     {
      "kind": "button",
@@ -244,7 +254,9 @@
      "size": [
       11.4,
       7.5
-     ]
+     ],
+     "text": "A",
+     "color": "cyan.3"
     },
     {
      "kind": "button",
@@ -258,7 +270,9 @@
      "size": [
       11.4,
       7.5
-     ]
+     ],
+     "text": "MONO",
+     "color": "red.3"
     },
     {
      "kind": "button",
@@ -272,7 +286,9 @@
      "size": [
       11.4,
       7.5
-     ]
+     ],
+     "text": "B",
+     "color": "cyan.3"
     },
     {
      "kind": "button",
@@ -286,7 +302,9 @@
      "size": [
       11.4,
       7.5
-     ]
+     ],
+     "text": "TALK",
+     "color": "cyan.3"
     },
     {
      "kind": "lcd",
@@ -339,7 +357,9 @@
      "size": [
       10.8,
       7
-     ]
+     ],
+     "text": "BACK",
+     "color": "cyan.3"
     },
     {
      "kind": "button",
@@ -353,7 +373,9 @@
      "size": [
       11,
       7
-     ]
+     ],
+     "text": "SELECT",
+     "color": "cyan.3"
     },
     {
      "kind": "knob",
@@ -404,7 +426,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Power in",
-     "upright": true
+     "upright": true,
+     "id": "power-in"
     },
     {
      "kind": "bnc",
@@ -512,7 +535,8 @@
      ],
      "src": 3,
      "basis": "photo",
-     "label": "USB"
+     "label": "USB",
+     "id": "usb"
     },
     {
      "kind": "rca",
@@ -576,7 +600,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 9",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-7"
     },
     {
      "kind": "jack-6.35",
@@ -587,7 +612,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 10",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-8"
     },
     {
      "kind": "jack-6.35",
@@ -598,7 +624,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 7",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-5"
     },
     {
      "kind": "jack-6.35",
@@ -609,7 +636,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 8",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-6"
     },
     {
      "kind": "jack-6.35",
@@ -620,7 +648,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 5",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-3"
     },
     {
      "kind": "jack-6.35",
@@ -631,7 +660,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 6",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-4"
     },
     {
      "kind": "jack-6.35",
@@ -642,7 +672,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 3",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-1"
     },
     {
      "kind": "jack-6.35",
@@ -653,7 +684,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line out 4",
-     "dia": 11
+     "dia": 11,
+     "id": "line-out-2"
     },
     {
      "kind": "screw",
@@ -674,7 +706,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Main out R",
-     "dia": 24
+     "dia": 24,
+     "id": "main-r"
     },
     {
      "kind": "screw",
@@ -695,7 +728,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Main out L",
-     "dia": 24
+     "dia": 24,
+     "id": "main-l"
     },
     {
      "kind": "jack-6.35",
@@ -706,7 +740,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 9",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-7"
     },
     {
      "kind": "jack-6.35",
@@ -717,7 +752,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 10",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-8"
     },
     {
      "kind": "jack-6.35",
@@ -728,7 +764,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 7",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-5"
     },
     {
      "kind": "jack-6.35",
@@ -739,7 +776,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 8",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-6"
     },
     {
      "kind": "jack-6.35",
@@ -750,7 +788,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 5",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-3"
     },
     {
      "kind": "jack-6.35",
@@ -761,7 +800,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 6",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-4"
     },
     {
      "kind": "jack-6.35",
@@ -772,7 +812,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 3",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-1"
     },
     {
      "kind": "jack-6.35",
@@ -783,7 +824,8 @@
      "src": 3,
      "basis": "photo",
      "label": "Line in 4",
-     "dia": 11
+     "dia": 11,
+     "id": "line-in-2"
     },
     {
      "kind": "jack-6.35",

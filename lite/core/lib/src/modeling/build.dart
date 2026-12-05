@@ -4,6 +4,7 @@ import 'package:image/image.dart' as img;
 
 import '../panelart/palette.dart' show ramps;
 import '../panelart/panelart.dart' show Panel, PanelSpec, renderPanel, encodeCanvas;
+import '../solids.dart' show maxPixelMeshes, maxMeshPoints, maxMeshTriangles, maxShapeTriangles;
 import 'kit.dart';
 import 'spec.dart';
 
@@ -60,7 +61,7 @@ BuiltModel buildModel(ProductSpec spec) {
     'cap': capC.color,
     'metal': 'grey.10',
     'dark': 'grey.0',
-    'glass': 'cyan.1',
+    'glass': 'grey.0',
     'rubber': 'grey.1',
   };
 
@@ -147,7 +148,7 @@ BuiltModel buildModel(ProductSpec spec) {
     }
     extra['x-rack'] = {
       'units': spec.units,
-      'earHoles': earHoles,
+      'screws': earHoles,
       // The back of the ears: what sits against the rails.
       'mountY': _r(yF - plate),
       'chassisW': cw,
@@ -157,6 +158,7 @@ BuiltModel buildModel(ProductSpec spec) {
 
   // ---- faces: painted sprites, solids and sockets ----
   final meshes = _Meshes();
+  var caps = 0;
   for (final side in specFaces) {
     final items = faceItems[side];
     final isFront = side == 'front', isBack = side == 'back';
@@ -182,7 +184,7 @@ BuiltModel buildModel(ProductSpec spec) {
       // What is painted under or instead of the solid.
       final paint = switch (std.solid) {
         Solid.button || Solid.fader => {'kind': 'recess', 'mm': [px - fw / 2 - 0.6, py - fh / 2 - 0.6, fw + 1.2, fh + 1.2], 'keepSize': true},
-        Solid.window => {'kind': 'screen', 'mm': box, 'text': '', 'keepSize': true},
+        Solid.window => {'kind': 'screen', 'mm': box, 'text': '', 'color': 'grey.0', 'keepSize': true},
         _ when std.sprite != null => {
             'kind': std.sprite,
             'mm': box,
@@ -204,6 +206,18 @@ BuiltModel buildModel(ProductSpec spec) {
       final surfY = isFront ? (rack ? yF : yF - 0.8) : yB + backInset;
       final n = isFront ? 1.0 : -1.0;
       final at = (xx, surfY, zz);
+      it.knobColour = palette['knob']!;
+      // A rectangular button with printed text gets its own painted cap,
+      // so the lettering rides on the cap the way it does on the real one.
+      if (std.solid == Solid.button && !std.round && it.raw['dia'] is! num && it.raw['text'] is String) {
+        final name = '${spec.id}-cap-${++caps}';
+        final art = _paint(spec, name, fw, fh, palette['cap']!, [
+          {'kind': 'button', 'mm': [0, 0, fw, fh], 'keepSize': true, 'text': it.raw['text'], 'color': palette['cap'], if (it.raw['color'] is String) 'ink': it.raw['color']},
+        ]);
+        faces[name] = encodeCanvas(art.canvas);
+        panels[name] = art.toJson();
+        it.capFace = name;
+      }
       _solid(meshes, std, it, at, n);
       if (std.connector != null) {
         ports.add({
@@ -244,7 +258,7 @@ BuiltModel buildModel(ProductSpec spec) {
     'parts': parts,
     if (rack)
       'snaps': [
-        {'id': 'ears', 'kind': 'rack', 'at': [0, _r(yF - plate), 0]},
+        {'id': 'rack-ears', 'kind': 'rack', 'at': [0, _r(yF - plate), 0]},
       ]
     else
       'snaps': [
@@ -312,8 +326,19 @@ List<List<double>> _uChannel(double w, double h, {required bool up}) {
 
 // ---------------------------------------------------------------- items
 
+bool _isDark(String colour) {
+  final step = int.tryParse(colour.split('.').last) ?? 0;
+  return colour.startsWith('grey') ? step <= 4 : step <= 1;
+}
+
 class _Item {
   _Item(this.id, this.std, this.raw, this.x, this.y, this.size);
+
+  /// The knob colour of the model, for its pointer.
+  String knobColour = 'grey.1';
+
+  /// The painted face of a labelled button cap (`<model>-cap-<n>`).
+  String? capFace;
   final String id;
   final StdPart std;
   final Map<String, Object?> raw;
@@ -331,6 +356,8 @@ List<_Item> _place(ProductSpec spec, String face, List<Map<String, Object?>> raw
   final out = <_Item>[];
   final ids = <String>{};
   String idFor(Map<String, Object?> r, int i) {
+    // A spec's own id is kept as written (cables and rooms name sockets by it).
+    if (r['id'] is String && ids.add(r['id'] as String)) return r['id'] as String;
     final base = '${r['id'] ?? r['label'] ?? '${r['kind']}-${i + 1}'}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '');
     var id = base.isEmpty ? 'part-${i + 1}' : (base.length > 28 ? base.substring(0, 28) : base);
     if (!RegExp(r'^[a-z0-9]').hasMatch(id)) id = 'p$id';
@@ -377,19 +404,18 @@ List<_Item> _place(ProductSpec spec, String face, List<Map<String, Object?>> raw
 
 // ---------------------------------------------------------------- solids
 
-/// The renderer's solid budget for one shape (solids.dart): four meshes of
-/// 256 points and 512 triangles, 24 rods, and 64 parts in all.
-const _maxMeshes = 4, _maxRods = 24, _maxParts = 64;
+/// The renderer's solid budget for one shape (solids.dart): [maxPixelMeshes]
+/// meshes of [maxMeshPoints] points and [maxMeshTriangles] triangles,
+/// [maxShapeTriangles] triangles in all, 24 rods, and 64 parts.
+const _maxMeshes = maxPixelMeshes, _maxRods = 24, _maxParts = 64;
 
 /// One raised piece, before it is given a slot in the budget.
 class _Bit {
   _Bit.mesh(this.prio, this.colour, this.what, MeshBuilder this.mesh)
       : rod = null,
-        box = null;
-  _Bit.rod(this.prio, this.colour, this.what, ({V3 a, V3 b, double dia}) this.rod)
-      : mesh = null,
-        box = null;
-  _Bit.box(this.prio, this.colour, this.what, (V3, V3) this.box)
+        box = null,
+        panel = null;
+  _Bit.box(this.prio, this.colour, this.what, (V3, V3) this.box, {this.panel})
       : mesh = null,
         rod = null;
 
@@ -400,14 +426,24 @@ class _Bit {
   final MeshBuilder? mesh;
   final ({V3 a, V3 b, double dia})? rod;
   final (V3, V3)? box;
+
+  /// A part's painted front (`panel:<name>` without the prefix).
+  final String? panel;
 }
 
 class _Meshes {
   final List<_Bit> bits = [];
 
   void add(String colour, MeshBuilder m, int prio, String what) => bits.add(_Bit.mesh(prio, colour, what, m));
-  void rod(String colour, V3 a, V3 b, double dia, int prio, String what) => bits.add(_Bit.rod(prio, colour, what, (a: a, b: b, dia: dia)));
-  void box(String colour, V3 lo, V3 hi, int prio, String what) => bits.add(_Bit.box(prio, colour, what, (lo, hi)));
+  /// A round piece: a 12-sided mesh cylinder (a rod if meshes run out).
+  void rod(String colour, V3 a, V3 b, double dia, int prio, String what) =>
+      bits.add(_Bit.mesh(prio, colour, what, MeshBuilder()..cylinder(a, b, dia / 2, sides: dia > 8 ? 16 : 12)));
+
+  /// A block: a mesh box.
+  void box(String colour, V3 lo, V3 hi, int prio, String what) => bits.add(_Bit.mesh(prio, colour, what, MeshBuilder()..box(lo, hi)));
+
+  /// A block with its own painted front (a labelled button cap): a part.
+  void face(String colour, V3 lo, V3 hi, int prio, String what, String panel) => bits.add(_Bit.box(prio, colour, what, (lo, hi), panel: panel));
 
   /// Gives each piece a place in the budget, best first: plain blocks
   /// become parts, round controls rods, rings and big knobs mesh solids.
@@ -418,12 +454,14 @@ class _Meshes {
     // Blocks: one part each.
     var nBox = 0;
     for (final bit in order.where((b) => b.box != null)) {
-      if (parts.length >= _maxParts - _maxMeshes - _maxRods ~/ 4) {
+      if (parts.length >= _maxParts - _maxMeshes) {
         left.add(bit.what);
         continue;
       }
       final (lo, hi) = bit.box!;
-      parts.add(_part('cap-${++nBox}', 'box', [_r((lo.$1 + hi.$1) / 2), _r((lo.$2 + hi.$2) / 2), _r(lo.$3)], [_r(hi.$1 - lo.$1), _r(hi.$2 - lo.$2), _r(hi.$3 - lo.$3)], bit.colour));
+      final front = lo.$2 >= 0;
+      parts.add(_part('cap-${++nBox}', 'box', [_r((lo.$1 + hi.$1) / 2), _r((lo.$2 + hi.$2) / 2), _r(lo.$3)], [_r(hi.$1 - lo.$1), _r(hi.$2 - lo.$2), _r(hi.$3 - lo.$3)], bit.colour,
+          faces: bit.panel == null ? null : {front ? 'front' : 'back': 'panel:${bit.panel}'}));
     }
     // Rods: each in its own envelope part, sized so its diameter is under
     // half the envelope's smallest side.
@@ -474,12 +512,18 @@ class _Meshes {
     // Meshes: pack the pieces of each colour, best first, into at most four.
     final meshBits = bits.where((b) => b.mesh != null).toList()..sort((a, b) => a.prio.compareTo(b.prio));
     final packs = <(String, MeshBuilder)>[];
+    var tris = 0;
     for (final bit in meshBits) {
       final m = bit.mesh!;
-      final open = packs.where((p) => p.$1 == bit.colour && p.$2.vertices + m.vertices <= 256 && p.$2.triangles + m.triangles <= 512).firstOrNull;
+      if (tris + m.triangles > maxShapeTriangles) {
+        left.add(bit.what);
+        continue;
+      }
+      tris += m.triangles;
+      final open = packs.where((p) => p.$1 == bit.colour && p.$2.vertices + m.vertices <= maxMeshPoints && p.$2.triangles + m.triangles <= maxMeshTriangles).firstOrNull;
       if (open != null) {
         open.$2.addAll(m);
-      } else if (packs.length < _maxMeshes && m.vertices <= 256 && m.triangles <= 512) {
+      } else if (packs.length < _maxMeshes && m.vertices <= maxMeshPoints && m.triangles <= maxMeshTriangles) {
         packs.add((bit.colour, MeshBuilder()..addAll(m)));
       } else {
         left.add(bit.what);
@@ -494,7 +538,7 @@ class _Meshes {
     }
     final out = <Map<String, Object?>>[];
     for (final (i, (c, m)) in packs.indexed) {
-      final id = 'solid-${i + 1}-$c';
+      final id = 'solid-${i + 1}-${c.replaceAll('.', '')}';
       final (lo, hi) = m.bounds();
       final size = [math.max(hi.$1 - lo.$1, 0.5), math.max(hi.$2 - lo.$2, 0.5), math.max(hi.$3 - lo.$3, 0.5)];
       final at = [(lo.$1 + hi.$1) / 2, (lo.$2 + hi.$2) / 2, lo.$3];
@@ -557,23 +601,31 @@ void _solid(_Meshes meshes, StdPart std, _Item it, V3 at, double n) {
       meshes.add('metal', m, side + 2, what);
     case Solid.knob:
       final r = fw / 2, hgt = proudOf(std, it.raw);
-      if (fw > 16) {
-        // A big knob: skirt and a body narrowing to its cap.
-        final m = MeshBuilder()
-          ..frustum(out(0), out(2.5), r + 1.5, r + 1.2, sides: 16)
-          ..frustum(out(2.5), out(hgt), r, r * 0.92, sides: 16);
-        meshes.add('knob', m, side, what);
-      } else {
-        meshes.rod('knob', out(0), out(hgt), fw, side, what);
+      // A skirt on the panel, then a body narrowing a little to its cap.
+      final sides = fw > 16 ? 24 : 16;
+      final skirt = math.min(2.5, hgt * 0.2);
+      final m = MeshBuilder()
+        ..frustum(out(0), out(skirt), r + math.min(1.5, r * 0.15), r + math.min(1.2, r * 0.12), sides: sides)
+        ..frustum(out(skirt), out(hgt), r, r * 0.92, sides: sides);
+      meshes.add('knob', m, side, what);
+      // A dark knob shows a white pointer line, at 12 o'clock.
+      if (it.raw['pointer'] != false && _isDark(it.knobColour)) {
+        meshes.box('metal', (x - 0.5, lo(y + n * hgt, y + n * (hgt + 0.3)), z + r * 0.2), (x + 0.5, hi(y + n * hgt, y + n * (hgt + 0.3)), z + r * 0.85), side, what);
       }
     case Solid.button:
       // The cap sits in a clearance hole 0.6 mm larger all round (painted),
       // 1 mm into it, with travel behind: at rest it stands [proud] out.
       final y0 = y - n * 1.0, y1 = y + n * std.proud;
       if (std.round || it.raw['dia'] is num) {
-        meshes.rod('cap', (x, y0, z), (x, y1, z), fw, side + 3, what);
+        // A round cap takes its own colour when the spec gives one (lit
+        // pad and phantom-power buttons).
+        final c = it.raw['color'] is String && RegExp(r'^[a-z]+\.\d+$').hasMatch(it.raw['color'] as String) ? it.raw['color'] as String : 'cap';
+        meshes.rod(c, (x, y0, z), (x, y1, z), fw, side + 3, what);
+      } else if (it.capFace != null) {
+        meshes.face('cap', (x - fw / 2, lo(y0, y1), z - fh / 2), (x + fw / 2, hi(y0, y1), z + fh / 2), side + 3, what, it.capFace!);
       } else {
-        meshes.box('cap', (x - fw / 2, lo(y0, y1), z - fh / 2), (x + fw / 2, hi(y0, y1), z + fh / 2), side + 3, what);
+        final m = MeshBuilder()..roundedSlab(x, z, fw, fh, lo(y0, y1), hi(y0, y1), 0.8, corner: 2);
+        meshes.add('cap', m, side + 3, what);
       }
     case Solid.footswitch:
       final m = MeshBuilder()..ring(out(0), out(3), 8, 6, sides: 6, phase: math.pi / 6);

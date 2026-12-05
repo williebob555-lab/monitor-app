@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../model_standard.dart';
 import '../object_rules.dart';
 import '../shape.dart';
 import '../solids.dart';
@@ -38,5 +39,6 @@ List<String> checkBuilt(BuiltModel m) {
   final (shapes, problems) = parseShapeSet(m.shape);
   if (problems.isNotEmpty || shapes.isEmpty) return ['built shape: ${problems.join(' ')}'];
   out.addAll(checkShapeReality(shapes.first).map((p) => 'reality (${p.rule}): ${p.text}'));
+  out.addAll(checkModelStandard(shapes.first).map((p) => 'standard (${p.rule}): ${p.text}'));
   return out;
 }

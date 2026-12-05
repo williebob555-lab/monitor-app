@@ -187,14 +187,13 @@ const rackHolesInUnit = [6.35, 22.225, 38.1];
 /// The usual opening in a rack ear: a 6.5 x 10 mm slot, long side across.
 const rackEarSlot = (w: 10.0, h: 6.5);
 
-/// Where the ear screws go on [units]-high gear, as heights from the bottom
-/// of the panel (the panel sits 0.4 mm above its lowest unit boundary):
+/// Where the ear screws go on [units]-high gear, as heights from the
+/// bottom of its lowest unit (the rail hole centres, model_standard.dart):
 /// the outer two holes of a 1U panel, and the outer holes of the top and
 /// bottom units on taller gear, the way most makers punch them.
 List<double> rackEarHoles(int units) {
-  const lift = rackPanelGap / 2;
-  if (units <= 1) return [rackHolesInUnit[0] - lift, rackHolesInUnit[2] - lift];
-  return [rackHolesInUnit[0] - lift, (units - 1) * rackUnit + rackHolesInUnit[2] - lift];
+  if (units <= 1) return [rackHolesInUnit[0], rackHolesInUnit[2]];
+  return [rackHolesInUnit[0], (units - 1) * rackUnit + rackHolesInUnit[2]];
 }
 
 // ---- colours from words ----
