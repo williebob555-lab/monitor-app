@@ -26,6 +26,9 @@ void main() {
     final room = packedStore(ShapeLibrary.active);
     final v = <double>[];
     var faces = 0;
+    // Which object a triangle belongs to (0 = the room's shell), for the
+    // outline pass.
+    var owner = 0;
     void tri(P3 a, P3 b, P3 c, P3 n, (double, double, double) col) {
       for (final p in [a, b, c]) {
         v
@@ -37,7 +40,8 @@ void main() {
           ..add(n.$3)
           ..add(col.$1)
           ..add(col.$2)
-          ..add(col.$3);
+          ..add(col.$3)
+          ..add(owner.toDouble());
       }
     }
 
@@ -65,7 +69,8 @@ void main() {
     face(Face('wall', (l, r, h), (0, 0, -h), (-l, 0, 0)), wall);
 
     final lights = <Map<String, Object>>[];
-    for (final o in room.objects) {
+    for (final (i, o) in room.objects.indexed) {
+      owner = i + 1;
       final shape = room.library.forObject(o.shape, o.kind);
       final solids = PixelProfiles.of(shape);
       for (final part in boxesOf(room, o)) {
@@ -97,11 +102,11 @@ void main() {
     File('$out/store.json').writeAsStringSync(jsonEncode({
       'objects': room.objects.length,
       'faces': faces,
-      'triangles': v.length ~/ 27,
+      'triangles': v.length ~/ 30,
       'room': [l, r, h],
       'lights': lights,
     }));
     // ignore: avoid_print
-    print('objects ${room.objects.length}, faces $faces, triangles ${v.length ~/ 27}, lights ${lights.length}, ${(bytes.lengthInBytes / 1e6).toStringAsFixed(1)} MB');
+    print('objects ${room.objects.length}, faces $faces, triangles ${v.length ~/ 30}, lights ${lights.length}, ${(bytes.lengthInBytes / 1e6).toStringAsFixed(1)} MB');
   }, skip: out == null ? 'set GPU_EXPORT to an output folder' : false);
 }

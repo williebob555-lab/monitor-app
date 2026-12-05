@@ -15,6 +15,8 @@ frag_info;
 in vec3 v_world;
 in vec3 v_normal;
 in vec3 v_color;
+in float v_owner;
+in float v_depth;
 
 out vec4 frag_color;
 

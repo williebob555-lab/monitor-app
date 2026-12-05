@@ -173,6 +173,8 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
             FilledButton(onPressed: () => setState(() => _copies = _copies >= 4 ? 1 : _copies * 2), child: Text('Store x$_copies')),
             const SizedBox(height: 8),
             FilledButton(onPressed: () => setState(() => _fine = !_fine), child: Text(_fine ? 'Full res' : 'Art pixels')),
+            const SizedBox(height: 8),
+            FilledButton(onPressed: () => setState(() => _store?.flipV = !(_store?.flipV ?? false)), child: const Text('Flip')),
           ]),
         ),
       ]),
@@ -195,6 +197,30 @@ class _Store {
     _frameSlot = vert.getUniformSlot('FrameInfo');
     _fragSlot = frag.getUniformSlot('FragInfo');
     _fragInfo = _packLights();
+    _idPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['IdFragment']!);
+    final quad = lib['QuadVertex']!, outline = lib['OutlineFragment']!;
+    _outlinePipeline = gpu.gpuContext.createRenderPipeline(quad, outline);
+    _outlineInfo = outline.getUniformSlot('OutlineInfo');
+    _colourTex = outline.getUniformSlot('colour_tex');
+    _idTex = outline.getUniformSlot('id_tex');
+    _quad = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(Float32List.fromList([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1])));
+  }
+
+  late final gpu.RenderPipeline _idPipeline, _outlinePipeline;
+  late final gpu.UniformSlot _outlineInfo, _colourTex, _idTex;
+  late final gpu.DeviceBuffer _quad;
+
+  /// The scene's colour, owner+distance and depth targets, made again only
+  /// when the size changes.
+  (gpu.Texture, gpu.Texture, gpu.Texture)? _scene;
+  (gpu.Texture, gpu.Texture, gpu.Texture) _sceneTargets(int w, int h) {
+    final s = _scene;
+    if (s != null && s.$1.width == w && s.$1.height == h) return s;
+    return _scene = (
+      gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, w, h),
+      gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, w, h),
+      gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, w, h, format: gpu.gpuContext.defaultDepthStencilFormat),
+    );
   }
 
   final int triangles, objects, lights;
@@ -248,12 +274,13 @@ class _Store {
 
   (gpu.Texture, gpu.Texture) _make(int w, int h) => (
         gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, w, h),
-        gpu.gpuContext.createTexture(gpu.StorageMode.deviceTransient, w, h, format: gpu.gpuContext.defaultDepthStencilFormat),
+        gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, 1, 1),
       );
 
   /// One frame [t] seconds into the walk, [w] x [h] pixels.
   ui.Image render(int w, int h, double t, int copies) {
-    final (color, depth) = _target(w, h);
+    final (output, _) = _target(w, h);
+    final (color, ids, depth) = _sceneTargets(w, h);
     // The walk: a slow loop through the middle of the store at eye
     // height, looking ahead and a little across.
     final (l, r) = (room[0], room[1]);
@@ -269,15 +296,6 @@ class _Store {
     final proj = _perspective(fovY, w / h, 40, 20000);
 
     final cmd = gpu.gpuContext.createCommandBuffer();
-    final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(
-      gpu.ColorAttachment(texture: color, clearValue: vm.Vector4(.05, .05, .07, 1)),
-      depthStencilAttachment: gpu.DepthStencilAttachment(texture: depth, depthClearValue: 1),
-    ));
-    pass
-      ..bindPipeline(_pipeline)
-      ..setDepthWriteEnable(true)
-      ..setDepthCompareOperation(gpu.CompareFunction.less)
-      ..setCullMode(gpu.CullMode.none);
     final frag = ByteData(_fragInfo.lengthInBytes)..buffer.asUint8List().setAll(0, _fragInfo.buffer.asUint8List());
     final eyeAt = _fragSlot.getMemberOffsetInBytes('eye') ?? 0;
     frag
@@ -285,19 +303,61 @@ class _Store {
       ..setFloat32(eyeAt + 4, eye.y / 1000, Endian.little)
       ..setFloat32(eyeAt + 8, eye.z / 1000, Endian.little)
       ..setFloat32(eyeAt + 12, focal, Endian.little);
-    pass.bindUniform(_fragSlot, _host.emplace(frag));
-    pass.bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: _vertices.sizeInBytes));
-    for (var c = 0; c < copies; c++) {
-      // Extra copies stand beside the store (stress only).
-      final model = vm.Matrix4.translationValues(0, c * (r + 500), 0);
-      final mvp = proj * view * model;
-      pass.bindUniform(_frameSlot, _host.emplace(ByteData.sublistView(Float32List.fromList(mvp.storage))));
-      pass.draw(triangles * 3);
+    final fragView = _host.emplace(frag);
+    final mvps = [
+      for (var c = 0; c < copies; c++)
+        // Extra copies stand beside the store (stress only).
+        _host.emplace(ByteData.sublistView(Float32List.fromList((proj * view * vm.Matrix4.translationValues(0, c * (r + 500), 0)).storage))),
+    ];
+
+    // 1. The lit scene. 2. The same triangles again, writing which object
+    // each pixel is and how far. 3. The outline over the lit scene.
+    for (final (target, pipeline, clear) in [
+      (color, _pipeline, vm.Vector4(.05, .05, .07, 1)),
+      (ids, _idPipeline, vm.Vector4(1, 1, 1, 1)),
+    ]) {
+      final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(
+        gpu.ColorAttachment(texture: target, clearValue: clear),
+        depthStencilAttachment: gpu.DepthStencilAttachment(texture: depth, depthClearValue: 1),
+      ));
+      pass
+        ..bindPipeline(pipeline)
+        ..setDepthWriteEnable(true)
+        ..setDepthCompareOperation(gpu.CompareFunction.less)
+        ..setCullMode(gpu.CullMode.none);
+      if (pipeline == _pipeline) pass.bindUniform(_fragSlot, fragView);
+      pass.bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: _vertices.sizeInBytes));
+      for (final mvp in mvps) {
+        pass.bindUniform(_frameSlot, mvp);
+        pass.draw(triangles * 3);
+      }
     }
+    final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: output)));
+    final info = ByteData(_outlineInfo.sizeInBytes ?? 32);
+    final texel = _outlineInfo.getMemberOffsetInBytes('texel') ?? 0, ink = _outlineInfo.getMemberOffsetInBytes('ink') ?? 16;
+    info
+      ..setFloat32(texel, 1 / w, Endian.little)
+      ..setFloat32(texel + 4, 1 / h, Endian.little)
+      ..setFloat32(texel + 8, flipV ? 1 : 0, Endian.little)
+      // 0xff17131f, the CPU outline's ink.
+      ..setFloat32(ink, 0x17 / 255, Endian.little)
+      ..setFloat32(ink + 4, 0x13 / 255, Endian.little)
+      ..setFloat32(ink + 8, 0x1f / 255, Endian.little)
+      ..setFloat32(ink + 12, 1, Endian.little);
+    pass
+      ..bindPipeline(_outlinePipeline)
+      ..bindUniform(_outlineInfo, _host.emplace(info))
+      ..bindTexture(_colourTex, color)
+      ..bindTexture(_idTex, ids)
+      ..bindVertexBuffer(gpu.BufferView(_quad, offsetInBytes: 0, lengthInBytes: _quad.sizeInBytes))
+      ..draw(6);
     cmd.submit();
     _host.reset();
-    return color.asImage();
+    return output.asImage();
   }
+
+  /// Whether render targets read back upside down on this backend.
+  bool flipV = false;
 
   /// A perspective projection with depth 0 (near) to 1 (far).
   static vm.Matrix4 _perspective(double fovY, double aspect, double near, double far) {
