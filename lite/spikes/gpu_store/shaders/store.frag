@@ -119,23 +119,26 @@ vec4 shade() {
   vec3 n = normalize(v_normal);
   float foot_mm = distance(frag_info.eye.xyz, v_world) / frag_info.eye.w * 1000.0;
   vec3 albedo = paint(foot_mm);
-  // Review aids (AUTO builds): steps -1 shows the painted colour unlit,
-  // -2 the paint mode (red), atlas rect x (green, /1024) and width (blue,
-  // /128).
-  // -3 the atlas itself across the screen (its top-left 512 x 1024).
-  if (frag_info.settings.y < -2.5 && frag_info.settings.y > -3.5) {
+  float under = cover(n);
+  // Review aids (AUTO builds), by settings.y: -1 the painted colour
+  // unlit; -2 the paint mode (red), atlas rect x (green, /1024) and width
+  // (blue, /128); -3 the atlas itself across the screen (its top-left 512
+  // x 1024); -4 the cover term (red), the overhead map's height here
+  // (green, over 2.6 m) and nothing-above (blue).
+  float dbg = frag_info.settings.y;
+  if (dbg < -3.5) {
+    vec4 p = texture(height_tex, vec2(v_world.x / frag_info.room.x, 1.0 - v_world.y / frag_info.room.y));
+    float top = (floor(p.r * 255.0 + 0.5) * 256.0 + floor(p.g * 255.0 + 0.5)) / 65535.0 * 4.0;
+    return vec4(under, top / 2.6, p.b, 1.0);
+  }
+  if (dbg < -2.5) {
     return vec4(texture(atlas_tex, gl_FragCoord.xy / 1280.0).rgb, 1.0);
   }
-  if (frag_info.settings.y < -1.5) {
+  if (dbg < -1.5) {
     return vec4(v_mode / 3.0, v_rect.x / 1024.0, v_rect.z / 128.0, 1.0);
   }
-  if (frag_info.settings.y < -0.5) {
+  if (dbg < -0.5) {
     return vec4(albedo, 1.0);
-  }
-  float under = cover(n);
-  // Review aid: -4 shows the cover term alone.
-  if (frag_info.settings.y < -3.5) {
-    return vec4(vec3(under), 1.0);
   }
   float amb = frag_info.settings.x * under;
   vec3 light = vec3(0.0);
