@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'cables.dart';
+import 'model_standard.dart';
 import 'report.dart';
 import 'room.dart';
 import 'shape.dart';
@@ -491,6 +492,95 @@ class SceneBox {
   // they are drawn open, at the shape's height.
   if (o.kind == 'laptop' && o.shape == null && o.h < 60) k = (k.$1, k.$2, 1.0);
   return k;
+}
+
+/// The gear shape for rack slot [s]: its product's shape, or the library
+/// shape named like it, when that shape has ears to mount by.
+ShapeDef? rackGearShape(ShapeLibrary lib, RackSlot s) {
+  for (final d in [lib.shapes[s.product], lib.forRackSlot(product: s.product, name: s.name, face: s.face)]) {
+    if (d != null && rackEars(d) != null) return d;
+  }
+  return null;
+}
+
+/// Where the gear in an open-frame rack's slots is, as objects of their
+/// own: each gear's ears against the rack's `rails` snap (the front
+/// mounting faces) in its units, and a rack screw in every rail hole its
+/// ears use (`x-rack.screws`). Empty for a rack that is not open-frame or
+/// has no rails snap. Ids are `<rack>/u<n>` and `<rack>/u<n>/screw<i>`;
+/// [RoomObject.extra] `in-rack` names the rack.
+List<RoomObject> rackGear(Room room, RoomObject rack) {
+  final def = room.library.forObject(rack.shape, rack.kind);
+  if (!def.tags.contains('open-frame')) return const [];
+  final rails = def.snaps.where((x) => x.id == 'rails').firstOrNull;
+  if (rails == null) return const [];
+  final screw = room.library.shapes['rack-screw-10-32'];
+  final k = _scaleOf(rack, def);
+  final base = room.baseOf(rack);
+  final (fa, fb) = rack.front;
+  final (xa, xb) = rack.across;
+  // In the rack's shape frame, as boxesOf places parts.
+  P3 at(double x, double y, double z) => (rack.a + xa * x + fa * y, rack.b + xb * x + fb * y, base + z);
+  final plane = rails.at.$2 * k.$2;
+  final out = <RoomObject>[];
+  for (final s in rack.slots) {
+    if (s.face != 'front') continue;
+    final g = rackGearShape(room.library, s);
+    final ears = g == null ? null : rackEars(g);
+    if (g == null || ears == null) continue;
+    final bottom = rails.at.$3 * k.$3 + (s.u.$1 - 1) * rackUnitMm;
+    final (a, b, z) = at(-ears.$1, plane - ears.$2, bottom);
+    final id = '${rack.id}/u${s.u.$1}';
+    out.add(RoomObject(
+        id: id, kind: g.kind, name: s.name ?? g.name, a: a, b: b, z: z, w: g.size.$1, d: g.size.$2, h: g.size.$3,
+        rot: rack.rot, observes: s.observes, shape: g.id, extra: {'in-rack': rack.id}));
+    if (screw == null) continue;
+    for (final (i, (sx, sz)) in rackScrews(g).indexed) {
+      // The head sits on the ear's front face: the front of the part the
+      // screw passes through at the mounting plane.
+      var face = ears.$2;
+      for (final p in g.parts) {
+        final (px, py, pz) = p.at;
+        if ((sx - px).abs() <= p.size.$1 / 2 && sz >= pz && sz <= pz + p.size.$3 &&
+            py - p.size.$2 / 2 <= ears.$2 + .5 && py + p.size.$2 / 2 > ears.$2) {
+          face = math.max(face, py + p.size.$2 / 2);
+        }
+      }
+      final (sa, sb, szz) = at(sx - ears.$1, plane + (face - ears.$2) + screw.size.$2 / 2, bottom + sz - screw.size.$3 / 2 - .16);
+      out.add(RoomObject(
+          id: '$id/screw$i', kind: 'screw', name: screw.name, a: sa, b: sb, z: szz,
+          w: screw.size.$1, d: screw.size.$2, h: screw.size.$3, rot: rack.rot, shape: screw.id, extra: {'in-rack': rack.id}));
+    }
+  }
+  return out;
+}
+
+/// What is wrong with how gear sits in an open-frame [rack]: a chassis
+/// that would hit the rear uprights (rear clearance from the `rails` to
+/// the `rear-rails` snap), and two pieces of gear in the same unit.
+List<String> checkRackAssembly(Room room, RoomObject rack) {
+  final def = room.library.forObject(rack.shape, rack.kind);
+  if (!def.tags.contains('open-frame')) return const [];
+  final rails = def.snaps.where((x) => x.id == 'rails').firstOrNull;
+  final rear = def.snaps.where((x) => x.id == 'rear-rails').firstOrNull;
+  final out = <String>[];
+  final taken = <int, String>{};
+  for (final s in rack.slots.where((s) => s.face == 'front')) {
+    final name = s.name ?? s.product ?? 'U${s.u.$1}';
+    for (var u = s.u.$1; u <= s.u.$2; u++) {
+      if (taken[u] case final other?) out.add('${rack.name}: $name and $other are both in U$u.');
+      taken[u] = name;
+    }
+    final g = rackGearShape(room.library, s);
+    if (g == null || rails == null || rear == null) continue;
+    final room_ = rails.at.$2 - rear.at.$2;
+    final depth = depthBehindEars(g);
+    // A shelf's back supports reach the rear uprights' front faces: touching is fine.
+    if (depth > room_ + .5) {
+      out.add('${rack.name}: $name reaches ${depth.round()} mm behind the rails, but the rear uprights are ${room_.round()} mm behind them.');
+    }
+  }
+  return out;
 }
 
 /// The parts [o] is drawn as: its shape file ([RoomObject.shape], else the

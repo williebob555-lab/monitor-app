@@ -218,6 +218,15 @@ class RoomPainter extends CustomPainter {
       for (final o in room.objects)
         if (!const {'door', 'window'}.contains(o.kind)) o: boxesOf(room, o, open: _isOpen(o)),
     };
+    // Gear mounted in open-frame racks, and its rack screws, as solids of
+    // their own; a tap on them is a tap on the rack.
+    final hosts = <RoomObject, RoomObject>{};
+    for (final rack in [for (final o in room.objects) if (o.kind == 'rack') o]) {
+      for (final g in rackGear(room, rack)) {
+        objects[g] = boxesOf(room, g);
+        hosts[g] = rack;
+      }
+    }
     final lights = thumb ? const <SceneLight>[] : _lights(objects);
     if (shell && !thumb) _shell(canvas, surfaces, overlays, lit: lights.isNotEmpty);
     final owners = objects.keys.toList();
@@ -247,7 +256,7 @@ class RoomPainter extends CustomPainter {
     if (!thumb) _priceTags(owners, surfaces);
     _cables(surfaces, owners.length, scale);
     final edges = [
-      for (final o in owners)
+      for (final o in [for (final o in owners) hosts[o] ?? o])
         if (editing && selected == o.id)
           px('cyan', 3).toARGB32()
         else
@@ -278,7 +287,7 @@ class RoomPainter extends CustomPainter {
             c.restore();
           }
         });
-    this.hits?.update(hits, owners, cam);
+    this.hits?.update(hits, [for (final o in owners) hosts[o] ?? o], cam);
     for (final draw in overlays) {
       draw();
     }

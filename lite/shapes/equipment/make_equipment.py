@@ -53,6 +53,9 @@ FONT = {
     '6': ['011', '100', '111', '101', '111'], '8': ['111', '101', '111', '101', '111'],
     '+': ['000', '010', '111', '010', '000'], '-': ['000', '000', '111', '000', '000'],
     ' ': ['000', '000', '000', '000', '000'], '/': ['001', '001', '010', '100', '100'],
+    'J': ['001', '001', '001', '101', '010'], 'Q': ['010', '101', '101', '110', '011'],
+    '7': ['111', '001', '010', '010', '010'], '9': ['111', '101', '111', '001', '110'],
+    '.': ['000', '000', '000', '000', '010'], ':': ['000', '010', '000', '010', '000'],
 }
 
 
@@ -75,7 +78,10 @@ class Panel:
 
     def text(self, x, y, s, c, scale=1):
         for ch in s.upper():
-            g = FONT.get(ch, FONT[' '])
+            # A missing letter would print as a gap ("MO O" for MOJO): refuse.
+            if ch not in FONT:
+                raise ValueError(f'no glyph for {ch!r} in {s!r} on {self.name}')
+            g = FONT[ch]
             for j, row in enumerate(g):
                 for i, bit in enumerate(row):
                     if bit == '1':
@@ -454,7 +460,16 @@ def motu_828():
         for y in (H - 38.1, H - 6.35):
             f.d.rounded_rectangle([x - 4, y - 2.5, x + 4, y + 2.5], radius=2, fill=rgb('grey', 0))
     f.text(4, 19, '828', rgb('grey', 11), 2)
-    f.text(W - 28, 19, 'MOTU', rgb('grey', 11), 1)
+    # The MOTU wordmark: wide bold capitals, about 24 x 6 mm on the plate.
+    wm = {'M': ['10001', '11011', '10101', '10001', '10001'], 'O': ['01110', '10001', '10001', '10001', '01110'],
+          'T': ['11111', '00100', '00100', '00100', '00100'], 'U': ['10001', '10001', '10001', '10001', '01110']}
+    x0 = round(W - 27.6)   # 455 mm: the guide's photo puts it over the right ear
+    for ch in 'MOTU':
+        for j, row in enumerate(wm[ch]):
+            for i, bit in enumerate(row):
+                if bit == '1':
+                    f.rect(x0 + i, 19 + j, 1, 1, rgb('grey', 11))
+        x0 += 6
     f.text(32, 3, 'MIC/LINE/INST', rgb('grey', 7))
     for x in (35.9, 67.2):
         f.xlr_combo(int(x), 22)

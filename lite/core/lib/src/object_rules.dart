@@ -66,6 +66,11 @@ List<RealityProblem> checkRoomReality(Room room, {Iterable<Report> reports = con
   }
 
   for (final o in room.objects) {
+    if (o.kind == 'rack') {
+      for (final line in checkRackAssembly(room, o)) {
+        out.add(RealityProblem('racks', o.id, line));
+      }
+    }
     if (_onWalls.contains(o.kind)) {
       // Hung on a wall: its back against one.
       if (!room.walled) continue;
