@@ -15,7 +15,7 @@ sleep 10; adb exec-out screencap -p > "$out/emulator-x2.png"
 sleep 12; adb exec-out screencap -p > "$out/emulator-x4.png"
 # The review shots: the app logs 'SPIKE shot N name' once each is on
 # screen; take each as it comes (up to 3 minutes in all).
-for i in 0 1 2 3 4 5; do
+for i in 0 1 2 3 4 5 6; do
   for _ in $(seq 1 90); do
     line=$(adb logcat -d | grep -m1 "SPIKE shot $i ")
     [ -n "$line" ] && break

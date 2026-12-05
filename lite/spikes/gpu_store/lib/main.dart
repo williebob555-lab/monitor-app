@@ -51,6 +51,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     _Shot('debug-3-paint', 2, 1),
     _Shot('debug-3-modes', 2, 2),
     _Shot('debug-3-owners', 2, 3),
+    _Shot('debug-atlas', 2, 4),
   ];
   int _shotIndex = -1, _shotFrames = 0;
   bool get _reviewing => _auto && _t >= 32;
@@ -374,9 +375,9 @@ class _Store {
       ..setFloat32(eyeAt + 4, eye.y / 1000, Endian.little)
       ..setFloat32(eyeAt + 8, eye.z / 1000, Endian.little)
       ..setFloat32(eyeAt + 12, focal, Endian.little);
-    if (debug == 1 || debug == 2) {
+    if (debug == 1 || debug == 2 || debug == 4) {
       final set = _fragSlot.getMemberOffsetInBytes('settings') ?? 16;
-      frag.setFloat32(set + 4, -debug.toDouble(), Endian.little);
+      frag.setFloat32(set + 4, debug == 4 ? -3 : -debug.toDouble(), Endian.little);
     }
     final fragView = _host.emplace(frag);
     final mvps = [
