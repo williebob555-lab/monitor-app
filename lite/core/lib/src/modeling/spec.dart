@@ -83,7 +83,7 @@ class ProductSpec {
 const specFaces = ['front', 'back', 'left', 'right', 'top', 'bottom'];
 const specBases = {'spec', 'measured', 'photo', 'estimated'};
 const _topKeys = {'id', 'name', 'maker', 'model', 'revision', 'size', 'colors', 'faces', 'parts', 'photos', 'sources', 'notes', 'build', 'kind'};
-const _itemKeys = {'kind', 'label', 'at', 'dia', 'size', 'src', 'basis', 'shows', 'text', 'color', 'row', 'note', 'id', 'upright', 'gender'};
+const _itemKeys = {'kind', 'label', 'at', 'dia', 'size', 'src', 'basis', 'shows', 'text', 'color', 'row', 'note', 'id', 'upright', 'gender', 'reading'};
 const _buildKeys = {'form', 'chassisW', 'faceplate', 'sleeve', 'feet', 'earHoles', 'handles', 'src', 'basis', 'note'};
 
 /// Everything wrong with spec [j] (empty when it can be built from).
@@ -222,6 +222,9 @@ List<String> checkSpec(Object? j) {
         if (sz != null && (sz is! List || sz.length != 2 || sz.any((v) => v is! num || v <= 0))) out.add('$where$label: size must be [w, h] in mm.');
         final dia = item['dia'];
         if (dia != null && (dia is! num || dia <= 0 || dia > 200)) out.add('$where$label: dia must be a diameter in mm.');
+        if (item['reading'] != null && (kind != 'lcd' || item['reading'] is! String || !RegExp(r'^[a-z0-9_.-]{1,64}$').hasMatch(item['reading'] as String))) {
+          out.add('$where: reading is the live value a display shows (a reading key like "audio.meters"), only on an lcd.');
+        }
         if ((kind == 'label' || kind == 'logo') && item['text'] is! String) out.add('$where: a $kind needs its text, exactly as printed.');
         src(item['src'], '$where$label');
         basis(item['basis'], '$where$label');

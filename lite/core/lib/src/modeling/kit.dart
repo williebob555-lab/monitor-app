@@ -126,7 +126,7 @@ const stdParts = <String, StdPart>{
   'toggle': StdPart('toggle', w: 9, h: 9, round: true, solid: Solid.toggle, proud: 14, note: '1/4-40 bush, 3 mm bat'),
   'rocker': StdPart('rocker', w: 21, h: 15, solid: Solid.rocker, proud: 5, note: '19 x 13 mm snap-in rocker'),
   'breaker': StdPart('breaker', w: 12, h: 12, round: true, solid: Solid.button, proud: 6, note: 'push-to-reset thermal breaker'),
-  'lcd': StdPart('lcd', w: 40, h: 20, sprite: 'screen', solid: Solid.window, proud: 0.6, needsSize: true, note: 'give size [w, h]'),
+  'lcd': StdPart('lcd', w: 40, h: 20, sprite: 'screen', needsSize: true, note: 'give size [w, h]; flush window, live values drawn on it (x-readouts)'),
   'led': StdPart('led', w: 3, h: 3, round: true, sprite: 'led', note: 'default 3 mm; give dia'),
   'vent': StdPart('vent', w: 40, h: 20, sprite: 'vent', needsSize: true, note: 'give size [w, h]'),
   'screw': StdPart('screw', w: 6, h: 6, round: true, solid: Solid.screw, proud: 1.6, note: 'M3 pan head 5.5 mm'),

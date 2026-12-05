@@ -62,6 +62,8 @@ BuiltModel buildModel(ProductSpec spec) {
     'metal': 'grey.10',
     'dark': 'grey.0',
     'glass': 'grey.0',
+    'backlight': 'blue.1',
+    'nut': 'grey.2',
     'rubber': 'grey.1',
   };
 
@@ -84,6 +86,7 @@ BuiltModel buildModel(ProductSpec spec) {
   final parts = <Map<String, Object?>>[];
   final profiles = <Map<String, Object?>>[];
   final ports = <Map<String, Object?>>[];
+  final readouts = <Map<String, Object?>>[];
   final faces = <String, List<int>>{};
   final panels = <String, Map<String, Object?>>{};
   final extra = <String, Object?>{};
@@ -184,14 +187,14 @@ BuiltModel buildModel(ProductSpec spec) {
       // What is painted under or instead of the solid.
       final paint = switch (std.solid) {
         Solid.button || Solid.fader => {'kind': 'recess', 'mm': [px - fw / 2 - 0.6, py - fh / 2 - 0.6, fw + 1.2, fh + 1.2], 'keepSize': true},
-        Solid.window => {'kind': 'screen', 'mm': box, 'text': '', 'color': 'grey.0', 'keepSize': true},
+        _ when std.sprite == 'screen' => {'kind': 'screen', 'mm': box, 'text': '', 'color': palette['backlight'], 'keepSize': true},
         _ when std.sprite != null => {
             'kind': std.sprite,
             'mm': box,
             if (it.raw['label'] is String && std.sprite != 'label') 'label': it.raw['label'],
             if (it.raw['text'] is String) 'text': it.raw['text'],
             if (std.sprite == 'logo') 'font': true,
-            if (it.raw['color'] is String) 'color': it.raw['color'],
+            if (it.raw['color'] is String) 'color': it.raw['color'] else if (std.solid == Solid.hexNut) 'color': palette['nut'],
             if (std.sprite == 'xlr' && it.raw['kind'] == 'xlr-male') 'gender': 'male',
             if (it.raw['upright'] == true) 'upright': true,
             if (const {'led', 'vent', 'label', 'logo', 'screen'}.contains(std.sprite)) 'keepSize': true,
@@ -211,7 +214,8 @@ BuiltModel buildModel(ProductSpec spec) {
       // so the lettering rides on the cap the way it does on the real one.
       if (std.solid == Solid.button && !std.round && it.raw['dia'] is! num && it.raw['text'] is String) {
         final name = '${spec.id}-cap-${++caps}';
-        final art = _paint(spec, name, fw, fh, palette['cap']!, [
+        // Three pixels a millimetre: cap lettering is small.
+        final art = _paint(spec, name, fw, fh, palette['cap']!, scale: 3, [
           {'kind': 'button', 'mm': [0, 0, fw, fh], 'keepSize': true, 'text': it.raw['text'], 'color': palette['cap'], if (it.raw['color'] is String) 'ink': it.raw['color']},
         ]);
         faces[name] = encodeCanvas(art.canvas);
@@ -219,6 +223,9 @@ BuiltModel buildModel(ProductSpec spec) {
         it.capFace = name;
       }
       _solid(meshes, std, it, at, n);
+      if (it.raw['reading'] is String) {
+        readouts.add({'face': side, 'key': it.raw['reading'], 'at': [for (final v in box) _r(v + 0.0)], 'unit': ''});
+      }
       if (std.connector != null) {
         ports.add({
           'id': it.id,
@@ -265,6 +272,7 @@ BuiltModel buildModel(ProductSpec spec) {
         {'id': 'top', 'kind': 'surface', 'at': [0, _r((sleeveFront + yB) / 2), _r(h)], 'size': [_r(w - 10), _r(sleeveLen - 10)]},
       ],
     if (ports.isNotEmpty) 'ports': ports,
+    if (readouts.isNotEmpty) 'x-readouts': readouts,
     ...extra,
     'x-built': {'from': 'lite/shapes/specs/${spec.id}.json', 'notes': notes},
   };
@@ -595,10 +603,12 @@ void _solid(_Meshes meshes, StdPart std, _Item it, V3 at, double n) {
       }
       meshes.add(std.kind == 'bnc' ? 'metal' : 'dark', m, side + 1, what);
     case Solid.hexNut:
+      // A round jack ring (most panel jacks show a round bezel, not the
+      // hex nut behind it), dark unless the spec says otherwise.
       final m = MeshBuilder();
-      final ro = fw / 2 / math.cos(math.pi / 6) * 0.85;
-      m.ring(out(0), out(std.proud), ro, ro * 0.55, sides: 6, phase: math.pi / 6);
-      meshes.add('metal', m, side + 2, what);
+      m.ring(out(0), out(std.proud), fw / 2, fw / 2 * 0.62, sides: 12);
+      final c = it.raw['color'] is String && RegExp(r'^[a-z]+\.\d+$').hasMatch(it.raw['color'] as String) ? it.raw['color'] as String : 'nut';
+      meshes.add(c, m, side + 2, what);
     case Solid.knob:
       final r = fw / 2, hgt = proudOf(std, it.raw);
       // A skirt on the panel, then a body narrowing a little to its cap.
@@ -671,10 +681,9 @@ void _rectRing(MeshBuilder m, V3 at, double n, double ow, double oh, double iw, 
 
 /// A face painted with the panel-art sprites: a flat plate in [colour]
 /// with every declared part at its place and standard size.
-Panel _paint(ProductSpec spec, String name, double wMm, double hMm, String colour, List<Map<String, Object?>> features, {bool ears = false}) {
+Panel _paint(ProductSpec spec, String name, double wMm, double hMm, String colour, List<Map<String, Object?>> features, {bool ears = false, double scale = 2}) {
   final rgb = _rgb(colour);
   // A plain plate to paint on: no photo, nothing to detect.
-  const scale = 2.0;
   final wp = (wMm * scale).round(), hp = (hMm * scale).round();
   final plate = img.Image(width: math.max(1, wp), height: math.max(1, hp));
   img.fill(plate, color: img.ColorRgb8(rgb.$1, rgb.$2, rgb.$3));

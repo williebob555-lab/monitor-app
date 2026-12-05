@@ -23,7 +23,11 @@
   "chassisW": 438,
   "src": 3,
   "basis": "photo",
-  "note": "Chassis width scaled off the straight-on rear image (its height taken as 43.7 mm, the front image's)."
+  "note": "Chassis width scaled off the straight-on rear image (its height taken as 43.7 mm, the front image's). Ear slots read off the front image at about 6 and 38 mm up: the outer two rail holes.",
+  "earHoles": [
+   6.35,
+   38.1
+  ]
  },
  "faces": {
   "front": {
@@ -31,15 +35,15 @@
     {
      "kind": "logo",
      "at": [
-      12.5,
+      13,
       22
      ],
      "src": 2,
      "basis": "photo",
      "text": "828",
      "size": [
-      16,
-      5
+      22,
+      7
      ]
     },
     {
@@ -318,7 +322,8 @@
       98,
       36
      ],
-     "shows": "input and output meters, phones and monitor levels, sample rate"
+     "shows": "input and output meters, phones and monitor levels, sample rate",
+     "reading": "audio.meters"
     },
     {
      "kind": "encoder",
