@@ -1,0 +1,348 @@
+{
+ "v": 1,
+ "id": "store-slatwall",
+ "name": "Slatwall panel",
+ "kind": "wall-panel",
+ "size": [
+  2400,
+  25,
+  2400
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "Generic store stock, typical size",
+   "seen": "2026-12-04",
+   "note": "Typical 2.4 m slatwall panel: 3 in (76 mm) on centre, 19 mm slats over a 6 mm back, T-grooves 19 mm deep."
+  }
+ ],
+ "palette": {
+  "slat": "grey.12",
+  "groove": "grey.2",
+  "edge": "grey.10"
+ },
+ "parts": [
+  {
+   "id": "back",
+   "shape": "box",
+   "at": [
+    0,
+    -9.5,
+    0
+   ],
+   "size": [
+    2400,
+    6,
+    2400
+   ],
+   "color": "groove"
+  },
+  {
+   "id": "slat-1",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    22
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-2",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    172
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-3",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    322
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-4",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    472
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-5",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    622
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-6",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    772
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-7",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    922
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-8",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    1072
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-9",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    1222
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-10",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    1372
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-11",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    1522
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-12",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    1672
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-13",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    1822
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-14",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    1972
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-15",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    2122
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  },
+  {
+   "id": "slat-16",
+   "shape": "box",
+   "at": [
+    0,
+    3,
+    2272
+   ],
+   "size": [
+    2400,
+    19,
+    128
+   ],
+   "color": "slat",
+   "faces": {
+    "front": "panel:store-slat"
+   }
+  }
+ ],
+ "tags": [
+  "fixture",
+  "slatwall"
+ ],
+ "snaps": [
+  {
+   "id": "wall",
+   "kind": "wall",
+   "at": [
+    0,
+    -12.5,
+    1200.0
+   ],
+   "size": [
+    2400,
+    2400
+   ]
+  }
+ ]
+}

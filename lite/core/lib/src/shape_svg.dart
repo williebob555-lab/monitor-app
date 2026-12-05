@@ -18,7 +18,7 @@ String shapeSvg(ShapeDef s, {double yaw = 240, double pitch = 28, double width =
   final out = StringBuffer()
     ..writeln('<svg xmlns="http://www.w3.org/2000/svg" width="${width.round()}" height="${height.round()}" viewBox="${-width / 2} ${-height / 2} $width $height" shape-rendering="crispEdges">')
     ..writeln('<rect x="${-width / 2}" y="${-height / 2}" width="$width" height="$height" fill="${_hex(ramps['grey']![1])}"/>');
-  for (final b in sceneOrder(room, cam)) {
+  for (final b in sceneOrder(room, cam, open: (_) => true)) {
     final (ramp, step) = b.ink;
     for (final f in b.visibleFaces(cam)) {
       final shade = switch (f.side) {

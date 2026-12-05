@@ -9,11 +9,68 @@ import 'model.dart';
 /// offers later, each with where and when it was seen.
 const productStates = ['active', 'retired'];
 
+/// The only shops a price tag may quote (Wilson 2026-11-27: mainstream
+/// only). A seller is named `<Shop>` or `<Shop>: <who>` (`eBay: a`).
+const approvedShops = {'amazon': 'Amazon', 'ebay': 'eBay', 'walmart': 'Walmart'};
+
+/// The approved shop [seller] sells through, or null.
+String? shopOf(String seller) {
+  final s = seller.split(':').first.trim().toLowerCase().replaceAll('.com', '');
+  return approvedShops.containsKey(s) ? s : null;
+}
+
+/// What a could-buy object's price tag says: the cheapest offer from an
+/// approved shop, with where and when it was seen. [price] null: no
+/// price yet (the tag shows "?").
+class PriceTag {
+  const PriceTag({this.price, this.currency, this.shop, this.seen, this.url, this.source});
+  final double? price;
+  final String? currency, shop, url;
+
+  /// `entered` (typed in) or `fetched` (a fetcher saw it).
+  final String? source;
+  final DateTime? seen;
+
+  static PriceTag of(Product? p) {
+    if (p == null) return const PriceTag();
+    final ok = [
+      for (final o in p.offers)
+        if (o.price != null && o.inStock != false && shopOf(o.seller) != null) o
+    ]..sort((a, b) => a.price!.compareTo(b.price!));
+    final o = ok.firstOrNull;
+    if (o == null) return const PriceTag();
+    return PriceTag(price: o.price, currency: o.currency, shop: approvedShops[shopOf(o.seller)], seen: o.seen, url: o.url, source: o.source ?? (o.seen == null ? 'entered' : 'fetched'));
+  }
+
+  /// The tag's big text: `\$199`, `\$19.99`, or `?`.
+  String get label {
+    final v = price;
+    if (v == null) return '?';
+    final sign = switch (currency) { null || 'USD' || 'CAD' || 'AUD' => r'$', 'EUR' => 'EUR', 'GBP' => 'GBP', final c => c };
+    final n = v >= 100 ? v.round().toString() : v.toStringAsFixed(2);
+    return '$sign$n';
+  }
+
+  /// How old the price is: `today`, `3d`, `2w`, `5mo`; null when unknown.
+  String? age(DateTime now) {
+    final t = seen;
+    if (t == null) return null;
+    final d = now.difference(t).inDays;
+    if (d < 1) return 'today';
+    if (d < 14) return '${d}d';
+    if (d < 60) return '${d ~/ 7}w';
+    return '${d ~/ 30}mo';
+  }
+}
+
 class Offer {
-  Offer({required this.seller, this.price, this.currency, this.url, this.inStock, this.seen});
+  Offer({required this.seller, this.price, this.currency, this.url, this.inStock, this.seen, this.source});
   final String seller;
   final double? price;
   final String? currency, url;
+
+  /// How it got here: `entered` by hand or `fetched`; null in older files.
+  final String? source;
   final bool? inStock;
   final DateTime? seen;
 
@@ -26,7 +83,8 @@ class Offer {
         currency: j['currency'] as String?,
         url: j['url'] as String?,
         inStock: j['inStock'] as bool?,
-        seen: t is num ? DateTime.fromMillisecondsSinceEpoch((t * 1000).round(), isUtc: true) : null);
+        seen: t is num ? DateTime.fromMillisecondsSinceEpoch((t * 1000).round(), isUtc: true) : null,
+        source: j['source'] is String ? j['source'] as String : null);
   }
 
   Map<String, Object?> toJson() => {
@@ -36,6 +94,7 @@ class Offer {
         if (url != null) 'url': url,
         if (inStock != null) 'inStock': inStock,
         if (seen != null) 'seen': seen!.millisecondsSinceEpoch ~/ 1000,
+        if (source != null) 'source': source,
       };
 }
 

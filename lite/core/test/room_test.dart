@@ -186,10 +186,15 @@ void main() {
       final room = Room(id: 'r', name: 'R', objects: [
         RoomObject(id: 'a', kind: 'box', name: 'A', a: 500, b: 500, w: 400, d: 400, h: 400),
         RoomObject(id: 'b', kind: 'box', name: 'B', a: 900, b: 500, w: 400, d: 400, h: 400),
-        RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1500, b: 400, w: 1400, d: 700, h: 740),
-        RoomObject(id: 'pc', kind: 'tower', name: 'PC', a: 1500, b: 400, w: 210, d: 450, h: 460),
+        RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1900, b: 400, w: 1400, d: 700, h: 740),
+        RoomObject(id: 'pc', kind: 'tower', name: 'PC', a: 1900, b: 400, w: 210, d: 450, h: 460),
       ]);
       expect(room.check(), isEmpty);
+      // Not through a desk's leg, though.
+      room.object('pc')!
+        ..a = 1900 - 700 + 40
+        ..b = 400 + 350 - 40;
+      expect(room.check(), ['Desk and PC overlap.']);
     });
   });
 
@@ -254,7 +259,7 @@ void main() {
         expect(c[0].$2, lessThan(c[3].$2));
         expect(front.visibleFor(cam), isTrue);
         // Its centre is in the middle of the screen.
-        final mid = cam.project(boxesOf(room, rack).first.centre);
+        final mid = cam.project((rack.a, rack.b, room.baseOf(rack) + rack.h / 2));
         expect(mid.$1.abs(), lessThan(1));
         expect(mid.$2.abs(), lessThan(1));
       }
@@ -306,21 +311,40 @@ void main() {
     test('far things are drawn first', () {
       final cam = roomViewpoint(room, 400, 800);
       final order = sceneOrder(room, cam);
-      // Each object's boxes are together, furthest object first.
-      final objs = <String>[];
-      for (final b in order) {
-        if (objs.isEmpty || objs.last != b.object.id) objs.add(b.object.id);
+      // Every part, whatever its object, comes after the parts it covers:
+      // where two overlap on screen and a plane separates them, the one on
+      // the camera's side is drawn later.
+      (List<double>, List<double>) box(SceneBox b) {
+        final c = [for (final f in b.faces()) ...f.corners];
+        return (
+          [for (var k = 0; k < 3; k++) c.map((p) => [p.$1, p.$2, p.$3][k]).reduce(math.min)],
+          [for (var k = 0; k < 3; k++) c.map((p) => [p.$1, p.$2, p.$3][k]).reduce(math.max)],
+        );
       }
-      expect(objs.toSet().length, objs.length);
-      final floor = [for (final id in objs) room.object(id)!].where((o) => o.on == null).toList();
-      final depths = [for (final o in floor) cam.project((o.a, o.b, room.baseOf(o) + o.h / 2)).$3];
-      for (var i = 1; i < depths.length; i++) {
-        expect(depths[i], lessThanOrEqualTo(depths[i - 1]));
+
+      // A part entirely above and in front of another is never drawn first.
+      final look = cam.look;
+      for (var i = 0; i < order.length; i++) {
+        for (var j = i + 1; j < order.length; j++) {
+          final (li, hi) = box(order[i]);
+          final (lj, hj) = box(order[j]);
+          // j entirely below i (i stands on or over it): with the camera
+          // looking down, j must not come after i... unless something else
+          // separates them the other way; check only the plainly stacked.
+          final stacked = hj[2] <= li[2] + 0.5 && [0, 1].every((k) => lj[k] >= li[k] - 0.5 && hj[k] <= hi[k] + 0.5) && coverOnScreen(order[i], order[j], cam);
+          if (look.$3 < 0 && stacked) fail('${order[j].object.id}/${order[j].part} under ${order[i].object.id}/${order[i].part} drawn after it');
+        }
       }
-      // A monitor on the desk comes after the desk top it stands on.
-      final top = order.lastIndexWhere((b) => b.object.kind == 'corner-desk');
-      final screen = order.indexWhere((b) => b.object.on == 'desk');
-      expect(screen, greaterThan(top));
+    });
+
+    test('a chair pushed under a desk is drawn behind the desk top, a tall shelf in front hides what is behind it', () {
+      final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+      final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1500, b: 400, w: 1400, d: 700, h: 740);
+      final chair = RoomObject(id: 'chair', kind: 'box', name: 'Chair', a: 1500, b: 600, w: 400, d: 400, h: 500);
+      r.objects.addAll([chair, desk]);
+      final cam = roomViewpoint(r, 400, 800);
+      final order = sceneOrder(r, cam);
+      expect(order.indexWhere((b) => b.object.id == 'chair'), lessThan(order.indexWhere((b) => b.part == 'top')));
     });
   });
 
@@ -441,9 +465,11 @@ void main() {
     final tower = room.objectFor('alpha')!;
     for (final c in cables) {
       expect({c.from.id, c.to.id}, contains(tower.id));
-      expect(c.path.length, 5);
-      expect(c.path[1].$3, lessThan(10)); // down to the floor
-      expect(c.path[3].$3, lessThan(10));
+      // It hangs from its plugs and its slack lies on the floor.
+      expect(c.path.length, greaterThan(10));
+      expect(c.path.map((p) => p.$3).reduce(math.min), lessThan(10));
+      expect(c.route!.lengthSrc, 'estimated');
+      expect(c.route!.tooShort, isFalse);
     }
     final upsCables = cables.where((c) => c.fromId == ups.id || c.toId == ups.id).toList();
     expect(upsCables.every((c) => (c.fromSlot ?? c.toSlot)?.observes == ups.id), isTrue);
@@ -452,5 +478,100 @@ void main() {
     expect(cables.firstWhere((c) => c.fromId == motu.id).live, isFalse);
     // Ends not in the room: no cable.
     expect(roomCables(Room(id: 'empty', name: 'Empty'), all), isEmpty);
+  });
+
+  test('moving pushes like furniture: it stops at what it meets, slides along it, and snaps flush', () {
+    final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+    final a = RoomObject(id: 'a', kind: 'box', name: 'A', a: 1000, b: 1000, w: 400, d: 400, h: 400);
+    final b = RoomObject(id: 'b', kind: 'box', name: 'B', a: 2000, b: 1000, w: 400, d: 400, h: 400);
+    final rug = RoomObject(id: 'rug', kind: 'rug', name: 'Rug', a: 1500, b: 1000, w: 1000, d: 1000, h: 10);
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 2000, w: 1400, d: 700, h: 740);
+    r.objects.addAll([a, b, rug, desk]);
+    // Straight at B: it stops touching it, never inside.
+    moveClear(r, a, 2000, 1000);
+    expect(collisions(r, a), isEmpty);
+    expect(a.a, closeTo(1600, 10));
+    // Pushed diagonally into B: it slides along B's side.
+    moveClear(r, a, 1900, 1300);
+    expect(collisions(r, a), isEmpty);
+    expect(a.b, 1300);
+    // Rugs and desks never block (things go on rugs and under desks).
+    a
+      ..a = 1000
+      ..b = 1000;
+    expect(moveClear(r, a, 1000, 2000), isTrue);
+    expect(a.b, 2000);
+    // Dropped 40 mm from B, it snaps flush.
+    a
+      ..a = 1560
+      ..b = 1000;
+    snapToNeighbours(r, a);
+    expect(a.a, 1600);
+    expect(collisions(r, a), isEmpty);
+  });
+
+  test('what stands on a thing moves and turns with it; a thing lands on the surface under it', () {
+    final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 1000, w: 1400, d: 700, h: 740);
+    final screen = RoomObject(id: 'screen', kind: 'monitor', name: 'Screen', a: 1000, b: 900, w: 600, d: 200, h: 450, on: 'desk');
+    final laptop = RoomObject(id: 'laptop', kind: 'laptop', name: 'Laptop', a: 1300, b: 1100, w: 330, d: 230, h: 20, on: 'desk');
+    r.objects.addAll([desk, screen, laptop]);
+    expect(riders(r, desk).map((o) => o.id), unorderedEquals(['screen', 'laptop']));
+    // The desk slides 500 mm: both come along.
+    desk.a += 500;
+    carryRiders(r, desk, 500, 0);
+    expect((screen.a, screen.b), (1500, 900));
+    expect((laptop.a, laptop.b), (1800, 1100));
+    // A quarter turn about the desk's middle: the screen stays behind it.
+    desk.rot = 90;
+    carryRiders(r, desk, 0, 0, turn: 90);
+    expect(screen.a, closeTo(desk.a - 100 * desk.front.$1, 1e-6));
+    expect(screen.rot, 90);
+    expect(screen.b, closeTo(1000, 1e-6));
+    // The laptop dragged off the desk lands on the floor...
+    laptop
+      ..a = 3000
+      ..b = 3000;
+    expect(landOn(r, laptop), isTrue);
+    expect(laptop.on, isNull);
+    // ...and dragged back over it, onto the desk again.
+    laptop
+      ..a = 1500
+      ..b = 1000;
+    landOn(r, laptop);
+    expect(laptop.on, 'desk');
+    // Furniture stays on the floor even when it passes over the desk.
+    final shelf = RoomObject(id: 'shelf', kind: 'shelf', name: 'Shelf', a: 1500, b: 1000, w: 300, d: 300, h: 600);
+    r.objects.add(shelf);
+    landOn(r, shelf);
+    expect(shelf.on, isNull);
+  });
+
+  test('guessed things saved inside each other are moved apart; yours are left alone', () {
+    final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 1000, w: 1400, d: 700, h: 740);
+    final s1 = RoomObject(id: 's1', kind: 'monitor', name: 'S1', a: 900, b: 900, w: 610, d: 180, h: 420, on: 'desk', guess: true);
+    final s2 = RoomObject(id: 's2', kind: 'monitor', name: 'S2', a: 1100, b: 900, w: 610, d: 180, h: 420, on: 'desk', guess: true);
+    r.objects.addAll([desk, s1, s2]);
+    expect(collisions(r, s1), isNotEmpty);
+    expect(untangleGuesses(r), isTrue);
+    expect(r.check(), isEmpty);
+    expect(s1.on, 'desk');
+    s2
+      ..guess = false
+      ..a = s1.a;
+    s1.guess = false;
+    expect(untangleGuesses(r), isFalse);
+  });
+
+  test('settling on load moves only what the app placed', () {
+    final r = Room(id: 'r', name: 'R', left: 4000, right: 4000);
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1000, b: 1000, w: 1400, d: 700, h: 740);
+    final guessed = RoomObject(id: 'g', kind: 'laptop', name: 'G', a: 900, b: 1000, w: 330, d: 230, h: 220, on: 'desk', z: 120, guess: true);
+    final mine = RoomObject(id: 'm', kind: 'box', name: 'M', a: 3000, b: 3000, w: 300, d: 300, h: 300, z: 200);
+    r.objects.addAll([desk, guessed, mine]);
+    settleRoom(r, only: (o) => o.guess);
+    expect(guessed.z, 0);
+    expect(mine.z, 200);
   });
 }

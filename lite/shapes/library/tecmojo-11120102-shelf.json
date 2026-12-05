@@ -1,0 +1,307 @@
+{
+ "v": 1,
+ "id": "tecmojo-11120102-shelf",
+ "name": "Tecmojo vented rack shelf · 1U x 14 in",
+ "kind": "rack-shelf",
+ "size": [
+  482.6,
+  475.5,
+  44.45
+ ],
+ "basis": "spec",
+ "maker": "Tecmojo",
+ "model": "1U 14 in shelf (with 11120102)",
+ "sources": [
+  {
+   "url": "https://tecmojo.com/products/16u-open-frame-network-rack-19-inch-server-rack",
+   "what": "includes two 1U 14 in vented shelves, four shelf back supports, four shelf stops; photos of the shelf alone and installed",
+   "seen": "2026-12-05"
+  },
+  {
+   "what": "construction",
+   "seen": "2026-12-05",
+   "note": "Estimated: 1.5 mm sheet, wall height 40 mm, slot and cut-out sizes, ear screw in the middle hole of the unit, back supports drawn straight to the rear uprights (the photos show them angled)."
+  }
+ ],
+ "palette": {
+  "steel": "grey.1",
+  "bend": "grey.2",
+  "stop": "grey.0"
+ },
+ "tags": [
+  "1u",
+  "rack shelf",
+  "19-inch",
+  "vented shelf",
+  "perforated",
+  "fine detail"
+ ],
+ "snaps": [
+  {
+   "id": "rack-ears",
+   "kind": "rack",
+   "at": [
+    0,
+    236.25,
+    0
+   ]
+  },
+  {
+   "id": "tray",
+   "kind": "surface",
+   "at": [
+    0,
+    58.45,
+    1.5
+   ],
+   "size": [
+    429.0,
+    351.6
+   ]
+  }
+ ],
+ "x-rack": {
+  "screws": [
+   [
+    -232.55,
+    22.225
+   ],
+   [
+    232.55,
+    22.225
+   ]
+  ]
+ },
+ "parts": [
+  {
+   "id": "floor",
+   "shape": "panel",
+   "at": [
+    0,
+    58.45,
+    0.0
+   ],
+   "size": [
+    437.0,
+    355.6,
+    1.5
+   ],
+   "color": "steel",
+   "faces": {
+    "top": "panel:tecmojo-11120102-shelf-floor",
+    "bottom": "panel:tecmojo-11120102-shelf-floor"
+   }
+  },
+  {
+   "id": "left-wall",
+   "shape": "panel",
+   "at": [
+    -219.25,
+    58.45,
+    0
+   ],
+   "size": [
+    1.5,
+    355.6,
+    40.0
+   ],
+   "color": "steel",
+   "faces": {
+    "left": "panel:tecmojo-11120102-shelf-wall",
+    "right": "panel:tecmojo-11120102-shelf-wall"
+   }
+  },
+  {
+   "id": "left-bend",
+   "shape": "rbox",
+   "at": [
+    -216.5,
+    58.45,
+    0
+   ],
+   "size": [
+    4,
+    355.6,
+    4
+   ],
+   "color": "bend",
+   "r": 2
+  },
+  {
+   "id": "left-ear",
+   "shape": "box",
+   "at": [
+    -230.65,
+    237.0,
+    0
+   ],
+   "size": [
+    21.3,
+    1.5,
+    40.0
+   ],
+   "color": "steel",
+   "faces": {
+    "front": "panel:tecmojo-11120102-shelf-ear-left"
+   }
+  },
+  {
+   "id": "left-support",
+   "shape": "box",
+   "at": [
+    -221.5,
+    -148.55,
+    8
+   ],
+   "size": [
+    3,
+    178.4,
+    24
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "left-support-tab",
+   "shape": "box",
+   "at": [
+    -231.0,
+    -236.25,
+    8
+   ],
+   "size": [
+    16,
+    3,
+    24
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "right-wall",
+   "shape": "panel",
+   "at": [
+    219.25,
+    58.45,
+    0
+   ],
+   "size": [
+    1.5,
+    355.6,
+    40.0
+   ],
+   "color": "steel",
+   "faces": {
+    "right": "panel:tecmojo-11120102-shelf-wall",
+    "left": "panel:tecmojo-11120102-shelf-wall"
+   }
+  },
+  {
+   "id": "right-bend",
+   "shape": "rbox",
+   "at": [
+    216.5,
+    58.45,
+    0
+   ],
+   "size": [
+    4,
+    355.6,
+    4
+   ],
+   "color": "bend",
+   "r": 2
+  },
+  {
+   "id": "right-ear",
+   "shape": "box",
+   "at": [
+    230.65,
+    237.0,
+    0
+   ],
+   "size": [
+    21.3,
+    1.5,
+    40.0
+   ],
+   "color": "steel",
+   "faces": {
+    "front": "panel:tecmojo-11120102-shelf-ear-right"
+   }
+  },
+  {
+   "id": "right-support",
+   "shape": "box",
+   "at": [
+    221.5,
+    -148.55,
+    8
+   ],
+   "size": [
+    3,
+    178.4,
+    24
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "right-support-tab",
+   "shape": "box",
+   "at": [
+    231.0,
+    -236.25,
+    8
+   ],
+   "size": [
+    16,
+    3,
+    24
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "rear-lip",
+   "shape": "box",
+   "at": [
+    0,
+    -118.6,
+    0
+   ],
+   "size": [
+    437.0,
+    1.5,
+    15
+   ],
+   "color": "steel"
+  },
+  {
+   "id": "stop-l",
+   "shape": "box",
+   "at": [
+    -110,
+    -59.35,
+    1.5
+   ],
+   "size": [
+    6,
+    6,
+    22
+   ],
+   "color": "stop"
+  },
+  {
+   "id": "stop-r",
+   "shape": "box",
+   "at": [
+    110,
+    -59.35,
+    1.5
+   ],
+   "size": [
+    6,
+    6,
+    22
+   ],
+   "color": "stop"
+  }
+ ]
+}

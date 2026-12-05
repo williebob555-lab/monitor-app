@@ -50,22 +50,33 @@ syncs like everything else.
 
 ## Screens
 
-* **Room** (the cube button on Home): your room in pixel art, looking into
-  its corner. Tap a rack to walk up to it, tap a unit to see it closer
+* **Room**: the app opens here when the Monitor folder is available. Tap a
+  rack to walk up to it, then tap a unit to see it closer
   (Details opens its page), tap a monitor and then its screen to see that
   computer's state. Back steps out one level. With no room saved yet it
   shows a first guess made from your devices (corner desk, a rack on each
-  wall). **Edit** works like a room-decorating game: drag things around
-  the room (near a wall they back onto it), add more from the tray, turn
-  them, tap one to change its size, what it shows and what is in a rack,
-  and tap a wall or the floor to pick its wallpaper or flooring. The grid
-  button switches to a floor plan seen from above. Saved in
-  `model/rooms/`, so every device sees the same room.
-* **Things and spaces** (room editor, More things): put any shape in the room: furniture, an equipment set made from makers' spec sheets (each shows the page its sizes came from), or your own. Make one by writing a short shape file or describing it to your local model; it is checked as you type and previewed turning. The room's name at the top switches between your room and project spaces. Format: docs/SHAPES.md.
+  wall). In **Edit**, drag objects, add more from the tray, and tap an
+  object to change its size, facing, linked device, or rack contents.
+  Tap a wall or the floor to preview its finish and use **Apply finish** to
+  save it. On walls, you can apply one finish to both sides. Use the grid button to
+  see the floor plan. The room is saved in `model/rooms/` and appears on
+  other devices after sync. The toolbar opens the device overview and
+  Setup.
 
-* **UPS and disk health**: Home shows the UPS power source, a battery charge gauge,
-  and runtime where available, followed by recent disk warnings. Tap a row
-  for details. Disk temperature and rated endurance appear on its host's page.
+* **Terminal**: at a linked monitor, tap the glass or choose **Terminal**, then confirm the
+  SSH session to an eligible computer on the tailnet. The touch key strip
+  has Esc, Tab, Ctrl and arrow keys. Swipe it sideways for punctuation.
+  Back or the room toolbar's close button ends the session.
+
+* **Things and spaces**: open **More things** in the room editor to browse
+  furniture, equipment drawn from makers' spec sheets, and your own shapes.
+  Preview a shape and see where its dimensions came from. Tap the room's
+  name to switch to a project space. [Shape file guide](../docs/SHAPES.md).
+
+* **UPS and disk health**: the room and the device overview show the UPS
+  power source, charge and runtime when available. Tap the readout for
+  details. Recent disk warnings appear in the device overview. Disk
+  temperature and rated endurance appear on its host's page.
 
 * **Projects**: start a draft with a name, then add a rack, equipment, and
   tasks as details become available. Tap a rack unit to place equipment or
@@ -81,10 +92,12 @@ syncs like everything else.
   Properties show their units and source. If the same field changed elsewhere
   while you were editing, your input stays in the editor so you can review it.
 
-* **Home**: the network in one line, then every device as a card, or as a
+* **Device overview**: the network in one line, then every device as a card, or as a
   **map** (the button next to Setup): devices as nodes, lines coloured by
   whether each pair reaches the other. Tap a line to read what each side sees.
   Drag the timeline under the map back up to 24 hours to see the network then.
+  The live map and device details show artwork from a device's linked front
+  rack slot when the saved room has it.
 * **A device, opened up**: the device in the middle and its parts around it
   (battery, processor, memory, storage, network, links, and any extra readings
   it publishes), each with its value and live line.

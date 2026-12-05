@@ -21,6 +21,22 @@
  },
  "parts": [
   {
+   "id": "foot",
+   "shape": "box",
+   "at": [
+    0,
+    100,
+    0
+   ],
+   "size": [
+    50,
+    200,
+    30
+   ],
+   "color": "leg",
+   "radial": 3
+  },
+  {
    "id": "leg",
    "shape": "cylinder",
    "at": [
@@ -29,13 +45,12 @@
     0
    ],
    "size": [
-    300,
-    300,
+    60,
+    60,
     520
    ],
    "color": "leg",
-   "sides": 10,
-   "taper": 0.25
+   "sides": 8
   },
   {
    "id": "top",

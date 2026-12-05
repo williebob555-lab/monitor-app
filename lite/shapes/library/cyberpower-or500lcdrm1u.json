@@ -1,0 +1,239 @@
+{
+ "v": 1,
+ "id": "cyberpower-or500lcdrm1u",
+ "name": "CyberPower OR500LCDRM1U",
+ "kind": "ups",
+ "size": [
+  482.6,
+  236.2,
+  45.7
+ ],
+ "basis": "spec",
+ "sources": [
+  {
+   "url": "https://www.manualsdir.com/manuals/60029/cyberpower-systems-649532715015-or500lcdrm1u.html",
+   "what": "metal 1U case, blue LCD, 6 outlets (4 battery + surge, 2 surge only), USB, DB9 serial, RJ11/RJ45 in and out, resettable breaker, 10 ft NEMA 5-15P cord",
+   "seen": "2026-12-04"
+  },
+  {
+   "url": "https://www.bhphotovideo.com/c/product/981763-REG/cyberpower_or500lcdrm1u_500va_ups_smart_app.html",
+   "what": "dimensions",
+   "seen": "2026-12-01"
+  },
+  {
+   "what": "layout",
+   "seen": "2026-12-04",
+   "note": "Positions estimated from the published lists, not yet checked against a photo."
+  }
+ ],
+ "maker": "CyberPower",
+ "model": "OR500LCDRM1U",
+ "tags": [
+  "ups",
+  "cyberpower",
+  "rack",
+  "fine detail"
+ ],
+ "palette": {
+  "case": "grey.1",
+  "panel": "grey.1"
+ },
+ "parts": [
+  {
+   "id": "chassis",
+   "shape": "box",
+   "at": [
+    0,
+    -3,
+    0
+   ],
+   "size": [
+    439.4,
+    230.2,
+    45.7
+   ],
+   "color": "case"
+  },
+  {
+   "id": "front-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    116.6,
+    0
+   ],
+   "size": [
+    482.6,
+    3,
+    45.7
+   ],
+   "color": "panel",
+   "faces": {
+    "front": "panel:cyberpower-or500lcdrm1u-front"
+   }
+  },
+  {
+   "id": "back-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    -117.35,
+    0
+   ],
+   "size": [
+    439.4,
+    1.5,
+    45.7
+   ],
+   "color": "panel",
+   "faces": {
+    "back": "panel:cyberpower-or500lcdrm1u-back"
+   }
+  }
+ ],
+ "ports": [
+  {
+   "id": "outlet-1",
+   "kind": "nema-5-15",
+   "at": [
+    189.7,
+    -118.1,
+    22.7
+   ],
+   "label": "Battery + surge 1",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-2",
+   "kind": "nema-5-15",
+   "at": [
+    149.7,
+    -118.1,
+    22.7
+   ],
+   "label": "Battery + surge 2",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-3",
+   "kind": "nema-5-15",
+   "at": [
+    109.7,
+    -118.1,
+    22.7
+   ],
+   "label": "Battery + surge 3",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-4",
+   "kind": "nema-5-15",
+   "at": [
+    69.7,
+    -118.1,
+    22.7
+   ],
+   "label": "Battery + surge 4",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-5",
+   "kind": "nema-5-15",
+   "at": [
+    29.7,
+    -118.1,
+    22.7
+   ],
+   "label": "Surge only 5",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-6",
+   "kind": "nema-5-15",
+   "at": [
+    -10.3,
+    -118.1,
+    22.7
+   ],
+   "label": "Surge only 6",
+   "on": "back-panel"
+  },
+  {
+   "id": "usb",
+   "kind": "usb-b",
+   "at": [
+    -52.3,
+    -118.1,
+    22.7
+   ],
+   "label": "USB (HID)",
+   "on": "back-panel"
+  },
+  {
+   "id": "net-in",
+   "kind": "rj45",
+   "at": [
+    -114.3,
+    -118.1,
+    22.7
+   ],
+   "label": "RJ45 in",
+   "on": "back-panel"
+  },
+  {
+   "id": "net-out",
+   "kind": "rj45",
+   "at": [
+    -134.3,
+    -118.1,
+    22.7
+   ],
+   "label": "RJ45 out",
+   "on": "back-panel"
+  }
+ ],
+ "x-readouts": [
+  {
+   "face": "front",
+   "key": "ups.charge",
+   "at": [
+    224,
+    11,
+    58,
+    22
+   ],
+   "unit": "%"
+  }
+ ],
+ "snaps": [
+  {
+   "id": "rack-ears",
+   "kind": "rack",
+   "at": [
+    0,
+    115.1,
+    0
+   ]
+  }
+ ],
+ "x-rack": {
+  "screws": [
+   [
+    -232.55,
+    6.35
+   ],
+   [
+    -232.55,
+    38.1
+   ],
+   [
+    232.55,
+    6.35
+   ],
+   [
+    232.55,
+    38.1
+   ]
+  ]
+ }
+}

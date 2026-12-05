@@ -1,0 +1,162 @@
+{
+ "v": 1,
+ "id": "motu-m2",
+ "name": "MOTU M2",
+ "kind": "audio-interface",
+ "size": [
+  191,
+  111,
+  45
+ ],
+ "basis": "spec",
+ "sources": [
+  {
+   "url": "https://www.soundonsound.com/reviews/motu-m4-m2",
+   "what": "front and rear controls and connectors (metal case, colour LCD meters, rear MIDI, TRS and RCA outputs, power switch)",
+   "seen": "2026-12-04"
+  },
+  {
+   "url": "https://www.thomann.co.uk/motu_m2.htm",
+   "what": "dimensions",
+   "seen": "2026-12-01"
+  },
+  {
+   "what": "layout",
+   "seen": "2026-12-04",
+   "note": "Positions estimated from the review's list, not yet checked against a photo."
+  }
+ ],
+ "maker": "MOTU",
+ "model": "M2",
+ "tags": [
+  "audio interface",
+  "motu",
+  "fine detail"
+ ],
+ "palette": {
+  "case": "grey.2",
+  "panel": "grey.1"
+ },
+ "parts": [
+  {
+   "id": "case",
+   "shape": "rbox",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    191,
+    108,
+    45
+   ],
+   "color": "case",
+   "r": 4
+  },
+  {
+   "id": "front-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    54.7,
+    3
+   ],
+   "size": [
+    187,
+    1.5,
+    39
+   ],
+   "color": "panel",
+   "faces": {
+    "front": "panel:motu-m2-front"
+   }
+  },
+  {
+   "id": "back-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    -54.7,
+    3
+   ],
+   "size": [
+    187,
+    1.5,
+    39
+   ],
+   "color": "panel",
+   "faces": {
+    "back": "panel:motu-m2-back"
+   }
+  }
+ ],
+ "ports": [
+  {
+   "id": "usb",
+   "kind": "usb-c",
+   "at": [
+    57.5,
+    -54.0,
+    23
+   ],
+   "label": "USB-C",
+   "on": "back-panel"
+  },
+  {
+   "id": "out-r",
+   "kind": "trs-635",
+   "at": [
+    -36.5,
+    -54.0,
+    24
+   ],
+   "label": "Output R",
+   "on": "back-panel"
+  },
+  {
+   "id": "out-l",
+   "kind": "trs-635",
+   "at": [
+    -66.5,
+    -54.0,
+    24
+   ],
+   "label": "Output L",
+   "on": "back-panel"
+  },
+  {
+   "id": "in-1",
+   "kind": "xlr3",
+   "at": [
+    -77.5,
+    54.0,
+    27
+   ],
+   "label": "Input 1",
+   "on": "front-panel"
+  },
+  {
+   "id": "in-2",
+   "kind": "xlr3",
+   "at": [
+    -49.5,
+    54.0,
+    27
+   ],
+   "label": "Input 2",
+   "on": "front-panel"
+  },
+  {
+   "id": "headphones",
+   "kind": "trs-635",
+   "at": [
+    78.5,
+    54.0,
+    12
+   ],
+   "label": "Headphones",
+   "on": "front-panel"
+  }
+ ]
+}

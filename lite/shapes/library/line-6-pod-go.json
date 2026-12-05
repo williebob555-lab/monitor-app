@@ -1,0 +1,325 @@
+{
+  "v": 1,
+  "id": "line-6-pod-go",
+  "name": "Line 6 POD Go",
+  "kind": "multi-effects",
+  "size": [358.14, 231.14, 88.9],
+  "basis": "spec",
+  "sources": [
+    {
+      "url": "https://kb.line6.com/pod-go-faq",
+      "what": "Overall dimensions",
+      "seen": "2026-12-02",
+      "note": "14.1 × 9.1 × 3.5 in converted to millimetres."
+    },
+    {
+      "url": "https://line6.com/podgo/",
+      "what": "Straight-on product image and control layout",
+      "seen": "2026-12-02",
+      "note": "Control centers and treadle outline mapped from the official image. The display and colored rings show an illustrative preset."
+    },
+    {
+      "url": "https://line6.com/data/6/0a020a412510634dd998e32d5/image/jpeg",
+      "what": "Straight-on layout reference",
+      "seen": "2026-12-02"
+    },
+    {
+      "url": "https://shop.sg.yamaha.com/products/pod-go.html",
+      "what": "Side-profile reference for the treadle and pivot",
+      "seen": "2026-12-02",
+      "note": "The treadle and pivot are a simplified resting pose estimated from the side photo."
+    },
+    {
+      "url": "https://line6.com/podgo/",
+      "what": "Rear panel connector order",
+      "seen": "2026-12-02"
+    }
+  ],
+  "maker": "Line 6",
+  "model": "POD Go",
+  "palette": {
+    "body": "grey.2",
+    "rubber": "grey.1",
+    "metal": "grey.9",
+    "knob": "grey.3"
+  },
+  "parts": [
+    {
+      "id": "chassis",
+      "shape": "wedge",
+      "at": [0, 0, 0],
+      "size": [358.14, 231.14, 54],
+      "color": "body",
+      "faces": {
+        "top": "panel:line-6-pod-go-deck",
+        "back": "panel:line-6-pod-go-rear",
+        "front": "panel:line-6-pod-go-case-front",
+        "left": "panel:line-6-pod-go-case-side",
+        "right": "panel:line-6-pod-go-case-side"
+      },
+      "low": 0.7544444444444445
+    },
+    {
+      "id": "wide-treadle",
+      "shape": "wedge",
+      "at": [138.7, -37.5, 73],
+      "size": [80.6, 63.6, 15.9],
+      "color": "rubber",
+      "low": 0.55,
+      "faces": {
+        "top": "panel:line-6-pod-go-treadle-wide"
+      }
+    },
+    {
+      "id": "narrow-treadle",
+      "shape": "wedge",
+      "at": [150, 27.5, 65.3],
+      "size": [58, 68, 16.7],
+      "color": "rubber",
+      "low": 0.58,
+      "faces": {
+        "top": "panel:line-6-pod-go-treadle-narrow"
+      }
+    },
+    {
+      "id": "heel-treadle",
+      "shape": "wedge",
+      "at": [150, 88.1, 59],
+      "size": [58, 55, 16],
+      "color": "rubber",
+      "low": 0.6,
+      "faces": {
+        "top": "panel:line-6-pod-go-treadle-heel"
+      }
+    },
+    {
+      "id": "treadle-pivot-carrier",
+      "shape": "rbox",
+      "at": [149, 72, 41.9],
+      "size": [37, 30, 18],
+      "color": "knob",
+      "r": 4
+    },
+    {
+      "id": "treadle-pivot-pin",
+      "shape": "box",
+      "at": [150.5, 72, 53.4],
+      "size": [52.4, 6, 6.2],
+      "color": "knob"
+    },
+    {
+      "id": "treadle-pivot-cap",
+      "shape": "box",
+      "at": [176.7, 72, 52.8],
+      "size": [3.2, 8, 8],
+      "color": "knob",
+      "faces": {
+        "right": "panel:line-6-pod-go-pivot"
+      }
+    },
+    {
+      "id": "upper-encoder",
+      "shape": "cylinder",
+      "at": [7.5, -91.8, 51.5],
+      "size": [12, 12, 6],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "lower-encoder",
+      "shape": "cylinder",
+      "at": [7.5, -59.5, 49.7],
+      "size": [12, 12, 6],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "volume-knob",
+      "shape": "cylinder",
+      "at": [56, -92.5, 51.6],
+      "size": [20, 20, 10],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "parameter-knob-1",
+      "shape": "cylinder",
+      "at": [-131.9, -30.1, 48],
+      "size": [11.5, 11.5, 5],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "parameter-knob-2",
+      "shape": "cylinder",
+      "at": [-107.3, -30.1, 48],
+      "size": [11.5, 11.5, 5],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "parameter-knob-3",
+      "shape": "cylinder",
+      "at": [-82.7, -30.1, 48],
+      "size": [11.5, 11.5, 5],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "parameter-knob-4",
+      "shape": "cylinder",
+      "at": [-58.1, -30.1, 48],
+      "size": [11.5, 11.5, 5],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "parameter-knob-5",
+      "shape": "cylinder",
+      "at": [-33.5, -30.1, 48],
+      "size": [11.5, 11.5, 5],
+      "color": "knob",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-knob-side",
+        "top": "panel:line-6-pod-go-knob-top"
+      }
+    },
+    {
+      "id": "bank-up-switch",
+      "shape": "cylinder",
+      "at": [-152.4, 16.8, 45.3],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    },
+    {
+      "id": "switch-c-switch",
+      "shape": "cylinder",
+      "at": [-82.7, 16.8, 45.3],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    },
+    {
+      "id": "switch-d-switch",
+      "shape": "cylinder",
+      "at": [-12.3, 16.8, 45.3],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    },
+    {
+      "id": "mode-switch",
+      "shape": "cylinder",
+      "at": [57.4, 16.8, 45.3],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    },
+    {
+      "id": "bank-down-switch",
+      "shape": "cylinder",
+      "at": [-150.4, 87.6, 41.2],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    },
+    {
+      "id": "switch-a-switch",
+      "shape": "cylinder",
+      "at": [-82, 87.6, 41.2],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    },
+    {
+      "id": "switch-b-switch",
+      "shape": "cylinder",
+      "at": [-12.3, 87.6, 41.2],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    },
+    {
+      "id": "tap-switch",
+      "shape": "cylinder",
+      "at": [57.4, 87.6, 41.2],
+      "size": [9, 9, 7],
+      "color": "metal",
+      "sides": 12,
+      "faces": {
+        "side": "panel:line-6-pod-go-switch-side",
+        "top": "panel:line-6-pod-go-switch-top"
+      }
+    }
+  ],
+  "tags": [
+    "pedalboard",
+    "guitar",
+    "bass",
+    "floor processor"
+  ],
+  "ports": [
+    {"id": "guitar-in", "kind": "jack-635", "at": [120, -115.5, 27], "label": "Guitar In"},
+    {"id": "amp-out", "kind": "jack-635", "at": [40, -115.5, 27], "label": "Amp Out"},
+    {"id": "main-out-l", "kind": "jack-635", "at": [-20, -115.5, 27], "label": "Main Out L/Mono"},
+    {"id": "main-out-r", "kind": "jack-635", "at": [-50, -115.5, 27], "label": "Main Out R"}
+  ]
+}
