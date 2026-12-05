@@ -41,6 +41,20 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
   /// store through x1, x2 and x4 every 10 s and logs the numbers.
   static const _auto = bool.fromEnvironment('AUTO');
 
+  /// The AUTO run's review shots: the CPU store's three views, then the
+  /// case view's unlit paint, paint modes and owners (to find a wrong
+  /// surface's cause from the screenshots alone).
+  static const _shots = [
+    _Shot('view-1-corner', 0, 0),
+    _Shot('view-2-guitar-wall', 1, 0),
+    _Shot('view-3-case', 2, 0),
+    _Shot('debug-3-paint', 2, 1),
+    _Shot('debug-3-modes', 2, 2),
+    _Shot('debug-3-owners', 2, 3),
+  ];
+  int _shotIndex = -1, _shotFrames = 0;
+  bool get _reviewing => _auto && _t >= 32;
+
   @override
   void initState() {
     super.initState();
@@ -118,9 +132,24 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     final k = _fine ? 1.0 : 320 / size.shortestSide;
     final w = (size.width * k).round(), h = (size.height * k).round();
     final sw = Stopwatch()..start();
-    // AUTO, after the timing run: the three review views, 6 s each.
-    final review = _auto && _t >= 32 ? _Store.views[math.min(2, (_t - 32) ~/ 6)] : null;
-    final img = store.render(w, h, _t, _copies, view: review);
+    // AUTO, after the timing run: the review shots, 10 s each. Each logs
+    // 'SPIKE shot N' once it has been on screen a few frames, which the
+    // emulator script waits for before it takes the screenshot.
+    _Shot? shot;
+    if (_auto && _t >= 32) {
+      final i = (_t - 32) ~/ 10;
+      if (i < _shots.length) {
+        shot = _shots[i];
+        _shotFrames = i == _shotIndex ? _shotFrames + 1 : 0;
+        _shotIndex = i;
+        if (_shotFrames == 3) debugPrint('SPIKE shot $i ${shot.name}');
+      } else if (_shotIndex < _shots.length) {
+        _shotIndex = _shots.length;
+        debugPrint('SPIKE shots done');
+      }
+    }
+    final img = store.render(w, h, _t, _copies,
+        view: shot == null ? null : _Store.views[shot.view], debug: shot?.debug ?? 0);
     _encode.add(sw.elapsedMicroseconds / 1000);
     _trim(_encode);
     setState(() => _image = img);
@@ -155,7 +184,9 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
             padding: const EdgeInsets.all(8),
             child: DefaultTextStyle(
               style: const TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'monospace', backgroundColor: Color(0xaa000000)),
-              child: _error != null
+              child: _error == null && _reviewing
+                  ? const SizedBox.shrink()
+                  : _error != null
                   ? SingleChildScrollView(child: Text('Error: $_error'))
                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('GPU store spike  ${fps.toStringAsFixed(0)} fps'),
@@ -169,7 +200,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
             ),
           ),
         ),
-        Positioned(
+        if (!_reviewing) Positioned(
           right: 8,
           bottom: 24,
           child: Column(children: [
@@ -183,6 +214,14 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
       ]),
     );
   }
+}
+
+/// One review shot: its name (the screenshot's file), which view, which
+/// review aid (0 none, 1 unlit paint, 2 paint modes, 3 owners).
+class _Shot {
+  const _Shot(this.name, this.view, this.debug);
+  final String name;
+  final int view, debug;
 }
 
 /// The store on the GPU: one vertex buffer of triangles (position,
@@ -302,7 +341,7 @@ class _Store {
 
   /// One frame [t] seconds into the walk, [w] x [h] pixels; [view] holds
   /// the camera still at eye (a, b, z), yaw and pitch in degrees.
-  ui.Image render(int w, int h, double t, int copies, {(double, double, double, double, double)? view}) {
+  ui.Image render(int w, int h, double t, int copies, {(double, double, double, double, double)? view, int debug = 0}) {
     final (output, _) = _target(w, h);
     final (color, ids, depth) = _sceneTargets(w, h);
     // The walk: a slow loop through the middle of the store at eye
@@ -334,6 +373,10 @@ class _Store {
       ..setFloat32(eyeAt + 4, eye.y / 1000, Endian.little)
       ..setFloat32(eyeAt + 8, eye.z / 1000, Endian.little)
       ..setFloat32(eyeAt + 12, focal, Endian.little);
+    if (debug == 1 || debug == 2) {
+      final set = _fragSlot.getMemberOffsetInBytes('settings') ?? 16;
+      frag.setFloat32(set + 4, -debug.toDouble(), Endian.little);
+    }
     final fragView = _host.emplace(frag);
     final mvps = [
       for (var c = 0; c < copies; c++)
@@ -374,6 +417,7 @@ class _Store {
       ..setFloat32(texel, 1 / w, Endian.little)
       ..setFloat32(texel + 4, 1 / h, Endian.little)
       ..setFloat32(texel + 8, flipV ? 1 : 0, Endian.little)
+      ..setFloat32(texel + 12, debug == 3 ? 1 : 0, Endian.little)
       // 0xff17131f, the CPU outline's ink.
       ..setFloat32(ink, 0x17 / 255, Endian.little)
       ..setFloat32(ink + 4, 0x13 / 255, Endian.little)

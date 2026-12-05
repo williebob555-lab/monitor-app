@@ -3,7 +3,7 @@
 // else that is farther away, or to nothing. One art pixel wide, so it
 // sits on the grid and never shimmers.
 uniform OutlineInfo {
-  vec4 texel; // xy = 1 / size, z = flip v (1 or 0)
+  vec4 texel; // xy = 1 / size, z = flip v (1 or 0), w = 1 shows owners
   vec4 ink;
 }
 outline_info;
@@ -44,4 +44,9 @@ void main() {
   // The room's shell (owner 0) and empty space get no outline.
   if (me.x < 0.5 || me.x > 65534.5) edge = 0.0;
   frag_color = edge > 0.5 ? outline_info.ink : c;
+  // Review aid (AUTO builds): each owner its own colour, darker farther.
+  if (outline_info.texel.w > 0.5) {
+    vec3 h = fract(vec3(me.x) * vec3(0.137, 0.379, 0.713) + 0.2);
+    frag_color = vec4(me.x < 0.5 ? vec3(0.5) : h * clamp(1.4 - me.y / 8.0, 0.2, 1.0), 1.0);
+  }
 }
