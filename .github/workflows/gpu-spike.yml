@@ -80,6 +80,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag=gpu-spike-${{ github.run_number }}
-          gh release create "$tag" out/gpu-store-spike.apk out/emulator-x1.png out/emulator-x2.png out/emulator-x4.png out/emulator-log.txt --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
+          gh release create "$tag" out/gpu-store-spike.apk out/emulator-x1.png out/emulator-x2.png out/emulator-x4.png out/view-1-corner.png out/view-2-guitar-wall.png out/view-3-case.png out/emulator-log.txt --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
             --title "GPU store spike ${{ github.run_number }}" \
             --notes "Test build, not Monitor App: the packed music store drawn on the GPU, with frame times on screen. Installs beside Monitor App (its own app id). Builds from gpu-spike-7 on share one signing key and install over each other; an older spike (gpu-spike-6 or before) must be uninstalled first. Uninstall it when done."

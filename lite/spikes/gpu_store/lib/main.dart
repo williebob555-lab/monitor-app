@@ -103,7 +103,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
       debugPrint('SPIKE t=${_t.toStringAsFixed(0)}s copies=$_copies grid=${_image?.width}x${_image?.height} '
           'interval=${_stat(_intervals)} raster=${_stat(_raster)} build=${_stat(_build)} encode=${_stat(_encode)}');
       if (_auto) {
-        final next = _t < 10 ? 1 : (_t < 20 ? 2 : 4);
+        final next = _t < 10 ? 1 : (_t < 20 ? 2 : (_t < 32 ? 4 : 1));
         if (next != _copies) {
           _copies = next;
           _intervals.clear();
@@ -118,7 +118,9 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     final k = _fine ? 1.0 : 320 / size.shortestSide;
     final w = (size.width * k).round(), h = (size.height * k).round();
     final sw = Stopwatch()..start();
-    final img = store.render(w, h, _t, _copies);
+    // AUTO, after the timing run: the three review views, 6 s each.
+    final review = _auto && _t >= 32 ? _Store.views[math.min(2, (_t - 32) ~/ 6)] : null;
+    final img = store.render(w, h, _t, _copies, view: review);
     _encode.add(sw.elapsedMicroseconds / 1000);
     _trim(_encode);
     setState(() => _image = img);
@@ -292,19 +294,33 @@ class _Store {
         gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, 1, 1),
       );
 
-  /// One frame [t] seconds into the walk, [w] x [h] pixels.
-  ui.Image render(int w, int h, double t, int copies) {
+  static const views = [
+    (4300.0, 5200.0, 1600.0, 228.0, 8.0),
+    (2600.0, 3600.0, 1600.0, 262.0, 6.0),
+    (2500.0, 3300.0, 1600.0, 270.0, 28.0),
+  ];
+
+  /// One frame [t] seconds into the walk, [w] x [h] pixels; [view] holds
+  /// the camera still at eye (a, b, z), yaw and pitch in degrees.
+  ui.Image render(int w, int h, double t, int copies, {(double, double, double, double, double)? view}) {
     final (output, _) = _target(w, h);
     final (color, ids, depth) = _sceneTargets(w, h);
     // The walk: a slow loop through the middle of the store at eye
     // height, looking ahead and a little across.
     final (l, r) = (room[0], room[1]);
     final a = t * .12;
-    final eye = vm.Vector3(l / 2 + l * .32 * math.cos(a), r / 2 + r * .3 * math.sin(a), 1600);
-    final yaw = a + math.pi / 2 + .5 * math.sin(t * .3);
-    final pitch = -.12;
+    var eye = vm.Vector3(l / 2 + l * .32 * math.cos(a), r / 2 + r * .3 * math.sin(a), 1600);
+    var yaw = a + math.pi / 2 + .5 * math.sin(t * .3);
+    var pitch = -.12;
+    // The CPU store's review views (storeViews in core store.dart), so the
+    // two renderers can be compared picture for picture.
+    if (view case final v?) {
+      eye = vm.Vector3(v.$1, v.$2, v.$3);
+      yaw = v.$4 * math.pi / 180;
+      pitch = -v.$5 * math.pi / 180;
+    }
     final look = vm.Vector3(math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch));
-    final view = vm.makeViewMatrix(eye, eye + look, vm.Vector3(0, 0, 1));
+    final viewM = vm.makeViewMatrix(eye, eye + look, vm.Vector3(0, 0, 1));
     // 50 degrees top to bottom on a portrait phone; depth 0 to 1.
     final fovY = 2 * math.atan(math.max(math.tan(25 * math.pi / 180), (h / w) * math.tan(37.5 * math.pi / 180) * (w / h)));
     final focal = h / 2 / math.tan(fovY / 2);
@@ -322,7 +338,7 @@ class _Store {
     final mvps = [
       for (var c = 0; c < copies; c++)
         // Extra copies stand beside the store (stress only).
-        _host.emplace(ByteData.sublistView(Float32List.fromList((proj * view * vm.Matrix4.translationValues(0, c * (r + 500), 0)).storage))),
+        _host.emplace(ByteData.sublistView(Float32List.fromList((proj * viewM * vm.Matrix4.translationValues(0, c * (r + 500), 0)).storage))),
     ];
 
     // 1. The lit scene. 2. The same triangles again, writing which object
