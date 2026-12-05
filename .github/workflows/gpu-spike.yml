@@ -38,6 +38,18 @@ jobs:
           flutter pub get
           GPU_EXPORT=$GITHUB_WORKSPACE/lite/spikes/gpu_store/assets flutter test test/gpu_export_test.dart
           ls -la $GITHUB_WORKSPACE/lite/spikes/gpu_store/assets
+      # The same signing key on every run, so a new build installs over the
+      # last one (a throwaway key for this test app only, kept in the cache).
+      - uses: actions/cache@v4
+        with:
+          path: ~/spike-key
+          key: gpu-spike-signing-key-v1
+      - name: Make the spike signing key once
+        run: |
+          mkdir -p ~/spike-key
+          [ -f ~/spike-key/spike.jks ] || keytool -genkeypair -keystore ~/spike-key/spike.jks -storepass spiketest -keypass spiketest \
+            -alias spike -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=GPU store spike test key"
+          echo "SPIKE_KEYSTORE=$HOME/spike-key/spike.jks" >> $GITHUB_ENV
       - name: Build the spike APK
         working-directory: lite/spikes/gpu_store
         run: |
@@ -70,4 +82,4 @@ jobs:
           tag=gpu-spike-${{ github.run_number }}
           gh release create "$tag" out/gpu-store-spike.apk out/emulator-x1.png out/emulator-x2.png out/emulator-x4.png out/emulator-log.txt --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
             --title "GPU store spike ${{ github.run_number }}" \
-            --notes "Test build, not Monitor App: the packed music store drawn on the GPU, with frame times on screen. Installs beside Monitor App (its own app id). Uninstall it when done."
+            --notes "Test build, not Monitor App: the packed music store drawn on the GPU, with frame times on screen. Installs beside Monitor App (its own app id). Builds from gpu-spike-7 on share one signing key and install over each other; an older spike (gpu-spike-6 or before) must be uninstalled first. Uninstall it when done."

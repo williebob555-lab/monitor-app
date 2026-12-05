@@ -29,11 +29,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // One lasting throwaway key for this test app only (never Monitor App's
+    // key). CI made a new debug key on every run, so Android refused each new
+    // spike build as an update of the last one. CI keeps the key in its cache
+    // and passes it in SPIKE_KEYSTORE; without it, the debug key is used.
+    val spikeKey = System.getenv("SPIKE_KEYSTORE")
+    if (spikeKey != null) {
+        signingConfigs {
+            create("spike") {
+                storeFile = file(spikeKey)
+                storePassword = "spiketest"
+                keyAlias = "spike"
+                keyPassword = "spiketest"
+            }
+        }
+    }
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (spikeKey != null) "spike" else "debug")
         }
     }
 }
