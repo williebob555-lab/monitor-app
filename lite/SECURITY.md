@@ -108,10 +108,13 @@ folder:
 
 ## Local AI
 
-A request file only picks one of two fixed prompt kinds and supplies text to
-explain (cut at 4000 characters). Its id must be letters, digits, `_` or `-`.
-Prompts go only to Ollama on 127.0.0.1 and never to the internet. The
-answer is text, shown as text and never run.
+A request file picks a fixed prompt kind and can supply up to 4000
+characters of text. The answerer accepts identifiers made of letters,
+digits, underscores or hyphens. Prompts go only to Ollama on loopback.
+For measured equipment, the model returns a bounded recipe that is
+checked as data before the editor can save its generated shape. Source
+links remain text. The measured-equipment request prefers the smallest
+installed model on the requester when its local service is available.
 
 ## Shops and makers' sites (2.7.3)
 

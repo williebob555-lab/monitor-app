@@ -1,0 +1,159 @@
+{
+  "recipe": {
+    "assembly": "equipment-v1",
+    "id": "shure-sm57-study",
+    "name": "Shure SM57",
+    "kind": "microphone",
+    "maker": "Shure",
+    "model": "SM57",
+    "basis": "spec",
+    "size": [
+      32,
+      32,
+      157
+    ],
+    "sources": [
+      {
+        "url": "https://pubs.shure.com/view/guide/SM57/en-US.pdf#page=6",
+        "what": "Length, end diameters, silhouette and male XLR",
+        "note": "Band lengths estimated from the dimensioned profile. Bore and pin sizes are visual estimates."
+      }
+    ],
+    "body": {
+      "type": "turned",
+      "diameter": 23,
+      "bands": [
+        [
+          17,
+          23.5,
+          "enamel"
+        ],
+        [
+          74,
+          31.7,
+          "enamel"
+        ],
+        [
+          33.5,
+          31.7,
+          "enamel"
+        ],
+        [
+          2,
+          30.3,
+          "dark-polymer"
+        ],
+        [
+          2.5,
+          30.3,
+          "dark-polymer"
+        ],
+        [
+          2,
+          32,
+          "dark-polymer"
+        ],
+        [
+          7,
+          32,
+          "dark-polymer"
+        ],
+        [
+          16.5,
+          31.8,
+          "dark-polymer",
+          "ribbed"
+        ],
+        [
+          2.5,
+          29.5,
+          "screen"
+        ]
+      ]
+    },
+    "features": [
+      {
+        "id": "output",
+        "type": "socket",
+        "face": "bottom",
+        "at": [
+          0,
+          0
+        ],
+        "size": [
+          16.8,
+          8
+        ],
+        "connector": "xlr3",
+        "pins": 3,
+        "label": "Male XLR output"
+      }
+    ]
+  },
+  "reference": {
+    "size": [
+      32,
+      32,
+      157
+    ],
+    "source": "https://pubs.shure.com/view/guide/SM57/en-US.pdf#page=6",
+    "probes": [
+      {
+        "view": "front",
+        "at": [
+          10.9,
+          2
+        ],
+        "part": "tail-shell"
+      },
+      {
+        "view": "front",
+        "at": [
+          12.1,
+          2
+        ],
+        "part": null
+      },
+      {
+        "view": "side",
+        "at": [
+          15.1,
+          135
+        ],
+        "part": "band-6"
+      },
+      {
+        "view": "front",
+        "at": [
+          16.3,
+          142
+        ],
+        "part": null
+      },
+      {
+        "view": "top",
+        "at": [
+          0,
+          0
+        ],
+        "part": "band-8",
+        "depth": [
+          -157.1,
+          -156.9
+        ]
+      },
+      {
+        "view": "bottom",
+        "at": [
+          0,
+          0
+        ],
+        "part": "band-0",
+        "depth": [
+          7.9,
+          8.1
+        ]
+      }
+    ]
+  }
+}

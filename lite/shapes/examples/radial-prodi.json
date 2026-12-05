@@ -1,0 +1,244 @@
+{
+  "recipe": {
+    "assembly": "equipment-v1",
+    "id": "radial-prodi-study",
+    "name": "Radial ProDI",
+    "kind": "direct-box",
+    "maker": "Radial Engineering",
+    "model": "ProDI",
+    "basis": "spec",
+    "size": [
+      70,
+      108,
+      44
+    ],
+    "sources": [
+      {
+        "url": "https://www.radialeng.com/product/prodi/specifications",
+        "what": "Case dimensions and connector types"
+      },
+      {
+        "url": "https://www.radialeng.com/product/prodi/features",
+        "what": "Front and rear photographs",
+        "note": "Panel inset, control centers and socket dimensions estimated from the photographs."
+      }
+    ],
+    "body": {
+      "type": "case",
+      "material": "powder-green",
+      "wall": 2,
+      "inset": 4,
+      "openSide": "right"
+    },
+    "features": [
+      {
+        "id": "input",
+        "type": "socket",
+        "face": "front",
+        "at": [
+          -19,
+          15.5
+        ],
+        "size": [
+          6.35,
+          8
+        ],
+        "connector": "jack-635",
+        "material": "bright-metal",
+        "label": "Instrument input",
+        "hexRim": 12.2
+      },
+      {
+        "id": "thru",
+        "type": "socket",
+        "face": "front",
+        "at": [
+          19,
+          15.5
+        ],
+        "size": [
+          6.35,
+          8
+        ],
+        "connector": "jack-635",
+        "material": "bright-metal",
+        "label": "Thru",
+        "hexRim": 12.2
+      },
+      {
+        "id": "pad",
+        "type": "button",
+        "face": "front",
+        "at": [
+          0,
+          15.5
+        ],
+        "size": [
+          6.5,
+          6.5,
+          1.6
+        ],
+        "material": "cream",
+        "round": true
+      },
+      {
+        "id": "output",
+        "type": "socket",
+        "face": "back",
+        "at": [
+          12,
+          22
+        ],
+        "size": [
+          19,
+          8
+        ],
+        "connector": "xlr3",
+        "pins": 3,
+        "label": "Balanced output"
+      },
+      {
+        "id": "ground",
+        "type": "button",
+        "face": "back",
+        "at": [
+          -13.5,
+          17
+        ],
+        "size": [
+          6.5,
+          6.5,
+          1.4
+        ],
+        "material": "cream",
+        "round": true
+      }
+    ]
+  },
+  "reference": {
+    "size": [
+      70,
+      108,
+      44
+    ],
+    "source": "https://www.radialeng.com/product/prodi/features",
+    "probes": [
+      {
+        "view": "front",
+        "at": [
+          -19,
+          15.5
+        ],
+        "part": "input-well",
+        "depth": [
+          -43,
+          -41
+        ]
+      },
+      {
+        "view": "front",
+        "at": [
+          19,
+          15.5
+        ],
+        "part": "thru-well",
+        "depth": [
+          -43,
+          -41
+        ]
+      },
+      {
+        "view": "front",
+        "at": [
+          0,
+          15.5
+        ],
+        "part": "pad",
+        "depth": [
+          -52,
+          -51
+        ]
+      },
+      {
+        "view": "rear",
+        "at": [
+          -12,
+          22
+        ],
+        "part": "output-well",
+        "depth": [
+          -43,
+          -41
+        ]
+      },
+      {
+        "view": "rear",
+        "at": [
+          13.5,
+          17
+        ],
+        "part": "ground",
+        "depth": [
+          -52,
+          -51
+        ]
+      },
+      {
+        "view": "side",
+        "at": [
+          0,
+          21
+        ],
+        "part": "right-wall",
+        "depth": [
+          -35.1,
+          -34.9
+        ]
+      },
+      {
+        "view": "front",
+        "at": [
+          36,
+          20
+        ],
+        "part": null
+      },
+      {
+        "view": "top",
+        "at": [
+          0,
+          0
+        ],
+        "part": "cover",
+        "depth": [
+          -44.1,
+          -43.9
+        ]
+      },
+      {
+        "depth": [
+          -51.1,
+          -50.8
+        ],
+        "at": [
+          -14,
+          16.7
+        ],
+        "view": "front",
+        "part": "rim-input"
+      },
+      {
+        "at": [
+          2.7,
+          18.2
+        ],
+        "part": "panel-thru",
+        "view": "front",
+        "depth": [
+          -50.1,
+          -49.9
+        ]
+      }
+    ]
+  }
+}

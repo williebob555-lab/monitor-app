@@ -6,6 +6,7 @@ import 'fetch.dart' show Http, realHttp;
 import 'report.dart';
 import 'shape.dart';
 import 'shape_assemblies.dart';
+import 'equipment_blueprint.dart';
 import 'status.dart' show freshLimit;
 
 /// Optional intelligence (roadmap row 37). Never required: everything else
@@ -116,13 +117,14 @@ Future<List<String>> answerAiRequests(String root, String me, Map<String, Report
       'week-summary' => weekSummaryPrompt(readEvents(root, now.subtract(const Duration(days: 7)), now), names, now),
       'explain' when text != null => explainPrompt(text),
       'shape' when text != null => shapePrompt(text),
+      'equipment' when text != null => equipmentRecipePrompt(text),
       _ => null,
     };
     final model = pickModel(myModels, small: small);
     final answer = <String, Object?>{'id': id, 'by': me, 'model': model, 't': now.millisecondsSinceEpoch ~/ 1000};
-    Future<String> ask(String p, {bool json = false}) async {
+    Future<String> ask(String p, {Object? format}) async {
       final (code, body) = await http('POST', Uri.parse('$ollama/api/generate'), {'Content-Type': 'application/json'},
-          jsonEncode({'model': model, 'prompt': p, 'stream': false, if (json) 'format': 'json'}));
+          jsonEncode({'model': model, 'prompt': p, 'stream': false, if (format != null) 'format': format, if (format is Map) 'options': {'temperature': 0}}));
       if (code != 200) throw StateError('Ollama answered $code');
       return ((jsonDecode(body) as Map)['response'] as String? ?? '').trim();
     }
@@ -131,12 +133,42 @@ Future<List<String>> answerAiRequests(String root, String me, Map<String, Report
       answer['error'] = 'unknown kind ${j['kind']}';
     } else {
       try {
-        if (j['kind'] == 'shape') {
+        if (j['kind'] == 'equipment') {
+          var problems = <String>[];
+          Object? draft;
+          ShapeDef? shape;
+          for (var attempt = 0; attempt < 2; attempt++) {
+            draft = jsonInAnswer(await ask(equipmentRecipePrompt(text!, problems: problems), format: equipmentDraftFormat));
+            problems = [];
+            if (draft is Map && draft['missing'] is List) {
+              final facts = draft['missing'] as List;
+              problems.addAll(facts.whereType<String>().take(8).map((f) => 'Missing: $f'));
+              if (problems.isEmpty) problems.add('Equipment facts are missing.');
+              break;
+            }
+            if (isEquipmentRecipe(draft)) {
+              // A language model's citations are leads. Independently review
+              // the product evidence before accepting a specified recipe.
+              draft = {...draft as Map, 'basis': 'estimated'};
+              shape = readAuthoredShape(draft, problems);
+            } else {
+              problems.add('Return a measured equipment recipe.');
+            }
+            if (shape != null) break;
+          }
+          if (shape != null) {
+            answer['shape'] = shape.toJson();
+            answer['recipe'] = draft;
+          } else {
+            answer['problems'] = problems;
+            if (isEquipmentRecipe(draft)) answer['draft'] = draft;
+          }
+        } else if (j['kind'] == 'shape') {
           // Checked like any shape file; one more try with the reasons.
           var problems = <String>[];
           Object? shape;
           for (var attempt = 0; attempt < 2; attempt++) {
-            shape = jsonInAnswer(await ask(attempt == 0 ? prompt : shapePrompt(text!, problems: problems), json: true));
+            shape = jsonInAnswer(await ask(attempt == 0 ? prompt : shapePrompt(text!, problems: problems), format: 'json'));
             if (shape case final Map<Object?, Object?> draft when draft.containsKey('assembly')) {
               problems = [];
               shape = compileShapeAssembly(draft, problems) ?? draft;

@@ -3,7 +3,7 @@
 // local model): docs/SHAPES.md.
 //
 //   cd lite/core
-//   dart run bin/shape_check.dart <file or folder> ... [--svg <out folder>]
+//   dart run bin/shape_check.dart <file or folder> ... [--svg <svg folder>] [--out <shape folder>]
 //
 // A file is a shape (.json), a set ({"set", "name", "shapes": [...]}) or a
 // spec list (.csv, docs/SHAPES.md "Equipment sets"). Each good shape prints
@@ -17,27 +17,34 @@ import 'dart:io';
 import 'package:monitor_core/monitor_core.dart';
 
 void main(List<String> args) {
-  String? svgDir;
+  String? svgDir, shapesDir;
   final paths = <String>[];
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--svg' && i + 1 < args.length) {
       svgDir = args[++i];
+    } else if (args[i] == '--out' && i + 1 < args.length) {
+      shapesDir = args[++i];
     } else if (args[i] == '-h' || args[i] == '--help') {
-      stdout.writeln('dart run bin/shape_check.dart <file or folder> ... [--svg <out folder>]');
+      stdout.writeln(
+          'dart run bin/shape_check.dart <file or folder> ... [--svg <svg folder>] [--out <shape folder>]');
       return;
     } else {
       paths.add(args[i]);
     }
   }
   if (paths.isEmpty) {
-    stderr.writeln('Give one or more shape files, sets, spec lists (.csv) or folders. --help for more.');
+    stderr.writeln(
+        'Give one or more shape files, sets, spec lists (.csv) or folders. --help for more.');
     exitCode = 2;
     return;
   }
   final files = <File>[
     for (final p in paths)
       if (FileSystemEntity.isDirectorySync(p))
-        ...Directory(p).listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.json') || f.path.endsWith('.csv'))
+        ...Directory(p)
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where((f) => f.path.endsWith('.json') || f.path.endsWith('.csv'))
       else
         File(p),
   ]..sort((a, b) => a.path.compareTo(b.path));
@@ -58,19 +65,33 @@ void main(List<String> args) {
       try {
         j = jsonDecode(text);
       } on FormatException catch (e) {
-        stdout.writeln('${f.path}: not JSON (${e.message}${e.offset == null ? '' : ' at character ${e.offset}'}).');
+        stdout.writeln(
+            '${f.path}: not JSON (${e.message}${e.offset == null ? '' : ' at character ${e.offset}'}).');
         bad++;
         continue;
       }
-      (shapes, problems) = parseShapeSet(j);
+      if (isEquipmentRecipe(j) || j is Map && j.containsKey('recipe')) {
+        problems = [];
+        final shape = readAuthoredShape(j, problems);
+        shapes = [if (shape != null) shape];
+      } else {
+        (shapes, problems) = parseShapeSet(j);
+      }
     }
     for (final s in shapes) {
       good++;
-      stdout.writeln('${f.path}: OK ${s.id} "${s.name}" ${s.size.$1} x ${s.size.$2} x ${s.size.$3} mm, ${s.parts.length} parts, basis ${s.basis}');
+      stdout.writeln(
+          '${f.path}: OK ${s.id} "${s.name}" ${s.size.$1} x ${s.size.$2} x ${s.size.$3} mm, ${s.parts.length} parts, basis ${s.basis}');
+      if (shapesDir != null) {
+        Directory(shapesDir).createSync(recursive: true);
+        File('$shapesDir/${s.id}.json')
+            .writeAsStringSync('${prettyShapeJson(s.toJson())}\n');
+      }
       if (svgDir != null) {
         Directory(svgDir).createSync(recursive: true);
         File('$svgDir/${s.id}.svg').writeAsStringSync(shapeSvg(s));
-        File('$svgDir/${s.id}-front.svg').writeAsStringSync(shapeSvg(s, yaw: 270, pitch: 0));
+        File('$svgDir/${s.id}-front.svg')
+            .writeAsStringSync(shapeSvg(s, yaw: 270, pitch: 0));
       }
     }
     for (final p in problems) {

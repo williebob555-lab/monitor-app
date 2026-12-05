@@ -161,7 +161,7 @@ class ShapePageState extends State<ShapePage> {
       return;
     }
     final p = <String>[];
-    final s = ShapeDef.parse(j, p);
+    final s = readAuthoredShape(j, p);
     if (s != null) p.addAll(PixelProfiles.of(s).problems);
     setState(() {
       problems = p;
@@ -170,11 +170,13 @@ class ShapePageState extends State<ShapePage> {
   }
 
   /// Asks the local model (alpha or beta) to draft a shape.
-  void ask() {
+  void ask({bool measured = false}) {
     final root = widget.root;
     final d = describe.text.trim();
     if (root == null || d.isEmpty) return;
-    final id = requestAi(root, widget.me, 'shape', text: '''
+    final id = measured
+        ? requestAi(root, widget.me, 'equipment', text: d, small: true)
+        : requestAi(root, widget.me, 'shape', text: '''
 $d
 
 Model the whole solid and the visible hardware from front, side and back
@@ -208,13 +210,19 @@ Mark dimensions estimated when you have no measurements.
         return;
       }
       t.cancel();
-      final draft = a['shape'] ?? a['draft'];
+      final draft = a['recipe'] ?? a['shape'] ?? a['draft'];
+      final rejected = (a['problems'] as List?)?.whereType<String>().toList() ?? const <String>[];
       setState(() {
         asking = null;
-        note = a['error'] != null ? 'The model could not answer: ${a['error']}' : (a['shape'] != null ? 'Drafted by ${a['model']}. Check the sizes.' : 'Drafted by ${a['model']}, with problems to fix below.');
+        note = a['error'] != null
+            ? 'The model could not answer: ${a['error']}'
+            : a['shape'] != null
+                ? 'Drafted by ${a['model']}. Compare it with the product references.'
+                : 'The model needs more information or a corrected draft.';
         if (draft != null) text.text = prettyShapeJson(draft);
       });
-      check();
+      if (draft != null) check();
+      if (rejected.isNotEmpty) setState(() => problems = rejected);
     });
   }
 
@@ -294,7 +302,16 @@ Mark dimensions estimated when you have no measurements.
                     decoration: const InputDecoration(labelText: 'Describe it (or paste the spec sheet)', isDense: true),
                   ),
                 ),
-                IconButton(tooltip: 'Ask the local model', onPressed: asking == null ? ask : null, icon: const Icon(Icons.auto_awesome_outlined)),
+                PopupMenuButton<bool>(
+                  tooltip: 'Ask the local model',
+                  enabled: asking == null,
+                  icon: const Icon(Icons.auto_awesome_outlined),
+                  onSelected: (measured) => ask(measured: measured),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: true, child: Text('Draft measured equipment')),
+                    PopupMenuItem(value: false, child: Text('Draft a freeform shape')),
+                  ],
+                ),
               ]),
             for (final p in problems) Text(p, style: TextStyle(color: px('amber', 3), fontSize: 12)),
             const SizedBox(height: 8),

@@ -187,6 +187,14 @@ are individually placeable accessories. The rack's `rack` snap defines
 the front mounting plane. `motu-828-2024` now carries a full 1U model
 under the existing product id. It renders at the slot's rail plane.
 
+### ChatGPT claim, reusable equipment authoring (2026-12-04)
+
+Branch chatgpt/equipment-authoring takes the next shared authoring task.
+Extend the existing shape pipeline with measured equipment recipes, a
+short local-model request, and independent view checks. Trial the same
+editor, CLI and compiler on two source-backed products. The room format,
+catalog selections, and inventory data continue to use existing shapes.
+
 ### Object references and immediate work
 
 - **Studio-5** uses the Honey Satin fretted reference with estimated
@@ -641,3 +649,14 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
   no USB HID access by design): its UPS thing shows unknown values with a
   reason. Show the reason, not an error.
 * Windows and Android write no things (USB devices) yet.
+
+### Equipment authoring handoff
+
+The measured equipment compiler, editor entry point, CLI export and
+two manufacturer-backed records are on chatgpt/equipment-authoring.
+See [the guide](SHAPES.md#measured-equipment-recipes). Cases and turned
+bodies use the same catalogue format after compilation. Keep the
+recipe and independent observations as the editable source. Add
+new families only with representative products and rejection tests.
+Trial records are in lite/shapes/examples and stay out of the bundled
+catalog. The store can keep using the existing catalogue.

@@ -305,6 +305,16 @@ the shape form or the existing local-model shape reply. Both paths produce
 a version-1 shape with the usual parts, validated geometry and ports.
 The room renderer and storage read the expanded shape.
 
+## Equipment authoring
+
+The equipment compiler takes measured case or turned-body recipes from
+the editor, checker, or local AI request. It expands parts, finishes,
+port anchors and real solids within the shared file limits. A separate
+reference record can check the first visible solid and surface depth
+from orthographic views. This path projects the same room solids used
+by the renderer. The editor stores the compiled version-1 shape in the
+existing shape store, and the source recipe stays with authoring data.
+
 ## Room cable routing proposal
 
 The room editor lets the user select a cable, plug one end into a named port, and take the free end to another port. Either end can be unplugged and rerouted. A routing handle can guide the cable over a bridge or through a clip. A bridge supports the cable where it makes contact. A clip holds a chosen point on the cable. Moving a device or bridge settles the affected spans in the same view. Use the connector library and existing connection checks for fit and signal compatibility.

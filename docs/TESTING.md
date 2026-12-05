@@ -547,3 +547,24 @@ listening and synth display. The rack and renderer tests verify slot body
 fit, ear-to-rail contact, the recessed cover, the shelf folds and depth
 through perforations. The instrument tests verify the DM3 contour and
 the Mother-32 port normals.
+
+### Measured equipment authoring
+
+From lite/core run:
+
+    dart test test/equipment_blueprint_test.dart test/ai_test.dart test/shape_assemblies_test.dart
+    dart run bin/shape_check.dart ../shapes/examples --out ../app/.dart_tool/equipment-trials
+
+The compiler trials check an enclosure and a turned body against
+independent observations and exercise a misplaced connector, overlapping
+hardware, a square button where the reference has a round one, and an excessive recess. The AI tests use controlled responses
+to verify the request and retry path, including structured output. Run Flutter's shapes_page_test.dart
+from lite/app to exercise preview, validation, and save.
+
+In the December 4 Windows trial, Qwen2.5 0.5B Q4 ran on the CPU via
+llama.cpp and a trial adapter for the app's request and answer code.
+With explicit measurement cards and constrained output, its two recipes
+passed the independent checks. An earlier free-text run altered band
+lengths and was rejected. Verify the installed Ollama path on the target
+RX 6600 separately. The examples are geometry trials and need additional
+finish and panel-marking work before catalogue use.
