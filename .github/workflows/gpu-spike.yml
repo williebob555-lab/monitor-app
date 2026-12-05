@@ -1,0 +1,85 @@
+name: GPU store spike
+
+# Builds the GPU renderer spike (lite/spikes/gpu_store) as an installable
+# APK: the packed music store drawn with Flutter GPU, frame times on screen.
+# It has its own app id, so it installs beside Monitor App.
+on:
+  pull_request:
+    paths:
+      - 'lite/spikes/**'
+      - 'lite/app/test/gpu_export_test.dart'
+      - '.github/workflows/gpu-spike.yml'
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    # Writes a pre-release with the APK, so a phone can download it directly.
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Export the packed store as triangles
+        working-directory: lite/app
+        run: |
+          flutter pub get
+          GPU_EXPORT=$GITHUB_WORKSPACE/lite/spikes/gpu_store/assets flutter test test/gpu_export_test.dart
+          ls -la $GITHUB_WORKSPACE/lite/spikes/gpu_store/assets
+      # The same signing key on every run, so a new build installs over the
+      # last one (a throwaway key for this test app only, kept in the cache).
+      - uses: actions/cache@v4
+        with:
+          path: ~/spike-key
+          key: gpu-spike-signing-key-v1
+      - name: Make the spike signing key once
+        run: |
+          mkdir -p ~/spike-key
+          [ -f ~/spike-key/spike.jks ] || keytool -genkeypair -keystore ~/spike-key/spike.jks -storepass spiketest -keypass spiketest \
+            -alias spike -keyalg RSA -keysize 2048 -validity 3650 -dname "CN=GPU store spike test key"
+          echo "SPIKE_KEYSTORE=$HOME/spike-key/spike.jks" >> $GITHUB_ENV
+      - name: Build the spike APK
+        working-directory: lite/spikes/gpu_store
+        run: |
+          flutter pub get
+          flutter build apk --release
+          mkdir -p ../../../out && cp build/app/outputs/flutter-apk/app-release.apk ../../../out/gpu-store-spike.apk
+          flutter build apk --release --dart-define=AUTO=true
+          cp build/app/outputs/flutter-apk/app-release.apk ../../../out/gpu-store-spike-auto.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gpu-store-spike
+          path: out/gpu-store-spike.apk
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run it on an emulator (picture and logged times)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: sh lite/spikes/gpu_store/tool/emulator_run.sh out
+      - name: Publish as a pre-release (direct download on a phone)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=gpu-spike-${{ github.run_number }}
+          gh release create "$tag" out/gpu-store-spike.apk out/*.png out/emulator-log.txt --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --title "GPU store spike ${{ github.run_number }}" \
+            --notes "Test build, not Monitor App: the packed music store drawn on the GPU, with frame times on screen. Installs beside Monitor App (its own app id). Builds from gpu-spike-7 on share one signing key and install over each other; an older spike (gpu-spike-6 or before) must be uninstalled first. Uninstall it when done."

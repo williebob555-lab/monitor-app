@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'cables.dart';
 import 'report.dart';
 import 'room.dart';
 import 'shape.dart';
@@ -21,9 +22,25 @@ import 'topology.dart';
 typedef P3 = (double, double, double);
 
 class RoomCamera {
-  const RoomCamera({required this.target, required this.yaw, required this.pitch, required this.zoom});
+  const RoomCamera({required this.target, required this.yaw, required this.pitch, required this.zoom, this.perspective = false});
 
-  /// The room point at the centre of the screen.
+  /// First person (Wilson 2026-12-03, the music store): a real perspective
+  /// camera standing at [eye] looking along [yaw] / [pitch], with
+  /// [focal] screen px for one mm at one mm away (from the field of view).
+  /// Things shrink with distance and parallel lines meet at vanishing
+  /// points. Faces behind the eye are clipped at [near].
+  const RoomCamera.eye({required P3 eye, required this.yaw, required this.pitch, required double focal})
+      : target = eye,
+        zoom = focal,
+        perspective = true;
+
+  /// The eye at a vertical field of view of [fov] degrees on a screen
+  /// [height] px tall.
+  factory RoomCamera.firstPerson({required P3 eye, required double yaw, double pitch = 0, double fov = 60, required double height}) =>
+      RoomCamera.eye(eye: eye, yaw: yaw, pitch: pitch, focal: height / 2 / math.tan(fov * math.pi / 360));
+
+  /// The room point at the centre of the screen; in [perspective], where
+  /// the eye is.
   final P3 target;
 
   /// Which way the camera looks on the floor plan, degrees: 225 looks into
@@ -34,11 +51,21 @@ class RoomCamera {
   /// down on the floor plan.
   final double pitch;
 
-  /// Screen pixels (logical) per millimetre.
+  /// Screen pixels (logical) per millimetre; in [perspective], the focal
+  /// length in px (px per mm at 1 mm away).
   final double zoom;
+
+  /// True for the first-person camera ([RoomCamera.eye]).
+  final bool perspective;
+
+  /// Nothing nearer the eye than this (mm) is drawn.
+  static const near = 40.0;
 
   static const cornerYaw = 225.0;
   static const roomPitch = 32.0;
+
+  /// Where the eye is ([target] in perspective).
+  P3 get eye => target;
 
   /// Floor-plan unit vectors.
   (double, double) get forward {
@@ -46,17 +73,62 @@ class RoomCamera {
     return (math.cos(y), math.sin(y));
   }
 
-  /// Screen position (logical px from the screen centre, y down) and depth
-  /// (mm, larger is further) of [p].
-  (double, double, double) project(P3 p) {
+  /// [p] in the camera's own axes: (right, up, depth), mm; depth is along
+  /// the view, larger is further.
+  P3 view(P3 p) {
     final (fa, fb) = forward;
     final ph = pitch * math.pi / 180;
     final s = math.sin(ph), c = math.cos(ph);
     final da = p.$1 - target.$1, db = p.$2 - target.$2, dz = p.$3 - target.$3;
-    final right = da * fb - db * fa;
-    final up = (da * fa + db * fb) * s + dz * c;
-    final depth = (da * fa + db * fb) * c - dz * s;
-    return (right * zoom, -up * zoom, depth);
+    final along = da * fa + db * fb;
+    return (da * fb - db * fa, along * s + dz * c, along * c - dz * s);
+  }
+
+  /// A direction (not a point) in the camera's axes.
+  P3 viewDir(P3 v) {
+    final o = view((target.$1 + v.$1, target.$2 + v.$2, target.$3 + v.$3));
+    return o;
+  }
+
+  /// Screen position of a camera-space point (see [view]).
+  (double, double, double) screen(P3 v) => perspective
+      ? (v.$1 * zoom / v.$3, -v.$2 * zoom / v.$3, v.$3)
+      : (v.$1 * zoom, -v.$2 * zoom, v.$3);
+
+  /// Screen position (logical px from the screen centre, y down) and depth
+  /// (mm, larger is further) of [p]. In [perspective], a point at or
+  /// behind the eye lands nowhere useful: clip first ([clipNear]).
+  (double, double, double) project(P3 p) {
+    if (!perspective) {
+      final (fa, fb) = forward;
+      final ph = pitch * math.pi / 180;
+      final s = math.sin(ph), c = math.cos(ph);
+      final da = p.$1 - target.$1, db = p.$2 - target.$2, dz = p.$3 - target.$3;
+      final right = da * fb - db * fa;
+      final up = (da * fa + db * fb) * s + dz * c;
+      final depth = (da * fa + db * fb) * c - dz * s;
+      return (right * zoom, -up * zoom, depth);
+    }
+    final v = view(p);
+    return screen((v.$1, v.$2, math.max(v.$3, near)));
+  }
+
+  /// The polygon [pts] cut to what lies in front of the near plane, in
+  /// camera space (orthographic cameras keep everything).
+  List<P3> clipNear(List<P3> pts) {
+    final v = [for (final p in pts) view(p)];
+    if (!perspective || v.every((p) => p.$3 >= near)) return v;
+    final out = <P3>[];
+    for (var i = 0; i < v.length; i++) {
+      final a = v[i], b = v[(i + 1) % v.length];
+      final ina = a.$3 >= near, inb = b.$3 >= near;
+      if (ina) out.add(a);
+      if (ina != inb) {
+        final t = (near - a.$3) / (b.$3 - a.$3);
+        out.add((a.$1 + (b.$1 - a.$1) * t, a.$2 + (b.$2 - a.$2) * t, near));
+      }
+    }
+    return out;
   }
 
   /// The camera's viewing direction in the room (unit, pointing away).
@@ -64,6 +136,28 @@ class RoomCamera {
     final (fa, fb) = forward;
     final ph = pitch * math.pi / 180;
     return (fa * math.cos(ph), fb * math.cos(ph), -math.sin(ph));
+  }
+
+  /// True when a surface through [at] with outward [normal] faces the
+  /// camera: against the view for orthographic, toward the eye in
+  /// perspective.
+  bool faces(P3 normal, P3 at) {
+    if (!perspective) return _dot(normal, look) < -1e-6;
+    return _dot(normal, (at.$1 - eye.$1, at.$2 - eye.$2, at.$3 - eye.$3)) < -1e-6;
+  }
+
+  /// The ray from the eye through screen point ([x], [y]) (px from the
+  /// centre), as a unit room direction. Orthographic: [look].
+  P3 rayAt(double x, double y) {
+    if (!perspective) return look;
+    final (fa, fb) = forward;
+    final ph = pitch * math.pi / 180;
+    final s = math.sin(ph), c = math.cos(ph);
+    final r = x / zoom, u = -y / zoom;
+    // right = (fb, -fa, 0); up = (fa s, fb s, c); fwd = (fa c, fb c, -s)
+    final d = (fb * r + fa * s * u + fa * c, -fa * r + fb * s * u + fb * c, c * u - s);
+    final l = _len(d);
+    return (d.$1 / l, d.$2 / l, d.$3 / l);
   }
 
   /// The camera part way ([t] 0..1) from this one to [to]: yaw the short
@@ -79,13 +173,14 @@ class RoomCamera {
       yaw: (yaw + dy * t) % 360,
       pitch: l(pitch, to.pitch),
       zoom: z,
+      perspective: t < 1 ? perspective && to.perspective : to.perspective,
     );
   }
 
-  RoomCamera withZoom(double z) => RoomCamera(target: target, yaw: yaw, pitch: pitch, zoom: z);
+  RoomCamera withZoom(double z) => RoomCamera(target: target, yaw: yaw, pitch: pitch, zoom: z, perspective: perspective);
 
   @override
-  String toString() => 'RoomCamera(${target.$1.round()},${target.$2.round()},${target.$3.round()} yaw ${yaw.toStringAsFixed(1)} pitch ${pitch.toStringAsFixed(1)} zoom ${zoom.toStringAsFixed(3)})';
+  String toString() => 'RoomCamera(${perspective ? 'eye ' : ''}${target.$1.round()},${target.$2.round()},${target.$3.round()} yaw ${yaw.toStringAsFixed(1)} pitch ${pitch.toStringAsFixed(1)} zoom ${zoom.toStringAsFixed(3)})';
 }
 
 /// How far along the floor (mm, as (da, db)) a drag of ([dx], [dy])
@@ -95,6 +190,15 @@ class RoomCamera {
   final s = math.sin(math.max(5.0, cam.pitch) * math.pi / 180);
   final u = dx / cam.zoom, v = -dy / (cam.zoom * s);
   return (u * fb + v * fa, -u * fa + v * fb);
+}
+
+/// The floor point (a, b) under screen point ([x], [y]) (px from the
+/// screen centre).
+(double, double) floorAt(RoomCamera cam, double x, double y) {
+  final t = cam.target;
+  final (sx, sy, _) = cam.project((t.$1, t.$2, 0));
+  final (da, db) = floorDelta(cam, x - sx, y - sy);
+  return (t.$1 + da, t.$2 + db);
 }
 
 /// Which surface of the room shell is under ([x], [y]): 'floor',
@@ -139,7 +243,7 @@ class Face {
   }
 
   /// True when it faces the camera.
-  bool visibleFor(RoomCamera cam) => _dot(normal, cam.look) < -1e-6;
+  bool visibleFor(RoomCamera cam) => cam.faces(normal, origin);
 
   List<P3> get corners => poly ?? [
         origin,
@@ -151,6 +255,33 @@ class Face {
 
 /// One part of an object in the room (a desk's top, a monitor's screen),
 /// placed: a primitive from its shape file at its size and position.
+/// A light in the room, world space (mm): a point light at [at], or a
+/// spot when [dir] (unit, the way it shines) is set, with [cone] the
+/// cosine of its half angle. [power] is its brightness 1 m away (1 adds a
+/// surface's own colour again), falling off with distance and gone past
+/// [range]; [tint] its colour as RGB multipliers; [radius] the size of
+/// the lamp, for soft shadows.
+class SceneLight {
+  const SceneLight(this.at, {this.dir, this.cone = 0, this.power = 1, this.range = 6000, this.tint = (1.0, .96, .86), this.radius = 30});
+  final P3 at;
+  final P3? dir;
+  final double cone, power, range, radius;
+  final (double, double, double) tint;
+}
+
+/// How a lit scene is lit: [ambient] everywhere plus [lights], cut into
+/// [steps] bands per unit (pixel-art banding). [visibility] (0..1, soft
+/// shadows) and [ambientAt] (occlusion: darker corners, undersides) are
+/// optional per-point hooks.
+class SceneLighting {
+  const SceneLighting(this.lights, {this.ambient = .6, this.steps = 6, this.visibility, this.ambientAt});
+  final List<SceneLight> lights;
+  final double ambient;
+  final int steps;
+  final double Function(P3 at, P3 normal, SceneLight light)? visibility;
+  final double Function(P3 at, P3 normal)? ambientAt;
+}
+
 class SceneBox {
   SceneBox({
     required this.object,
@@ -169,6 +300,8 @@ class SceneBox {
     this.sides = 12,
     this.low = 0,
     this.taper = 1,
+    this.lean = 0,
+    this.inner = const {},
   });
   final RoomObject object;
 
@@ -192,7 +325,13 @@ class SceneBox {
   final double taper;
   final int sides;
 
-  P3 get centre => (a, b, z + h / 2);
+  /// Degrees its top tips toward its front ([ShapePart.lean]).
+  final double lean;
+
+  /// Faces that look into a hollow part ([ShapePart.open]): drawn in shadow.
+  final Set<String> inner;
+
+  P3 get centre => _at(0, 0, h / 2);
 
   /// The decoration on face [side], if any (`all` applies to every face).
   String? decorOn(String side) => decor[side] ?? (side == 'edge' ? null : decor['all']);
@@ -200,6 +339,7 @@ class SceneBox {
   /// A point in the part's own frame (x across its front, y toward its
   /// front, from the centre of its bottom) in the room.
   P3 _at(double x, double y, double up) {
+    if (lean != 0) y += up * math.tan(lean * math.pi / 180);
     final t = rot * math.pi / 180;
     final f = (math.sin(t), math.cos(t));
     final xs = (-f.$2, f.$1);
@@ -350,35 +490,98 @@ class SceneBox {
 
 /// The parts [o] is drawn as: its shape file ([RoomObject.shape], else the
 /// shape named like its kind, else a plain box), stretched to its size.
-List<SceneBox> boxesOf(Room room, RoomObject o) {
+List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
   final def = room.library.forObject(o.shape, o.kind);
   final k = _scaleOf(o, def);
   final z0 = room.baseOf(o);
   final t = o.rot * math.pi / 180;
   final f = (math.sin(t), math.cos(t));
   final x = (-f.$2, f.$1);
+  SceneBox box(ShapePart p, ShapePart from) => SceneBox(
+        object: o,
+        part: p.id,
+        a: o.a + x.$1 * p.at.$1 + f.$1 * p.at.$2,
+        b: o.b + x.$2 * p.at.$1 + f.$2 * p.at.$2,
+        z: z0 + p.at.$3,
+        w: p.size.$1,
+        d: p.size.$2,
+        h: p.size.$3,
+        rot: (o.rot + p.rot) % 360,
+        prim: p.shape,
+        ink: def.inkOf(from),
+        decor: p.faces,
+        r: p.r,
+        sides: p.sides,
+        low: p.low,
+        taper: p.taper,
+        lean: p.lean,
+      );
   return [
     for (final part in def.parts)
-      if (part.scaled(k) case final p)
-        SceneBox(
-          object: o,
-          part: p.id,
-          a: o.a + x.$1 * p.at.$1 + f.$1 * p.at.$2,
-          b: o.b + x.$2 * p.at.$1 + f.$2 * p.at.$2,
-          z: z0 + p.at.$3,
-          w: p.size.$1,
-          d: p.size.$2,
-          h: p.size.$3,
-          rot: (o.rot + p.rot) % 360,
-          prim: p.shape,
-          ink: def.inkOf(part),
-          decor: p.faces,
-          r: p.r,
-          sides: p.sides,
-          low: p.low,
-          taper: p.taper,
-        )
+      for (final p in part.scaled(k).copies(open: open))
+        if (p.open == null) box(p, part) else ..._shell(box(p, part), p.open!, p.shell)
   ];
+}
+
+/// An open part as thin walls: the side opposite the opening first, then
+/// the rest, each carrying only its own outer face's decoration, its inside
+/// face marked [SceneBox.inner].
+List<SceneBox> _shell(SceneBox whole, String open, double t) {
+  const names = [('left', 'right'), ('back', 'front'), ('bottom', 'top')];
+  final axis = names.indexWhere((n) => n.$1 == open || n.$2 == open);
+  final atHi = names[axis].$2 == open;
+  // Bounds in the part's frame: x across, y toward its front, z up.
+  final lo = [-whole.w / 2, -whole.d / 2, 0.0], hi = [whole.w / 2, whole.d / 2, whole.h];
+  final t2 = [math.min(t, whole.w / 3), math.min(t, whole.d / 3), math.min(t, whole.h / 3)];
+  final out = <SceneBox>[];
+  void slab(List<double> l, List<double> h, String outer, String inside) {
+    final (cx, cy) = ((l[0] + h[0]) / 2, (l[1] + h[1]) / 2);
+    final at = whole._at(cx, cy, l[2]);
+    final d = whole.decor[outer] ?? whole.decor['all'];
+    out.add(SceneBox(
+      object: whole.object,
+      part: whole.part,
+      a: at.$1,
+      b: at.$2,
+      z: at.$3,
+      w: h[0] - l[0],
+      d: h[1] - l[1],
+      h: h[2] - l[2],
+      rot: whole.rot,
+      ink: whole.ink,
+      decor: {if (d != null) outer: d},
+      lean: whole.lean,
+      inner: {inside},
+    ));
+  }
+
+  // The far wall, whole.
+  {
+    final l = [...lo], h = [...hi];
+    if (atHi) {
+      h[axis] = lo[axis] + t2[axis];
+    } else {
+      l[axis] = hi[axis] - t2[axis];
+    }
+    slab(l, h, atHi ? names[axis].$1 : names[axis].$2, open);
+  }
+  final l0 = [...lo], h0 = [...hi];
+  if (atHi) {
+    l0[axis] += t2[axis];
+  } else {
+    h0[axis] -= t2[axis];
+  }
+  final others = [for (var i = 0; i < 3; i++) if (i != axis) i];
+  for (final (n, ax) in others.indexed) {
+    final l = [...l0], h = [...h0];
+    if (n == 1) {
+      l[others[0]] += t2[others[0]];
+      h[others[0]] -= t2[others[0]];
+    }
+    slab([...l]..[ax] = lo[ax], [...h]..[ax] = lo[ax] + t2[ax], names[ax].$1, names[ax].$2);
+    slab([...l]..[ax] = hi[ax] - t2[ax], [...h]..[ax] = hi[ax], names[ax].$2, names[ax].$1);
+  }
+  return out;
 }
 
 /// The walls and floor: (floor, left wall, right wall) as faces, seen from
@@ -394,10 +597,24 @@ List<SceneBox> boxesOf(Room room, RoomObject o) {
   );
 }
 
+/// A closed room's other two walls and its ceiling, as seen from inside:
+/// the far wall along a at b = [Room.right] ('front-wall'), the far wall
+/// along b at a = [Room.left] ('back-wall'), and the ceiling. Empty for
+/// other layouts.
+List<Face> roomEnclosure(Room room) {
+  if (!room.closed) return const [];
+  final l = room.left, r = room.right, h = room.height;
+  return [
+    Face('front-wall', (0, r, h), (l, 0, 0), (0, 0, -h)),
+    Face('back-wall', (l, r, h), (0, -r, 0), (0, 0, -h)),
+    Face('ceiling', (0, 0, h), (l, 0, 0), (0, r, 0)),
+  ];
+}
+
 /// Every box in the room in drawing order: objects furthest first (by the
 /// centre of each object), anything standing on another object after it,
 /// and each object's own boxes furthest first.
-List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const {}}) {
+List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const {}, bool Function(RoomObject o)? open}) {
   final objs = [
     for (final o in room.objects)
       if (!hidden.contains(o.id) && !const {'door', 'window'}.contains(o.kind)) o
@@ -413,10 +630,175 @@ List<SceneBox> sceneOrder(Room room, RoomCamera cam, {Set<String> hidden = const
   }
 
   objs.sort((x, y) => key(y).compareTo(key(x)));
-  return [
-    for (final o in objs)
-      ...(boxesOf(room, o)..sort((x, y) => cam.project(y.centre).$3.compareTo(cam.project(x.centre).$3)))
-  ];
+  // Every part of every object ordered together: a chair under a desk, a
+  // rack beside a cabinet, a pillow on a bed are drawn by where they really
+  // are, not by their objects' centres (Wilson 2026-12-01: "sometimes
+  // things are rendered over other things even though they are behind").
+  return partOrder([
+    for (final o in objs) ...boxesOf(room, o, open: open?.call(o) ?? false)
+  ], cam);
+}
+
+/// True when [a] and [b] really cover each other as [cam] sees them.
+bool coverOnScreen(SceneBox a, SceneBox b, RoomCamera cam) {
+  List<(double, double)> h(SceneBox x) => _hull([for (final f in x.faces()) for (final c in f.corners) if (cam.project(c) case (final px, final py, _)) (px, py)]);
+  return _cover(h(a), h(b));
+}
+
+/// The convex outline of [pts] (counter-clockwise).
+List<(double, double)> _hull(List<(double, double)> pts) {
+  final p = [...pts]..sort((a, b) => a.$1 != b.$1 ? a.$1.compareTo(b.$1) : a.$2.compareTo(b.$2));
+  if (p.length < 3) return p;
+  double cross((double, double) o, (double, double) a, (double, double) b) => (a.$1 - o.$1) * (b.$2 - o.$2) - (a.$2 - o.$2) * (b.$1 - o.$1);
+  final lower = <(double, double)>[], upper = <(double, double)>[];
+  for (final q in p) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower.last, q) <= 1e-9) {
+      lower.removeLast();
+    }
+    lower.add(q);
+  }
+  for (final q in p.reversed) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper.last, q) <= 1e-9) {
+      upper.removeLast();
+    }
+    upper.add(q);
+  }
+  return [...lower.sublist(0, lower.length - 1), ...upper.sublist(0, upper.length - 1)];
+}
+
+/// True when two convex outlines overlap by more than a hair (sharing an
+/// edge is not covering).
+bool _cover(List<(double, double)> p, List<(double, double)> q) {
+  if (p.length < 3 || q.length < 3) return false;
+  for (final poly in [p, q]) {
+    for (var i = 0; i < poly.length; i++) {
+      final a = poly[i], b = poly[(i + 1) % poly.length];
+      final nx = b.$2 - a.$2, ny = a.$1 - b.$1;
+      final len = math.sqrt(nx * nx + ny * ny);
+      if (len < 1e-9) continue;
+      var minP = double.infinity, maxP = -double.infinity, minQ = double.infinity, maxQ = -double.infinity;
+      for (final (x, y) in p) {
+        final v = (x * nx + y * ny) / len;
+        minP = math.min(minP, v);
+        maxP = math.max(maxP, v);
+      }
+      for (final (x, y) in q) {
+        final v = (x * nx + y * ny) / len;
+        minQ = math.min(minQ, v);
+        maxQ = math.max(maxQ, v);
+      }
+      if (maxP <= minQ + 0.05 || maxQ <= minP + 0.05) return false;
+    }
+  }
+  return true;
+}
+
+/// Left, top, right, bottom on screen.
+typedef Rect2 = (double, double, double, double);
+
+/// An object's parts in drawing order, furthest first. Parts that are
+/// apart along x, y or z (a pillow on a mattress, a shelf's side and its
+/// books) are ordered by which side the camera is on, which sorting by
+/// centres alone gets wrong for long thin parts; the rest by centre.
+List<SceneBox> partOrder(List<SceneBox> boxes, RoomCamera cam) {
+  final n = boxes.length;
+  final depth = [for (final b in boxes) cam.project(b.centre).$3];
+  final idx = List.generate(n, (i) => i)..sort((x, y) => depth[y].compareTo(depth[x]));
+  if (n < 2 || n > 2000) return [for (final i in idx) boxes[i]];
+  final look = cam.look;
+  final bounds = <(List<double>, List<double>)>[];
+  final screen = <Rect2>[];
+  final hulls = <List<(double, double)>>[];
+  for (final b in boxes) {
+    var r = (double.infinity, double.infinity, -double.infinity, -double.infinity);
+    for (final f in b.faces()) {
+      for (final c in f.corners) {
+        final (x, y, _) = cam.project(c);
+        r = (math.min(r.$1, x), math.min(r.$2, y), math.max(r.$3, x), math.max(r.$4, y));
+      }
+    }
+    screen.add(r);
+    hulls.add(_hull([for (final f in b.faces()) for (final c in f.corners) if (cam.project(c) case (final x, final y, _)) (x, y)]));
+    final lo = [double.infinity, double.infinity, double.infinity], hi = [-double.infinity, -double.infinity, -double.infinity];
+    for (final f in b.faces()) {
+      for (final c in f.corners) {
+        final v = [c.$1, c.$2, c.$3];
+        for (var k = 0; k < 3; k++) {
+          lo[k] = math.min(lo[k], v[k]);
+          hi[k] = math.max(hi[k], v[k]);
+        }
+      }
+    }
+    bounds.add((lo, hi));
+  }
+  final lk = [look.$1, look.$2, look.$3];
+  // after[i]: the parts that must be drawn after i (in front of it).
+  final after = List.generate(n, (_) => <int>[]);
+  final waiting = List.filled(n, 0);
+  void behind(int far, int near) {
+    after[far].add(near);
+    waiting[near]++;
+  }
+
+  for (var i = 0; i < n; i++) {
+    final si = screen[i];
+    final (li, hi) = bounds[i];
+    for (var j = i + 1; j < n; j++) {
+      // Only parts that cover each other on screen need an order; ordering
+      // the rest too can only make loops.
+      final sj = screen[j];
+      if (si.$3 <= sj.$1 + 0.01 || sj.$3 <= si.$1 + 0.01 || si.$4 <= sj.$2 + 0.01 || sj.$4 <= si.$2 + 0.01) continue;
+      // Their outlines must really cover each other, not just their
+      // rectangles: two planes can disagree about parts that never touch,
+      // and those disagreements are what make loops.
+      if (!_cover(hulls[i], hulls[j])) continue;
+      final (lj, hj) = bounds[j];
+      // A plane between them, across the axis the camera looks most along.
+      var best = -1;
+      var score = 0.0;
+      for (var k = 0; k < 3; k++) {
+        if (lk[k].abs() < 1e-6) continue;
+        if (hi[k] <= lj[k] + 0.5 || hj[k] <= li[k] + 0.5) {
+          if (lk[k].abs() > score) {
+            score = lk[k].abs();
+            best = k;
+          }
+        }
+      }
+      if (best < 0) continue;
+      final iLow = hi[best] <= lj[best] + 0.5;
+      // Looking toward +axis: the higher one is further.
+      final iFurther = lk[best] > 0 ? !iLow : iLow;
+      iFurther ? behind(i, j) : behind(j, i);
+    }
+  }
+  // Furthest ready part first; on a loop, the furthest left.
+  final rank = List.filled(n, 0);
+  for (final (r, i) in idx.indexed) {
+    rank[i] = r;
+  }
+  final out = <SceneBox>[];
+  final done = List.filled(n, false);
+  final ready = <int>{for (var i = 0; i < n; i++) if (waiting[i] == 0) i};
+  var cursor = 0;
+  while (out.length < n) {
+    int picked;
+    if (ready.isNotEmpty) {
+      picked = ready.reduce((x, y) => rank[x] < rank[y] ? x : y);
+      ready.remove(picked);
+    } else {
+      while (done[idx[cursor]]) {
+        cursor++;
+      }
+      picked = idx[cursor];
+    }
+    done[picked] = true;
+    out.add(boxes[picked]);
+    for (final j in after[picked]) {
+      if (--waiting[j] == 0 && !done[j]) ready.add(j);
+    }
+  }
+  return out;
 }
 
 /// The object whose drawn box is on top at screen point ([x], [y]) (logical
@@ -585,11 +967,12 @@ P3 _cross(P3 p, P3 q) => (p.$2 * q.$3 - p.$3 * q.$2, p.$3 * q.$1 - p.$1 * q.$3, 
 /// one; reachability (`peers`) never is.
 const cableVias = {'usb', 'power', 'audio', 'network', 'thunderbolt', 'serial'};
 
-/// One cable in the room, from a device file's `node.links`: nothing is
-/// guessed. [path] runs from the back of one end down to the floor, along
-/// the floor, and up the back of the other.
+/// One cable in the room: declared in the room file (`cables`, with its
+/// ports, length and clips) or reported by a device file's `node.links`
+/// (nothing guessed but its route). [path] is where it settles, hanging
+/// from its plugs ([settleCable]).
 class RoomCable {
-  RoomCable({required this.fromId, required this.toId, required this.via, this.detail, required this.from, required this.to, this.fromSlot, this.toSlot, required this.path, required this.live});
+  RoomCable({required this.fromId, required this.toId, required this.via, this.detail, required this.from, required this.to, this.fromSlot, this.toSlot, required this.path, required this.live, this.id, this.fromPort, this.toPort, this.route, this.reported = true});
   final String fromId, toId, via;
   final String? detail;
   final RoomObject from, to;
@@ -598,11 +981,26 @@ class RoomCable {
 
   /// False when either end says it is unplugged (`connected: false`).
   final bool live;
+
+  /// The declared cable's id (null for one only reported).
+  final String? id;
+
+  /// The ports it is plugged into, when declared.
+  final String? fromPort, toPort;
+
+  /// Its length, where that came from, and whether it is too short.
+  final CableRoute? route;
+
+  /// True when a device reports this link; false for one only planned in
+  /// the room file.
+  final bool reported;
 }
 
-/// The cables between objects in [room], from the `node.links` of
-/// [reports] (devices and things). A link whose ends aren't both in the
-/// room is left out; a link declared from both ends is drawn once.
+/// The cables between objects in [room]: every cable the room file
+/// declares, and every physical link in the `node.links` of [reports]
+/// (devices and things) that no declared cable already covers. A link
+/// whose ends aren't both in the room is left out; a link declared from
+/// both ends is drawn once.
 List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
   final byId = {for (final r in reports) r.id: r};
   (RoomObject, RackSlot?)? locate(String id) {
@@ -615,9 +1013,62 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
     return null;
   }
 
+  String end((RoomObject, RackSlot?) e) => '${e.$1.id}/${e.$2?.u.$1 ?? '-'}/${e.$2?.face ?? '-'}';
   final seen = <String>{};
   final out = <RoomCable>[];
   final perPair = <String, int>{};
+  int lane(RoomObject a, RoomObject b) {
+    final pair = ([a.id, b.id]..sort()).join('|');
+    return perPair[pair] = (perPair[pair] ?? -1) + 1;
+  }
+
+  (P3, P3, PlugSize) plug((RoomObject, RackSlot?) e, String? port, double off) {
+    if (port != null && e.$2 == null) {
+      final p = portInRoom(room, e.$1, port);
+      final kind = shapePorts(room.library.forObject(e.$1.shape, e.$1.kind)).where((q) => q.id == port).firstOrNull?.kind;
+      if (p != null) return (p.$1, p.$2, plugSize(kind));
+    }
+    final at = _cableEnd(room, e.$1, e.$2, off);
+    final (fa, fb) = e.$1.front;
+    return (at, (-fa, -fb, 0.0), plugSize(null));
+  }
+
+  // Each socket takes one plug.
+  final taken = <String, Set<String>>{};
+  final problems = cableProblems(room);
+  for (final c in roomCableDecls(room)) {
+    final ao = room.object(c.from.object), bo = room.object(c.to.object);
+    if (ao == null || bo == null) continue;
+    // A cable that can't physically be there isn't drawn
+    // ([cableProblems] says why).
+    if (problems.containsKey(c.id)) continue;
+    for (final e in [c.from, c.to]) {
+      if (e.port != null) (taken[e.object] ??= {}).add(e.port!);
+    }
+    final a = (ao, null as RackSlot?), b = (bo, null as RackSlot?);
+    final n = lane(ao, bo);
+    final (pa, da, sa) = plug(a, c.from.port, n * 25.0);
+    final (pb, db, sb) = plug(b, c.to.port, n * 25.0);
+    final route = settleCable(room, pa, da, pb, db, length: c.length, lengthSrc: c.lengthSrc, clips: c.clips, radius: (c.diameter ?? 6) / 2, aPlug: sa, bPlug: sb);
+    final ends = [end(a), end(b)]..sort();
+    seen.add('${ends[0]}|${ends[1]}|${c.via}');
+    final reportFrom = byId[ao.observes ?? ''], reportTo = byId[bo.observes ?? ''];
+    out.add(RoomCable(
+      id: c.id,
+      fromId: ao.observes ?? ao.id,
+      toId: bo.observes ?? bo.id,
+      via: c.via,
+      from: ao,
+      to: bo,
+      fromPort: c.from.port,
+      toPort: c.to.port,
+      path: route.points,
+      route: route,
+      live: reportFrom?.connected != false && reportTo?.connected != false,
+      reported: false,
+    ));
+  }
+
   for (final r in reports) {
     for (final l in r.node?.links ?? const <NodeLink>[]) {
       if (!cableVias.contains(l.via)) continue;
@@ -626,13 +1077,23 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
       if (a.$1.id == b.$1.id && a.$2 == b.$2) continue;
       // Once per pair of room ends: both systems of a dual-boot machine
       // declare the same UPS cable, and so do both ends of a link.
-      String end((RoomObject, RackSlot?) e) => '${e.$1.id}/${e.$2?.u.$1 ?? '-'}/${e.$2?.face ?? '-'}';
       final ends = [end(a), end(b)]..sort();
       if (!seen.add('${ends[0]}|${ends[1]}|${l.via}')) continue;
-      // Side by side, not on top of each other, when two ends share several.
-      final pair = ([a.$1.id, b.$1.id]..sort()).join('|');
-      final n = perPair[pair] = (perPair[pair] ?? -1) + 1;
+      final n = lane(a.$1, b.$1);
       final live = r.connected != false && byId[l.to]?.connected != false;
+      // A reported cable goes into a free socket that takes it, when the
+      // shape has one.
+      String? pick((RoomObject, RackSlot?) e) {
+        if (e.$2 != null) return null;
+        final p = portFor(room.library.forObject(e.$1.shape, e.$1.kind), l.via, taken[e.$1.id] ?? const {});
+        if (p != null) (taken[e.$1.id] ??= {}).add(p.id);
+        return p?.id;
+      }
+
+      final portA = pick(a), portB = pick(b);
+      final (pa, da, sa) = plug(a, portA, n * 25.0);
+      final (pb, db, sb) = plug(b, portB, n * 25.0);
+      final route = settleCable(room, pa, da, pb, db, radius: 3, aPlug: sa, bPlug: sb);
       out.add(RoomCable(
         fromId: r.id,
         toId: l.to,
@@ -642,7 +1103,10 @@ List<RoomCable> roomCables(Room room, Iterable<Report> reports) {
         to: b.$1,
         fromSlot: a.$2,
         toSlot: b.$2,
-        path: _cablePath(room, a, b, n * 25.0),
+        fromPort: portA,
+        toPort: portB,
+        path: route.points,
+        route: route,
         live: live,
       ));
     }
@@ -668,11 +1132,3 @@ P3 _cableEnd(Room room, RoomObject o, RackSlot? s, double off) {
   return (a, b, z);
 }
 
-List<P3> _cablePath(Room room, (RoomObject, RackSlot?) a, (RoomObject, RackSlot?) b, double off) {
-  final p = _cableEnd(room, a.$1, a.$2, off), q = _cableEnd(room, b.$1, b.$2, off);
-  // Along the floor in two straight runs, turning at whichever corner is
-  // nearer the walls (smaller a + b), where cables are pushed in a room.
-  const lift = 4.0;
-  final turn = room.walled && q.$1 + p.$2 > p.$1 + q.$2 ? (p.$1, q.$2) : (q.$1, p.$2);
-  return [p, (p.$1, p.$2, lift), (turn.$1, turn.$2, lift), (q.$1, q.$2, lift), q];
-}

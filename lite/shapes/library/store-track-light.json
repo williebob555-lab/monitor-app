@@ -1,0 +1,221 @@
+{
+ "v": 1,
+ "id": "store-track-light",
+ "name": "Track lights \u00b7 5 spots",
+ "kind": "ceiling-light",
+ "size": [
+  2000,
+  260,
+  260
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "Generic store stock, typical size",
+   "seen": "2026-12-04",
+   "note": "Typical 2 m ceiling track with five 75 mm spotlight cans on short stems."
+  }
+ ],
+ "palette": {
+  "track": "grey.1",
+  "can": "grey.1",
+  "rim": "grey.3"
+ },
+ "parts": [
+  {
+   "id": "track",
+   "shape": "box",
+   "at": [
+    0,
+    -110.0,
+    230
+   ],
+   "size": [
+    2000,
+    40,
+    30
+   ],
+   "color": "track"
+  },
+  {
+   "id": "stem-1",
+   "shape": "box",
+   "at": [
+    -800.0,
+    -104.0,
+    150
+   ],
+   "size": [
+    14,
+    14,
+    80
+   ],
+   "color": "rim"
+  },
+  {
+   "id": "can-1",
+   "shape": "rbox",
+   "at": [
+    -800.0,
+    -60.0,
+    20
+   ],
+   "size": [
+    80,
+    80,
+    150
+   ],
+   "color": "can",
+   "r": 30,
+   "lean": 32,
+   "faces": {
+    "bottom": "light"
+   }
+  },
+  {
+   "id": "stem-2",
+   "shape": "box",
+   "at": [
+    -400.0,
+    -104.0,
+    150
+   ],
+   "size": [
+    14,
+    14,
+    80
+   ],
+   "color": "rim"
+  },
+  {
+   "id": "can-2",
+   "shape": "rbox",
+   "at": [
+    -400.0,
+    -60.0,
+    20
+   ],
+   "size": [
+    80,
+    80,
+    150
+   ],
+   "color": "can",
+   "r": 30,
+   "lean": 32,
+   "faces": {
+    "bottom": "light"
+   }
+  },
+  {
+   "id": "stem-3",
+   "shape": "box",
+   "at": [
+    0.0,
+    -104.0,
+    150
+   ],
+   "size": [
+    14,
+    14,
+    80
+   ],
+   "color": "rim"
+  },
+  {
+   "id": "can-3",
+   "shape": "rbox",
+   "at": [
+    0.0,
+    -60.0,
+    20
+   ],
+   "size": [
+    80,
+    80,
+    150
+   ],
+   "color": "can",
+   "r": 30,
+   "lean": 32,
+   "faces": {
+    "bottom": "light"
+   }
+  },
+  {
+   "id": "stem-4",
+   "shape": "box",
+   "at": [
+    400.0,
+    -104.0,
+    150
+   ],
+   "size": [
+    14,
+    14,
+    80
+   ],
+   "color": "rim"
+  },
+  {
+   "id": "can-4",
+   "shape": "rbox",
+   "at": [
+    400.0,
+    -60.0,
+    20
+   ],
+   "size": [
+    80,
+    80,
+    150
+   ],
+   "color": "can",
+   "r": 30,
+   "lean": 32,
+   "faces": {
+    "bottom": "light"
+   }
+  },
+  {
+   "id": "stem-5",
+   "shape": "box",
+   "at": [
+    800.0,
+    -104.0,
+    150
+   ],
+   "size": [
+    14,
+    14,
+    80
+   ],
+   "color": "rim"
+  },
+  {
+   "id": "can-5",
+   "shape": "rbox",
+   "at": [
+    800.0,
+    -60.0,
+    20
+   ],
+   "size": [
+    80,
+    80,
+    150
+   ],
+   "color": "can",
+   "r": 30,
+   "lean": 32,
+   "faces": {
+    "bottom": "light"
+   }
+  }
+ ],
+ "tags": [
+  "lamp",
+  "spotlight",
+  "fixture"
+ ]
+}

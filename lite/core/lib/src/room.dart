@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'model.dart';
 import 'report.dart';
+import 'room_view.dart';
 import 'shape.dart';
 import 'topology.dart';
 
@@ -19,8 +20,12 @@ import 'topology.dart';
 /// ever hides behind a wall.
 const roomStates = ['active', 'archived'];
 
-/// Space layouts: `corner` (two walls) and `open` (floor only).
-const roomLayouts = ['corner', 'open'];
+/// Space layouts: `corner` (two walls, the other two sides cut away so
+/// the overhead view sees in), `open` (floor only) and `closed` (four
+/// walls and a ceiling: a space you stand inside in first person, like
+/// the music store; seen from above, the walls and ceiling facing away
+/// from the camera are not drawn).
+const roomLayouts = ['corner', 'open', 'closed'];
 
 /// Kinds the room view draws as something specific. Any other kind is kept
 /// and drawn as a plain box.
@@ -49,7 +54,12 @@ const wallFinishes = {
   'wood-panels': 'Wood panels',
   'acoustic-foam': 'Acoustic foam',
   'stripes': 'Striped wallpaper',
+  'paint-white': 'White paint',
 };
+
+/// Whose a thing is: real gear he has, something he could buy (it wears a
+/// price tag), or virtual furniture (decoration, never real).
+const ownStates = ['owned', 'buy', 'virtual'];
 
 /// Kinds that hold rack slots.
 const rackKinds = {'rack'};
@@ -129,6 +139,7 @@ class RoomObject {
     List<RackSlot>? slots,
     this.guess = false,
     this.shape,
+    this.own,
     Map<String, Object?>? extra,
   })  : alsoObserves = alsoObserves ?? [],
         slots = slots ?? [],
@@ -178,9 +189,22 @@ class RoomObject {
   /// equipment set), stretched to [w] x [d] x [h]. Null: the shape named
   /// like its [kind].
   String? shape;
+
+  /// Whose it is (Wilson 2026-12-03): `owned` (real gear he has), `buy`
+  /// (could buy: wears a price tag) or `virtual` (decorative, not real).
+  /// Null: not marked, read as [ownership]'s default.
+  String? own;
+
+  /// What it sells as: the product id its price tag reads (`product` in
+  /// the file), else its shape.
+  String? get product => extra['product'] is String ? extra['product'] as String : shape;
+
+  /// [own], or `owned` when unmarked (what stood in a room before the
+  /// store was his).
+  String get ownership => own ?? 'owned';
   final Map<String, Object?> extra;
 
-  static const _known = {'id', 'kind', 'name', 'at', 'size', 'rot', 'on', 'observes', 'alsoObserves', 'shows', 'item', 'units', 'slots', 'guess', 'shape'};
+  static const _known = {'id', 'kind', 'name', 'at', 'size', 'rot', 'on', 'observes', 'alsoObserves', 'shows', 'item', 'units', 'slots', 'guess', 'shape', 'own'};
 
   static RoomObject? fromJson(Object? j) {
     if (j is! Map) return null;
@@ -192,6 +216,9 @@ class RoomObject {
     final p = nums(at, 2), s = nums(size, 3);
     if (p == null || s == null || s.any((x) => x <= 0)) return null;
     final z = at is List && at.length > 2 && at[2] is num ? (at[2] as num).toDouble() : 0.0;
+    // A laptop saved at the old default size (lid straight up) was never
+    // sized by hand: it takes today's, lid open the way a real one stands.
+    if (kind == 'laptop' && s[0] == 330 && s[1] == 230 && s[2] == 220) s.setAll(0, [defaultSizes['laptop']!.$1, defaultSizes['laptop']!.$2, defaultSizes['laptop']!.$3]);
     String? str(String k) => j[k] is String && (j[k] as String).isNotEmpty ? j[k] as String : null;
     return RoomObject(
       id: id,
@@ -213,6 +240,7 @@ class RoomObject {
       slots: [if (j['slots'] is List) ...(j['slots'] as List).map(RackSlot.fromJson).whereType<RackSlot>()],
       guess: j['guess'] == true,
       shape: str('shape') != null && validModelId(str('shape')!) ? str('shape') : null,
+      own: ownStates.contains(j['own']) ? j['own'] as String : null,
       extra: {for (final e in j.entries) if (e.key is String && !_known.contains(e.key)) e.key as String: e.value},
     );
   }
@@ -234,6 +262,7 @@ class RoomObject {
         if (slots.isNotEmpty) 'slots': [for (final s in slots) s.toJson()],
         if (guess) 'guess': true,
         if (shape != null) 'shape': shape,
+        if (own != null) 'own': own,
       };
 
   /// Every telemetry id this object stands for.
@@ -331,6 +360,9 @@ class Room implements Versioned {
 
   /// True when it has walls (the corner layout).
   bool get walled => layout != 'open';
+
+  /// True when it has all four walls and a ceiling.
+  bool get closed => layout == 'closed';
 
   /// The shapes objects are drawn with (not saved in the file): the app
   /// sets it from the shared folder; otherwise [ShapeLibrary.active].
@@ -441,16 +473,12 @@ class Room implements Versioned {
       }
       if (baseOf(o) + o.h > height + 1) out.add('${o.name} is taller than the room.');
     }
-    final floor = objects.where((o) => o.on == null && !const {'door', 'window'}.contains(o.kind)).toList();
-    for (var i = 0; i < floor.length; i++) {
-      for (var j = i + 1; j < floor.length; j++) {
-        final x = floor[i], y = floor[j];
-        // Things go under desks and tables.
-        if (_under.contains(x.kind) || _under.contains(y.kind)) continue;
-        // Things at different heights (a shelf over a desk) don't collide.
-        final xz = baseOf(x), yz = baseOf(y);
-        if (xz + x.h <= yz + 1 || yz + y.h <= xz + 1) continue;
-        if (_overlap(x.footprint(), y.footprint())) out.add('${x.name} and ${y.name} overlap.');
+    // Nothing passes into anything else (the same rule the editor keeps).
+    final said = <String>{};
+    for (final o in objects) {
+      for (final x in collisions(this, o)) {
+        final key = ([o.id, x.id]..sort()).join('|');
+        if (said.add(key)) out.add('${o.name} and ${x.name} overlap.');
       }
     }
     for (final o in objects) {
@@ -475,6 +503,238 @@ class Room implements Versioned {
 }
 
 const _under = {'desk', 'corner-desk', 'table'};
+
+/// Flat things (rugs) and things on walls never block anything.
+bool _blocks(Room room, RoomObject o) => o.on == null && !const {'door', 'window', 'rug', 'poster', 'picture', 'clock'}.contains(o.kind) && o.h > 20;
+
+/// Things that never get in the way: flat on the floor or hung on a wall.
+bool _passive(RoomObject o) => const {'door', 'window', 'rug', 'poster', 'picture', 'clock'}.contains(o.kind) || o.h <= 5;
+
+/// The solid parts of [o] as footprints with their heights.
+List<(List<(double, double)>, double, double)> _solids(Room room, RoomObject o) => [
+      for (final b in boxesOf(room, o))
+        (
+          RoomObject(id: '', kind: 'box', name: '', a: b.a, b: b.b, w: b.w, d: b.d, h: b.h, rot: b.rot).footprint(),
+          b.z,
+          b.z + b.h,
+        ),
+    ];
+
+/// The things [o] passes into where it is now (OBJECT-RULES: nothing
+/// interpenetrates). Checked part by part, so things go under a desk's
+/// top and between its legs, but not through them; a thing never
+/// collides with what it stands on or with what stands on it.
+List<RoomObject> collisions(Room room, RoomObject o) {
+  if (_passive(o)) return const [];
+  final skip = {o.id, for (final r in riders(room, o)) r.id};
+  for (var on = o.on; on != null && skip.add(on);) {
+    on = room.object(on)?.on;
+  }
+  final mine = _solids(room, o);
+  return [
+    for (final x in room.objects)
+      if (!skip.contains(x.id) && !_passive(x) && _solids(room, x).any((p) => mine.any((q) => p.$2 < q.$3 - 1 && q.$2 < p.$3 - 1 && _overlap(p.$1, q.$1)))) x
+  ];
+}
+
+/// Moves [o] toward ([a], [b]) as far as it can without passing into
+/// anything (sliding along what it meets, like pushing furniture), and
+/// says whether it moved at all. Something already stuck in another thing
+/// moves freely until it is clear.
+bool moveClear(Room room, RoomObject o, double a, double b) {
+  final (a0, b0) = (o.a, o.b);
+  if (collisions(room, o).isNotEmpty) {
+    o.a = a;
+    o.b = b;
+    return true;
+  }
+  bool clearAt(double x, double y) {
+    o.a = x;
+    o.b = y;
+    final ok = collisions(room, o).isEmpty;
+    o.a = a0;
+    o.b = b0;
+    return ok;
+  }
+
+  // As far along the way as it goes clear (to 10 mm), then the rest of the
+  // way along whichever side is free.
+  (double, double) furthest(double x, double y) {
+    if (clearAt(x, y)) return (x, y);
+    var lo = 0.0, hi = 1.0;
+    for (var i = 0; i < 12; i++) {
+      final m = (lo + hi) / 2;
+      clearAt(a0 + (x - a0) * m, b0 + (y - b0) * m) ? lo = m : hi = m;
+    }
+    double snap(double v) => (v / 10).truncateToDouble() * 10;
+    final p = (a0 + (x - a0) * lo, b0 + (y - b0) * lo);
+    final s = (snap(p.$1 - a0) + a0, snap(p.$2 - b0) + b0);
+    return clearAt(s.$1, s.$2) ? s : (a0, b0);
+  }
+
+  var (x, y) = furthest(a, b);
+  if (x != a || y != b) {
+    // Slide along what it met.
+    final (sa, _) = furthest(a, y);
+    x = sa;
+    final (_, sb) = furthest(x, b);
+    y = sb;
+  }
+  o.a = x;
+  o.b = y;
+  return x != a0 || y != b0;
+}
+
+/// Everything standing on [o], and on those, all the way up.
+List<RoomObject> riders(Room room, RoomObject o) {
+  final out = <RoomObject>[];
+  final ids = {o.id};
+  var grew = true;
+  while (grew) {
+    grew = false;
+    for (final x in room.objects) {
+      if (x.on != null && ids.contains(x.on) && ids.add(x.id)) {
+        out.add(x);
+        grew = true;
+      }
+    }
+  }
+  return out;
+}
+
+/// Moves what stands on [o] along with it: by ([da], [db]) mm, and turned
+/// by [turn] degrees about [o]'s centre (Wilson 2026-12-03: moving the desk
+/// left its monitors in the air).
+void carryRiders(Room room, RoomObject o, double da, double db, {double turn = 0}) {
+  final t = turn * math.pi / 180;
+  for (final x in riders(room, o)) {
+    var (ra, rb) = (x.a + da - o.a, x.b + db - o.b);
+    if (turn != 0) {
+      (ra, rb) = (ra * math.cos(t) + rb * math.sin(t), -ra * math.sin(t) + rb * math.cos(t));
+      x.rot = (x.rot + turn) % 360;
+    }
+    x.a = o.a + ra;
+    x.b = o.b + rb;
+  }
+}
+
+bool _insidePoly(List<(double, double)> poly, double x, double y) {
+  var inside = false;
+  for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    final (xi, yi) = poly[i];
+    final (xj, yj) = poly[j];
+    if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const _floorOnly = {'rack', 'shelf', 'desk', 'corner-desk', 'table', 'file-cabinet', 'cabinet', 'bookcase', 'wardrobe', 'chair', 'sofa', 'bed'};
+
+/// What [o] would stand on where it is now: the highest surface (a desk's
+/// top, a shelf, a rack's top) under its centre that it fits on, or null
+/// for the floor. Never itself or anything standing on it.
+RoomObject? surfaceUnder(Room room, RoomObject o) {
+  if (const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(o.kind)) return null;
+  // Furniture stands on the floor: a shelf dragged across the desk is on
+  // its way to a wall, not climbing onto the desk.
+  if (_floorOnly.contains(o.kind) || o.h >= 900) return null;
+  final mine = {o.id, for (final r in riders(room, o)) r.id};
+  RoomObject? best;
+  var top = -1.0;
+  for (final x in room.objects) {
+    if (mine.contains(x.id) || const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind)) continue;
+    if (room.library.forObject(x.shape, x.kind).surfaces.isEmpty) continue;
+    // It has to fit: smaller than what it stands on.
+    if (o.w * o.d >= x.w * x.d) continue;
+    if (!_insidePoly(x.footprint(), o.a, o.b)) continue;
+    final h = room.baseOf(x) + room.topOf(x);
+    if (h > top) {
+      top = h;
+      best = x;
+    }
+  }
+  return best;
+}
+
+/// Sets [o] on whatever is under it now (or the floor), keeping it where
+/// it is on the plan. Says whether that changed.
+bool landOn(Room room, RoomObject o) {
+  final under = surfaceUnder(room, o)?.id;
+  if (under == o.on) return false;
+  o.on = under;
+  o.z = 0;
+  return true;
+}
+
+/// Moves things the app placed by guess (never ones you placed) out of
+/// each other: sideways along their own width, a little at a time, staying
+/// on the same surface. Rooms saved before the editor kept things apart
+/// (two screens inside each other at the desk corner) come out clean.
+/// Says whether anything moved.
+bool untangleGuesses(Room room) {
+  var moved = false;
+  for (final o in room.objects) {
+    if (!o.guess || collisions(room, o).isEmpty) continue;
+    final (a0, b0) = (o.a, o.b);
+    final (xa, xb) = o.across;
+    var done = false;
+    for (var step = 20.0; step <= 600 && !done; step += 20) {
+      for (final sign in const [1.0, -1.0]) {
+        o.a = a0 + sign * step * xa;
+        o.b = b0 + sign * step * xb;
+        final support = o.on == null ? null : room.object(o.on!);
+        final stillOn = support == null || _insidePoly(support.footprint(), o.a, o.b);
+        if (stillOn && collisions(room, o).isEmpty && o.footprint().every((p) => p.$1 >= -1 && p.$2 >= -1 && p.$1 <= room.left + 1 && p.$2 <= room.right + 1)) {
+          done = true;
+          break;
+        }
+      }
+    }
+    if (done) {
+      moved = true;
+    } else {
+      o
+        ..a = a0
+        ..b = b0;
+    }
+  }
+  return moved;
+}
+
+/// Pulls [o] flush against a neighbour whose side is within [reach] mm, so
+/// things line up the way they would in a real room.
+void snapToNeighbours(Room room, RoomObject o, {double reach = 60}) {
+  if (!_blocks(room, o)) return;
+  (double, double, double, double) box(RoomObject x) {
+    final f = x.footprint();
+    return (f.map((p) => p.$1).reduce(math.min), f.map((p) => p.$2).reduce(math.min), f.map((p) => p.$1).reduce(math.max), f.map((p) => p.$2).reduce(math.max));
+  }
+
+  final me = box(o);
+  double? da, db;
+  for (final x in room.objects) {
+    if (x.id == o.id || !_blocks(room, x) || _under.contains(x.kind)) continue;
+    final n = box(x);
+    final overlapB = me.$2 < n.$4 && n.$2 < me.$4, overlapA = me.$1 < n.$3 && n.$1 < me.$3;
+    if (overlapB) {
+      for (final g in [n.$1 - me.$3, n.$3 - me.$1]) {
+        if (g.abs() > 0.5 && g.abs() <= reach && (da == null || g.abs() < da.abs())) da = g;
+      }
+    }
+    if (overlapA) {
+      for (final g in [n.$2 - me.$4, n.$4 - me.$2]) {
+        if (g.abs() > 0.5 && g.abs() <= reach && (db == null || g.abs() < db.abs())) db = g;
+      }
+    }
+  }
+  final (a0, b0) = (o.a, o.b);
+  if (da != null) o.a += da;
+  if (db != null) o.b += db;
+  if (collisions(room, o).isNotEmpty) {
+    o.a = a0;
+    o.b = b0;
+  }
+}
 
 /// True when two convex polygons overlap with some area (separating axis).
 bool _overlap(List<(double, double)> p, List<(double, double)> q) {
@@ -582,7 +842,7 @@ const defaultSizes = <String, (double, double, double)>{
   'table': (1200, 600, 740),
   'monitor': (610, 180, 420),
   'tower': (210, 450, 460),
-  'laptop': (330, 230, 220), // open
+  'laptop': (330, 300, 208), // open, lid at about 110°
   'phone': (80, 165, 10),
   'tablet': (250, 165, 8),
   'speaker': (180, 250, 300),
@@ -659,7 +919,7 @@ Room starterRoom(Map<String, Report> reports, Map<String, Thing> things, {String
   var deskSpot = 0;
   // Spots along the desk's two arms, from the corner out.
   (double, double, double) spot() {
-    const spots = [(1250.0, 350.0, 0.0), (350.0, 1250.0, 90.0), (950.0, 300.0, 0.0), (300.0, 950.0, 90.0), (1450.0, 420.0, 0.0), (420.0, 1450.0, 90.0)];
+    const spots = [(1250.0, 350.0, 0.0), (350.0, 1250.0, 90.0), (950.0, 560.0, 0.0), (560.0, 950.0, 90.0), (1450.0, 420.0, 0.0), (420.0, 1450.0, 90.0)];
     return spots[deskSpot++ % spots.length];
   }
 
@@ -677,9 +937,9 @@ Room starterRoom(Map<String, Report> reports, Map<String, Thing> things, {String
           id: roomObjectId(room, display), kind: 'tower', name: display, a: 1300, b: 300, w: w, d: d, h: h, rot: 0, observes: r.id, alsoObserves: also, guess: true));
       final (mw, md, mh) = defaultSizes['monitor']!;
       room.objects.add(RoomObject(
-          id: roomObjectId(room, '$display-screen-1'), kind: 'monitor', name: '$display screen', a: 650, b: 260, w: mw, d: md, h: mh, rot: 20, on: 'desk', shows: r.id, guess: true));
+          id: roomObjectId(room, '$display-screen-1'), kind: 'monitor', name: '$display screen', a: 720, b: 235, w: mw, d: md, h: mh, rot: 20, on: 'desk', shows: r.id, guess: true));
       room.objects.add(RoomObject(
-          id: roomObjectId(room, '$display-screen-2'), kind: 'monitor', name: '$display screen 2', a: 260, b: 650, w: mw, d: md, h: mh, rot: 70, on: 'desk', shows: r.id, guess: true));
+          id: roomObjectId(room, '$display-screen-2'), kind: 'monitor', name: '$display screen 2', a: 235, b: 720, w: mw, d: md, h: mh, rot: 70, on: 'desk', shows: r.id, guess: true));
       // Its audio interfaces go in the left rack.
       for (final t in unique(things.values.where((t) => t.report.node?.type == 'audio-interface' && hostMachine(t) == key))) {
         stack(leftRack, t.report.name, t.id, 1);
