@@ -1,0 +1,95 @@
+{
+  "id": "tecmojo-11120102-16u",
+  "name": "Tecmojo 16U Open Frame Network Rack",
+  "maker": "Tecmojo",
+  "model": "11120102",
+  "size": {
+    "w": 520,
+    "d": 512,
+    "h": 712,
+    "src": 0,
+    "basis": "spec"
+  },
+  "colors": {
+    "case": "black cold-rolled steel",
+    "src": 3,
+    "basis": "spec"
+  },
+  "parts": [
+    {
+      "name": "Left and right side frames (E)",
+      "src": 1,
+      "basis": "spec",
+      "notes": "Each side frame joins a front upright to a rear upright. The side is open. Side-facing slots are on a perpendicular face to the round mounting holes."
+    },
+    {
+      "name": "Top cover (A)",
+      "src": 2,
+      "basis": "photo",
+      "notes": "Separate sheet below the upper rail lips, with two rear corner grommets. The four cover fasteners point down into the side frames in manual step 2. Recess depth and cover thickness are unmeasured."
+    },
+    {
+      "name": "Top and bottom front beams (B, D)",
+      "src": 1,
+      "basis": "spec",
+      "notes": "Thin vented plates with end tabs seated against the upright faces. Each end has two M6 structural fasteners. The upper beam carries the Tecmojo mark. The mounting flange is behind the tab and its exposed holes continue below or above it."
+    },
+    {
+      "name": "Rear beams (G)",
+      "src": 4,
+      "basis": "photo",
+      "notes": "Separate upper and lower plates with wall-mount keyholes near both ends and horizontal slots."
+    },
+    {
+      "name": "Leveling feet (N)",
+      "src": 1,
+      "basis": "spec",
+      "notes": "Four screw-in feet in the no-caster kit. The chassis dimensions do not establish foot extension."
+    }
+  ],
+  "photos": [
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__1.jpg?v=1747875126&width=1200",
+      "view": "three-quarter",
+      "src": 2
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__6.jpg?v=1747875126&width=1200",
+      "view": "three-quarter",
+      "src": 4
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0923/0001/7947/files/AV_-_-11120101_11120102_11120103.pdf?v=1759800997#page=1",
+      "what": "Tecmojo manual p. 1, metric envelope, capacity and assembled drawing",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0923/0001/7947/files/AV_-_-11120101_11120102_11120103.pdf?v=1759800997#page=2",
+      "what": "Tecmojo manual p. 2, parts A–G, hardware J–N and assembly diagrams",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__1.jpg?v=1747875126&width=1200",
+      "what": "Tecmojo front-right product photo, plate joints and cover recess",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__2.jpg?v=1747875126&width=1200",
+      "what": "Tecmojo dimension graphic, steel construction and EIA/ECA-310-E compliance",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__6.jpg?v=1747875126&width=1200",
+      "what": "Tecmojo rear-right product photo, wall-mount keyholes and shelf support interfaces",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://www.nrsga.com/wp-content/uploads/2014/06/ELC-12-40-MD_IOM.pdf#page=3",
+      "what": "Equipment manufacturer's installation manual, nominal EIA rail centres and hole pitch",
+      "seen": "2026-12-04"
+    }
+  ],
+  "notes": "The front and rear each have a left and right equipment flange. Each flange has one column of round tapped equipment holes, as visible in sources 2 and 4. The nominal EIA equipment-hole centres are 465.1 mm apart across the rack, with repeated 15.875, 15.875 and 12.7 mm vertical spacing. This is inferred from the compliance in source 3 and the standard interface described in source 5. The product-specific height of the first centre, structural fastener centres, rail inset and usable slot range with the plates installed are unmeasured. Source 1 distinguishes the M6 structural fasteners from the supplied 10-32 equipment screws. Screw heads cover occupied holes with the beam plates and shelf ears in place. The trays (C) and their supports (F) have a separate reference record, tecmojo-11120102-shelf."
+}
