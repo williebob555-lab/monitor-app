@@ -1,5 +1,8 @@
 # Shapes: making things for the room without code
 
+Real equipment is built from a spec by the modeling pipeline: see
+[MODELING.md](MODELING.md). This page is the shape file format it writes.
+
 Wilson (2026-12-01): "a standardized system of modelling in order to create
 new objects without explicit coding ... primitives, colors, textures ...
 that I can task you or even my smaller local model to use to faithfully

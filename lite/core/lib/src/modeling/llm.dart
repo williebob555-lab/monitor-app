@@ -342,3 +342,51 @@ List<String> _factProblems(List<String> specProblems) => [
       for (final p in specProblems)
         if (p.startsWith('size.')) p.replaceAll(RegExp(r' mm is marked spec but'), ' (after unit conversion) is not what the source prints:').replaceAll('copy it from the text or mark size basis estimated', 'copy the number and its unit exactly as printed') else p,
     ];
+
+/// How close a spec a model wrote ([got]) is to a checked one ([gold]):
+/// the scorecard for choosing a local model (docs/MODELING.md). Sizes
+/// count when within 1 %; parts are compared by kind and count per face
+/// (printing, logos and screws aside: text rarely lists them).
+({double score, List<String> misses}) scoreSpec(Map<String, Object?> got, Map<String, Object?> gold) {
+  final misses = <String>[];
+  var points = 0.0, total = 0.0;
+  final gs = gold['size'] as Map, ms = got['size'] is Map ? got['size'] as Map : const {};
+  for (final k in ['w', 'd', 'h']) {
+    total += 1;
+    final g = (gs[k] as num).toDouble(), m = (ms[k] as num?)?.toDouble();
+    if (m != null && (m - g).abs() <= g * 0.01) {
+      points += 1;
+    } else {
+      misses.add('size.$k: ${m ?? 'missing'} (should be $g)');
+    }
+  }
+  total += 1;
+  final gForm = ((gold['build'] as Map?)?['form']) ?? 'desktop', mForm = ((got['build'] as Map?)?['form']) ?? 'desktop';
+  if (gForm == mForm) {
+    points += 1;
+  } else {
+    misses.add('form: $mForm (should be $gForm)');
+  }
+  Map<String, int> kinds(Map<String, Object?> spec, String face) {
+    final out = <String, int>{};
+    final f = (spec['faces'] as Map?)?[face];
+    for (final i in (f is Map ? f['items'] as List? : null) ?? const []) {
+      final k = (i as Map)['kind'] as String;
+      if (const {'label', 'logo', 'screw', 'led'}.contains(k)) continue;
+      out[k] = (out[k] ?? 0) + 1;
+    }
+    return out;
+  }
+
+  for (final face in ['front', 'back']) {
+    final g = kinds(gold, face), m = kinds(got, face);
+    for (final k in {...g.keys, ...m.keys}) {
+      final a = g[k] ?? 0, b = m[k] ?? 0;
+      final most = a > b ? a : b;
+      total += most;
+      points += a < b ? a : b;
+      if (a != b) misses.add('$face $k: $b (should be $a)');
+    }
+  }
+  return (score: total == 0 ? 0 : points / total, misses: misses);
+}

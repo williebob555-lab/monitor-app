@@ -184,7 +184,11 @@ class ShapePageState extends State<ShapePage> {
     final root = widget.root;
     final d = describe.text.trim();
     if (root == null || d.isEmpty) return;
-    final id = requestAi(root, widget.me, 'shape', text: '''
+    // Page text under "Source: https://..." lines goes as it is: the model
+    // only reads the facts and the builder makes the model (docs/MODELING.md).
+    final id = RegExp(r'^Source:\s*https?://', multiLine: true, caseSensitive: false).hasMatch(d)
+        ? requestAi(root, widget.me, 'shape', text: d)
+        : requestAi(root, widget.me, 'shape', text: '''
 $d
 
 Model the whole solid and the visible hardware from front, side and back

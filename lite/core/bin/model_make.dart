@@ -5,6 +5,12 @@
 //   dart run bin/model_make.dart <spec.json | folder> [--out <dir>] [--install]
 //   dart run bin/model_make.dart --ask <source.txt> --id <id> \
 //       [--endpoint http://127.0.0.1:11434] [--model qwen3:8b] [--out <dir>]
+//   dart run bin/model_make.dart --eval ../shapes/eval [--endpoint ...] [--model ...]
+//
+// --eval is the scorecard: for each lite/shapes/eval/<id>/source.txt the
+// model fills a fact sheet, and the spec it makes is scored against the
+// checked spec lite/shapes/specs/<id>.json (sizes, form, parts by kind and
+// count per face). Run it for each model you're choosing between.
 //
 // A spec is lite/shapes/specs/<id>.json (docs/COLLABORATION.md section 1).
 // Each spec is checked, built and the result checked again exactly as the
@@ -19,7 +25,7 @@ import 'dart:io';
 import 'package:monitor_core/monitor_core.dart';
 
 Future<void> main(List<String> args) async {
-  String? out, ask, id, endpoint, model;
+  String? out, ask, id, endpoint, model, eval;
   var install = false;
   final paths = <String>[];
   for (var i = 0; i < args.length; i++) {
@@ -30,6 +36,8 @@ Future<void> main(List<String> args) async {
         install = true;
       case '--ask':
         ask = args[++i];
+      case '--eval':
+        eval = args[++i];
       case '--id':
         id = args[++i];
       case '--endpoint':
@@ -47,6 +55,32 @@ Future<void> main(List<String> args) async {
   out ??= '${Directory.systemTemp.path}/models';
   var bad = 0;
 
+  if (eval != null) {
+    final llm = LocalModel(endpoint: endpoint ?? defaultEndpoint, model: model ?? defaultLocalModel);
+    var sum = 0.0, n = 0;
+    for (final d in Directory(eval).listSync().whereType<Directory>().toList()..sort((a, b) => a.path.compareTo(b.path))) {
+      final cid = d.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      final gold = File('../shapes/specs/$cid.json');
+      final src = File('${d.path}/source.txt');
+      if (!gold.existsSync() || !src.existsSync()) continue;
+      final t0 = DateTime.now();
+      final res = await specFromText(llm, id: cid, sourceText: src.readAsStringSync());
+      final secs = DateTime.now().difference(t0).inSeconds;
+      n++;
+      if (res.spec == null) {
+        stdout.writeln('$cid: 0% (no usable spec after ${res.attempts} tries, ${secs}s): ${res.problems.take(3).join(' ')}');
+        continue;
+      }
+      final sc = scoreSpec(res.spec!, (jsonDecode(gold.readAsStringSync()) as Map).cast<String, Object?>());
+      sum += sc.score;
+      stdout.writeln('$cid: ${(sc.score * 100).round()}% (${res.attempts} tries, ${secs}s)');
+      for (final m in sc.misses) {
+        stdout.writeln('  $m');
+      }
+    }
+    stdout.writeln('${llm.model}: ${n == 0 ? 'no cases' : '${(sum / n * 100).round()}% over $n case(s)'}');
+    return;
+  }
   if (ask != null) {
     if (id == null) {
       stderr.writeln('--ask needs --id <maker-model> for the spec it writes.');
