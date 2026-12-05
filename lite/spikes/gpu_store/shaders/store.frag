@@ -21,6 +21,7 @@ in float v_depth;
 in vec2 v_st;
 in vec2 v_scale;
 in vec4 v_rect;
+in float v_shine;
 in float v_mode;
 
 uniform sampler2D atlas_tex;
@@ -81,6 +82,15 @@ vec3 paint(float foot_mm) {
 }
 
 void main() {
+  // Glass (drawn last, blended, no depth written): the CPU renderer's
+  // tint, 17% in a reflection band about every 1.2 m along the pane, 7%
+  // elsewhere; premultiplied.
+  if (v_mode > 3.5) {
+    float band = mod((v_st.x + v_st.y * 0.6) / 150.0, 8.0);
+    float a = band < 0.9 ? 0.17 : 0.07;
+    frag_color = vec4(v_color * a, a);
+    return;
+  }
   // Lamp faces (no normal) glow at their own colour.
   if (dot(v_normal, v_normal) < 0.01) {
     frag_color = vec4(v_color, 1.0);
@@ -102,6 +112,10 @@ void main() {
   }
   float amb = frag_info.settings.x;
   vec3 light = vec3(0.0);
+  // The glint: a lamp's mirror image on metal or glass, where the half-way
+  // vector between the light and the eye meets the normal.
+  vec3 spec = vec3(0.0);
+  vec3 eye = normalize(frag_info.eye.xyz - v_world);
   int count = int(frag_info.settings.z);
   for (int i = 0; i < 48; i++) {
     if (i >= count) break;
@@ -122,6 +136,10 @@ void main() {
     }
     float e = frag_info.light_pos[i].w * lam / (1.0 + d2);
     light += e * frag_info.light_tint[i].rgb;
+    if (v_shine > 0.5) {
+      float nh = dot(n, normalize(l + eye));
+      if (nh > 0.0) spec += pow(nh, v_shine) * e / max(lam, 0.05) * frag_info.light_tint[i].rgb;
+    }
   }
   vec3 mult = vec3(amb);
   float lum = (light.r + light.g + light.b) / 3.0;
@@ -138,7 +156,19 @@ void main() {
     float t = clamp((f - lo - 0.3) / 0.4, 0.0, 1.0);
     float banded = (t > th ? lo + 1.0 : lo) / steps;
     float q = min(banded, frag_info.settings.w - amb) / lum;
+    // A pale paint has little headroom: stop just short of white so it
+    // keeps its hue instead of spraying white specks.
+    float peak = max(albedo.r, max(albedo.g, albedo.b));
+    float most = max(light.r, max(light.g, light.b));
+    if (peak > 0.0 && most > 0.0) q = min(q, max(0.0, (0.96 / peak - amb) / most));
     mult = amb + light * q;
   }
-  frag_color = vec4(clamp(albedo * mult, 0.0, 1.0), 1.0);
+  vec3 c = clamp(albedo * mult, 0.0, 1.0);
+  float sl = (spec.r + spec.g + spec.b) / 3.0;
+  if (sl > 0.12) {
+    // Two hard steps toward the light's colour, no dither: a crisp spot.
+    float f = sl > 0.4 ? 0.7 : 0.38;
+    c = mix(c, min(vec3(1.0), spec / sl), f);
+  }
+  frag_color = vec4(c, 1.0);
 }

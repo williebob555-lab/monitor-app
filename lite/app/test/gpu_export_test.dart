@@ -6,10 +6,13 @@
 // Skipped unless GPU_EXPORT names the output folder (store.bin,
 // atlas.bin and store.json are written there).
 //
-// Per vertex, 19 floats: position (3), normal (3), colour (3), owner (1),
+// Per vertex, 20 floats: position (3), normal (3), colour (3), owner (1),
 // face point in mm (2), mm per texture repeat (2), atlas rect of the
-// finest level in atlas pixels (4), mode (1: 0 plain, 1 artwork clamped,
-// 2 tiled finish, 3 wood grain).
+// finest level in atlas pixels (4), shine (1, [shine]), mode (1: 0 plain,
+// 1 artwork clamped,
+// 2 tiled finish, 3 wood grain, 4 glass). Glass comes last, after every
+// opaque triangle ('glass' in store.json counts its triangles), so the
+// spike can draw it over the scene, blended, without writing depth.
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -103,6 +106,17 @@ class _Atlas {
   }
 }
 
+/// How sharply a part catches light, as the visual thread's shineOf
+/// (core room_view.dart on its branch): 0 matte; metal 24; glass, screens
+/// and lenses 60, the sharper the glint.
+double shine(String color, [String? decor]) {
+  if (decor == 'glass' || decor == 'screen' || decor == 'clear') return 60;
+  const metal = {'steel', 'chrome', 'nickel', 'metal', 'silver', 'brass', 'gold', 'screw', 'bolt', 'fret', 'frets', 'string', 'strings', 'hardware', 'aluminium', 'aluminum'};
+  if (color == 'glass' || color == 'lens') return 60;
+  if (metal.contains(color)) return 24;
+  return 0;
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final out = Platform.environment['GPU_EXPORT'];
@@ -138,7 +152,7 @@ void main() {
 
     /// Face [f] as triangles: [col] its colour; [paint] how it is painted
     /// (mode, mm per repeat, atlas rect).
-    void face(Face f, Color col, {bool glow = false, (int, (double, double), (int, int, int, int))? paint}) {
+    void face(Face f, Color col, {bool glow = false, double gloss = 0, (int, (double, double), (int, int, int, int))? paint}) {
       final c = f.corners;
       if (c.length < 3) return;
       faces++;
@@ -154,7 +168,7 @@ void main() {
           p.$1, p.$2, p.$3, n.$1, n.$2, n.$3, cr, cg, cb, owner.toDouble(),
           rel.$1 * ru.$1 + rel.$2 * ru.$2 + rel.$3 * ru.$3,
           rel.$1 * du.$1 + rel.$2 * du.$2 + rel.$3 * du.$3,
-          sw, sh, ax.toDouble(), ay.toDouble(), aw.toDouble(), ah.toDouble(), mode.toDouble(),
+          sw, sh, ax.toDouble(), ay.toDouble(), aw.toDouble(), ah.toDouble(), gloss, mode.toDouble(),
         ]);
       }
 
@@ -165,11 +179,17 @@ void main() {
       }
     }
 
-    // The CPU renderer's tone per face: tops two steps lighter, bottoms
-    // one darker, faces turned toward the room's light one lighter.
-    int tone(Face f) {
-      final n = f.normal;
-      return n.$3 > .55 ? 2 : (n.$3 < -.55 ? -1 : (n.$1 * .45 + n.$2 * .89 > 0 ? 1 : 0));
+    // The CPU renderer's tone per face. Modelled parts (scene.dart
+    // _solidFace): tops two steps lighter, bottoms one darker, faces
+    // turned toward the room's light one lighter. Plain boxes (_box): tops
+    // +2, bottoms -2, toward the light +1, away -1; inside a hollow part
+    // -2 (top) or -3.
+    bool toward(Face f) => f.normal.$1 * .45 + f.normal.$2 * .89 > 0;
+    int tone(Face f, SceneBox part, bool fine) {
+      final nz = f.normal.$3;
+      if (fine) return nz > .55 ? 2 : (nz < -.55 ? -1 : (toward(f) ? 1 : 0));
+      if (part.inner.contains(f.side)) return f.side == 'top' ? -2 : -3;
+      return switch (f.side) { 'top' => 2, 'bottom' => -2, _ => toward(f) ? 1 : -1 };
     }
 
     // The shell: floor, four walls, ceiling, facing in, in the room's
@@ -186,15 +206,20 @@ void main() {
     face(Face('wall', (l, r, h), (0, 0, -h), (-l, 0, 0)), px('grey', 6), paint: wallPaint);
 
     final lights = <Map<String, Object>>[];
+    final glass = <(Face, int)>[];
     for (final (i, o) in room.objects.indexed) {
       owner = i + 1;
       final shape = room.library.forObject(o.shape, o.kind);
       final solids = PixelProfiles.of(shape);
+      final fine = !solids.isEmpty || shape.tags.contains('fine detail');
       for (final part in boxesOf(room, o)) {
         final (ramp, step) = part.ink;
         for (final f in solids.allFaces(part) ?? part.faces()) {
           final d = part.decorOn(f.side);
-          if (d == 'clear') continue;
+          if (d == 'clear') {
+            glass.add((f, owner));
+            continue;
+          }
           if (d == 'light') {
             face(f, px('amber', 4), glow: true);
             final c = f.corners;
@@ -209,17 +234,24 @@ void main() {
             lights.add({'at': at, 'dir': [n.$1, n.$2, n.$3], 'cone': math.cos(deg * math.pi / 180), 'power': power, 'range': range, 'tint': tint});
             continue;
           }
-          final col = px(ramp, step + tone(f));
+          final col = px(ramp, step + tone(f, part, fine));
           final art = d != null && d.startsWith('panel:') ? Textures.shapePixels(d.substring(6)) : null;
+          final gloss = shine(ramp, d);
           if (art != null && art.width > 0) {
-            face(f, col, paint: (1, (f.width, f.height), atlas.add(d!, art.width, art.height, art.rgba)));
+            face(f, col, gloss: gloss, paint: (1, (f.width, f.height), atlas.add(d!, art.width, art.height, art.rgba)));
           } else if (d == 'wood') {
             face(f, col, paint: (3, (1.0, 1.0), (0, 0, 1, 1)));
           } else {
-            face(f, col);
+            face(f, col, gloss: gloss);
           }
         }
       }
+    }
+    final opaque = v.length ~/ 60;
+    // The CPU renderer's glass tint (cyan 4); the shader adds its bands.
+    for (final (f, o) in glass) {
+      owner = o;
+      face(f, px('cyan', 4), paint: (4, (1.0, 1.0), (0, 0, 1, 1)));
     }
     final bytes = Float32List.fromList(v);
     final (aw, ah, apx) = atlas.bake();
@@ -229,14 +261,15 @@ void main() {
     File('$out/store.json').writeAsStringSync(jsonEncode({
       'objects': room.objects.length,
       'faces': faces,
-      'floats': 19,
-      'triangles': v.length ~/ 57,
+      'floats': 20,
+      'triangles': v.length ~/ 60,
+      'glass': v.length ~/ 60 - opaque,
       'room': [l, r, h],
       'atlas': [aw, ah],
       'lights': lights,
     }));
     // ignore: avoid_print
-    print('objects ${room.objects.length}, faces $faces, triangles ${v.length ~/ 57}, lights ${lights.length}, '
+    print('objects ${room.objects.length}, faces $faces, triangles ${v.length ~/ 60} (glass ${v.length ~/ 60 - opaque}), lights ${lights.length}, '
         'atlas ${aw}x$ah (${atlas.rects.length} images), ${(bytes.lengthInBytes / 1e6).toStringAsFixed(1)} MB');
   }, skip: out == null ? 'set GPU_EXPORT to an output folder' : false);
 }

@@ -11,6 +11,7 @@ in float owner;
 in vec2 st;
 in vec2 scale;
 in vec4 rect;
+in float shine;
 in float mode;
 
 out vec3 v_world;
@@ -20,6 +21,7 @@ out float v_owner;
 out vec2 v_st;
 out vec2 v_scale;
 out vec4 v_rect;
+out float v_shine;
 out float v_mode;
 out float v_depth;
 
@@ -34,6 +36,7 @@ void main() {
   v_st = st;
   v_scale = scale;
   v_rect = rect;
+  v_shine = shine;
   v_mode = mode;
   gl_Position = frame_info.mvp * vec4(position, 1.0);
   // Distance ahead of the eye, metres (the projection's w is in mm).

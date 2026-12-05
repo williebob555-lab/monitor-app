@@ -177,7 +177,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     final fps = _intervals.isEmpty ? 0 : 1000 / (_intervals.reduce((a, b) => a + b) / _intervals.length);
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(children: [
+      body: Stack(fit: StackFit.expand, children: [
         if (img != null) Positioned.fill(child: RawImage(image: img, fit: BoxFit.fill, filterQuality: FilterQuality.none)),
         SafeArea(
           child: Padding(
@@ -229,6 +229,7 @@ class _Shot {
 class _Store {
   _Store(ByteData bin, Map<String, Object?> info, gpu.ShaderLibrary lib)
       : triangles = info['triangles'] as int,
+        glass = (info['glass'] as int?) ?? 0,
         objects = info['objects'] as int,
         room = [for (final x in info['room'] as List) (x as num).toDouble()],
         _lights = (info['lights'] as List).cast<Map<String, Object?>>(),
@@ -279,7 +280,7 @@ class _Store {
     );
   }
 
-  final int triangles, objects, lights;
+  final int triangles, glass, objects, lights;
   final List<double> room;
   final List<Map<String, Object?>> _lights;
   late final gpu.DeviceBuffer _vertices;
@@ -306,7 +307,8 @@ class _Store {
     }
 
     final n = math.min(48, _lights.length);
-    v4(set, .72, 5, n.toDouble(), 1.18);
+    // The CPU store's lighting: ambient .7, 6 bands, lit faces up to 1.3 x.
+    v4(set, .7, 6, n.toDouble(), 1.3);
     for (var i = 0; i < n; i++) {
       final l = _lights[i];
       List<double> f(String k) => [for (final x in l[k] as List) (x as num).toDouble()];
@@ -399,15 +401,34 @@ class _Store {
         ..setDepthWriteEnable(true)
         ..setDepthCompareOperation(gpu.CompareFunction.less)
         ..setCullMode(gpu.CullMode.none);
-      if (pipeline == _pipeline) {
-        pass
-          ..bindUniform(_fragSlot, fragView)
-          ..bindTexture(_atlasTex, _atlas);
-      }
-      pass.bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: _vertices.sizeInBytes));
+      // Opaque triangles first; then (lit pass only) the glass, blended
+      // over them, tested against depth but not writing it, so nothing
+      // behind a pane is lost.
+      final opaque = triangles - glass;
       for (final mvp in mvps) {
-        pass.bindUniform(_frameSlot, mvp);
-        pass.draw(triangles * 3);
+        pass
+          ..bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: opaque * _triangleBytes))
+          ..bindUniform(_frameSlot, mvp);
+        if (pipeline == _pipeline) {
+          pass
+            ..bindUniform(_fragSlot, fragView)
+            ..bindTexture(_atlasTex, _atlas);
+        }
+        pass.draw(opaque * 3);
+      }
+      if (pipeline == _pipeline && glass > 0) {
+        pass
+          ..setDepthWriteEnable(false)
+          ..setColorBlendEnable(true)
+          ..setColorBlendEquation(gpu.ColorBlendEquation());
+        for (final mvp in mvps) {
+          pass
+            ..bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: opaque * _triangleBytes, lengthInBytes: glass * _triangleBytes))
+            ..bindUniform(_frameSlot, mvp)
+            ..bindUniform(_fragSlot, fragView)
+            ..bindTexture(_atlasTex, _atlas)
+            ..draw(glass * 3);
+        }
       }
     }
     final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: output)));
@@ -434,6 +455,9 @@ class _Store {
     _host.reset();
     return output.asImage();
   }
+
+  /// Bytes per triangle in the vertex buffer (3 vertices of 20 floats).
+  static const _triangleBytes = 3 * 20 * 4;
 
   /// Whether render targets read back upside down on this backend.
   bool flipV = false;
