@@ -54,6 +54,7 @@ void main() {
         ('5-side-close', RoomCamera(target: (1200, 840, u10), yaw: 180, pitch: 0, zoom: 5)),
         ('6-rear', RoomCamera(target: (1200, 600, 360), yaw: 90, pitch: 15, zoom: .8)),
         ('7-angle-close', RoomCamera(target: (1200 - 180, 860, u10 - 60), yaw: 235, pitch: 20, zoom: 3)),
+        ('9-shelf', RoomCamera(target: (1200, 650, 0.4 + 4 * 44.45), yaw: 225, pitch: 30, zoom: 2)),
         if (yawArg != null) ('8-custom', RoomCamera(target: (1200, 600, 360), yaw: double.parse(yawArg), pitch: 25, zoom: 1)),
       ]) {
         final key = GlobalKey();

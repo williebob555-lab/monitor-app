@@ -237,13 +237,15 @@ class RoomPainter extends CustomPainter {
       final faces = [for (final part in parts) profiles.faces(part, cam)];
       final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
           d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
-      if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
+      final perforated = shape.tags.contains('perforated');
+      if (fineDetail && !hasLiveArtwork) {
         for (final (i, part) in parts.indexed) {
           for (final face in faces[i]) {
             final d = part.decorOn(face.side);
             surfaces.add(d == 'light'
                 ? SceneSurface((geometry: face, colour: px('amber', 4), artwork: null, hairline: false, grain: false, glass: null), owner, glow: true)
-                : SceneSurface(_solidFace(part, face), owner, clear: d == 'clear', shine: shineOf(part.color, d)));
+                : SceneSurface(_solidFace(part, face), owner, clear: d == 'clear', shine: shineOf(part.color, d),
+                    cutout: perforated && part.prim == 'panel' && d != null && d.startsWith('panel:')));
           }
         }
         continue;

@@ -132,6 +132,14 @@ class _ProjectedFace {
   P3? _o, _r, _d, _n;
   double _focal = 1;
 
+  /// Perforated sheet: the artwork's see-through texels are holes, so the
+  /// depth pass looks through them at whatever is behind. Holes are cut
+  /// only while a screen pixel covers at most [_holeFootprint] texels;
+  /// farther away the sheet is drawn solid in its own colour, so small
+  /// holes never shimmer as the camera moves.
+  bool cutout = false;
+  static const _holeFootprint = 1.6;
+
   static _ProjectedFace? make(SolidFace face, RoomCamera camera) {
     final f = face.geometry;
     if (camera.perspective) return _makePerspective(face, camera);
@@ -240,6 +248,13 @@ class _ProjectedFace {
       t = _det(r, m, (-rx, -ry, -1.0)) / det3;
       depth = _det(r, d, m) / det3;
       if (depth < RoomCamera.near) return;
+      if (face.artwork case final art? when cutout) {
+        final n = _n!;
+        final cos = (n.$1 * rx + n.$2 * ry + n.$3).abs() / math.sqrt(rx * rx + ry * ry + 1);
+        final foot = depth / _focal / math.max(cos, .08);
+        final texel = face.geometry.width / art.width;
+        if (foot / texel <= _holeFootprint && art.holeAt(s, t)) return;
+      }
       if (face.artwork case final TiledPixels tiled) {
         // How much of the face this pixel covers: depth / focal mm across,
         // stretched by how obliquely the ray meets the face.
@@ -257,6 +272,11 @@ class _ProjectedFace {
       s = (dx * v.$2 - dy * v.$1) / det;
       t = (u.$1 * dy - u.$2 * dx) / det;
       depth = origin.$3 + s * u.$3 + t * v.$3;
+      if (face.artwork case final art? when cutout) {
+        final g = face.geometry;
+        final foot = math.sqrt(g.width * g.height / det.abs());
+        if (foot / (g.width / art.width) <= _holeFootprint && art.holeAt(s, t)) return;
+      }
     }
     if (depth >= depths[at]) return;
     final base = face.colour.toARGB32(), art = face.artwork;
@@ -381,7 +401,10 @@ double _det(P3 a, P3 b, P3 c) =>
 /// own millimetres and clipped to exactly the pixels where this surface is
 /// the nearest thing.
 class SceneSurface {
-  SceneSurface(this.look, this.owner, {this.draw, this.clear = false, this.glow = false, this.shine = 0});
+  SceneSurface(this.look, this.owner, {this.draw, this.clear = false, this.glow = false, this.shine = 0, this.cutout = false});
+
+  /// Its artwork's see-through texels are holes ([_ProjectedFace.cutout]).
+  final bool cutout;
 
   /// How sharply it catches a light ([shineOf]): 0 matte; metal and glass
   /// get a banded glint where a lamp's reflection meets the eye.
@@ -611,6 +634,7 @@ SceneHits paintScene(
   final panes = <_ProjectedFace>[];
   for (final (index, surface) in surfaces.indexed) {
     final face = _ProjectedFace.make(surface.look, camera);
+    if (surface.cutout) face?.cutout = true;
     if (surface.clear) {
       if (face != null) panes.add(face);
       continue;
