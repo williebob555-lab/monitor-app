@@ -52,6 +52,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     _Shot('debug-3-modes', 2, 2),
     _Shot('debug-3-owners', 2, 3),
     _Shot('debug-atlas', 2, 4),
+    _Shot('debug-1-cover', 0, 5),
   ];
   int _shotIndex = -1, _shotFrames = 0;
   bool get _reviewing => _auto && _t >= 32;
@@ -250,7 +251,14 @@ class _Store {
     if (size[0] != 2048 || size[1] != 2048) throw StateError('atlas must be 2048 x 2048 (store.frag kAtlas), got $size');
     debugPrint('SPIKE uniforms size=${_fragSlot.sizeInBytes} eye=${_fragSlot.getMemberOffsetInBytes('eye')} '
         'settings=${_fragSlot.getMemberOffsetInBytes('settings')} light_pos=${_fragSlot.getMemberOffsetInBytes('light_pos')} '
-        'light_dir=${_fragSlot.getMemberOffsetInBytes('light_dir')} light_tint=${_fragSlot.getMemberOffsetInBytes('light_tint')}');
+        'light_dir=${_fragSlot.getMemberOffsetInBytes('light_dir')} light_tint=${_fragSlot.getMemberOffsetInBytes('light_tint')} '
+        'room=${_fragSlot.getMemberOffsetInBytes('room')}');
+    _heightTex = frag.getUniformSlot('height_tex');
+    final roomAt = _fragSlot.getMemberOffsetInBytes('room') ?? 32;
+    _fragInfo
+      ..setFloat32(roomAt, room[0] / 1000, Endian.little)
+      ..setFloat32(roomAt + 4, room[1] / 1000, Endian.little);
+    _heightPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['HeightFragment']!);
     _idPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['IdFragment']!);
     final quad = lib['QuadVertex']!, outline = lib['OutlineFragment']!;
     _outlinePipeline = gpu.gpuContext.createRenderPipeline(quad, outline);
@@ -261,6 +269,43 @@ class _Store {
   }
 
   late final gpu.Texture _atlas;
+  late final gpu.UniformSlot _heightTex;
+  late final gpu.RenderPipeline _heightPipeline;
+
+  /// The overhead map ([_drawHeights]): drawn once, the store holds still.
+  gpu.Texture? _heights;
+
+  /// The height of the highest surface over each spot of the floor, seen
+  /// straight down (height.frag); 2048 x 2048 over the room, about 5 mm a
+  /// texel in a 10 m room.
+  void _drawHeights(gpu.CommandBuffer cmd) {
+    const size = 2048;
+    final map = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, size, size);
+    final depth = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, size, size, format: gpu.gpuContext.defaultDepthStencilFormat);
+    final (l, r) = (room[0], room[1]);
+    // Room x across, y up the map; higher z nearer (depth 1 - z / 4 m).
+    final ortho = vm.Matrix4.zero()
+      ..setEntry(0, 0, 2 / l)
+      ..setEntry(0, 3, -1)
+      ..setEntry(1, 1, 2 / r)
+      ..setEntry(1, 3, -1)
+      ..setEntry(2, 2, -1 / 4000)
+      ..setEntry(2, 3, 1)
+      ..setEntry(3, 3, 1);
+    final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(
+      gpu.ColorAttachment(texture: map, clearValue: vm.Vector4(0, 0, 1, 1)),
+      depthStencilAttachment: gpu.DepthStencilAttachment(texture: depth, depthClearValue: 1),
+    ));
+    pass
+      ..bindPipeline(_heightPipeline)
+      ..setDepthWriteEnable(true)
+      ..setDepthCompareOperation(gpu.CompareFunction.less)
+      ..setCullMode(gpu.CullMode.none)
+      ..bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: (triangles - glass) * _triangleBytes))
+      ..bindUniform(_frameSlot, _host.emplace(ByteData.sublistView(Float32List.fromList(ortho.storage))))
+      ..draw((triangles - glass) * 3);
+    _heights = map;
+  }
   late final gpu.UniformSlot _atlasTex;
   late final gpu.RenderPipeline _idPipeline, _outlinePipeline;
   late final gpu.UniformSlot _outlineInfo, _colourTex, _idTex;
@@ -292,11 +337,11 @@ class _Store {
 
   ByteData _packLights() {
     final slot = _fragSlot;
-    // eye, settings, 3 x 48 lights: 146 vec4s (std140).
-    final bytes = ByteData(math.max(slot.sizeInBytes ?? 0, 16 * 2 + 48 * 48));
-    final pos = slot.getMemberOffsetInBytes('light_pos') ?? 32;
-    final dir = slot.getMemberOffsetInBytes('light_dir') ?? 32 + 768;
-    final tint = slot.getMemberOffsetInBytes('light_tint') ?? 32 + 1536;
+    // eye, settings, room, 3 x 48 lights: 147 vec4s (std140).
+    final bytes = ByteData(math.max(slot.sizeInBytes ?? 0, 16 * 3 + 48 * 48));
+    final pos = slot.getMemberOffsetInBytes('light_pos') ?? 48;
+    final dir = slot.getMemberOffsetInBytes('light_dir') ?? 48 + 768;
+    final tint = slot.getMemberOffsetInBytes('light_tint') ?? 48 + 1536;
     final set = slot.getMemberOffsetInBytes('settings') ?? 16;
     void v4(int at, double x, double y, double z, double w) {
       bytes
@@ -368,6 +413,7 @@ class _Store {
     final proj = _perspective(fovY, w / h, 40, 20000);
 
     final cmd = gpu.gpuContext.createCommandBuffer();
+    if (_heights == null) _drawHeights(cmd);
     final frag = ByteData(_fragInfo.lengthInBytes)..buffer.asUint8List().setAll(0, _fragInfo.buffer.asUint8List());
     final eyeAt = _fragSlot.getMemberOffsetInBytes('eye') ?? 0;
     frag
@@ -375,9 +421,9 @@ class _Store {
       ..setFloat32(eyeAt + 4, eye.y / 1000, Endian.little)
       ..setFloat32(eyeAt + 8, eye.z / 1000, Endian.little)
       ..setFloat32(eyeAt + 12, focal, Endian.little);
-    if (debug == 1 || debug == 2 || debug == 4) {
+    if (debug == 1 || debug == 2 || debug == 4 || debug == 5) {
       final set = _fragSlot.getMemberOffsetInBytes('settings') ?? 16;
-      frag.setFloat32(set + 4, debug == 4 ? -3 : -debug.toDouble(), Endian.little);
+      frag.setFloat32(set + 4, debug == 4 ? -3 : (debug == 5 ? -4 : -debug.toDouble()), Endian.little);
     }
     final fragView = _host.emplace(frag);
     final mvps = [
@@ -412,7 +458,8 @@ class _Store {
         if (pipeline == _pipeline) {
           pass
             ..bindUniform(_fragSlot, fragView)
-            ..bindTexture(_atlasTex, _atlas);
+            ..bindTexture(_atlasTex, _atlas)
+            ..bindTexture(_heightTex, _heights!);
         }
         pass.draw(opaque * 3);
       }
@@ -427,6 +474,7 @@ class _Store {
             ..bindUniform(_frameSlot, mvp)
             ..bindUniform(_fragSlot, fragView)
             ..bindTexture(_atlasTex, _atlas)
+            ..bindTexture(_heightTex, _heights!)
             ..draw(glass * 3);
         }
       }

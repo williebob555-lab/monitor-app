@@ -6,6 +6,7 @@
 uniform FragInfo {
   vec4 eye;       // xyz eye, w = focal length in art pixels
   vec4 settings;  // x ambient, y steps, z light count, w max multiplier
+  vec4 room;      // x, y the room's floor in metres (the overhead map)
   vec4 light_pos[48];   // xyz position, w power
   vec4 light_dir[48];   // xyz direction (0 = omni), w cos(cone half angle)
   vec4 light_tint[48];  // rgb tint, w range
@@ -24,6 +25,7 @@ in float v_shine;
 in float v_mode;
 
 uniform sampler2D atlas_tex;
+uniform sampler2D height_tex;
 
 // The atlas is always 2048 x 2048 (gpu_export_test.dart). A constant, not
 // a uniform: the GLES backend dropped a struct member after the light
@@ -85,6 +87,22 @@ vec3 paint(float foot_mm) {
   return mix(base, t.rgb, t.a);
 }
 
+// Under something: an upward face with a surface above it (a shelf, the
+// case's top, a desk) gets less light, in two hard steps by how close the
+// cover is, as the CPU store's occlusion bands. Only upward faces: walls
+// and fronts would pick up the shadow of whatever hangs in front of them.
+float cover(vec3 n) {
+  if (n.z < 0.5) return 1.0;
+  vec2 uv = vec2(v_world.x / frag_info.room.x, 1.0 - v_world.y / frag_info.room.y);
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 1.0;
+  vec4 p = texture(height_tex, uv);
+  if (p.b > 0.5) return 1.0; // nothing above (cleared to blue)
+  float top = (floor(p.r * 255.0 + 0.5) * 256.0 + floor(p.g * 255.0 + 0.5)) / 65535.0 * 4.0;
+  float gap = top - v_world.z;
+  if (gap < 0.03) return 1.0;
+  return gap < 0.6 ? 0.62 : (gap < 1.5 ? 0.78 : 0.9);
+}
+
 vec4 shade() {
   // Glass (drawn last, blended, no depth written): the CPU renderer's
   // tint, 17% in a reflection band about every 1.2 m along the pane, 7%
@@ -105,7 +123,7 @@ vec4 shade() {
   // -2 the paint mode (red), atlas rect x (green, /1024) and width (blue,
   // /128).
   // -3 the atlas itself across the screen (its top-left 512 x 1024).
-  if (frag_info.settings.y < -2.5) {
+  if (frag_info.settings.y < -2.5 && frag_info.settings.y > -3.5) {
     return vec4(texture(atlas_tex, gl_FragCoord.xy / 1280.0).rgb, 1.0);
   }
   if (frag_info.settings.y < -1.5) {
@@ -114,7 +132,12 @@ vec4 shade() {
   if (frag_info.settings.y < -0.5) {
     return vec4(albedo, 1.0);
   }
-  float amb = frag_info.settings.x;
+  float under = cover(n);
+  // Review aid: -4 shows the cover term alone.
+  if (frag_info.settings.y < -3.5) {
+    return vec4(vec3(under), 1.0);
+  }
+  float amb = frag_info.settings.x * under;
   vec3 light = vec3(0.0);
   // The glint: a lamp's mirror image on metal or glass, where the half-way
   // vector between the light and the eye meets the normal.
@@ -138,7 +161,7 @@ vec4 shade() {
       if (c < cone) continue;
       lam *= clamp((c - cone) / 0.08, 0.0, 1.0);
     }
-    float e = frag_info.light_pos[i].w * lam / (1.0 + d2);
+    float e = frag_info.light_pos[i].w * lam / (1.0 + d2) * under;
     light += e * frag_info.light_tint[i].rgb;
     if (v_shine > 0.5) {
       float nh = dot(n, normalize(l + eye));

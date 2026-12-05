@@ -2,6 +2,7 @@
   "StoreVertex": {"type": "vertex", "file": "shaders/store.vert"},
   "StoreFragment": {"type": "fragment", "file": "shaders/store.frag"},
   "IdFragment": {"type": "fragment", "file": "shaders/id.frag"},
+  "HeightFragment": {"type": "fragment", "file": "shaders/height.frag"},
   "QuadVertex": {"type": "vertex", "file": "shaders/quad.vert"},
   "OutlineFragment": {"type": "fragment", "file": "shaders/outline.frag"}
 }
