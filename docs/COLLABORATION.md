@@ -720,3 +720,15 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
   no USB HID access by design): its UPS thing shows unknown values with a
   reason. Show the reason, not an error.
 * Windows and Android write no things (USB devices) yet.
+
+### Tecmojo reference handoff
+
+ChatGPT recorded the owned 16U Tecmojo rack and its removable shelf on
+chatgpt/equipment-reference. Use the [rack](../lite/shapes/specs/tecmojo-11120102-16u.json)
+and [shelf](../lite/shapes/specs/tecmojo-11120102-shelf.json) records for
+the next modeling pass. The assembly manual and product photos show the
+inset cover, different fasteners for the front beams and rack accessories,
+and the path from the shelf ears to the rear supports. The rack-hole pitch
+is nominal. The top hole origin, cover recess, and exact ear geometry
+still need measured views or dimensions. Compare the assembled model
+and the empty frame from the front and rear once review renders are up.

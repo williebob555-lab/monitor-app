@@ -1,0 +1,83 @@
+{
+  "id": "tecmojo-11120102-shelf",
+  "name": "Tecmojo 1U 14-inch Vented Rack Shelf",
+  "maker": "Tecmojo",
+  "model": "Shelf C supplied with SKU 11120102",
+  "size": {
+    "w": 482.6,
+    "d": 355.6,
+    "h": 44.45,
+    "src": 1,
+    "basis": "spec"
+  },
+  "colors": {
+    "case": "black",
+    "src": 2,
+    "basis": "photo"
+  },
+  "parts": [
+    {
+      "name": "Vented tray (C)",
+      "src": 2,
+      "basis": "photo",
+      "notes": "A horizontal tray with through-slots and shallow turned front lip. Its folded sides have visible inside creases and open cutouts."
+    },
+    {
+      "name": "Front mounting ears",
+      "src": 2,
+      "basis": "photo",
+      "notes": "Two front-facing ears with two visible fastener heads each. Their backs seat against the rail mounting faces. Their holes align with the same column as the exposed holes above and below. The tray projects rearward from the front mounting plane."
+    },
+    {
+      "name": "Rear supports (F)",
+      "src": 1,
+      "basis": "spec",
+      "notes": "One removable support per side in the supported installation. Each support overlaps the raised tray edge, and the side-facing adjustment slot takes M4.4 hardware in manual step 3. The far end reaches the rear upright."
+    }
+  ],
+  "photos": [
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__1.jpg?v=1747875126&width=1200",
+      "view": "three-quarter",
+      "src": 2
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__6.jpg?v=1747875126&width=1200",
+      "view": "three-quarter",
+      "src": 4
+    }
+  ],
+  "sources": [
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0923/0001/7947/files/AV_-_-11120101_11120102_11120103.pdf?v=1759800997#page=1",
+      "what": "Tecmojo manual p. 1, metric envelope, capacity and assembled drawing",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://cdn.shopify.com/s/files/1/0923/0001/7947/files/AV_-_-11120101_11120102_11120103.pdf?v=1759800997#page=2",
+      "what": "Tecmojo manual p. 2, parts A–G, hardware J–N and assembly diagrams",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__1.jpg?v=1747875126&width=1200",
+      "what": "Tecmojo front-right product photo, plate joints and cover recess",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__2.jpg?v=1747875126&width=1200",
+      "what": "Tecmojo dimension graphic, steel construction and EIA/ECA-310-E compliance",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://tecmojo.com/cdn/shop/files/1112010216U__6.jpg?v=1747875126&width=1200",
+      "what": "Tecmojo rear-right product photo, wall-mount keyholes and shelf support interfaces",
+      "seen": "2026-12-04"
+    },
+    {
+      "url": "https://www.nrsga.com/wp-content/uploads/2014/06/ELC-12-40-MD_IOM.pdf#page=3",
+      "what": "Equipment manufacturer's installation manual, nominal EIA rail centres and hole pitch",
+      "seen": "2026-12-04"
+    }
+  ],
+  "notes": "Tecmojo identifies the tray as 1U and 14 inches deep in manual p. 2 and supplies two trays in the kit. The listed dimensions are nominal mounting-envelope values. Width is the declared 19-inch equipment envelope in source 3, depth is the 14-inch conversion from source 1, and height is one rack unit based on the pitch in source 5. Deck width between folds, projection from the rail face, exact ear-hole centres and support extension limits are unmeasured. Keep the tray separately placeable and treat the support pair as removable."
+}
