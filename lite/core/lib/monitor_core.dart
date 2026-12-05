@@ -54,3 +54,4 @@ export 'src/remote.dart';
 export 'src/panelart/font.dart' show PixelFont, font3x5, font5x7;
 export 'src/panelart/palette.dart' show ramps, ledColours;
 export 'src/object_rules.dart';
+export 'src/model_standard.dart';

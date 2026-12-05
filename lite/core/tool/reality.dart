@@ -43,6 +43,7 @@ void main(List<String> args) {
   print('Catalog (${lib.shapes.length} models):');
   for (final s in lib.shapes.values) {
     checkShapeReality(s).forEach(say);
+    checkModelStandard(s).forEach(say);
   }
   print('\n$count problems: ${byRule.entries.map((e) => '${e.value} ${e.key}').join(', ')}');
   exit(count == 0 ? 0 : 1);

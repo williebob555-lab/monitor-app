@@ -427,87 +427,161 @@ def rack_ears(p, w, h, ear):
 
 
 def motu_828():
-    w, d, h = 482, 311, 44
-    body = 430
-    s = Shape('motu-828-2024', 'MOTU 828 (2024)', 'audio-interface', (w, d, h), {'case': 'grey.2', 'panel': 'grey.1'},
-              [{'url': 'https://www.soundonsound.com/node/4931501', 'what': 'front panel: 2 combo inputs with gain, 48V and pad, 3.9 in colour display, menu encoder, main volume, A/B, talkback, mute and mono, 2 headphone outputs, power', 'seen': SEEN},
-               {'url': 'https://fullcompass.com/prod/630010-motu-828-28x32-usb3-audio-interface-with-mixing-and-effects', 'what': 'dimensions and rear connectors', 'seen': SEEN}],
-              'Positions estimated from the published lists, not yet checked against a photo.', 'MOTU', '828 (2024)', ['audio interface', 'motu', 'rack', 'fine detail'])
-    f = Panel('motu-828-2024-front', w, h, rgb('grey', 1))
-    rack_ears(f, w, h, 26)
-    for x in (52, 102):
-        f.xlr_combo(x, 22)
-        f.knob(x + 24, 16, 6)
-        f.rect(x + 18, 28, 5, 4, rgb('grey', 3))
-        f.rect(x + 26, 28, 5, 4, rgb('grey', 3))
-    lcd(f, 160, 7, 99, 27)
-    f.knob(276, 16, 7)
-    f.rect(270, 28, 5, 4, rgb('grey', 3))
-    f.rect(279, 28, 5, 4, rgb('grey', 3))
-    f.knob(310, 22, 14, cap=rgb('grey', 4))
+    """MOTU 828 (2024), from MOTU's 828 User Guide: the front panel (page
+    11) and rear panel (page 12) photos, measured at about 1 px per mm,
+    and the rack note on page 9 (1U, 12.25 in deep, four 10-32 rack
+    screws). A one-piece black faceplate whose ends are the rack ears (the
+    "828" and MOTU marks sit on them between the two screw slots), a
+    folded steel sleeve behind it with an inset rear panel."""
+    from meshes import Mesh
+    W, DEPTH, H = 482.6, 311.0, 44.0
+    plate = 4.0
+    body_w, body_h = 440.0, 43.3                 # rear photo, scaled to the 1U height
+    knob_out = 18.0                              # the big knob's reach in front of the plate
+    front = DEPTH / 2                            # front of the big knob
+    face = front - knob_out                      # faceplate front
+    ears = face - plate                          # mounting plane
+    chassis_d = DEPTH - knob_out - plate
+    guide = 'https://cdn-data.motu.com/manuals/usb-c-audio/828_User_Guide.pdf'
+    s = Shape('motu-828-2024', 'MOTU 828 (2024)', 'audio-interface', (W, DEPTH, H), {'case': 'grey.1', 'panel': 'grey.1', 'knob': 'grey.8', 'big': 'grey.9', 'power': 'grey.0', 'button': 'grey.3'},
+              [{'url': guide, 'what': 'front panel photo and call-outs (page 11), rear panel photo and call-outs (page 12), rack mounting: 1U, 12.25 in (311 mm) deep, four 10-32 or M6 rack screws (page 9)', 'seen': '2026-12-05'}],
+              'Positions measured from the user guide photos (about 1 mm per pixel). Chassis width and the knob heights are estimated.', 'MOTU', '828 (2024)', ['audio interface', 'motu', 'rack', 'fine detail'])
+    s.j['sources'][-1]['seen'] = '2026-12-05'
+    f = Panel('motu-828-2024-front', W, H, rgb('grey', 1))
+    # Ears: the plate's ends, a screw slot top and bottom on the rail holes.
+    hx = (W - 465.1) / 2
+    for x in (hx, W - hx):
+        for y in (H - 38.1, H - 6.35):
+            f.d.rounded_rectangle([x - 4, y - 2.5, x + 4, y + 2.5], radius=2, fill=rgb('grey', 0))
+    f.text(4, 19, '828', rgb('grey', 11), 2)
+    f.text(W - 28, 19, 'MOTU', rgb('grey', 11), 1)
+    f.text(32, 3, 'MIC/LINE/INST', rgb('grey', 7))
+    for x in (35.9, 67.2):
+        f.xlr_combo(int(x), 22)
+        f.disc(int(x) + 12, 32, 2, rgb('grey', 9))        # lock tab
+    for i, x in enumerate((91.8, 114.0)):
+        f.jack635(int(x), 31)
+        f.text(int(x) - 1, 20, str(i + 1), rgb('grey', 8))
+    f.text(152, 4, 'GAIN', rgb('grey', 8))
+    for x, c in ((139.7, rgb('cyan', 4)), (152.2, rgb('red', 3)), (170.6, rgb('cyan', 4)), (182.6, rgb('red', 3))):
+        f.disc(int(x), 33, 2, c)
+    for (x, y, label) in ((203.6, 10.5, 'A/B'), (203.6, 22.3, 'A'), (203.6, 33.7, 'B'), (218.3, 10.5, 'MUTE'), (218.3, 22.3, 'MONO'), (218.3, 33.7, 'TALK')):
+        f.rect(int(x) - 6, int(y) - 4, 12, 8, rgb('grey', 0))     # the button's guide hole
+    # The display bay: a darker inset with the colour screen (blank: the room
+    # draws live levels on it, never made-up ones).
+    f.rect(233, 1, 124, H - 2, rgb('grey', 0))
+    f.rect(244, 6, 102, 34, rgb('grey', 0))
+    f.rect(245, 7, 100, 32, rgb('blue', 0))
+    f.text(368, 3, 'MENU', rgb('grey', 8))
+    f.rect(232, 0, 1, H, rgb('grey', 3))                         # seams of the display bay
+    f.rect(357, 0, 1, H, rgb('grey', 3))
+    for x in (369.2, 383.9):
+        f.rect(int(x) - 6, 30, 12, 8, rgb('grey', 0))
+    s.readout('front', 'audio.meters', 245, 7, 100, 32)
+    b = Panel('motu-828-2024-back', body_w - 3, body_h - 3, rgb('grey', 1))
+    bx = lambda x: x - 1.5     # rear photo is measured on the whole sleeve
+    b.iec(int(bx(17.2)), 19)
+    for y in (13, 29.6):
+        b.disc(int(bx(48.4)), int(y), 6, rgb('grey', 8))          # word clock BNC
+        b.disc(int(bx(48.4)), int(y), 3, rgb('grey', 0))
+    b.text(int(bx(62)), 9, 'MOTU', rgb('grey', 9))
+    b.text(int(bx(62)), 16, '828', rgb('grey', 11), 2)
+    for x in (89.8, 100.4, 114.0, 124.6):
+        b.rect(int(bx(x)) - 4, 8, 9, 8, rgb('grey', 0))            # optical
+    b.usb_c(int(bx(114.4)), 32)
+    for y in (16.1, 29.6):
+        rca(b, int(bx(148.7)), int(y), rgb('amber', 3))
+    din(b, int(bx(166.3)), 24)
+    din(b, int(bx(188.1)), 24)
+    b.jack635(int(bx(204.7)), 30)
+    lo = (220.7, 237.9, 254.6, 270.6)
+    li = (337.7, 354.3, 371.0, 387.0)
+    for xs in (lo, li):
+        for x in xs:
+            b.jack635(int(bx(x)), 13)
+            b.jack635(int(bx(x)), 30)
+    for x in (290.9, 316.6):
+        b.xlr_female(int(bx(x)), 23)
+    for x in (404.2, 419.3):
+        b.jack635(int(bx(x)), 13)
+        b.jack635(int(bx(x)), 30)
+    # Sleeve: a folded steel U over the top and sides (continuous bends),
+    # open at the back, with the rear panel set 2 mm inside it.
+    s.part('sleeve', 'box', (0, ears - chassis_d / 2, 0.35), (body_w, chassis_d, body_h), 'case', open='back', wall=1.2)
+    s.part('rear-panel', 'panel', (0, ears - chassis_d + 2.75, 1.85), (body_w - 3, 1.5, body_h - 3), 'panel', faces={'back': b.save()})
+    s.part('faceplate', 'panel', (0, ears + plate / 2, 0), (W, plate, H), 'panel', faces={'front': f.save()})
+    # Controls that stand off the plate: knobs, the big monitor knob, the
+    # power button and the push buttons, each in its own mesh.
+    def fz(y):            # panel y (from the top) to height
+        return H - y
+    knobs = Mesh()
+    for x, y, r, out in ((91.8, 10.5, 6.8, 13), (114.0, 10.5, 6.8, 13), (144.3, 10.5, 6.8, 13), (174.9, 10.5, 6.8, 13), (377.9, 10.5, 6.2, 12)):
+        knobs.prism_y(x - W / 2, fz(y), r, face, face + out, 16, r - .8)
+    big = Mesh()
+    big.prism_y(414.5 - W / 2, fz(22.3), 15.5, face, face + knob_out, 20, 14.5)
+    power = Mesh()
+    power.prism_y(442.9 - W / 2, fz(22.3), 8.5, face, face + 3, 16, 8.2)
+    buttons = Mesh()
+    for (x, y) in ((203.6, 10.5), (203.6, 22.3), (203.6, 33.7), (218.3, 10.5), (218.3, 22.3), (218.3, 33.7), (369.2, 34), (383.9, 34)):
+        buttons.box(x - W / 2 - 4.7, face, fz(y) - 2.8, x - W / 2 + 4.7, face + 2.2, fz(y) + 2.8)
+    meshes = []
+    for pid, m, colour in (('knobs', knobs, 'knob'), ('monitor-knob', big, 'big'), ('power-button', power, 'power'), ('buttons', buttons, 'button')):
+        at, size, mesh = m.attach(pid)
+        s.part(pid, 'box', at, size, colour)
+        meshes.append(mesh)
+    s.j['x-pixel-meshes'] = meshes
+    s.j['snaps'] = [{'id': 'rack-ears', 'kind': 'rack', 'at': [0, round(ears, 2), 0]}]
+    s.j['x-rack'] = {'screws': [[x, z] for x in (-465.1 / 2, 465.1 / 2) for z in (6.35, 38.1)]}
+    # Sockets, on their painted holes.
+    def rear(x, y):
+        return (W / 2 - (W - body_w) / 2 - x, ears - chassis_d + 2, fz(y) + .35)
+    def fr(x, y):
+        return (x - W / 2, face, fz(y))
+    s.port('usb', 'usb-c', rear(114.4, 32), 'USB-C', on='rear-panel')
+    s.port('power-in', 'iec-c14', rear(17.2, 19), 'Power', on='rear-panel')
+    s.port('main-l', 'xlr3', rear(316.6, 23), 'Main out L', on='rear-panel')
+    s.port('main-r', 'xlr3', rear(290.9, 23), 'Main out R', on='rear-panel')
     for i in range(4):
-        f.rect(334 + (i % 2) * 10, 10 + (i // 2) * 14, 7, 6, rgb('grey', 3))
-    for x in (370, 410):
-        f.knob(x, 14, 6)
-        f.jack635(x, 31)
-    f.rect(436, 16, 10, 12, rgb('grey', 3))
-    f.rect(439, 19, 4, 1, rgb('blue', 4))
-    b = Panel('motu-828-2024-back', body, h, rgb('grey', 1))
-    b.iec(22, 22)
-    b.usb_c(52, 22)
-    for i in range(2):
-        b.disc(70 + i * 16, 22, 6, rgb('grey', 8))   # word clock BNC
-        b.disc(70 + i * 16, 22, 3, rgb('grey', 0))
-    din(b, 112, 22)
-    din(b, 130, 22)
-    for i in range(4):
-        b.rect(146 + i * 12, 18, 9, 8, rgb('grey', 0))  # optical
-    rca(b, 200, 14, rgb('amber', 3))
-    rca(b, 200, 30, rgb('amber', 3))
-    b.xlr_female(226, 22)
-    b.xlr_female(254, 22)
-    for i in range(8):
-        b.jack635(280 + i * 18, 13)
-        b.jack635(280 + i * 18, 31)
-    b.jack635(body - 6, 22)
-    s.part('chassis', 'box', (0, -3, 0), (body, d - 6, h), 'case')
-    s.part('front-panel', 'panel', (0, d / 2 - 1.5, 0), (w, 3, h), 'panel', faces={'front': f.save()})
-    s.part('back-panel', 'panel', (0, -d / 2 + .75, 0), (body, 1.5, h), 'panel', faces={'back': b.save()})
-    ox = (w - body) / 2
-    s.port('usb', 'usb-c', s.back_at(ox + 52, 22, h), 'USB-C', on='back-panel')
-    s.port('power-in', 'iec-c14', s.back_at(ox + 22, 22, h), 'Power', on='back-panel')
-    s.port('main-l', 'xlr3', s.back_at(ox + 226, 22, h), 'Main out L', on='back-panel')
-    s.port('main-r', 'xlr3', s.back_at(ox + 254, 22, h), 'Main out R', on='back-panel')
-    for i in range(8):
-        s.port(f'line-in-{i + 1}', 'trs-635', s.back_at(ox + 280 + i * 18, 13, h), f'Line in {i + 1}', on='back-panel')
-        s.port(f'line-out-{i + 1}', 'trs-635', s.back_at(ox + 280 + i * 18, 31, h), f'Line out {i + 1}', on='back-panel')
-    s.port('in-1', 'xlr3', s.front_at(52, 22, h), 'Input 1', on='front-panel')
-    s.port('in-2', 'xlr3', s.front_at(102, 22, h), 'Input 2', on='front-panel')
-    s.port('phones-1', 'trs-635', s.front_at(370, 31, h), 'Headphones 1', on='front-panel')
-    s.port('phones-2', 'trs-635', s.front_at(410, 31, h), 'Headphones 2', on='front-panel')
+        for row, y in ((0, 13), (1, 30)):
+            n = i + 1 + row * 4
+            s.port(f'line-out-{n}', 'trs-635', rear(lo[i], y), f'Line out {n}', on='rear-panel')
+            s.port(f'line-in-{n}', 'trs-635', rear(li[i], y), f'Line in {n}', on='rear-panel')
+    s.port('in-1', 'xlr3', fr(35.9, 22), 'Input 1', on='faceplate')
+    s.port('in-2', 'xlr3', fr(67.2, 22), 'Input 2', on='faceplate')
+    s.port('phones-1', 'trs-635', fr(91.8, 31), 'Headphones 1', on='faceplate')
+    s.port('phones-2', 'trs-635', fr(114.0, 31), 'Headphones 2', on='faceplate')
     s.save()
 
 
 def cyberpower():
-    w, d, h = 439.4, 236.2, 45.7
-    body = 430
+    # 17.3 in (439.4 mm) is the chassis; the front-mounted ears bring it
+    # to 19 in. Ear screw holes estimated at the outer rail holes.
+    w, d, h = 482.6, 236.2, 45.7
+    body = 439.4
     s = Shape('cyberpower-or500lcdrm1u', 'CyberPower OR500LCDRM1U', 'ups', (w, d, h), {'case': 'grey.1', 'panel': 'grey.1'},
               [{'url': 'https://www.manualsdir.com/manuals/60029/cyberpower-systems-649532715015-or500lcdrm1u.html', 'what': 'metal 1U case, blue LCD, 6 outlets (4 battery + surge, 2 surge only), USB, DB9 serial, RJ11/RJ45 in and out, resettable breaker, 10 ft NEMA 5-15P cord', 'seen': SEEN},
                {'url': 'https://www.bhphotovideo.com/c/product/981763-REG/cyberpower_or500lcdrm1u_500va_ups_smart_app.html', 'what': 'dimensions', 'seen': '2026-12-01'}],
               'Positions estimated from the published lists, not yet checked against a photo.', 'CyberPower', 'OR500LCDRM1U', ['ups', 'cyberpower', 'rack', 'fine detail'])
     f = Panel('cyberpower-or500lcdrm1u-front', w, h, rgb('grey', 1))
-    rack_ears(f, f.w, f.h, 22)
-    f.vent(40, 8, 140, 30, 5)
-    f.rect(200, 9, 62, 26, rgb('grey', 0))
-    f.rect(202, 11, 58, 22, rgb('blue', 3))
+    # Ears: 21.6 mm each side, a screw slot over the outer rail holes
+    # (6.35 and 38.1 mm up); the chassis face is between them.
+    ox = round((w - body) / 2)
+    for x in (0, f.w - ox):
+        f.rect(x, 0, ox, h, rgb('grey', 2))
+        for z in (6.35, 38.1):
+            y, cx = round(h - z), x + ox / 2 + (1.0 if x else -1.0)
+            f.d.rounded_rectangle([cx - 5, y - 3, cx + 5, y + 3], radius=3, fill=rgb('grey', 0))
+    f.vent(ox + 40, 8, 140, 30, 5)
+    f.rect(ox + 200, 9, 62, 26, rgb('grey', 0))
+    f.rect(ox + 202, 11, 58, 22, rgb('blue', 3))
     # The LCD is left blank: the room writes the live charge on it
     # (x-readouts), never a made-up number.
-    s.readout('front', 'ups.charge', 202, 11, 58, 22, '%')
-    f.disc(290, 22, 7, rgb('grey', 3))
-    f.disc(290, 22, 3, rgb('green', 3))
-    f.rect(310, 18, 12, 8, rgb('grey', 3))
-    f.vent(340, 8, 70, 30, 5)
-    f.text(46, 2, 'CYBERPOWER', rgb('grey', 9))
+    s.readout('front', 'ups.charge', ox + 202, 11, 58, 22, '%')
+    f.disc(ox + 290, 22, 7, rgb('grey', 3))
+    f.disc(ox + 290, 22, 3, rgb('green', 3))
+    f.rect(ox + 310, 18, 12, 8, rgb('grey', 3))
+    f.vent(ox + 340, 8, 70, 30, 5)
+    f.text(ox + 46, 2, 'CYBERPOWER', rgb('grey', 9))
     b = Panel('cyberpower-or500lcdrm1u-back', body, h, rgb('grey', 2))
     for i in range(6):
         b.nema(30 + i * 40, 23)
@@ -530,6 +604,8 @@ def cyberpower():
     s.port('usb', 'usb-b', s.back_at(ox + 272, 23, h), 'USB (HID)', on='back-panel')
     s.port('net-in', 'rj45', s.back_at(ox + 334, 23, h), 'RJ45 in', on='back-panel')
     s.port('net-out', 'rj45', s.back_at(ox + 354, 23, h), 'RJ45 out', on='back-panel')
+    s.j['snaps'] = [{'id': 'rack-ears', 'kind': 'rack', 'at': [0, round(d / 2 - 3, 2), 0]}]
+    s.j['x-rack'] = {'screws': [[x, z] for x in (-465.1 / 2, 465.1 / 2) for z in (6.35, 38.1)]}
     s.save()
 
 
