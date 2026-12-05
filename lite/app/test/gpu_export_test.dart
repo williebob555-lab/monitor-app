@@ -95,7 +95,9 @@ class _Atlas {
   }
 
   (int, int, Uint8List) bake() {
-    final height = 1 << (math.log(math.max(1, _y + _row)) / math.ln2).ceil();
+    // Always 2048 x 2048: the spike's shader has the size as a constant.
+    const height = atlasWidth;
+    if (_y + _row > height) throw StateError('atlas full: ${_y + _row} rows');
     final out = Uint8List(atlasWidth * height * 4);
     for (final (x0, y0, w, h, p) in _rows) {
       for (var y = 0; y < h; y++) {

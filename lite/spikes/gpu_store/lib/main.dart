@@ -246,12 +246,10 @@ class _Store {
     _atlas = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, size[0], size[1]);
     _atlas.overwrite(info['atlasBytes']! as ByteData);
     _atlasTex = frag.getUniformSlot('atlas_tex');
-    final at = _fragSlot.getMemberOffsetInBytes('atlas');
-    if (at != null) {
-      _fragInfo
-        ..setFloat32(at, size[0].toDouble(), Endian.little)
-        ..setFloat32(at + 4, size[1].toDouble(), Endian.little);
-    }
+    if (size[0] != 2048 || size[1] != 2048) throw StateError('atlas must be 2048 x 2048 (store.frag kAtlas), got $size');
+    debugPrint('SPIKE uniforms size=${_fragSlot.sizeInBytes} eye=${_fragSlot.getMemberOffsetInBytes('eye')} '
+        'settings=${_fragSlot.getMemberOffsetInBytes('settings')} light_pos=${_fragSlot.getMemberOffsetInBytes('light_pos')} '
+        'light_dir=${_fragSlot.getMemberOffsetInBytes('light_dir')} light_tint=${_fragSlot.getMemberOffsetInBytes('light_tint')}');
     _idPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['IdFragment']!);
     final quad = lib['QuadVertex']!, outline = lib['OutlineFragment']!;
     _outlinePipeline = gpu.gpuContext.createRenderPipeline(quad, outline);
@@ -293,7 +291,8 @@ class _Store {
 
   ByteData _packLights() {
     final slot = _fragSlot;
-    final bytes = ByteData(slot.sizeInBytes ?? (16 * 2 + 48 * 48));
+    // eye, settings, 3 x 48 lights: 146 vec4s (std140).
+    final bytes = ByteData(math.max(slot.sizeInBytes ?? 0, 16 * 2 + 48 * 48));
     final pos = slot.getMemberOffsetInBytes('light_pos') ?? 32;
     final dir = slot.getMemberOffsetInBytes('light_dir') ?? 32 + 768;
     final tint = slot.getMemberOffsetInBytes('light_tint') ?? 32 + 1536;

@@ -9,7 +9,6 @@ uniform FragInfo {
   vec4 light_pos[48];   // xyz position, w power
   vec4 light_dir[48];   // xyz direction (0 = omni), w cos(cone half angle)
   vec4 light_tint[48];  // rgb tint, w range
-  vec4 atlas;           // xy atlas size in pixels
 }
 frag_info;
 
@@ -25,6 +24,11 @@ in float v_shine;
 in float v_mode;
 
 uniform sampler2D atlas_tex;
+
+// The atlas is always 2048 x 2048 (gpu_export_test.dart). A constant, not
+// a uniform: the GLES backend dropped a struct member after the light
+// arrays, which sent every lookup to the atlas's first texel.
+const vec2 kAtlas = vec2(2048.0, 2048.0);
 
 out vec4 frag_color;
 
@@ -55,7 +59,7 @@ vec4 level(vec2 f, float k) {
     h = max(1.0, floor(h / 2.0));
   }
   vec2 texel = min(floor(f * vec2(w, h)), vec2(w, h) - 1.0);
-  return texture(atlas_tex, (vec2(x, v_rect.y) + texel + 0.5) / frag_info.atlas.xy);
+  return texture(atlas_tex, (vec2(x, v_rect.y) + texel + 0.5) / kAtlas);
 }
 
 // How the face is painted: its artwork or finish from the atlas, the
