@@ -1,3 +1,4 @@
+// All lengths in metres (see store.vert).
 // The store's look per pixel, as the CPU renderer does it: a flat ambient
 // level, lamp light (Lambert, spot cones, distance falloff) in bands over
 // it, dithered with a 4x4 pattern locked to the surface in cells of a
@@ -5,9 +6,9 @@
 uniform FragInfo {
   vec4 eye;       // xyz eye, w = focal length in art pixels
   vec4 settings;  // x ambient, y steps, z light count, w max multiplier
-  vec4 light_pos[32];   // xyz position, w power
-  vec4 light_dir[32];   // xyz direction (0 = omni), w cos(cone half angle)
-  vec4 light_tint[32];  // rgb tint, w range
+  vec4 light_pos[48];   // xyz position, w power
+  vec4 light_dir[48];   // xyz direction (0 = omni), w cos(cone half angle)
+  vec4 light_tint[48];  // rgb tint, w range
 }
 frag_info;
 
@@ -32,11 +33,16 @@ float bayer(vec2 cell) {
 }
 
 void main() {
+  // Lamp faces (no normal) glow at their own colour.
+  if (dot(v_normal, v_normal) < 0.01) {
+    frag_color = vec4(v_color, 1.0);
+    return;
+  }
   vec3 n = normalize(v_normal);
   float amb = frag_info.settings.x;
   vec3 light = vec3(0.0);
   int count = int(frag_info.settings.z);
-  for (int i = 0; i < 32; i++) {
+  for (int i = 0; i < 48; i++) {
     if (i >= count) break;
     vec3 to = frag_info.light_pos[i].xyz - v_world;
     float d2 = dot(to, to);
@@ -53,15 +59,15 @@ void main() {
       if (c < cone) continue;
       lam *= clamp((c - cone) / 0.08, 0.0, 1.0);
     }
-    float e = frag_info.light_pos[i].w * lam / (1.0 + d2 / 1e6);
+    float e = frag_info.light_pos[i].w * lam / (1.0 + d2);
     light += e * frag_info.light_tint[i].rgb;
   }
   vec3 mult = vec3(amb);
   float lum = (light.r + light.g + light.b) / 3.0;
   if (lum > 0.0) {
     // Dither cell: a power of two in mm, one to two art pixels here.
-    float foot = distance(frag_info.eye.xyz, v_world) / frag_info.eye.w;
-    float cell = exp2(ceil(log2(max(foot, 1.0))));
+    float foot = distance(frag_info.eye.xyz, v_world) / frag_info.eye.w * 1000.0;
+    float cell = exp2(ceil(log2(max(foot, 1.0)))) * 0.001;
     vec3 a = abs(n);
     vec2 uv = a.z > max(a.x, a.y) ? v_world.xy : (a.x > a.y ? v_world.yz : v_world.xz);
     float th = bayer(floor(uv / cell));

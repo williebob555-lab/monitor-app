@@ -54,7 +54,9 @@ void main() {
 
     // The shell: floor, four walls, ceiling, facing in.
     final (l, r, h) = (room.left, room.right, room.height);
-    final floor = rgb(px('grey', 2).toARGB32()), wall = rgb(px('grey', 12).toARGB32()), ceiling = rgb(px('grey', 1).toARGB32());
+    // The CPU store's shell tones: mid-grey carpet, light (not white) paint so
+    // spot pools still read on it, a dark ceiling deck.
+    final floor = rgb(px('grey', 4).toARGB32()), wall = rgb(px('grey', 9).toARGB32()), ceiling = rgb(px('grey', 1).toARGB32());
     face(Face('floor', (0, 0, 0), (l, 0, 0), (0, r, 0)), floor);
     face(Face('ceiling', (0, 0, h), (0, r, 0), (l, 0, 0)), ceiling);
     face(Face('wall', (0, 0, h), (0, r, 0), (0, 0, -h)), wall);

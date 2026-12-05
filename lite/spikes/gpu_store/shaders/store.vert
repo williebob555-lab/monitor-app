@@ -13,7 +13,10 @@ out vec3 v_normal;
 out vec3 v_color;
 
 void main() {
-  v_world = position;
+  // Metres from here on: millimetre distances squared overflow the 16-bit
+  // floats many phone GPUs use in fragment shaders (max 65504), which
+  // broke the light falloff and scattered the dither.
+  v_world = position * 0.001;
   v_normal = normal;
   v_color = color;
   gl_Position = frame_info.mvp * vec4(position, 1.0);

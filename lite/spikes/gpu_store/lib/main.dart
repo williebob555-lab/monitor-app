@@ -210,10 +210,10 @@ class _Store {
 
   ByteData _packLights() {
     final slot = _fragSlot;
-    final bytes = ByteData(slot.sizeInBytes ?? (16 * 2 + 32 * 48));
+    final bytes = ByteData(slot.sizeInBytes ?? (16 * 2 + 48 * 48));
     final pos = slot.getMemberOffsetInBytes('light_pos') ?? 32;
-    final dir = slot.getMemberOffsetInBytes('light_dir') ?? 32 + 512;
-    final tint = slot.getMemberOffsetInBytes('light_tint') ?? 32 + 1024;
+    final dir = slot.getMemberOffsetInBytes('light_dir') ?? 32 + 768;
+    final tint = slot.getMemberOffsetInBytes('light_tint') ?? 32 + 1536;
     final set = slot.getMemberOffsetInBytes('settings') ?? 16;
     void v4(int at, double x, double y, double z, double w) {
       bytes
@@ -223,15 +223,15 @@ class _Store {
         ..setFloat32(at + 12, w, Endian.little);
     }
 
-    final n = math.min(32, _lights.length);
-    v4(set, .7, 6, n.toDouble(), 1.3);
+    final n = math.min(48, _lights.length);
+    v4(set, .72, 5, n.toDouble(), 1.18);
     for (var i = 0; i < n; i++) {
       final l = _lights[i];
       List<double> f(String k) => [for (final x in l[k] as List) (x as num).toDouble()];
       final at = f('at'), d = f('dir'), t = f('tint');
-      v4(pos + 16 * i, at[0], at[1], at[2], (l['power'] as num).toDouble());
+      v4(pos + 16 * i, at[0] / 1000, at[1] / 1000, at[2] / 1000, (l['power'] as num).toDouble());
       v4(dir + 16 * i, d[0], d[1], d[2], (l['cone'] as num).toDouble());
-      v4(tint + 16 * i, t[0], t[1], t[2], (l['range'] as num).toDouble());
+      v4(tint + 16 * i, t[0], t[1], t[2], (l['range'] as num).toDouble() / 1000);
     }
     return bytes;
   }
@@ -281,9 +281,9 @@ class _Store {
     final frag = ByteData(_fragInfo.lengthInBytes)..buffer.asUint8List().setAll(0, _fragInfo.buffer.asUint8List());
     final eyeAt = _fragSlot.getMemberOffsetInBytes('eye') ?? 0;
     frag
-      ..setFloat32(eyeAt, eye.x, Endian.little)
-      ..setFloat32(eyeAt + 4, eye.y, Endian.little)
-      ..setFloat32(eyeAt + 8, eye.z, Endian.little)
+      ..setFloat32(eyeAt, eye.x / 1000, Endian.little)
+      ..setFloat32(eyeAt + 4, eye.y / 1000, Endian.little)
+      ..setFloat32(eyeAt + 8, eye.z / 1000, Endian.little)
       ..setFloat32(eyeAt + 12, focal, Endian.little);
     pass.bindUniform(_fragSlot, _host.emplace(frag));
     pass.bindVertexBuffer(gpu.BufferView(_vertices, offsetInBytes: 0, lengthInBytes: _vertices.sizeInBytes));
