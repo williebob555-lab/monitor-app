@@ -121,18 +121,29 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
       // Then the newest passes, one at a time, noted on screen so the
       // screenshot says which one this phone could not draw.
       final store = _store;
+      final at = store?.stage ?? '';
       if (store != null && store.useCover) {
         store.useCover = false;
-        setState(() => _dropped.add('shade under shelves ($e)'));
+        setState(() => _dropped.add('shade under shelves (failed in $at: $e)'));
         return;
       }
       if (store != null && store.useGlass) {
         store.useGlass = false;
-        setState(() => _dropped.add('glass ($e)'));
+        setState(() => _dropped.add('glass (failed in $at: $e)'));
+        return;
+      }
+      if (store != null && store.useOutline) {
+        store.useOutline = false;
+        setState(() => _dropped.add('outline and pixel finish (failed in $at: $e)'));
+        return;
+      }
+      if (store != null && !store.usePlain) {
+        store.usePlain = true;
+        setState(() => _dropped.add('textures and lamp light: plain colours instead (failed in $at: $e)'));
         return;
       }
       _ticker.stop();
-      setState(() => _error = '$e\n$s');
+      setState(() => _error = '${_dropped.map((d) => 'Turned off: $d\n').join()}Failed in ${_store?.stage}: $e\n$s');
     }
   }
 
@@ -414,6 +425,7 @@ class _Store {
       ..setFloat32(roomAt + 4, room[1] / 1000, Endian.little);
     _heightPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['HeightFragment']!);
     _idPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['IdFragment']!);
+    _plainPipeline = gpu.gpuContext.createRenderPipeline(vert, lib['PlainFragment']!);
     final quad = lib['QuadVertex']!, outline = lib['OutlineFragment']!;
     _outlinePipeline = gpu.gpuContext.createRenderPipeline(quad, outline);
     _outlineInfo = outline.getUniformSlot('OutlineInfo');
@@ -426,7 +438,11 @@ class _Store {
   late final gpu.UniformSlot _heightTex;
 
   /// Passes that can be turned off if this GPU fails to draw them.
-  bool useCover = true, useGlass = true;
+  bool useCover = true, useGlass = true, useOutline = true, usePlain = false;
+
+  /// Which pass was being recorded (named in an error).
+  String stage = '';
+  late final gpu.RenderPipeline _plainPipeline;
 
   /// Stands in for the overhead map when it is off: nothing above anywhere.
   late final gpu.Texture _noCover = (() {
@@ -600,6 +616,7 @@ class _Store {
     final proj = _perspective(fovY, w / h, 40, 20000);
 
     final cmd = gpu.gpuContext.createCommandBuffer();
+    stage = 'shade map';
     if (useCover && _heights == null) _drawHeights(cmd);
     final frag = ByteData(_fragInfo.lengthInBytes)..buffer.asUint8List().setAll(0, _fragInfo.buffer.asUint8List());
     final eyeAt = _fragSlot.getMemberOffsetInBytes('eye') ?? 0;
@@ -622,9 +639,10 @@ class _Store {
     // 1. The lit scene. 2. The same triangles again, writing which object
     // each pixel is and how far. 3. The outline over the lit scene.
     for (final (target, pipeline, clear) in [
-      (color, _pipeline, vm.Vector4(.05, .05, .07, 1)),
-      (ids, _idPipeline, vm.Vector4(1, 1, 1, 1)),
+      (color, usePlain ? _plainPipeline : _pipeline, vm.Vector4(.05, .05, .07, 1)),
+      if (useOutline) (ids, _idPipeline, vm.Vector4(1, 1, 1, 1)),
     ]) {
+      stage = pipeline == _idPipeline ? 'id pass' : (usePlain ? 'plain pass' : 'lit pass');
       final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(texture: target, clearValue: clear),
         depthStencilAttachment: gpu.DepthStencilAttachment(texture: depth, depthClearValue: 1),
@@ -651,6 +669,7 @@ class _Store {
         pass.draw(opaque * 3);
       }
       if (pipeline == _pipeline && glass > 0 && useGlass) {
+        stage = 'glass';
         pass
           ..setDepthWriteEnable(false)
           ..setColorBlendEnable(true)
@@ -666,6 +685,12 @@ class _Store {
         }
       }
     }
+    if (!useOutline) {
+      cmd.submit();
+      _host.reset();
+      return color.asImage();
+    }
+    stage = 'outline pass';
     final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: output)));
     final info = ByteData(_outlineInfo.sizeInBytes ?? 32);
     final texel = _outlineInfo.getMemberOffsetInBytes('texel') ?? 0, ink = _outlineInfo.getMemberOffsetInBytes('ink') ?? 16;
