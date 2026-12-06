@@ -58,6 +58,12 @@ it**, to the item's centre.
 - Displays get `shows` (what the screen shows). Never invent a reading: the room draws live values itself.
 - Instruments, stands and furniture have no panel. List the parts instead, under `"parts": [{"name", "size", "at", "src", "basis"}]`.
 
+Specs feed one builder: `lite/core/bin/model_make.dart` turns a spec into
+a checked model (docs/MODELING.md). If you also save the page text you
+read as `lite/shapes/eval/<shape-id>/source.txt` (each page under a
+`Source: <url>` line), the spec becomes a scorecard case for Wilson's
+local model.
+
 ### 2. Reference photos: in the spec's `photos` list
 
 List links to the maker's and retailers' photos, one entry per view:

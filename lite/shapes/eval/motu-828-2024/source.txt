@@ -1,0 +1,14 @@
+Source: https://fullcompass.com/prod/630010-motu-828-28x32-usb3-audio-interface-with-mixing-and-effects
+What: dimensions, front and rear connector and control lists
+Seen: 2026-12-05
+MOTU 828 28x32 USB3 Audio Interface with Mixing and Effects. 19-inch rack-mount.
+Dimensions (width x depth x height, enclosure only): 19 x 12.25 x 1.75 inches / 48.26 x 31.1 x 4.44 cm
+Weight: 11 lbs / 5 kgs
+Front panel: 2 x XLR/TRS combo inputs; 2 x 1/4" TRS headphone outputs; 2 x potentiometer, headphone volume; 2 x potentiometer, mic/instr input gain; 1 x potentiometer, menu navigation; 1 x large potentiometer, main volume; 12 x switches: (2) 48V, (2) pad, (6) control room, (2) nav; 1 x latching power button.
+Display: 1 x 3.9-inch 480 x 128 pixel 24-bit RGB TFT display.
+Analog: 8 x 1/4-inch TRS line in (balanced/unbalanced); 8 x 1/4-inch TRS line out (balanced, DC coupled); 2 x male XLR out; 2 x 1/4-inch TRS sends (balanced, pre-converter); 2 x 1/4-inch insert returns function as balanced TRS.
+Digital: 2 banks (16 ch) of ADAT optical I/O at 1x sample rates; 1 x stereo S/PDIF I/O on RCA (up to 96 kHz).
+Computer: 1 x USB-C 3.2 Gen 1 (5 Gbps) Type C, USB2 compatible.
+MIDI: 1 x MIDI In; 1 x MIDI Out/Thru. 1 x 1/4-inch foot switch input.
+Sync: 1 x BNC Word Clock In; 1 x BNC Word Clock Out/Thru.
+Power: internal 100-240V auto-switching supply (IEC inlet).
