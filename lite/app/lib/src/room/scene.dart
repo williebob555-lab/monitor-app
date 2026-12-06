@@ -6,20 +6,26 @@ import 'package:monitor_core/monitor_core.dart';
 
 import 'panel_art.dart';
 import 'pixel_profiles.dart';
+import 'indicators.dart';
 import 'pixels.dart';
 import 'solid_art.dart';
 
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts})
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes})
       : services = services ?? _none,
+        notes = notes ?? _none,
         staleFor = staleFor ?? _never,
         restarts = restarts ?? _unknown;
 
   static List<String> _none(String id) => const [];
   static Duration? _never(String id) => null;
   static double? _unknown(String id) => null;
+
+  /// What the alerts that fired about a device lately said, newest
+  /// first (its sticky notes).
+  final List<String> Function(String id) notes;
 
   /// How long ago a device or thing last reported, when that is too long
   /// ago to trust (stale is not down); null while it is fresh.
@@ -296,6 +302,9 @@ class RoomPainter extends CustomPainter {
     this.hits?.update(hits, [for (final o in owners) hosts[o] ?? o], cam);
     for (final draw in overlays) {
       draw();
+    }
+    if (!editing && !thumb) {
+      paintSigns(canvas, room, cam, [for (final s in signsIn(room, live)) if (focus == null || focus == s.object.id) s], spin);
     }
     if (!editing) _alerts(canvas);
     canvas.restore();

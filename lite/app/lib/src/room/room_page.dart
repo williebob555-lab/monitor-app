@@ -16,6 +16,7 @@ import '../state.dart';
 import '../theme.dart';
 import 'editor.dart';
 import 'finish_picker.dart';
+import 'indicators.dart';
 import 'panel_art.dart';
 import 'palette.dart';
 import 'pixels.dart';
@@ -67,7 +68,44 @@ RoomLive liveFrom(AppState st) => RoomLive(
         return s == null || s.fresh ? null : s.age;
       },
       restarts: (id) => _restarts(st, id),
+      notes: (id) => _notes(st, id),
     );
+
+/// What alerts said about each device in the last [_noteFor], newest
+/// first, read from the rules' firing logs at most once a minute (the
+/// painter asks every frame).
+const _noteFor = Duration(hours: 6);
+(DateTime, Map<String, List<String>>)? _noteCache;
+List<String> _notes(AppState st, String id) {
+  final now = DateTime.now();
+  final hit = _noteCache;
+  if (hit != null && now.difference(hit.$1) < const Duration(minutes: 1)) return hit.$2[id] ?? const [];
+  final by = <String, List<(num, String)>>{};
+  if (st.folder.exists) {
+    try {
+      final dir = Directory(RuleSet.dir(st.folder.root));
+      for (final d in dir.existsSync() ? dir.listSync().whereType<Directory>() : const <Directory>[]) {
+        final rule = d.uri.pathSegments.where((x) => x.isNotEmpty).last;
+        for (final line in firedLines(st.folder.root, rule)) {
+          final t = line['t'], subject = line['subject'];
+          if (t is! num || subject is! String) continue;
+          if (now.difference(DateTime.fromMillisecondsSinceEpoch((t * 1000).round())) > _noteFor) continue;
+          final words = line['notify'] ?? line['why'] ?? line['name'];
+          final ago = now.difference(DateTime.fromMillisecondsSinceEpoch((t * 1000).round()));
+          final when = ago.inMinutes < 60 ? '${ago.inMinutes} min ago' : '${ago.inHours} h ago';
+          if (words is String) (by[subject] ??= []).add((t, '$words ($when)'));
+        }
+      }
+    } catch (_) {
+      // A half-synced log: no notes this minute.
+    }
+  }
+  final out = {
+    for (final MapEntry(:key, :value) in by.entries) key: [for (final (_, w) in (value..sort((a, b) => b.$1.compareTo(a.$1)))) w],
+  };
+  _noteCache = (now, out);
+  return out[id] ?? const [];
+}
 
 /// A container's `ct.restarts` pattern, read at most once a minute (the
 /// painter asks every frame; the file changes every 6 hours).
@@ -388,7 +426,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   /// About 8 frames a second, and none at all when nothing is wrong, the
   /// app is in the background or the screen is off.
   void _spinWhenNeeded() {
-    final want = _onScreen && mounted && !editing && alertsIn(room, live).isNotEmpty;
+    final want = _onScreen && mounted && !editing && (alertsIn(room, live).isNotEmpty || signsIn(room, live).any((s) => s.moves));
     if (want && _spinTimer == null) {
       _spinTimer = Timer.periodic(const Duration(milliseconds: 125), (_) {
         if (!mounted) return;
@@ -1752,6 +1790,13 @@ abstract final class _RoomZoom {
   static const min = RoomPageState.minZoom, max = RoomPageState.maxZoom;
 }
 
+/// Whether [o] is the kind of thing that reports (so an unlinked one is
+/// worth a word), not furniture or decoration.
+bool _devicey(RoomObject o) => !const {
+      'rack', 'desk', 'corner-desk', 'table', 'shelf', 'chair', 'rug', 'lamp', 'plant', 'picture', 'clock', 'bed', 'door', 'window', 'box', 'bin', 'beanbag', 'stand', 'bookshelf',
+    }.contains(o.kind) &&
+    !o.kind.contains('desk') && !o.kind.contains('plant') && !o.kind.contains('lamp');
+
 /// A status detail without the bookkeeping count ("18 of 20 readings
 /// available; the rest say why not."), which says nothing up close.
 String _plain(String detail) => detail.replaceAll(RegExp(r'\s*\d+ of \d+ readings available; the rest say why not\.?'), '').trim();
@@ -1797,11 +1842,12 @@ class _InfoCard extends StatelessWidget {
       if (status != null && !trouble && (readouts.isEmpty || poster)) '${status.title}. ${_plain(status.detail)}',
       if (object.kind == 'rack' && slot == null) '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
       if (poster && status != null) 'Tap a crate to look at that container.',
+      if (id != null) for (final n in page.live.notes(id).take(3)) 'Note: $n',
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (object.ownership == 'buy') page.priceLine(object),
       if (object.ownership == 'virtual') 'Virtual: here for the look, not real gear.',
-      if (id == null && object.kind != 'rack' && object.ownership == 'owned' && !page.room.closed) 'Not linked to a device. Link it under Edit.',
+      if (id == null && _devicey(object) && object.ownership == 'owned' && !page.room.closed) 'Not linked to a device. Link it under Edit.',
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),

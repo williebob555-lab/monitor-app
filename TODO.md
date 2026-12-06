@@ -135,7 +135,8 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Join the POD Go treadle sections and seat the rear details on the case.
 - [x] Room up close: readings readout on the thing, its own settings as buttons, the floating "!" opens the problem, poster crates open their container, the file cabinet opens its files page, UPS banner only when it needs attention, the old device page behind "Everything".
 - [x] Creative inventory: full grid of things (button in the room, or E), lift one out and it folds away.
-- [ ] Status indicators from real readings (UPS meter, Zzz, smoke, drive jars, alert notes; rack LEDs and fans, heat shimmer, packet dots, Syncthing mail tube, daylight window; thermometer, outage calendar, desk radio, charging dock, plant).
+- [x] Status signs, first batch: UPS gauge, disk jars, Zzz, smoke, alert sticky notes.
+- [ ] Status indicators from real readings (rack LEDs and fans, heat shimmer, packet dots, Syncthing mail tube, daylight window; thermometer, outage calendar, desk radio, charging dock, plant).
 - [ ] VCR replay: the room as a taped replay with a timeline; objects show the readings of that moment.
 - [ ] Confirm the brass instrument makes and models, case and finish variants, desktop chassis, monitor models, and audio peripherals before matching the remaining shapes to owned equipment.
 - [ ] Implement plug-to-port room cable editing and elastic routing over bridges. The proposed scene and core contract is in `docs/ARCHITECTURE.md` under Room cable routing proposal.
