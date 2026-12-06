@@ -23,12 +23,18 @@ void main() {
     final reports = {
       'laptop': Report.tryParse({'id': 'laptop', 'name': 'Laptop', 'kind': 'windows', 't': now.subtract(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000, 'app': '2.6.9'})!,
       'pc': Report.tryParse({'id': 'pc', 'name': 'pc', 'kind': 'linux', 't': now.millisecondsSinceEpoch ~/ 1000, 'app': '2.6.9'})!,
+      'phone': Report.tryParse({'id': 'phone', 'name': 'phone', 'kind': 'android', 't': now.millisecondsSinceEpoch ~/ 1000})!,
     };
     final rules = RuleSet([
       r('all', [{'type': 'notify'}]),
       r('phone-only', [{'type': 'notify', 'text': 'Laptop is off', 'on': ['phone']}]),
     ], {});
-    final fired = RuleEngine('${dir.path}/e.json').evaluate(root: root, me: 'pc', rules: rules, reports: reports, now: now.add(const Duration(seconds: 1)));
+    final engine = RuleEngine('${dir.path}/e.json');
+    // pc has been running (watching) for the last 15 minutes.
+    for (var m = 15; m >= 1; m--) {
+      engine.evaluate(root: root, me: 'pc', rules: RuleSet(const [], {}), reports: reports, now: now.subtract(Duration(minutes: m)));
+    }
+    final fired = engine.evaluate(root: root, me: 'pc', rules: rules, reports: reports, now: now.add(const Duration(seconds: 1)));
     expect(fired, hasLength(2));
 
     final later = now.add(const Duration(minutes: 1));
