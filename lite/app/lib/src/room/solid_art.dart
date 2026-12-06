@@ -154,6 +154,14 @@ class _ProjectedFace {
 
   double _hitS = 0, _hitT = 0, _hitDepth = 0;
 
+  /// Perforated sheet: the artwork's see-through texels are holes, so the
+  /// depth pass looks through them at whatever is behind. Holes are cut
+  /// only while a screen pixel covers at most [_holeFootprint] texels;
+  /// farther away the sheet is drawn solid in its own colour, so small
+  /// holes never shimmer as the camera moves.
+  bool cutout = false;
+  static const _holeFootprint = 1.6;
+
   static _ProjectedFace? make(SolidFace face, RoomCamera camera) {
     final f = face.geometry;
     if (camera.perspective) return _makePerspective(face, camera);
@@ -271,6 +279,14 @@ class _ProjectedFace {
       t = _hitT;
       depth = _hitDepth;
       if (depth < RoomCamera.near || depth >= depths[at]) return;
+      if (face.artwork case final art? when cutout) {
+        final n = _n!;
+        final rx = (x + .5) / _focal, ry = -(y + .5) / _focal;
+        final cos = (n.$1 * rx + n.$2 * ry + n.$3).abs() / math.sqrt(rx * rx + ry * ry + 1);
+        final foot = depth / _focal / math.max(cos, .08);
+        final texel = face.geometry.width / art.width;
+        if (foot / texel <= _holeFootprint && art.holeAt(s, t)) return;
+      }
       if (face.artwork case final TiledPixels tiled) {
         // How much of the face this pixel covers: depth / focal mm across,
         // stretched by how obliquely the ray meets the face.
@@ -288,6 +304,11 @@ class _ProjectedFace {
       s = (dx * v.$2 - dy * v.$1) / det;
       t = (u.$1 * dy - u.$2 * dx) / det;
       depth = origin.$3 + s * u.$3 + t * v.$3;
+      if (face.artwork case final art? when cutout) {
+        final g = face.geometry;
+        final foot = math.sqrt(g.width * g.height / det.abs());
+        if (foot / (g.width / art.width) <= _holeFootprint && art.holeAt(s, t)) return;
+      }
     }
     if (depth >= depths[at]) return;
     final base = face.colour.toARGB32(), art = face.artwork;
@@ -403,7 +424,14 @@ double _len(P3 a) => math.sqrt(a.$1 * a.$1 + a.$2 * a.$2 + a.$3 * a.$3);
 /// own millimetres and clipped to exactly the pixels where this surface is
 /// the nearest thing.
 class SceneSurface {
-  SceneSurface(this.look, this.owner, {this.draw, this.clear = false, this.glow = false});
+  SceneSurface(this.look, this.owner, {this.draw, this.clear = false, this.glow = false, this.shine = 0, this.cutout = false});
+
+  /// Its artwork's see-through texels are holes ([_ProjectedFace.cutout]).
+  final bool cutout;
+
+  /// How sharply it catches a light ([shineOf]): 0 matte; metal and glass
+  /// get a banded glint where a lamp's reflection meets the eye.
+  final double shine;
 
   /// Gives off its own light (a bulb, an LED strip): never shaded.
   final bool glow;
@@ -493,6 +521,24 @@ void _light(SceneLighting l, RoomCamera cam, List<SceneSurface> surfaces, Uint32
       final px = ox + rx * cx + ux * cy + fx * depth, py = oy + ry * cx + uy * cy + fy * depth, pz = oz + uz * cy + fz * depth;
       final amb = l.ambient * (ambientAt?.call((px, py, pz), (s.nx, s.ny, s.nz)) ?? 1);
       var r = 0.0, gg = 0.0, b = 0.0;
+      // The glint: a lamp's mirror image on metal or glass, where the
+      // half-way vector between the light and the eye meets the normal.
+      var sr = 0.0, sg = 0.0, sb = 0.0;
+      final shine = surface.shine;
+      double ex0, ey0, ez0;
+      if (persp) {
+        ex0 = ox - px;
+        ey0 = oy - py;
+        ez0 = oz - pz;
+        final el = math.sqrt(ex0 * ex0 + ey0 * ey0 + ez0 * ez0) + 1e-6;
+        ex0 /= el;
+        ey0 /= el;
+        ez0 /= el;
+      } else {
+        ex0 = -fx;
+        ey0 = -fy;
+        ez0 = -fz;
+      }
       final lamps = s.lamps, f = s.f;
       for (var n = 0; n < lamps.length; n++) {
         final q = n * _LitSurface.stride;
@@ -513,6 +559,20 @@ void _light(SceneLighting l, RoomCamera cam, List<SceneSurface> surfaces, Uint32
         var e = f[q + 7] * lam / (1 + d2 / 1e6);
         if (visibility != null) e *= visibility((px, py, pz), (s.nx, s.ny, s.nz), lamps[n]);
         if (e <= 0) continue;
+        if (shine > 0) {
+          var hx = lx + ex0, hy = ly + ey0, hz = lz + ez0;
+          final hl = math.sqrt(hx * hx + hy * hy + hz * hz) + 1e-6;
+          hx /= hl;
+          hy /= hl;
+          hz /= hl;
+          final nh = s.nx * hx + s.ny * hy + s.nz * hz;
+          if (nh > 0) {
+            final sp = math.pow(nh, shine) * e / math.max(lam, .05);
+            sr += sp * f[q + 9];
+            sg += sp * f[q + 10];
+            sb += sp * f[q + 11];
+          }
+        }
         r += e * f[q + 9];
         gg += e * f[q + 10];
         b += e * f[q + 11];
@@ -547,8 +607,23 @@ void _light(SceneLighting l, RoomCamera cam, List<SceneSurface> surfaces, Uint32
       final banded = (t > th ? lo + 1 : lo) / steps;
       // Lit faces top out at 1.3 x their colour, so a lit pedal keeps its
       // paint.
-      final q = math.min(banded, 1.3 - amb) / lum;
-      words[k] = _scaled(c, amb + r * q, amb + gg * q, amb + b * q);
+      var q = math.min(banded, 1.3 - amb) / lum;
+      // A pale paint has little headroom: its lightest texels would clip
+      // to white and the light would spray white specks over a cream wall.
+      // Stop each pixel just short of white so it keeps its hue.
+      final peak = math.max((c >> 16) & 255, math.max((c >> 8) & 255, c & 255)) / 255;
+      final most = math.max(r, math.max(gg, b));
+      if (peak > 0 && most > 0) q = math.min(q, math.max(0.0, (.96 / peak - amb) / most));
+      var out = _scaled(c, amb + r * q, amb + gg * q, amb + b * q);
+      final sl = (sr + sg + sb) / 3;
+      if (sl > .12) {
+        // Two hard steps toward the light's colour, no dither: a glint is
+        // a crisp spot, the pixel-art way.
+        final fm = sl > .4 ? .7 : .38;
+        int mix(int shift, double v) => ((((out >> shift) & 255) * (1 - fm)) + 255 * math.min(1.0, v / sl) * fm).round().clamp(0, 255);
+        out = 0xff000000 | (mix(16, sr) << 16) | (mix(8, sg) << 8) | mix(0, sb);
+      }
+      words[k] = out;
     }
   }
 }
@@ -692,6 +767,7 @@ SceneHits paintScene(
   final panes = <_ProjectedFace>[];
   for (final (index, surface) in surfaces.indexed) {
     final face = _ProjectedFace.make(surface.look, camera);
+    if (surface.cutout) face?.cutout = true;
     if (surface.clear) {
       if (face != null) panes.add(face);
       continue;

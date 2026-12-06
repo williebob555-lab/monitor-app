@@ -503,7 +503,8 @@
           "size": [210, 450, 460],
           "color": "body",
           "faces": {
-            "front": "tower"
+            "front": "tower",
+            "back": "panel:tower-rear"
           }
         }
       ],

@@ -45,8 +45,9 @@ const _onWalls = {'door', 'window', 'poster', 'picture', 'clock', 'hanger'};
 const _fromCeiling = {'ceiling-light', 'truss', 'beam'};
 
 /// Things that fall over unless something holds them: kind -> the kind that
-/// holds it (a handheld mic stands on its plug end only in a stand's clip).
-const _heldOnly = {'microphone': 'mic-stand'};
+/// holds it (a handheld mic stands on its plug end only in a stand's clip;
+/// a trombone rests bell-down on its stand's cone, slide in the cup).
+const _heldOnly = {'microphone': 'mic-stand', 'trombone': 'trombone-stand'};
 
 /// What in [room] couldn't be so in a real room. [reports] are the device
 /// files (their links are cables too).
@@ -65,6 +66,11 @@ List<RealityProblem> checkRoomReality(Room room, {Iterable<Report> reports = con
   }
 
   for (final o in room.objects) {
+    if (o.kind == 'rack') {
+      for (final line in checkRackAssembly(room, o)) {
+        out.add(RealityProblem('racks', o.id, line));
+      }
+    }
     if (_onWalls.contains(o.kind)) {
       // Hung on a wall: its back against one.
       if (!room.walled) continue;

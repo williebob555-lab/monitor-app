@@ -307,6 +307,12 @@ P3? _point3(Object? p) {
   );
 }
 
+/// Solid-detail budget per shape: up to [maxPixelMeshes] meshes, each on
+/// its own part, of up to [maxMeshPoints] points and [maxMeshTriangles]
+/// triangles, and [maxShapeTriangles] triangles in all. Enough for a
+/// rack interface's jack nuts, knobs and button caps as real geometry.
+const maxPixelMeshes = 16, maxMeshPoints = 1024, maxMeshTriangles = 2048, maxShapeTriangles = 8192;
+
 Map<String, _Mesh> _readMeshes(
   Object? input,
   Set<String> parts,
@@ -314,8 +320,8 @@ Map<String, _Mesh> _readMeshes(
 ) {
   if (input == null) return {};
   final meshes = <String, _Mesh>{};
-  if (input is! List || input.isEmpty || input.length > 4) {
-    problems.add('x-pixel-meshes must contain one to four solid meshes.');
+  if (input is! List || input.isEmpty || input.length > maxPixelMeshes) {
+    problems.add('x-pixel-meshes must contain one to $maxPixelMeshes solid meshes.');
     return meshes;
   }
   for (final (i, entry) in input.indexed) {
@@ -331,6 +337,11 @@ Map<String, _Mesh> _readMeshes(
       continue;
     }
     meshes[id] = mesh;
+  }
+  final total = meshes.values.fold(0, (n, m) => n + m.triangles.length);
+  if (total > maxShapeTriangles) {
+    problems.add('x-pixel-meshes have $total triangles; a shape may have $maxShapeTriangles.');
+    return {};
   }
   return meshes;
 }
@@ -349,10 +360,10 @@ class _Mesh {
     final vertices = entry['vertices'], indices = entry['triangles'];
     if (vertices is! List ||
         vertices.length < 4 ||
-        vertices.length > 256 ||
+        vertices.length > maxMeshPoints ||
         indices is! List ||
         indices.length < 4 ||
-        indices.length > 512) {
+        indices.length > maxMeshTriangles) {
       return null;
     }
     final points = vertices.map(_point3).whereType<P3>().toList();

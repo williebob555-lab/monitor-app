@@ -1,0 +1,225 @@
+{
+ "v": 1,
+ "id": "apc-br1500ms2",
+ "name": "APC Back-UPS Pro BR1500MS2",
+ "kind": "ups",
+ "size": [
+  100,
+  368,
+  260
+ ],
+ "basis": "spec",
+ "sources": [
+  {
+   "url": "https://www.mouser.com/datasheet/2/357/1/BR1500MS2_document-3053125.pdf",
+   "what": "dimensions (H 26 x W 10 x D 36.8 cm), black, front LCD, USB-A and USB-C charging, 10 NEMA 5-15R (6 battery, 4 surge), RJ45 and coax protection",
+   "seen": "2026-12-04"
+  },
+  {
+   "what": "layout",
+   "seen": "2026-12-04",
+   "note": "Positions estimated from the datasheet's lists, not yet checked against a photo."
+  }
+ ],
+ "maker": "APC",
+ "model": "BR1500MS2",
+ "tags": [
+  "ups",
+  "apc",
+  "fine detail"
+ ],
+ "palette": {
+  "case": "grey.1",
+  "panel": "grey.1"
+ },
+ "parts": [
+  {
+   "id": "case",
+   "shape": "rbox",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    100,
+    364,
+    260
+   ],
+   "color": "case",
+   "r": 6
+  },
+  {
+   "id": "front-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    183.0,
+    0
+   ],
+   "size": [
+    100,
+    2,
+    260
+   ],
+   "color": "panel",
+   "faces": {
+    "front": "panel:apc-br1500ms2-front"
+   }
+  },
+  {
+   "id": "back-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    -183.0,
+    0
+   ],
+   "size": [
+    100,
+    2,
+    260
+   ],
+   "color": "panel",
+   "faces": {
+    "back": "panel:apc-br1500ms2-back"
+   }
+  }
+ ],
+ "ports": [
+  {
+   "id": "outlet-1",
+   "kind": "nema-5-15",
+   "at": [
+    22.0,
+    -184.0,
+    230
+   ],
+   "label": "Battery + surge 1",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-2",
+   "kind": "nema-5-15",
+   "at": [
+    -22.0,
+    -184.0,
+    230
+   ],
+   "label": "Battery + surge 2",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-3",
+   "kind": "nema-5-15",
+   "at": [
+    22.0,
+    -184.0,
+    190
+   ],
+   "label": "Battery + surge 3",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-4",
+   "kind": "nema-5-15",
+   "at": [
+    -22.0,
+    -184.0,
+    190
+   ],
+   "label": "Battery + surge 4",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-5",
+   "kind": "nema-5-15",
+   "at": [
+    22.0,
+    -184.0,
+    150
+   ],
+   "label": "Battery + surge 5",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-6",
+   "kind": "nema-5-15",
+   "at": [
+    -22.0,
+    -184.0,
+    150
+   ],
+   "label": "Battery + surge 6",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-7",
+   "kind": "nema-5-15",
+   "at": [
+    22.0,
+    -184.0,
+    110
+   ],
+   "label": "Surge only 7",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-8",
+   "kind": "nema-5-15",
+   "at": [
+    -22.0,
+    -184.0,
+    110
+   ],
+   "label": "Surge only 8",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-9",
+   "kind": "nema-5-15",
+   "at": [
+    22.0,
+    -184.0,
+    70
+   ],
+   "label": "Surge only 9",
+   "on": "back-panel"
+  },
+  {
+   "id": "outlet-10",
+   "kind": "nema-5-15",
+   "at": [
+    -22.0,
+    -184.0,
+    70
+   ],
+   "label": "Surge only 10",
+   "on": "back-panel"
+  },
+  {
+   "id": "usb",
+   "kind": "usb-b",
+   "at": [
+    22.0,
+    -184.0,
+    10
+   ],
+   "label": "USB (data)",
+   "on": "back-panel"
+  }
+ ],
+ "x-readouts": [
+  {
+   "face": "front",
+   "key": "ups.charge",
+   "at": [
+    20,
+    28,
+    60,
+    36
+   ],
+   "unit": "%"
+  }
+ ]
+}

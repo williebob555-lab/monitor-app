@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'events.dart';
+import 'modeling/llm.dart' show LocalModel, specFromText;
+import 'modeling/make.dart' show makeModel;
 import 'fetch.dart' show Http, realHttp;
 import 'report.dart';
 import 'shape.dart';
@@ -20,7 +22,12 @@ import 'status.dart' show freshLimit;
 ///   `explain` (`text` = a compatibility verdict or any finding to explain),
 ///   `shape` (`text` = a description or spec sheet text: the answer carries
 ///   `shape`, a shape file that passed [validateShape], or `problems`; a
-///   refused first try is sent back once with its reasons);
+///   refused first try is sent back once with its reasons). When `text`
+///   holds page text under `Source: https://...` lines (and optionally an
+///   `Id: maker-model` line), the model only fills a fact sheet and the
+///   builder makes and checks the model (modeling/llm.dart, docs/MODELING.md):
+///   the answer also carries `spec` and `notes`, and the painted faces are
+///   written to `panels/<name>/`;
 /// * the answering computer is the requester itself when it asked for
 ///   `small` and has a model, else the first fresh computer with models in
 ///   `model/ai.json` `hosts` order (default: wc-alpha, then wc-beta, by id),
@@ -130,7 +137,30 @@ Future<List<String>> answerAiRequests(String root, String me, Map<String, Report
       answer['error'] = 'unknown kind ${j['kind']}';
     } else {
       try {
-        if (j['kind'] == 'shape') {
+        if (j['kind'] == 'shape' && RegExp(r'^Source:\s*https?://', multiLine: true, caseSensitive: false).hasMatch(text!)) {
+          // Page text with its sources: the model fills a fact sheet and
+          // the builder makes the model (docs/MODELING.md). Its painted
+          // faces go to panels/<name>/, where the room finds them by name.
+          final slug = (RegExp(r'^Id:\s*([a-z0-9][a-z0-9-]{1,63})\s*$', multiLine: true).firstMatch(text)?.group(1)) ?? 'model-$id'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9-]'), '-');
+          final res = await specFromText(LocalModel(endpoint: ollama, model: model, http: http), id: slug, sourceText: text);
+          if (res.spec == null) {
+            answer['problems'] = res.problems;
+          } else {
+            final made = makeModel(jsonEncode(res.spec));
+            if (made.model == null) {
+              answer['problems'] = made.problems;
+            } else {
+              for (final e in made.model!.faces.entries) {
+                final dir = Directory('$root/panels/${e.key}')..createSync(recursive: true);
+                File('${dir.path}/panel.png').writeAsBytesSync(e.value);
+                File('${dir.path}/panel.json').writeAsStringSync(jsonEncode(made.model!.panels[e.key]));
+              }
+              answer['shape'] = made.model!.shape;
+              answer['notes'] = made.model!.notes;
+            }
+            answer['spec'] = res.spec;
+          }
+        } else if (j['kind'] == 'shape') {
           // Checked like any shape file; one more try with the reasons.
           var problems = <String>[];
           Object? shape;

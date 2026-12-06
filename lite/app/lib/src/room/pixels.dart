@@ -234,6 +234,14 @@ class FacePixels {
     int over(int chan, int shift) => (_rgba[i + chan] * a + ((base >> shift) & 255) * (255 - a)) ~/ 255;
     return 0xff000000 | (over(0, 16) << 16) | (over(1, 8) << 8) | over(2, 0);
   }
+
+  /// Whether the texel under [u], [v] is see-through (alpha 0): a hole.
+  bool holeAt(double u, double v) {
+    if (_rgba.length < 4) return false;
+    final x = (u * width).floor().clamp(0, width - 1);
+    final y = (v * height).floor().clamp(0, height - 1);
+    return _rgba[(y * width + x) * 4 + 3] == 0;
+  }
 }
 
 

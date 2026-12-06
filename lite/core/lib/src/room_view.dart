@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'cables.dart';
+import 'model_standard.dart';
 import 'report.dart';
 import 'room.dart';
 import 'shape.dart';
@@ -302,8 +303,13 @@ class SceneBox {
     this.taper = 1,
     this.lean = 0,
     this.inner = const {},
+    this.color = 'body',
   });
   final RoomObject object;
+
+  /// The palette name the part is painted with (steel, glass, body ...):
+  /// what it is made of, for how it catches light ([shineOf]).
+  final String color;
 
   /// The part's id in its shape: body, top, leg-left, screen ...
   final String part;
@@ -488,6 +494,95 @@ class SceneBox {
   return k;
 }
 
+/// The gear shape for rack slot [s]: its product's shape, or the library
+/// shape named like it, when that shape has ears to mount by.
+ShapeDef? rackGearShape(ShapeLibrary lib, RackSlot s) {
+  for (final d in [lib.shapes[s.product], lib.forRackSlot(product: s.product, name: s.name, face: s.face)]) {
+    if (d != null && rackEars(d) != null) return d;
+  }
+  return null;
+}
+
+/// Where the gear in an open-frame rack's slots is, as objects of their
+/// own: each gear's ears against the rack's `rails` snap (the front
+/// mounting faces) in its units, and a rack screw in every rail hole its
+/// ears use (`x-rack.screws`). Empty for a rack that is not open-frame or
+/// has no rails snap. Ids are `<rack>/u<n>` and `<rack>/u<n>/screw<i>`;
+/// [RoomObject.extra] `in-rack` names the rack.
+List<RoomObject> rackGear(Room room, RoomObject rack) {
+  final def = room.library.forObject(rack.shape, rack.kind);
+  if (!def.tags.contains('open-frame')) return const [];
+  final rails = def.snaps.where((x) => x.id == 'rails').firstOrNull;
+  if (rails == null) return const [];
+  final screw = room.library.shapes['rack-screw-10-32'];
+  final k = _scaleOf(rack, def);
+  final base = room.baseOf(rack);
+  final (fa, fb) = rack.front;
+  final (xa, xb) = rack.across;
+  // In the rack's shape frame, as boxesOf places parts.
+  P3 at(double x, double y, double z) => (rack.a + xa * x + fa * y, rack.b + xb * x + fb * y, base + z);
+  final plane = rails.at.$2 * k.$2;
+  final out = <RoomObject>[];
+  for (final s in rack.slots) {
+    if (s.face != 'front') continue;
+    final g = rackGearShape(room.library, s);
+    final ears = g == null ? null : rackEars(g);
+    if (g == null || ears == null) continue;
+    final bottom = rails.at.$3 * k.$3 + (s.u.$1 - 1) * rackUnitMm;
+    final (a, b, z) = at(-ears.$1, plane - ears.$2, bottom);
+    final id = '${rack.id}/u${s.u.$1}';
+    out.add(RoomObject(
+        id: id, kind: g.kind, name: s.name ?? g.name, a: a, b: b, z: z, w: g.size.$1, d: g.size.$2, h: g.size.$3,
+        rot: rack.rot, observes: s.observes, shape: g.id, extra: {'in-rack': rack.id}));
+    if (screw == null) continue;
+    for (final (i, (sx, sz)) in rackScrews(g).indexed) {
+      // The head sits on the ear's front face: the front of the part the
+      // screw passes through at the mounting plane.
+      var face = ears.$2;
+      for (final p in g.parts) {
+        final (px, py, pz) = p.at;
+        if ((sx - px).abs() <= p.size.$1 / 2 && sz >= pz && sz <= pz + p.size.$3 &&
+            py - p.size.$2 / 2 <= ears.$2 + .5 && py + p.size.$2 / 2 > ears.$2) {
+          face = math.max(face, py + p.size.$2 / 2);
+        }
+      }
+      final (sa, sb, szz) = at(sx - ears.$1, plane + (face - ears.$2) + screw.size.$2 / 2, bottom + sz - screw.size.$3 / 2 - .16);
+      out.add(RoomObject(
+          id: '$id/screw$i', kind: 'screw', name: screw.name, a: sa, b: sb, z: szz,
+          w: screw.size.$1, d: screw.size.$2, h: screw.size.$3, rot: rack.rot, shape: screw.id, extra: {'in-rack': rack.id}));
+    }
+  }
+  return out;
+}
+
+/// What is wrong with how gear sits in an open-frame [rack]: a chassis
+/// that would hit the rear uprights (rear clearance from the `rails` to
+/// the `rear-rails` snap), and two pieces of gear in the same unit.
+List<String> checkRackAssembly(Room room, RoomObject rack) {
+  final def = room.library.forObject(rack.shape, rack.kind);
+  if (!def.tags.contains('open-frame')) return const [];
+  final rails = def.snaps.where((x) => x.id == 'rails').firstOrNull;
+  final rear = def.snaps.where((x) => x.id == 'rear-rails').firstOrNull;
+  final out = <String>[];
+  final taken = <int, String>{};
+  for (final s in rack.slots.where((s) => s.face == 'front')) {
+    final name = s.name ?? s.product ?? 'U${s.u.$1}';
+    for (var u = s.u.$1; u <= s.u.$2; u++) {
+      if (taken[u] case final other?) out.add('${rack.name}: $name and $other are both in U$u.');
+      taken[u] = name;
+    }
+    final g = rackGearShape(room.library, s);
+    if (g == null || rails == null || rear == null) continue;
+    final room_ = rails.at.$2 - rear.at.$2;
+    final depth = depthBehindEars(g);
+    // A shelf's back supports reach the rear uprights' front faces: touching is fine.
+    if (depth > room_ + .5) {
+      out.add('${rack.name}: $name reaches ${depth.round()} mm behind the rails, but the rear uprights are ${room_.round()} mm behind them.');
+    }
+  }
+  return out;
+}
+
 /// The parts [o] is drawn as: its shape file ([RoomObject.shape], else the
 /// shape named like its kind, else a plain box), stretched to its size.
 List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
@@ -509,6 +604,7 @@ List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
         rot: (o.rot + p.rot) % 360,
         prim: p.shape,
         ink: def.inkOf(from),
+        color: from.color,
         decor: p.faces,
         r: p.r,
         sides: p.sides,
@@ -552,6 +648,7 @@ List<SceneBox> _shell(SceneBox whole, String open, double t) {
       decor: {if (d != null) outer: d},
       lean: whole.lean,
       inner: {inside},
+      color: whole.color,
     ));
   }
 
@@ -830,7 +927,7 @@ List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
   final parts = boxesOf(room, rack);
   final body = parts.where((b) => b.decor.containsValue('rack')).firstOrNull ?? parts.first;
   final front = body.faces().firstWhere((f) => f.side == (s.face == 'rear' ? 'back' : 'front'));
-  final (top, bottom) = slotSpan(rack, s);
+  final (top, bottom) = slotSpan(rack, s, front.height);
   P3 at(double u, double v) => _add(_add(front.origin, _scale(front.right, u / front.width)), _scale(front.down, v / front.height));
   // 19 in panels inside the rack's posts: rails 482.6 mm apart, centred.
   final pw = math.min(482.6, front.width - 20);
@@ -838,12 +935,25 @@ List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
   return [at(x0, top), at(x0 + pw, top), at(x0 + pw, bottom), at(x0, bottom)];
 }
 
-/// Top and bottom (mm down from the rack's top) of slot [s].
-(double, double) slotSpan(RoomObject rack, RackSlot s) {
-  const foot = 60.0;
-  final bottom = rack.h - foot - (s.u.$1 - 1) * rackUnitMm;
-  final top = rack.h - foot - s.u.$2 * rackUnitMm;
+/// Top and bottom (mm down from the top of the rack's front, [height] mm
+/// tall: the rails' face, or the whole rack) of slot [s].
+(double, double) slotSpan(RoomObject rack, RackSlot s, [double? height]) {
+  final h = height ?? rack.h;
+  final (foot, _) = rackMargins(h, rack.units);
+  final bottom = h - foot - (s.u.$1 - 1) * rackUnitMm;
+  final top = h - foot - s.u.$2 * rackUnitMm;
   return (top, bottom);
+}
+
+/// The plain space below U1 and above the top unit on a rack front [h] mm
+/// tall holding [units]: 60 and at least 40 mm when there is room, less
+/// when the rack's units fill its front (a 12U rack 640 mm tall), so U1 is
+/// never pushed off the bottom of the face.
+(double, double) rackMargins(double h, int? units) {
+  if (units == null) return (60, h - 60 - ((h - 100) / rackUnitMm).floor() * rackUnitMm);
+  final slack = math.max(0.0, h - units * rackUnitMm);
+  final foot = math.min(60.0, slack * .6);
+  return (foot, slack - foot);
 }
 
 /// The view of the whole room into its corner, fitted to a [w] x [h]
@@ -1132,3 +1242,14 @@ P3 _cableEnd(Room room, RoomObject o, RackSlot? s, double off) {
   return (a, b, z);
 }
 
+/// How sharply a part catches light, from what it is made of: 0 for matte
+/// paint, wood, cloth and plastic; higher for metal and glass, the sharper
+/// the glint. Read from the part's palette name ([SceneBox.color]) and its
+/// face's decoration.
+double shineOf(String color, [String? decor]) {
+  if (decor == 'glass' || decor == 'screen' || decor == 'clear') return 60;
+  const metal = {'steel', 'chrome', 'nickel', 'metal', 'silver', 'brass', 'gold', 'screw', 'bolt', 'fret', 'frets', 'string', 'strings', 'hardware', 'aluminium', 'aluminum'};
+  if (color == 'glass' || color == 'lens') return 60;
+  if (metal.contains(color)) return 24;
+  return 0;
+}

@@ -226,6 +226,15 @@ class RoomPainter extends CustomPainter {
       for (final o in room.objects)
         if (!const {'door', 'window'}.contains(o.kind) && _inView(o, size)) o: boxesOf(room, o, open: _isOpen(o)),
     };
+    // Gear mounted in open-frame racks, and its rack screws, as solids of
+    // their own; a tap on them is a tap on the rack.
+    final hosts = <RoomObject, RoomObject>{};
+    for (final rack in [for (final o in room.objects) if (o.kind == 'rack') o]) {
+      for (final g in rackGear(room, rack)) {
+        objects[g] = boxesOf(room, g);
+        hosts[g] = rack;
+      }
+    }
     final lights = thumb ? const <SceneLight>[] : _lights();
     if (shell && !thumb) _shell(canvas, surfaces, overlays, lit: lights.isNotEmpty);
     final owners = objects.keys.toList();
@@ -239,13 +248,15 @@ class RoomPainter extends CustomPainter {
       final faces = [for (final part in parts) _tiny(part, size) ? part.visibleFaces(cam) : profiles.faces(part, cam)];
       final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
           d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
-      if (fineDetail && !hasLiveArtwork && !shape.tags.contains('perforated')) {
+      final perforated = shape.tags.contains('perforated');
+      if (fineDetail && !hasLiveArtwork) {
         for (final (i, part) in parts.indexed) {
           for (final face in faces[i]) {
             final d = part.decorOn(face.side);
             surfaces.add(d == 'light'
                 ? SceneSurface((geometry: face, colour: px('amber', 4), artwork: null, hairline: false, grain: false, glass: null), owner, glow: true)
-                : SceneSurface(_solidFace(part, face), owner, clear: d == 'clear'));
+                : SceneSurface(_solidFace(part, face), owner, clear: d == 'clear', shine: shineOf(part.color, d),
+                    cutout: perforated && part.prim == 'panel' && d != null && d.startsWith('panel:')));
           }
         }
         continue;
@@ -258,7 +269,7 @@ class RoomPainter extends CustomPainter {
     if (!thumb) _priceTags(owners, surfaces);
     _cables(surfaces, owners.length, scale);
     final edges = [
-      for (final o in owners)
+      for (final o in [for (final o in owners) hosts[o] ?? o])
         if (editing && selected == o.id)
           px('cyan', 3).toARGB32()
         else
@@ -291,7 +302,7 @@ class RoomPainter extends CustomPainter {
             c.restore();
           }
         });
-    this.hits?.update(hits, owners, cam);
+    this.hits?.update(hits, [for (final o in owners) hosts[o] ?? o], cam);
     for (final draw in overlays) {
       draw();
     }
@@ -382,8 +393,14 @@ class RoomPainter extends CustomPainter {
   /// whole room).
   List<SceneLight> _lights() {
     final out = <SceneLight>[];
+    // Every lamp in the room, in view or not (a lamp behind you still
+    // lights what is in front), and gear mounted in racks.
     final lamps = {
-      for (final o in room.objects)
+      for (final o in [
+        ...room.objects,
+        for (final rack in room.objects)
+          if (rack.kind == 'rack') ...rackGear(room, rack),
+      ])
         if (room.library.forObject(o.shape, o.kind).parts.any((p) => p.faces.values.contains('light'))) o: boxesOf(room, o, open: _isOpen(o)),
     };
     // The room's own sources: lamps without a modelled bulb, screens that
@@ -748,10 +765,12 @@ class RoomPainter extends CustomPainter {
   }
 
   /// A flat-coloured surface of the depth pass, with optional canvas detail.
-  SceneSurface _flat(Face f, Color colour, int owner, [void Function(Canvas c)? draw]) => SceneSurface(
+  SceneSurface _flat(Face f, Color colour, int owner, [void Function(Canvas c)? draw, double shine = 0, bool glow = false]) => SceneSurface(
         (geometry: f, colour: colour, artwork: null, hairline: false, grain: false, glass: null),
         owner,
         draw: draw,
+        shine: shine,
+        glow: glow,
       );
 
   void _box(Canvas c, SceneBox b, List<Face> faces, int owner, List<SceneSurface> surfaces, List<void Function()> overlays) {
@@ -778,7 +797,9 @@ class RoomPainter extends CustomPainter {
               'bottom' => -2,
               _ => _turnedLeft(f) ? 1 : -1,
             };
-      final base = px(ramp, step + shade - (dim ? 1 : 0));
+      // A lamp's shade glows: lit from inside, never shaded.
+      final lit = o.kind == 'lamp' && const ['shade', 'bulb', 'head'].any(b.part.contains);
+      final base = lit ? px('warm', f.side == 'bottom' ? 5 : 4 + (shade > 0 ? 1 : 0)) : px(ramp, step + shade - (dim ? 1 : 0));
       final decor = b.decorOn(f.side);
       final cutout = b.prim == 'panel' && decor != null && decor.startsWith('panel:') &&
           Textures.shapeFace(decor.substring(6)) != null &&
@@ -810,7 +831,7 @@ class RoomPainter extends CustomPainter {
             }
           });
         }
-      }));
+      }, shineOf(b.color, decor), lit));
     }
   }
 
@@ -1292,7 +1313,7 @@ class RoomPainter extends CustomPainter {
   // ---- racks ----
 
   void _rackFront(Canvas c, RoomObject rack, double w, double h, String face, {bool drawFrame = true}) {
-    const foot = 60.0, cap = 40.0;
+    final (foot, cap) = rackMargins(h, rack.units);
     final pw = math.min(482.6, w - 20), x0 = (w - pw) / 2;
     if (drawFrame) {
       // The generic cabinet includes a backing surface and painted posts.
@@ -1313,16 +1334,56 @@ class RoomPainter extends CustomPainter {
       }
     }
     for (final s in rack.slots.where((s) => s.face == face)) {
-      final (top, bottom) = slotSpan(rack, s);
+      final (top, bottom) = slotSpan(rack, s, h);
       final r = Rect.fromLTRB(x0, top, x0 + pw, bottom);
       final art = panels[slotKey(rack, s)];
       if (art != null) {
         final id = s.observes;
         art.paint(c, r, level: id == null ? null : live.level(id), read: id == null ? null : (key) => live.value(id, key));
-      } else {
+      } else if (!_shapePanel(c, r, s, face)) {
         _plainPanel(c, r, s);
       }
     }
+  }
+
+  /// A slot whose gear is in the shape library: its painted front, at its
+  /// real width, centred between the rails, with the status LED on the
+  /// ear. False when there is no such shape or its art is not loaded.
+  bool _shapePanel(Canvas c, Rect r, RackSlot s, String face) {
+    final d = room.library.forRackSlot(product: s.product, name: s.name, face: face);
+    final name = d == null ? null : ShapeLibrary.panelOf(d, face);
+    final img = name == null ? null : Textures.shapeFace(name);
+    if (d == null || img == null) return false;
+    final w = math.min(r.width, d.size.$1);
+    // A body narrower than the rails hangs on plain ears.
+    if (w < r.width - 1) {
+      c.drawRect(r, fill(px('grey', 1)));
+      for (final ex in [r.left, r.right - (r.width - w) / 2]) {
+        final ear = Rect.fromLTWH(ex, r.top, (r.width - w) / 2, r.height);
+        c.drawRect(ear, fill(px('grey', 5)));
+        for (var u = 0; u < s.units; u++) {
+          c.drawRect(Rect.fromLTWH(ear.center.dx - 4, r.bottom - u * rackUnitMm - 24, 8, 5), fill(px('grey', 1)));
+        }
+      }
+    }
+    final h = math.min(r.height, d.size.$3);
+    final dst = Rect.fromCenter(center: r.center, width: w, height: h);
+    c.drawImageRect(img, Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()), dst, Paint()..filterQuality = FilterQuality.none);
+    // Live readings on the panel's own display (the art leaves it blank).
+    final sx = dst.width / img.width, sy = dst.height / img.height;
+    for (final ro in (d.extra['x-readouts'] as List?) ?? const []) {
+      if (ro is! Map || ro['face'] != face || ro['at'] is! List || s.observes == null) continue;
+      final v = live.value(s.observes!, ro['key'] as String);
+      if (v == null) continue;
+      final at = [for (final n in ro['at'] as List) (n as num).toDouble()];
+      final text = '${v is num ? v.round() : v}${ro['unit'] ?? ''}'.toUpperCase();
+      final dot = math.min(at[3] * sy * .6 / 7, at[2] * sx * .9 / (6 * text.length));
+      pixelText(c, text, dst.left + at[0] * sx + 2 * sx, dst.top + at[1] * sy + (at[3] * sy - 7 * dot) / 2, dot, px('blue', 0));
+    }
+    if (s.observes case final id?) {
+      _led(c, r.left + 3, r.top + 6, math.max(6, (r.width - w) / 2 - 6).toDouble().clamp(6, 10), 5, live.level(id) ?? Level.inactive);
+    }
+    return true;
   }
 
   /// A slot with no panel art yet: a plain faceplate with ears, its name,

@@ -777,7 +777,7 @@ final List<Map<String, Object?>> builtinShapeJson = [
     'v': 1, 'id': 'tower', 'name': 'Computer', 'kind': 'tower', 'size': [210, 450, 460], 'basis': 'estimated',
     'palette': {'body': 'grey.3'},
     'parts': [
-      _part('body', 'box', [0, 0, 0], [210, 450, 460], faces: {'front': 'tower'}),
+      _part('body', 'box', [0, 0, 0], [210, 450, 460], faces: {'front': 'tower', 'back': 'panel:tower-rear'}),
     ],
     'snaps': [_surface('top', [0, 0, 460], [210, 450])],
     // A usual ATX back: the board's I/O high up, a graphics card below it,
@@ -947,6 +947,36 @@ class ShapeLibrary {
     for (final d in defs) {
       if (d.state == 'active') shapes[d.id] = d;
     }
+  }
+
+  /// The rack gear a slot holds, for its front panel: the slot's
+  /// [product] id, else the one shape whose name has every model number in
+  /// [name] ("MOTU 828" -> MOTU 828 (2024), "CPS UPS OR500" -> CyberPower
+  /// OR500LCDRM1U). Only rack-width shapes with a painted face count, and
+  /// two matches are no match: a wrong panel is worse than a plain one. A
+  /// product that is not rack gear (a tower UPS) is not squeezed in.
+  ShapeDef? forRackSlot({String? product, String? name, String face = 'front'}) {
+    bool fits(ShapeDef d) => d.size.$1 >= 400 && d.size.$1 <= 483 && panelOf(d, face) != null;
+    final own = product == null ? null : shapes[product];
+    if (own != null) return fits(own) ? own : null;
+    if (name == null) return null;
+    String flat(String x) => x.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+    final models = [for (final m in RegExp(r'[A-Za-z0-9-]+').allMatches(name)) if (RegExp(r'\d').hasMatch(m[0]!) && m[0]!.length >= 3) flat(m[0]!)];
+    if (models.isEmpty) return null;
+    final hits = [
+      for (final d in shapes.values)
+        if (fits(d) && models.every(flat('${d.name} ${d.model ?? ''}').contains)) d
+    ];
+    return hits.length == 1 ? hits.single : null;
+  }
+
+  /// The painted panel (`panel:<name>`) on [d]'s [face], if it has one.
+  static String? panelOf(ShapeDef d, String face) {
+    for (final p in d.parts) {
+      final f = p.faces[face];
+      if (f != null && f.startsWith('panel:')) return f.substring(6);
+    }
+    return null;
   }
 
   static final ShapeLibrary builtin = ShapeLibrary();

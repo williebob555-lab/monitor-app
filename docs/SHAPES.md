@@ -1,5 +1,8 @@
 # Shapes: making things for the room without code
 
+Real equipment is built from a spec by the modeling pipeline: see
+[MODELING.md](MODELING.md). This page is the shape file format it writes.
+
 Wilson (2026-12-01): "a standardized system of modelling in order to create
 new objects without explicit coding ... primitives, colors, textures ...
 that I can task you or even my smaller local model to use to faithfully
@@ -83,10 +86,11 @@ left edge, back edge, or bottom. One is the opposite edge.
   2–8 `[x,y,z]` points. Set `diameter` as a fraction of the part's smallest
   dimension, above 0 and up to 0.5. Up to 24 rods can share an envelope.
   Use this for strings, bars, tubing and hardware that changes direction.
-- `x-pixel-meshes` accepts up to four meshes with distinct `part` names,
+- `x-pixel-meshes` accepts up to 16 meshes with distinct `part` names,
   `vertices` as normalized `[x,y,z]` points, and `triangles` as triples of
-  zero-based vertex indices. Each mesh is one closed solid with 4–256
-  vertices and 4–512 consistently wound triangles. Use the part's color
+  zero-based vertex indices. Each mesh is one closed solid with 4–1024
+  vertices and 4–2048 consistently wound triangles, and a shape may have
+  8192 mesh triangles in all. Use the part's color
   for the surface and add separate textured parts for faceplates or
   identifying hardware. Join vertices along seams before exporting.
 - Leave the regular part dimensions in the file. The room still uses
