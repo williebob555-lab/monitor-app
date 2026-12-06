@@ -84,6 +84,8 @@ class RuleEngine {
       (j['since'] as Map? ?? {}).forEach((k, v) => _since['$k'] = (v as num).toInt());
       (j['done'] as List? ?? []).forEach((k) => _done.add('$k'));
       if (j['ev'] is num) _evAt = DateTime.fromMillisecondsSinceEpoch((j['ev'] as num).toInt() * 1000, isUtc: true);
+      if (j['last'] is num) _lastPass = (j['last'] as num).toInt();
+      if (j['watch'] is num) _watchFrom = (j['watch'] as num).toInt();
     } catch (_) {}
   }
 
@@ -98,10 +100,22 @@ class RuleEngine {
   /// Events up to here were looked at.
   DateTime? _evAt;
 
+  /// The last pass (Unix s), and when this device's current unbroken run of
+  /// passes began. A device that was asleep, shut down or cut off has an old
+  /// copy of everyone else's files until Syncthing catches up, so it can only
+  /// say "no report for N minutes" about others once it has itself been
+  /// watching for those N minutes (2026-12-06: the laptop woke from 42 h of
+  /// sleep and, a minute before Syncthing caught up, notified that wc-alpha
+  /// and wc-beta had sent nothing for 42 h).
+  int? _lastPass, _watchFrom;
+
+  /// A gap between passes longer than this means this device was away.
+  static const awayGap = Duration(minutes: 5);
+
   void _save() {
     try {
       final tmp = File('$statePath.tmp');
-      tmp.writeAsStringSync(jsonEncode({'since': _since, 'done': _done.toList(), 'ev': (_evAt?.millisecondsSinceEpoch ?? 0) ~/ 1000}));
+      tmp.writeAsStringSync(jsonEncode({'since': _since, 'done': _done.toList(), 'ev': (_evAt?.millisecondsSinceEpoch ?? 0) ~/ 1000, 'last': _lastPass, 'watch': _watchFrom}));
       tmp.renameSync(statePath);
     } catch (_) {}
   }
@@ -115,6 +129,13 @@ class RuleEngine {
     final forOthers = evaluator == me;
     final out = <Firing>[];
     final seen = <String>{};
+
+    final nowS = now.millisecondsSinceEpoch ~/ 1000;
+    if (_lastPass == null || _watchFrom == null || nowS - _lastPass! > awayGap.inSeconds || nowS < _lastPass!) _watchFrom = nowS;
+    _lastPass = nowS;
+    final watched = nowS - _watchFrom!;
+    // Everyone else quiet at once: this device is the one cut off.
+    final isolated = !reports.values.any((r) => r.id != me && !r.isThing && now.difference(r.time) <= freshLimit(r));
 
     // Subjects this device answers for, per kind of trigger.
     final mine = <Report>[if (self != null) self, ...things];
@@ -170,6 +191,11 @@ class RuleEngine {
             final twinUp = reports.values.any((o) => o.id != s.id && sameMachine(o, s) && now.difference(o.time) <= freshLimit(o));
             final age = now.difference(s.time);
             final f = ((w['for'] as num?) ?? 600).toInt();
+            if (watched < f || isolated) {
+              // Not watched long enough to know; keep the episode as it is.
+              seen.add('${rule.id}|${s.id}');
+              continue;
+            }
             consider(rule, s, !twinUp && age.inSeconds >= f, s.time, '${s.name}: no report for ${_age(age)} (last ${_hm(s.time)})');
           }
         case 'event':

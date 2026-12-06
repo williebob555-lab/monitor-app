@@ -236,6 +236,10 @@ class Agent {
   bool _busy = false;
   EventState? _eventState;
   bool _settled = false;
+
+  /// When this run of cycles began: the start, or the first cycle after a
+  /// sleep or a stall.
+  DateTime? _awakeSince;
   RuleEngine? _rules;
   NotifyInbox? _inbox;
   bool _defaultsChecked = false;
@@ -530,7 +534,12 @@ class Agent {
         final before = _eventState ??= EventState.load(statePath);
         final after = EventState.of(app: appVersion, others: others, things: things, now: now);
         // Just started, or this machine slept: others' files lag behind.
-        final settled = !firstRun && _prevCycleAt != null && now.difference(_prevCycleAt!) < const Duration(minutes: 3) && now.difference(_started) > const Duration(minutes: 5);
+        // Settled once it has been awake for 5 minutes, not just one cycle:
+        // Syncthing can take a few minutes to bring others' files in after a
+        // wake (2026-12-06: the laptop judged wc-alpha and wc-beta 46 s after
+        // waking from 42 h asleep, and they came back a minute later).
+        if (firstRun || _prevCycleAt == null || now.difference(_prevCycleAt!) >= const Duration(minutes: 3) || now.isBefore(_prevCycleAt!)) _awakeSince = now;
+        final settled = now.difference(_awakeSince ?? now) > const Duration(minutes: 5) && now.difference(_started) > const Duration(minutes: 5);
         _settled = settled;
         final ev = diffEvents(before, after, now, peers: settled);
         appendEvents(folder.deviceDir(cfg.id), ev);
