@@ -13,15 +13,20 @@ import 'solid_art.dart';
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes})
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived})
       : services = services ?? _none,
         notes = notes ?? _none,
+        arrived = arrived ?? _never,
         staleFor = staleFor ?? _never,
         restarts = restarts ?? _unknown;
 
   static List<String> _none(String id) => const [];
   static Duration? _never(String id) => null;
   static double? _unknown(String id) => null;
+
+  /// How long ago this device's newest readings came in, when that was
+  /// seen happen (a capsule shoots up), null otherwise.
+  final Duration? Function(String id) arrived;
 
   /// What the alerts that fired about a device lately said, newest
   /// first (its sticky notes).
@@ -527,13 +532,16 @@ class RoomPainter extends CustomPainter {
             c.drawRect(Rect.fromLTWH(r.right - 120, r.center.dy, 50, 20), fill(px('grey', 9)));
           } else {
             c.drawRect(r, fill(px('grey', 9)));
-            c.drawRect(r.deflate(40), fill(px('blue', 4)));
+            // The sky outside follows the real time of day.
+            final (sky, glow) = skyAt(DateTime.now());
+            c.drawRect(r.deflate(40), fill(sky));
+            c.drawRect(Rect.fromLTWH(r.left + 40, r.bottom - 40 - (r.height - 80) * 0.25, r.width - 80, (r.height - 80) * 0.25), fill(glow));
             c.drawRect(Rect.fromLTWH(r.left + 40, r.center.dy - 10, r.width - 80, 20), fill(px('grey', 9)));
             c.drawRect(Rect.fromLTWH(r.center.dx - 10, r.top + 40, 20, r.height - 80), fill(px('grey', 9)));
           }
         }
       });
-      surfaces.add(lit ? tiled(wall, 'wall:$finish', wallPattern(finish), px('grey', 6), wallDraw) : _flat(wall, px('grey', 6), -1, wallDraw));
+      surfaces.add(lit ? tiled(wall, 'wall:$finish:${skyAt(DateTime.now()).$1.toARGB32()}', wallPattern(finish), px('grey', 6), wallDraw) : _flat(wall, px('grey', 6), -1, wallDraw));
     }
     // A closed room's other walls and ceiling: only those facing the
     // camera, so from above they never block the view in.
@@ -1486,6 +1494,17 @@ class RoomPainter extends CustomPainter {
 }
 
 P3 _plus(P3 a, P3 b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
+
+/// The sky through a window at [now] (local time): its colour and the
+/// colour low down near the horizon. Night navy, dawn and dusk warm,
+/// daytime blue.
+(Color, Color) skyAt(DateTime now) {
+  final h = now.toLocal().hour + now.toLocal().minute / 60;
+  if (h < 5.5 || h >= 21) return (px('blue', 1), px('blue', 2));
+  if (h < 7.5) return (px('blue', 3), px('amber', 3));
+  if (h < 17.5) return (px('blue', 4), px('blue', 5));
+  return (px('violet', 2), px('amber', 3));
+}
 
 /// Where a poster's crate rows sit on its [w] x [h] mm face, for
 /// [count] containers: the first row's top and the row height (mm), how
