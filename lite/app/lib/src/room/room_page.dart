@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -21,6 +22,7 @@ import 'pixels.dart';
 import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
+import 'up_close.dart';
 
 const _musicPlacements = <(String, String, double, double, String?)>[
   ('bass-stand', 'bass-floor-stand', 520, 650, null),
@@ -565,6 +567,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
 
   void glideTo(RoomFocus f, {bool push = true}) {
     setState(() {
+      crate = null;
       if (push) stack.add(f);
       _from = cam ?? viewFor(f);
       _to = viewFor(f);
@@ -576,6 +579,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   List<RoomCable> get cables => roomCables(room, [...st.reports.values, for (final t in st.things.values) t.report]);
 
   // ---- remote screen (docs/REMOTE-SCREEN.md) ----
+
+  /// The container whose crate was tapped on the poster in focus: the
+  /// up-close readout speaks for it instead of the poster's computer.
+  String? crate;
 
   /// The terminal open on the focused monitor's glass, if any.
   (RemoteTarget, OpenRequest)? terminal;
@@ -729,6 +736,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       return true;
     }
     if (editing) {
+      RoomPalette.full.value = false;
       setState(() => editing = false);
       _retarget();
       return true;
@@ -780,8 +788,27 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       _tapInside(c, x, y);
       return;
     }
+    // A floating "!" is a thing too: a tap on it walks up to what it is
+    // over, and the readout there says what is wrong (2.9.x ignored it).
+    if (_alertAt(c, x, y) case final o?) {
+      if (focus.object != o.id) {
+        if (focus.object != null) stack.removeRange(1, stack.length);
+        glideTo(RoomFocus.object(o.id));
+      }
+      // Over a poster, the "!" is for a container: go straight to its crate.
+      if (o.kind == 'poster') setState(() => crate = troubledCrates(o).firstOrNull);
+      return;
+    }
     final f = focus;
     final cur = f.object == null ? null : room.object(f.object!);
+    // On a poster up close, a crate stands for its container.
+    if (cur != null && cur.kind == 'poster' && !f.screen) {
+      final id = _crateAt(cur, c, x, y);
+      if (id != null) {
+        setState(() => crate = crate == id ? null : id);
+        return;
+      }
+    }
     if (f.screen && cur != null && (glassRect(cur)?.contains(p) ?? false)) {
       if (terminal == null) openTerminal(cur);
       return;
@@ -790,7 +817,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       final s = pickSlot(room, cur, c, x, y);
       if (s != null) {
         if (f.slot == s) {
-          _openDetails(s.observes);
+          // Already up close: the readout is here; nothing to open.
         } else if (f.slot == null) {
           glideTo(RoomFocus.slot(cur.id, s));
         } else {
@@ -806,11 +833,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       return;
     }
     if (cur != null && o.id == cur.id) {
-      if (o.kind == 'monitor' && !f.screen) {
-        glideTo(RoomFocus.screen(o.id));
-      } else if (o.ids.isNotEmpty) {
-        _openDetails(live.running(o.ids));
-      }
+      // Up close already: the readings and buttons are on the readout
+      // below; a second tap no longer leaves the room for a dashboard
+      // page (Wilson 2026-12-06: "not just a shell of the tile menu").
+      if (o.kind == 'monitor' && !f.screen) glideTo(RoomFocus.screen(o.id));
       return;
     }
     // Things on the desk: walk up to the thing itself.
@@ -824,10 +850,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   void _tapInside(RoomCamera c, double x, double y) {
     final o = _pick(c, x, y);
     if (o != null) {
-      if (focus.object == o.id) {
-        if (o.ids.isNotEmpty) _openDetails(live.running(o.ids));
-        return;
-      }
+      if (focus.object == o.id) return;
       _standHere(c);
       stack.removeRange(1, stack.length);
       glideTo(RoomFocus.object(o.id));
@@ -891,6 +914,81 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   RoomLive get live => liveFrom(st);
+
+  /// Opens the creative inventory: editing, with the palette open as the
+  /// full grid of everything that can go in the room.
+  void openInventory() {
+    RoomPalette.full.value = true;
+    if (editing) return;
+    setState(() {
+      editing = true;
+      _orbit = 0;
+      stack.removeRange(1, stack.length);
+    });
+    _retarget();
+  }
+
+  void clearCrate() => setState(() => crate = null);
+
+  void selectCrate(String id) => setState(() => crate = id);
+
+  /// The containers on [poster]'s computer that are in trouble, faults
+  /// first.
+  List<String> troubledCrates(RoomObject poster) {
+    final host = poster.observes == null ? null : live.running([poster.observes!]);
+    if (host == null) return const [];
+    final bad = [
+      for (final id in live.services(host))
+        if (live.level(id) case final l? when l == Level.warn || l == Level.fault) (id, l),
+    ]..sort((a, b) => (a.$2 == Level.fault ? 0 : 1).compareTo(b.$2 == Level.fault ? 0 : 1));
+    return [for (final (id, _) in bad) id];
+  }
+
+  /// Opens a container's own page (the quantum files' FileBrowser, Pi-hole)
+  /// in the browser: looking only, nothing on the server changes.
+  Future<void> openPage(Uri uri) async {
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    _notify(ok ? 'Opened ${uri.host}:${uri.port} in the browser.' : 'The browser did not open ${uri.host}:${uri.port}.');
+  }
+
+  /// The thing whose floating "!" is under ([x], [y]) (logical px from
+  /// the centre), where the painter draws it (scene.dart _alerts).
+  RoomObject? _alertAt(RoomCamera c, double x, double y) {
+    RoomObject? best;
+    var bestD = 26.0 * 26.0;
+    for (final (o, _) in alertsIn(room, live)) {
+      if (focus.object != null && focus.object != o.id) continue;
+      final (ax, ay, _) = c.project((o.a, o.b, room.baseOf(o) + o.h + 160));
+      // The mark is about 1.5 of its 14 px size tall above that point.
+      final d = math.pow(ax - x, 2) + math.pow(ay - 10 - y, 2);
+      if (d < bestD) {
+        bestD = d.toDouble();
+        best = o;
+      }
+    }
+    return best;
+  }
+
+  /// The container whose crate is under ([x], [y]) on [poster]'s face.
+  String? _crateAt(RoomObject poster, RoomCamera c, double x, double y) {
+    for (final b in boxesOf(room, poster)) {
+      for (final f in b.faces()) {
+        if (f.side != 'front' || !f.visibleFor(c)) continue;
+        final (ox, oy, _) = c.project(f.origin);
+        final (rx, ry, _) = c.project((f.origin.$1 + f.right.$1, f.origin.$2 + f.right.$2, f.origin.$3 + f.right.$3));
+        final (dx, dy, _) = c.project((f.origin.$1 + f.down.$1, f.origin.$2 + f.down.$2, f.origin.$3 + f.down.$3));
+        // Screen = origin + u*R + v*D (the room camera is orthographic).
+        final ax = rx - ox, ay = ry - oy, bx = dx - ox, by = dy - oy;
+        final det = ax * by - ay * bx;
+        if (det.abs() < 1e-6) continue;
+        final px0 = x - ox, py0 = y - oy;
+        final u = (px0 * by - py0 * bx) / det, v = (ax * py0 - ay * px0) / det;
+        if (u < 0 || u > 1 || v < 0 || v > 1) continue;
+        return crateAt(live, poster, f.width, f.height, u * f.width, v * f.height);
+      }
+    }
+    return null;
+  }
 
   void _openDetails(String? id) {
     if (id == null || (st.reports[id] == null && st.things[id] == null)) return;
@@ -1314,7 +1412,15 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     final f = focus;
     final o = f.object == null ? null : room.object(f.object!);
     final problems = editing ? room.check() : const <String>[];
-    return PopScope(
+    return CallbackShortcuts(
+      bindings: {
+        // E opens and folds the inventory, as in creative-mode games.
+        const SingleActivator(LogicalKeyboardKey.keyE): () => editing && RoomPalette.full.value ? RoomPalette.full.value = false : openInventory(),
+        const SingleActivator(LogicalKeyboardKey.escape): back,
+      },
+      child: Focus(
+      autofocus: true,
+      child: PopScope(
       canPop: stack.length <= 1 && !editing && terminal == null,
       onPopInvokedWithResult: (popped, _) {
         if (!popped) back();
@@ -1340,7 +1446,13 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
             if (!editing && stack.length == 1) ...widget.roomActions,
             if (terminal != null)
               IconButton(tooltip: 'Close the session', onPressed: closeTerminal, icon: const RoomIcon(RoomGlyph.close))
-            else if (!editing)
+            else if (!editing) ...[
+              IconButton(
+                key: const ValueKey('open-inventory'),
+                tooltip: 'Things to put in the room (E)',
+                icon: const Icon(Icons.inventory_2_outlined, size: 20),
+                onPressed: openInventory,
+              ),
               IconButton(
                 tooltip: 'Edit the room',
                 icon: const RoomIcon(RoomGlyph.edit),
@@ -1353,6 +1465,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                   _retarget();
                 },
               ),
+            ],
             if (editing) ...[
               IconButton(
                 tooltip: plan ? 'Corner view' : 'Floor plan',
@@ -1383,6 +1496,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
           ]),
         ),
       ),
+    ),
+    ),
     );
   }
 
@@ -1452,6 +1567,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                             pixel: inside ? size.shortestSide / 360 : RoomPainter.pixelFor(size, close: !editing && f.object != null),
                             hits: hits,
                             priceTags: priceTags,
+                            crate: crate,
                           ),
                   ),
                 ),
@@ -1636,7 +1752,15 @@ abstract final class _RoomZoom {
   static const min = RoomPageState.minZoom, max = RoomPageState.maxZoom;
 }
 
-/// What the camera is looking at, in words, with the way in.
+/// A status detail without the bookkeeping count ("18 of 20 readings
+/// available; the rest say why not."), which says nothing up close.
+String _plain(String detail) => detail.replaceAll(RegExp(r'\s*\d+ of \d+ readings available; the rest say why not\.?'), '').trim();
+
+/// What the camera is looking at, up close: its name and status lamp,
+/// what is wrong when something is, its important readings on a dark
+/// readout, the buttons it has (its own settings, opening its page or
+/// files, a terminal on a screen, take home from the store), and a small
+/// link to everything recorded about it.
 class _InfoCard extends StatelessWidget {
   const _InfoCard({required this.page, required this.object, required this.focus});
   final RoomPageState page;
@@ -1649,7 +1773,10 @@ class _InfoCard extends StatelessWidget {
     final slot = focus.slot;
     String title;
     String? id;
-    if (slot != null) {
+    if (page.crate case final c?) {
+      id = c;
+      title = '${(st.names[c] ?? c).replaceFirst(RegExp(r'^ctr-[0-9a-f]+-'), '')} (container)';
+    } else if (slot != null) {
       id = slot.observes;
       title = slot.name ?? (id == null ? 'Empty' : st.names[id] ?? id);
     } else if (object.kind == 'monitor') {
@@ -1660,10 +1787,16 @@ class _InfoCard extends StatelessWidget {
       title = object.name;
     }
     final status = id == null ? null : st.statusOf(id);
+    final report = status?.report;
+    final trouble = status != null && (status.level == Level.warn || status.level == Level.fault);
+    final readouts = report == null ? const <Readout>[] : readoutsOf(report, st.names, away: st.away);
+    final open = report == null ? null : openableAt(report, hostIp: st.reports[st.things[report.id]?.host]?.tailscaleIp);
+    final poster = object.kind == 'poster' && page.crate == null;
     final lines = <String>[
-      if (status != null) '${status.title}. ${status.detail}',
-      if (object.kind == 'rack' && slot == null)
-        '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
+      // The readout says the numbers; words only when there are none.
+      if (status != null && !trouble && (readouts.isEmpty || poster)) '${status.title}. ${_plain(status.detail)}',
+      if (object.kind == 'rack' && slot == null) '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
+      if (poster && status != null) 'Tap a crate to look at that container.',
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (object.ownership == 'buy') page.priceLine(object),
@@ -1672,34 +1805,87 @@ class _InfoCard extends StatelessWidget {
     ];
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.45),
       decoration: const BoxDecoration(color: C.surface, border: panelBorder),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          if (status != null) ...[
-            SizedBox.square(dimension: 8, child: ColoredBox(color: C.of(status.level))),
-            const SizedBox(width: 8),
-          ],
-          Expanded(child: Text(title, style: pixelTitle)),
-        ]),
-        for (final l in lines) Text(l, maxLines: 3, overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 10), fontSize: 13)),
-        // Wraps on a phone: Back, Terminal, Desktop and Details don't fit one row.
-        SizedBox(
-          width: double.infinity,
-          child: Wrap(alignment: WrapAlignment.end, children: [
-            TextButton(onPressed: page.back, child: const Text('Back')),
-            if (object.ownership == 'buy' && page.room.closed)
-              TextButton(onPressed: () => page.takeHome(object), child: const Text('Take home')),
-            if (object.ownership == 'buy')
-              TextButton(onPressed: () => page.markOwned(object), child: const Text('I own this')),
-            if (focus.screen && page.remoteFor(object).$1 != null)
-              TextButton(onPressed: () => page.openTerminal(object), child: const Text('Terminal')),
-            if (focus.screen && page.hasDesktop(object))
-              TextButton(onPressed: () => page.openDesktop(object), child: const Text('Desktop')),
-            if (id != null && (st.reports[id] != null || st.things[id] != null))
-              TextButton(onPressed: () => page._openDetails(id), child: const Text('Details')),
-          ]),
-        ),
-      ]),
+      // The words and numbers scroll when there are many (a phone); the
+      // buttons stay in reach below them.
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      if (status != null) ...[SizedBox.square(dimension: 8, child: ColoredBox(color: C.of(status.level))), const SizedBox(width: 8)],
+                      Expanded(child: Text(title, style: pixelTitle)),
+                    ],
+                  ),
+                  // What is wrong comes first, in the colour of the floating "!".
+                  if (trouble)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '! ${status.title}. ${_plain(status.detail)}',
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: C.of(status.level), fontSize: 13),
+                      ),
+                    ),
+                  // A poster names its containers in trouble; a tap goes to the crate.
+                  if (poster)
+                    for (final c in page.troubledCrates(object))
+                      if (st.statusOf(c) case final cs?)
+                        InkWell(
+                          onTap: () => page.selectCrate(c),
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              '! ${(st.names[c] ?? c).replaceFirst(RegExp(r'^ctr-[0-9a-f]+-'), '')}: ${cs.title}. ${cs.detail}',
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: C.of(cs.level), fontSize: 13),
+                            ),
+                          ),
+                        ),
+                  if (!poster) ReadoutStrip(readouts),
+                  for (final l in lines)
+                    Text(
+                      l,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: px('grey', 10), fontSize: 13),
+                    ),
+                  if (report != null && !poster) ObjectControls(st, report),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: double.infinity,
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (id != null && (st.reports[id] != null || st.things[id] != null)) PxButton('Everything', quiet: true, onPressed: () => page._openDetails(id)),
+                PxButton('Back', quiet: true, onPressed: page.crate != null ? page.clearCrate : page.back),
+                if (open != null) PxButton(object.kind == 'cabinet' || object.kind == 'file-cabinet' ? 'Open the files' : 'Open its page', onPressed: () => page.openPage(open)),
+                if (object.ownership == 'buy' && page.room.closed) PxButton('Take home', onPressed: () => page.takeHome(object)),
+                if (object.ownership == 'buy') PxButton('I own this', onPressed: () => page.markOwned(object)),
+                if (focus.screen && page.remoteFor(object).$1 != null) PxButton('Terminal', onPressed: () => page.openTerminal(object)),
+                if (focus.screen && page.hasDesktop(object)) PxButton('Desktop', onPressed: () => page.openDesktop(object)),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

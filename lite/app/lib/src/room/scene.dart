@@ -99,7 +99,11 @@ class RoomPainter extends CustomPainter {
     this.hits,
     this.thumb = false,
     this.priceTags = const {},
+    this.crate,
   });
+
+  /// The container picked on a poster up close: its row is framed.
+  final String? crate;
 
   final Room room;
   final RoomCamera cam;
@@ -1096,12 +1100,7 @@ class RoomPainter extends CustomPainter {
     if (crates.isEmpty) return;
 
     // The rows.
-    final top = head.bottom + paper.height * 0.02;
-    final space = paper.bottom - top - paper.height * 0.02;
-    final shown = math.min(crates.length, math.max(1, (space / (paper.width * 0.12)).floor()));
-    final more = crates.length - shown;
-    final rows = more > 0 ? shown - 1 : shown;
-    final rh = math.min(space / math.max(rows + (more > 0 ? 1 : 0), 3), paper.width * 0.24);
+    final (:top, :rh, :rows, :more) = posterRows(w, h, crates.length);
     final cw = paper.width * 0.3;
     final tx = paper.left + paper.width * 0.04 + cw + paper.width * 0.04;
     final tw = paper.right - paper.width * 0.03 - tx;
@@ -1115,6 +1114,12 @@ class RoomPainter extends CustomPainter {
     for (var i = 0; i < rows; i++) {
       final (id, k) = crates[i];
       final y = top + i * rh;
+      if (id == crate) {
+        // A two-pixel cyan frame round the picked row.
+        final f = math.max(2.0, w * 0.006);
+        final row = Rect.fromLTWH(paper.left + f, y + f, paper.width - 2 * f, rh - 2 * f);
+        c.drawRect(row, Paint()..style = PaintingStyle.stroke..strokeWidth = f..color = px('cyan', 4)..isAntiAlias = false);
+      }
       final stale = k.state == CrateState.stale;
       final (ramp, step) = switch (k.state) {
         CrateState.unhealthy => ('red', 3),
@@ -1472,6 +1477,35 @@ class RoomPainter extends CustomPainter {
 }
 
 P3 _plus(P3 a, P3 b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
+
+/// Where a poster's crate rows sit on its [w] x [h] mm face, for
+/// [count] containers: the first row's top and the row height (mm), how
+/// many crates get a row of their own, and how many more there are (a
+/// last row says "+N MORE"). The poster drawing and tapping a crate both
+/// use this, so a tap lands on the crate that is drawn there.
+({double top, double rh, int rows, int more}) posterRows(double w, double h, int count) {
+  final m = math.max(10.0, w * 0.04);
+  final paper = Rect.fromLTWH(m, m, w - 2 * m, h - 2 * m);
+  final top = paper.top + paper.height * 0.145 + paper.height * 0.02;
+  final space = paper.bottom - top - paper.height * 0.02;
+  final shown = math.min(count, math.max(1, (space / (paper.width * 0.12)).floor()));
+  final more = count - shown;
+  final rows = more > 0 ? shown - 1 : shown;
+  final rh = math.min(space / math.max(rows + (more > 0 ? 1 : 0), 3), paper.width * 0.24);
+  return (top: top, rh: rh, rows: rows, more: more);
+}
+
+/// The container whose crate row is at ([u], [v]) mm on [poster]'s face
+/// ([w] x [h]), or null.
+String? crateAt(RoomLive live, RoomObject poster, double w, double h, double u, double v) {
+  final host = poster.observes == null ? null : live.running([poster.observes!]);
+  if (host == null) return null;
+  final ids = live.services(host);
+  final (:top, :rh, :rows, more: _) = posterRows(w, h, ids.length);
+  if (u < 0 || u > w || v < top) return null;
+  final i = ((v - top) / rh).floor();
+  return i >= 0 && i < rows ? ids[i] : null;
+}
 
 /// Things in [room] with a problem worth a floating "!": a device or thing
 /// whose status is warn or fault, a rack with one in a slot, a computer or
