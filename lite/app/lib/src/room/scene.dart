@@ -160,7 +160,7 @@ class RoomPainter extends CustomPainter {
   /// A good [pixel] for a [size] screen: about 320 art pixels across its
   /// short side in the room, finer when walked up to a rack or screen, whose
   /// panel art is already 1 px to the mm.
-  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 900 : 320);
+  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 360 : 300);
 
   static String slotKey(RoomObject rack, RackSlot s) => '${rack.id}/${s.u.$1}/${s.face}';
 

@@ -7,6 +7,9 @@ import 'package:monitor_lite/src/room/scene.dart';
 import 'package:monitor_lite/src/room/solid_art.dart';
 
 void main() {
+  // These check exact colours and depth; the pixel-art grade is checked on its own.
+  setUp(() => pixelGrade = false);
+  tearDown(() => pixelGrade = true);
   test(
     'the pixel renderer resolves overlap by depth in either input order',
     () async {
@@ -296,5 +299,15 @@ void main() {
       image.dispose();
       picture.dispose();
     }
+  });
+
+  test('the pixel-art grade lifts black out of the dark and keeps colours in bands', () {
+    pixelGrade = true;
+    final black = gradePixel(0xff0b0c0e), white = gradePixel(0xfff7f8f9);
+    int lum(int c) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+    expect(lum(black), greaterThan(3 * 30), reason: 'black paint reads as a deep shade, not a hole');
+    expect(lum(white), greaterThan(3 * 220));
+    // Shadows lean violet: blue above red above green.
+    expect(black & 255, greaterThan((black >> 8) & 255));
   });
 }

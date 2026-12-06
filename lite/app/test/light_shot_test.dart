@@ -14,10 +14,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/scene.dart';
+import 'package:monitor_lite/src/room/solid_art.dart';
 
 void main() {
   final out = Platform.environment['LIGHT_SHOT'];
   testWidgets('a lit music corner', skip: out == null, (tester) async {
+    pixelGrade = Platform.environment['PIXEL_GRADE'] != '0';
     await tester.runAsync(Textures.loadAll);
     await tester.runAsync(Textures.loadShapeFaces);
     final lib = ShapeLibrary({

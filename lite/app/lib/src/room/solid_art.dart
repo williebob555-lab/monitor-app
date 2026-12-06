@@ -604,6 +604,70 @@ P3 _unit(P3 a) {
   return l == 0 ? (0, 0, 0) : (a.$1 / l, a.$2 / l, a.$3 / l);
 }
 
+/// The pixel-art grade (Wilson 2026-12-06: "bright and vibrant", "a real
+/// pixel look"): every drawn pixel is lifted out of near-black, given more
+/// colour, its shadows shifted toward violet and its lights toward warm
+/// yellow (hue-shifted ramps, the pixel-art way), and stepped into a few
+/// bands so flat faces read as colour clusters, not gradients. The upper
+/// edge of each surface gets a one-pixel highlight. A per-pixel colour
+/// map plus a neighbour test: the same on a GPU as a fragment shader.
+bool pixelGrade = true;
+
+const _shadowTint = (0x5a, 0x3c, 0x9a), _lightTint = (0xff, 0xe6, 0xa8);
+
+int _gradeOne(int c) {
+  var r = ((c >> 16) & 255) / 255, g = ((c >> 8) & 255) / 255, b = (c & 255) / 255;
+  final l = .299 * r + .587 * g + .114 * b;
+  // More colour, most for the greyish: a saturated colour is left near as it is.
+  final sat = math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
+  final boost = 1 + .5 * (1 - sat).clamp(0.0, 1.0);
+  r = l + (r - l) * boost;
+  g = l + (g - l) * boost;
+  b = l + (b - l) * boost;
+  // Lift the darks: black paint reads as a deep coloured shade, not a hole.
+  final lift = math.pow(l.clamp(0.0, 1.0), .72).toDouble();
+  final k = l > .001 ? (.13 + .87 * lift) / l : 0.0;
+  r = l > .001 ? r * k : .13;
+  g = l > .001 ? g * k : .13;
+  b = l > .001 ? b * k : .13;
+  final l2 = .13 + .87 * lift;
+  // Hue shift: shadows toward violet, lights toward warm.
+  final shade = ((.5 - l2) * 2).clamp(0.0, 1.0) * .32, sun = ((l2 - .55) * 2.2).clamp(0.0, 1.0) * .22;
+  double mix(double v, int s, int t) => v * (1 - shade - sun) + s / 255 * shade + t / 255 * sun;
+  r = mix(r, _shadowTint.$1, _lightTint.$1);
+  g = mix(g, _shadowTint.$2, _lightTint.$2);
+  b = mix(b, _shadowTint.$3, _lightTint.$3);
+  // Bands: 12 steps a channel.
+  int band(double v) => ((v.clamp(0.0, 1.0) * 11).round() * 255 / 11).round();
+  return 0xff000000 | (band(r) << 16) | (band(g) << 8) | band(b);
+}
+
+/// [c] after the pixel-art grade (for tests and the GPU port's LUT).
+int gradePixel(int c) => _gradeOne(c);
+
+final _gradeCache = <int, int>{};
+
+void _grade(Uint32List words, Int32List ids, List<int> ownerOf, int width, int height) {
+  final out = Uint32List.fromList(words);
+  for (var i = 0; i < words.length; i++) {
+    if (ids[i] < 0) continue;
+    final c = words[i];
+    var g = _gradeCache[c];
+    if (g == null) {
+      if (_gradeCache.length > 200000) _gradeCache.clear();
+      g = _gradeCache[c] = _gradeOne(c);
+    }
+    // A bright rim along the top of each object, where something else (or
+    // nothing) is above it; not between an object's own faces.
+    if (i >= width && (ids[i - width] < 0 || ownerOf[ids[i - width]] != ownerOf[ids[i]]) && ownerOf[ids[i]] >= 0) {
+      int up(int shift) => math.min(255, (((g! >> shift) & 255) * 1.28 + 14).round());
+      g = 0xff000000 | (up(16) << 16) | (up(8) << 8) | up(0);
+    }
+    out[i] = g;
+  }
+  words.setAll(0, out);
+}
+
 /// Draws every surface of the room on one art grid with one depth buffer,
 /// so a desk, a rack, a bass and the wall behind them hide each other per
 /// pixel, whatever order they come in. Then the canvas detail of each
@@ -663,6 +727,7 @@ SceneHits paintScene(
   }
 
   if (lighting != null) _light(lighting, camera, surfaces, words, depths, ids, left, top, width, height);
+  if (pixelGrade) _grade(words, ids, [for (final s in surfaces) s.owner], width, height);
 
   // Owners per pixel, and the outline where an object meets something
   // farther away (or nothing).
