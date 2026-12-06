@@ -44,6 +44,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
   _Walker? _walker;
   final _pointers = <int, (Offset, Offset, Duration, double)>{}; // id -> (down at, last, when, distance moved)
   Offset _look = Offset.zero;
+  final _dropped = <String>[];
   final _keys = FocusNode()..requestFocus();
 
   /// Built with --dart-define=AUTO=true (the emulator check): steps the
@@ -115,6 +116,19 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
       if (_copies > 1) {
         debugPrint('SPIKE copies $_copies failed, back to 1: $e');
         _copies = 1;
+        return;
+      }
+      // Then the newest passes, one at a time, noted on screen so the
+      // screenshot says which one this phone could not draw.
+      final store = _store;
+      if (store != null && store.useCover) {
+        store.useCover = false;
+        setState(() => _dropped.add('shade under shelves ($e)'));
+        return;
+      }
+      if (store != null && store.useGlass) {
+        store.useGlass = false;
+        setState(() => _dropped.add('glass ($e)'));
         return;
       }
       _ticker.stop();
@@ -245,6 +259,7 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
                   ? SingleChildScrollView(child: Text('Error: $_error'))
                   : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text('GPU store spike  ${fps.toStringAsFixed(0)} fps'),
+                      for (final d in _dropped) Text('Turned off: $d'),
                       Text('objects ${store?.objects ?? 0} x$_copies, triangles ${(store?.triangles ?? 0) * _copies}, lamps ${store?.lights ?? 0}'),
                       Text('grid ${img?.width ?? 0}x${img?.height ?? 0}${_fine ? ' (full res)' : ' (art pixels)'}'),
                       Text('frame interval p50/p95  ${_stat(_intervals)}'),
@@ -409,6 +424,17 @@ class _Store {
 
   late final gpu.Texture _atlas;
   late final gpu.UniformSlot _heightTex;
+
+  /// Passes that can be turned off if this GPU fails to draw them.
+  bool useCover = true, useGlass = true;
+
+  /// Stands in for the overhead map when it is off: nothing above anywhere.
+  late final gpu.Texture _noCover = (() {
+    final t = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, 1, 1);
+    t.overwrite(ByteData.sublistView(Uint8List.fromList([0, 0, 255, 255])));
+    return t;
+  })();
+  gpu.Texture get _coverTex => useCover ? _heights! : _noCover;
   late final gpu.RenderPipeline _heightPipeline;
 
   /// The overhead map ([_drawHeights]): drawn once, the store holds still.
@@ -574,7 +600,7 @@ class _Store {
     final proj = _perspective(fovY, w / h, 40, 20000);
 
     final cmd = gpu.gpuContext.createCommandBuffer();
-    if (_heights == null) _drawHeights(cmd);
+    if (useCover && _heights == null) _drawHeights(cmd);
     final frag = ByteData(_fragInfo.lengthInBytes)..buffer.asUint8List().setAll(0, _fragInfo.buffer.asUint8List());
     final eyeAt = _fragSlot.getMemberOffsetInBytes('eye') ?? 0;
     frag
@@ -620,11 +646,11 @@ class _Store {
           pass
             ..bindUniform(_fragSlot, fragView)
             ..bindTexture(_atlasTex, _atlas)
-            ..bindTexture(_heightTex, _heights!);
+            ..bindTexture(_heightTex, _coverTex);
         }
         pass.draw(opaque * 3);
       }
-      if (pipeline == _pipeline && glass > 0) {
+      if (pipeline == _pipeline && glass > 0 && useGlass) {
         pass
           ..setDepthWriteEnable(false)
           ..setColorBlendEnable(true)
@@ -635,7 +661,7 @@ class _Store {
             ..bindUniform(_frameSlot, mvp)
             ..bindUniform(_fragSlot, fragView)
             ..bindTexture(_atlasTex, _atlas)
-            ..bindTexture(_heightTex, _heights!)
+            ..bindTexture(_heightTex, _coverTex)
             ..draw(glass * 3);
         }
       }
