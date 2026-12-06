@@ -605,9 +605,9 @@ P3 _unit(P3 a) {
 }
 
 /// The pixel-art grade (Wilson 2026-12-06: "bright and vibrant", "a real
-/// pixel look"): every drawn pixel is lifted out of near-black, given more
-/// colour, its shadows shifted toward violet and its lights toward warm
-/// yellow (hue-shifted ramps, the pixel-art way), and stepped into a few
+/// pixel look"; then: no extra saturation): every drawn pixel is lifted
+/// out of near-black with its colour kept, shadows and lights nudged
+/// slightly cool and warm, and stepped into a few
 /// bands so flat faces read as colour clusters, not gradients. The upper
 /// edge of each surface gets a one-pixel highlight. A per-pixel colour
 /// map plus a neighbour test: the same on a GPU as a fragment shader.
@@ -618,12 +618,8 @@ const _shadowTint = (0x5a, 0x3c, 0x9a), _lightTint = (0xff, 0xe6, 0xa8);
 int _gradeOne(int c) {
   var r = ((c >> 16) & 255) / 255, g = ((c >> 8) & 255) / 255, b = (c & 255) / 255;
   final l = .299 * r + .587 * g + .114 * b;
-  // More colour, most for the greyish: a saturated colour is left near as it is.
-  final sat = math.max(r, math.max(g, b)) - math.min(r, math.min(g, b));
-  final boost = 1 + .5 * (1 - sat).clamp(0.0, 1.0);
-  r = l + (r - l) * boost;
-  g = l + (g - l) * boost;
-  b = l + (b - l) * boost;
+  // Colour stays as the palette has it (Wilson 2026-12-06: the boosted
+  // saturation was too much); only the values move.
   // Lift the darks: black paint reads as a deep coloured shade, not a hole.
   final lift = math.pow(l.clamp(0.0, 1.0), .72).toDouble();
   final k = l > .001 ? (.13 + .87 * lift) / l : 0.0;
@@ -632,7 +628,7 @@ int _gradeOne(int c) {
   b = l > .001 ? b * k : .13;
   final l2 = .13 + .87 * lift;
   // Hue shift: shadows toward violet, lights toward warm.
-  final shade = ((.5 - l2) * 2).clamp(0.0, 1.0) * .32, sun = ((l2 - .55) * 2.2).clamp(0.0, 1.0) * .22;
+  final shade = ((.5 - l2) * 2).clamp(0.0, 1.0) * .06, sun = ((l2 - .55) * 2.2).clamp(0.0, 1.0) * .05;
   double mix(double v, int s, int t) => v * (1 - shade - sun) + s / 255 * shade + t / 255 * sun;
   r = mix(r, _shadowTint.$1, _lightTint.$1);
   g = mix(g, _shadowTint.$2, _lightTint.$2);

@@ -307,7 +307,9 @@ void main() {
     int lum(int c) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
     expect(lum(black), greaterThan(3 * 30), reason: 'black paint reads as a deep shade, not a hole');
     expect(lum(white), greaterThan(3 * 220));
-    // Shadows lean violet: blue above red above green.
-    expect(black & 255, greaterThan((black >> 8) & 255));
+    // Colour is not pushed: a grey stays near grey.
+    final grey = gradePixel(0xff5c646e);
+    final ch = [grey >> 16 & 255, grey >> 8 & 255, grey & 255];
+    expect(ch.reduce((a, b) => a > b ? a : b) - ch.reduce((a, b) => a < b ? a : b), lessThan(30));
   });
 }
