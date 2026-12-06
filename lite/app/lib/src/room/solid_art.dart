@@ -607,9 +607,8 @@ P3 _unit(P3 a) {
 /// The pixel-art grade (Wilson 2026-12-06: "bright and vibrant", "a real
 /// pixel look"; then: no extra saturation): every drawn pixel is lifted
 /// out of near-black with its colour kept, shadows and lights nudged
-/// slightly cool and warm, and stepped into a few
-/// bands so flat faces read as colour clusters, not gradients. The upper
-/// edge of each surface gets a one-pixel highlight. A per-pixel colour
+/// slightly cool and warm (no re-banding, which speckled dark grain).
+/// The upper edge of each object gets a one-pixel highlight. A per-pixel colour
 /// map plus a neighbour test: the same on a GPU as a fragment shader.
 bool pixelGrade = true;
 
@@ -620,22 +619,24 @@ int _gradeOne(int c) {
   final l = .299 * r + .587 * g + .114 * b;
   // Colour stays as the palette has it (Wilson 2026-12-06: the boosted
   // saturation was too much); only the values move.
-  // Lift the darks: black paint reads as a deep coloured shade, not a hole.
-  final lift = math.pow(l.clamp(0.0, 1.0), .72).toDouble();
-  final k = l > .001 ? (.13 + .87 * lift) / l : 0.0;
-  r = l > .001 ? r * k : .13;
-  g = l > .001 ? g * k : .13;
-  b = l > .001 ? b * k : .13;
-  final l2 = .13 + .87 * lift;
+  // Lift the darks: black paint reads as a deep shade, not a hole. A
+  // straight lift, not a curve: a curve steepens near black and turned the
+  // faint grain on dark tolex and plastic into speckle.
+  r = .14 + .86 * r;
+  g = .14 + .86 * g;
+  b = .14 + .86 * b;
+  final l2 = .14 + .86 * l;
   // Hue shift: shadows toward violet, lights toward warm.
   final shade = ((.5 - l2) * 2).clamp(0.0, 1.0) * .06, sun = ((l2 - .55) * 2.2).clamp(0.0, 1.0) * .05;
   double mix(double v, int s, int t) => v * (1 - shade - sun) + s / 255 * shade + t / 255 * sun;
   r = mix(r, _shadowTint.$1, _lightTint.$1);
   g = mix(g, _shadowTint.$2, _lightTint.$2);
   b = mix(b, _shadowTint.$3, _lightTint.$3);
-  // Bands: 12 steps a channel.
-  int band(double v) => ((v.clamp(0.0, 1.0) * 11).round() * 255 / 11).round();
-  return 0xff000000 | (band(r) << 16) | (band(g) << 8) | band(b);
+  // No extra banding: the palette and the art already step their values,
+  // and re-stepping turned faint grain on dark materials into speckle where
+  // it straddled a step (Wilson 2026-12-06: green dithering, then speckle).
+  int ch(double v) => (v * 255).round().clamp(0, 255);
+  return 0xff000000 | (ch(r) << 16) | (ch(g) << 8) | ch(b);
 }
 
 /// [c] after the pixel-art grade (for tests and the GPU port's LUT).

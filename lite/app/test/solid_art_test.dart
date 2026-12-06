@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -311,5 +312,18 @@ void main() {
     final grey = gradePixel(0xff5c646e);
     final ch = [grey >> 16 & 255, grey >> 8 & 255, grey & 255];
     expect(ch.reduce((a, b) => a > b ? a : b) - ch.reduce((a, b) => a < b ? a : b), lessThan(30));
+  });
+
+  test('the grade never tints a grey: no green or teal specks from rounding', () {
+    for (var v = 8; v < 250; v += 1) {
+      // A true grey stays grey: only the slight cool/warm lean, never a
+      // whole step between channels.
+      final g = gradePixel(0xff000000 | v << 16 | v << 8 | v);
+      final ch = [g >> 16 & 255, g >> 8 & 255, g & 255];
+      expect(ch.reduce(math.max) - ch.reduce(math.min), lessThanOrEqualTo(10), reason: v.toRadixString(16));
+      // A bluish palette grey keeps its channel order (blue >= green >= red).
+      final t = gradePixel(0xff000000 | v << 16 | (v + 2).clamp(0, 255) << 8 | (v + 6).clamp(0, 255));
+      expect((t >> 16 & 255) <= (t >> 8 & 255) && (t >> 8 & 255) <= (t & 255), isTrue, reason: v.toRadixString(16));
+    }
   });
 }
