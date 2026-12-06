@@ -1,12 +1,7 @@
-import 'dart:ui' as ui;
-
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
-import 'pixels.dart';
-
-/// Plain forms for entering the room. Functional on purpose: the look is
-/// ChatGPT's (docs/COLLABORATION.md).
+import '../theme.dart';
 
 String kindLabel(String kind) => switch (kind) {
   'corner-desk' => 'Corner desk',
@@ -18,9 +13,9 @@ String kindLabel(String kind) => switch (kind) {
 /// The room's name and size. True when changed.
 Future<bool?> editRoom(BuildContext context, Room room) {
   final name = TextEditingController(text: room.name);
-  final left = TextEditingController(text: room.left.round().toString());
-  final right = TextEditingController(text: room.right.round().toString());
-  final height = TextEditingController(text: room.height.round().toString());
+  final left = TextEditingController(text: _mmText(room.left));
+  final right = TextEditingController(text: _mmText(room.right));
+  final height = TextEditingController(text: _mmText(room.height));
   return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
@@ -56,15 +51,30 @@ Future<bool?> editRoom(BuildContext context, Room room) {
   );
 }
 
-Widget _mm(TextEditingController c, String label) => TextField(
+String _mmText(double value) => value.toString().replaceFirst(RegExp(r'\.0$'), '');
+
+String roomDimensions(double width, double depth, double height) =>
+    '${_mmText(width)} × ${_mmText(depth)} × ${_mmText(height)} mm';
+
+int rackModelUnits(ShapeDef shape) {
+  if (shape.id == 'rack') return 12;
+  for (final tag in shape.tags) {
+    final match = RegExp(r'^([1-9]\d?)u$').firstMatch(tag.toLowerCase());
+    if (match != null) return int.parse(match.group(1)!);
+  }
+  return ((shape.size.$3 - rackHeightMm(0)) / rackUnitMm).floor().clamp(1, 60);
+}
+
+Widget _mm(TextEditingController c, String label, {bool validate = false}) => TextFormField(
   controller: c,
   keyboardType: const TextInputType.numberWithOptions(decimal: true),
   decoration: InputDecoration(labelText: label, suffixText: 'mm'),
+  validator: validate ? (value) => _num(value ?? '') == null ? 'Enter a size above zero' : null : null,
 );
 
 /// Millimetres from what was typed: "600", "60 cm", "0.6 m", "24 in", "2 ft".
 double? _num(String s) {
-  final m = RegExp(r'^\s*([0-9]+(?:[.,][0-9]+)?)\s*(mm|cm|m|in|"|ft)?\s*$').firstMatch(s);
+  final m = RegExp(r'^\s*([0-9]+(?:[.,][0-9]+)?(?:[eE][+-]?[0-9]+)?)\s*(mm|cm|m|in|"|ft)?\s*$').firstMatch(s);
   if (m == null) return null;
   final v = double.parse(m.group(1)!.replaceAll(',', '.'));
   final mm = switch (m.group(2)) {
@@ -74,7 +84,7 @@ double? _num(String s) {
     'ft' => v * 304.8,
     _ => v,
   };
-  return mm > 0 ? mm : null;
+  return mm.isFinite && mm > 0 ? mm : null;
 }
 
 /// Edits [o]. Returns null when cancelled, an empty list when deleted, or
@@ -100,11 +110,20 @@ class _ObjectForm extends StatefulWidget {
 
 class _ObjectFormState extends State<_ObjectForm> {
   RoomObject get o => widget.object;
+  final dimensions = GlobalKey<FormState>();
   late final name = TextEditingController(text: o.name);
-  late final w = TextEditingController(text: o.w.round().toString());
-  late final d = TextEditingController(text: o.d.round().toString());
-  late final h = TextEditingController(text: o.h.round().toString());
+  late final w = TextEditingController(text: _mmText(o.w));
+  late final d = TextEditingController(text: _mmText(o.d));
+  late final h = TextEditingController(text: _mmText(o.h));
   late final units = TextEditingController(text: '${o.units ?? 12}');
+
+  @override
+  void dispose() {
+    for (final controller in [name, w, d, h, units]) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
 
   Widget _device(String label, String? value, ValueChanged<String?> set) {
     final ids = widget.names.keys.toList()..sort((a, b) => widget.names[a]!.toLowerCase().compareTo(widget.names[b]!.toLowerCase()));
@@ -124,9 +143,26 @@ class _ObjectFormState extends State<_ObjectForm> {
     );
   }
 
+  void _selectRackModel(ShapeDef shape) {
+    setState(() {
+      final (width, depth, height) = shape.size;
+      final capacity = rackModelUnits(shape);
+      o.shape = shape.id == 'rack' ? null : shape.id;
+      o.units = capacity;
+      o.h = height;
+      w.text = _mmText(width);
+      d.text = _mmText(depth);
+      units.text = '$capacity';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final rack = o.kind == 'rack';
+    final rackModels = rack
+        ? widget.room.library.shapes.values.where((s) => s.kind == 'rack').toList()
+        : const <ShapeDef>[];
+    final namedRack = rack && rackModels.any((s) => s.id != 'rack' && s.id == o.shape);
     // Anything whose shape has a surface to stand on.
     final surfaces = widget.room.objects.where((x) => x.id != o.id && widget.room.library.forObject(x.shape, x.kind).surfaces.isNotEmpty).toList();
     return SafeArea(
@@ -135,29 +171,51 @@ class _ObjectFormState extends State<_ObjectForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(kindLabel(o.kind), style: pixelTitle),
+            const SizedBox(height: 12),
             TextField(
               controller: name,
               decoration: const InputDecoration(labelText: 'Name'),
             ),
-            Row(
-              children: [
-                Expanded(child: _mm(w, 'Width')),
-                const SizedBox(width: 8),
-                Expanded(child: _mm(d, 'Depth')),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: rack
-                      ? TextField(
-                          controller: units,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Units', suffixText: 'U'),
-                        )
-                      : _mm(h, 'Height'),
-                ),
-              ],
+            if (rackModels.length > 1) ...[
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: namedRack ? o.shape : 'rack',
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Rack model'),
+                items: [
+                  for (final model in rackModels)
+                    DropdownMenuItem(value: model.id, child: Text(model.id == 'rack' ? 'Generic rack' : model.name, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (id) => _selectRackModel(rackModels.firstWhere((s) => s.id == id)),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Form(
+              key: dimensions,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: _mm(w, 'Width', validate: true)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _mm(d, 'Depth', validate: true)),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: rack
+                        ? TextFormField(
+                            controller: units,
+                            keyboardType: TextInputType.number,
+                            readOnly: namedRack,
+                            decoration: const InputDecoration(labelText: 'Units', suffixText: 'U'),
+                            validator: (value) => (int.tryParse(value?.trim() ?? '') ?? 0) > 0 ? null : 'Enter at least 1 U',
+                          )
+                        : _mm(h, 'Height', validate: true),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 12),
-            const Text('Front faces'),
+            const Text('Front faces', style: pixelLabel),
             Wrap(
               spacing: 6,
               children: [
@@ -168,7 +226,7 @@ class _ObjectFormState extends State<_ObjectForm> {
                   (180.0, 'Toward left wall'),
                   (270.0, 'Toward right wall'),
                 ])
-                  ChoiceChip(label: Text(label), selected: o.rot == deg, onSelected: (_) => setState(() => o.rot = deg)),
+                  ChoiceChip(label: Text(label), shape: const RoundedRectangleBorder(), selected: o.rot == deg, onSelected: (_) => setState(() => o.rot = deg)),
               ],
             ),
             if (!rack && o.kind != 'monitor') _device('Shows the status of', o.observes, (v) => setState(() => o.observes = v)),
@@ -185,7 +243,7 @@ class _ObjectFormState extends State<_ObjectForm> {
               ),
             if (rack) ...[
               const SizedBox(height: 12),
-              Text('In the rack (U1 is the bottom)', style: Theme.of(context).textTheme.titleSmall),
+              const Text('In the rack (U1 is the bottom)', style: pixelLabel),
               for (final s in o.slots) _slotRow(s),
               TextButton.icon(
                 onPressed: () => setState(() {
@@ -201,7 +259,7 @@ class _ObjectFormState extends State<_ObjectForm> {
               children: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, <RoomObject>[]),
-                  style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
+                  style: TextButton.styleFrom(foregroundColor: C.fault),
                   child: const Text('Remove'),
                 ),
                 const Spacer(),
@@ -249,94 +307,19 @@ class _ObjectFormState extends State<_ObjectForm> {
   );
 
   void _save() {
+    if (!dimensions.currentState!.validate()) return;
     o.name = name.text.trim().isEmpty ? o.name : name.text.trim();
-    o.w = _num(w.text) ?? o.w;
-    o.d = _num(d.text) ?? o.d;
+    o.w = _num(w.text)!;
+    o.d = _num(d.text)!;
     if (o.kind == 'rack') {
-      final n = int.tryParse(units.text.trim());
-      if (n != null && n > 0) {
+      final n = int.parse(units.text.trim());
+      if (n != o.units) {
         o.units = n;
         o.h = rackHeightMm(n);
       }
     } else {
-      o.h = _num(h.text) ?? o.h;
+      o.h = _num(h.text)!;
     }
     Navigator.pop(context, [o]);
   }
-}
-
-/// Swatches of every floor or wall finish. Returns the id picked; for a
-/// wall, `both:<id>` when it should go on both walls.
-Future<String?> pickFinish(BuildContext context, {required bool floor, required String current, required String title}) {
-  final options = floor ? floorFinishes : wallFinishes;
-  var both = false;
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) => FutureBuilder<void>(
-      // The swatches appear as their patterns are made (a few ms).
-      future: Textures.loadAll(),
-      builder: (context, _) => StatefulBuilder(
-        builder: (context, set) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 12,
-                  children: [
-                    for (final e in options.entries)
-                      GestureDetector(
-                        onTap: () => Navigator.pop(context, !floor && both ? 'both:${e.key}' : e.key),
-                        child: SizedBox(
-                          width: 88,
-                          child: Column(
-                            children: [
-                              Container(
-                                width: 88,
-                                height: 56,
-                                decoration: BoxDecoration(border: Border.all(color: e.key == current ? px('cyan', 3) : px('grey', 4), width: 2)),
-                                child: CustomPaint(painter: _Swatch(floor ? Textures.floor(e.key) : Textures.wall(e.key))),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(e.value, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                if (!floor)
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    value: both,
-                    onChanged: (v) => set(() => both = v ?? false),
-                    title: const Text('Both walls'),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-class _Swatch extends CustomPainter {
-  _Swatch(this.image);
-  final ui.Image? image;
-  @override
-  void paint(Canvas c, Size size) {
-    if (image == null) return;
-    // 4 screen px per texel: big enough to see the pattern.
-    c.drawRect(Offset.zero & size, Textures.tiled(image!, 4));
-  }
-
-  @override
-  bool shouldRepaint(_Swatch old) => old.image != image;
 }

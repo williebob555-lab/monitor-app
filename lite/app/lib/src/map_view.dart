@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'hardware_panel.dart';
 import 'machine_views.dart';
 
 import 'theme.dart';
@@ -70,12 +71,13 @@ String familyOf(Report r) {
 /// go. Pan and zoom; with many devices each family can fold into one node.
 /// Dots travel along a cable in each direction a device reaches the other.
 class NetworkMap extends StatefulWidget {
-  const NetworkMap(this.devices, {super.key, required this.myId, required this.onOpen, this.things = const []});
+  const NetworkMap(this.devices, {super.key, required this.myId, required this.onOpen, this.things = const [], this.panelDirs = const {}});
   final List<DeviceStatus> devices;
 
   /// Attached things (UPS, audio interface). Each hangs under the device its
   /// file names as parent, and folds into it.
   final List<DeviceStatus> things;
+  final Map<String, String> panelDirs;
   final String myId;
   final void Function(String id) onOpen;
 
@@ -624,13 +626,11 @@ class _NetworkMapState extends State<NetworkMap> with TickerProviderStateMixin {
     }
     return Column(children: [
       Expanded(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+        child: ClipRect(
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: const Color(0xFF15181D),
-              border: Border.all(color: C.line.withValues(alpha: 0.7)),
-              borderRadius: BorderRadius.circular(18),
+            decoration: const BoxDecoration(
+              color: C.bg,
+              border: panelBorder,
             ),
             child: LayoutBuilder(builder: (context, box) {
               final resized = area != Size(box.maxWidth, box.maxHeight);
@@ -764,6 +764,7 @@ class _NetworkMapState extends State<NetworkMap> with TickerProviderStateMixin {
     final sz = sizeOf(n);
     final c = _screen(b.p);
     final t = Curves.easeOutBack.transform(b.appear.clamp(0.0, 1.0));
+    final panel = widget.panelDirs[n.s.report.id];
     return Positioned(
       left: c.dx - sz.width / 2,
       top: c.dy - sz.height / 2,
@@ -786,10 +787,10 @@ class _NetworkMapState extends State<NetworkMap> with TickerProviderStateMixin {
               child: n.folded
                   ? _FamilyNode(n)
                   : n.small
-                      ? _ThingChip(n.s, focused: focus == n.id)
+                      ? _ThingChip(n.s, focused: focus == n.id, panel: panel)
                   : busy
-                      ? _Chip(n.s, isMe: n.id == widget.myId, focused: focus == n.id)
-                      : _Card(n.s, isMe: n.id == widget.myId, lifted: focus == n.id),
+                      ? _Chip(n.s, isMe: n.id == widget.myId, focused: focus == n.id, panel: panel)
+                      : _Card(n.s, isMe: n.id == widget.myId, lifted: focus == n.id, panel: panel),
             ),
           ),
         ),
@@ -826,18 +827,12 @@ class _NetworkMapState extends State<NetworkMap> with TickerProviderStateMixin {
     Widget b(IconData i, String tip, VoidCallback f) => Tooltip(
           message: tip,
           child: InkWell(
-            borderRadius: BorderRadius.circular(8),
             onTap: f,
-            child: SizedBox(width: 32, height: 30, child: Icon(i, size: 16, color: C.muted)),
+            child: SizedBox(width: 44, height: 44, child: Icon(i, size: 16, color: C.muted)),
           ),
         );
     return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF1C2026),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF2C323B)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 12, offset: const Offset(0, 4))],
-      ),
+      decoration: const BoxDecoration(color: C.surface, border: panelBorder),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         b(Icons.remove, 'Zoom out', () => setState(() {
               userMoved = true;
@@ -956,7 +951,7 @@ class _MapPainter extends CustomPainter {
   final _NetworkMapState m;
   final double t;
 
-  static const _quiet = Color(0xFF3B4450);
+  static const _quiet = Color(0xFF3D434B);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1002,7 +997,7 @@ class _MapPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = sel ? 2.4 : 1.6
         ..strokeCap = StrokeCap.round
-        ..color = (sel && e.level == Level.ok ? const Color(0xFF5A6575) : color).withValues(alpha: (e.level == Level.ok ? 1.0 : 0.8) * appear);
+        ..color = (sel && e.level == Level.ok ? const Color(0xFF5C646E) : color).withValues(alpha: (e.level == Level.ok ? 1.0 : 0.8) * appear);
       final metric = path.computeMetrics().first;
       if (e.level == Level.fault || e.level == Level.inactive) {
         for (var d = 0.0; d < metric.length; d += 9) {
@@ -1048,7 +1043,7 @@ class _MapPainter extends CustomPainter {
         }
         pills.add(box);
         final r = RRect.fromRectAndRadius(box, const Radius.circular(20));
-        canvas.drawRRect(r, Paint()..color = const Color(0xFF15181D));
+        canvas.drawRRect(r, Paint()..color = C.bg);
         canvas.drawRRect(r, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = color.withValues(alpha: e.level == Level.ok ? 1 : 0.5));
         tp.paint(canvas, box.center - Offset(tp.width / 2, tp.height / 2));
       }
@@ -1111,14 +1106,14 @@ class _MapPainter extends CustomPainter {
           ),
           Path()..addRRect(RRect.fromRectAndRadius(row, Radius.circular(14 * z))),
         );
-        canvas.drawPath(shape, Paint()..color = const Color(0xFF15181D));
-        canvas.drawPath(shape, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = const Color(0xFF2E353F));
+        canvas.drawPath(shape, Paint()..color = C.bg);
+        canvas.drawPath(shape, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = C.raised);
       }
       final stem = Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
         ..strokeCap = StrokeCap.round
-        ..color = const Color(0xFF4A5562);
+        ..color = C.edge;
       canvas.drawLine(Offset(j.dx, host.bottom + 2), j, stem);
       if (!m.isOpen(e.key)) continue;
       for (final th in e.value) {
@@ -1129,7 +1124,7 @@ class _MapPainter extends CustomPainter {
         final mid = (j.dy + to.dy) / 2;
         final path = _trace([j, Offset(j.dx, mid), Offset(to.dx, mid), to], 8 * m.zoom);
         final level = th.level;
-        final color = level == Level.ok ? const Color(0xFF4A5562) : C.of(level);
+        final color = level == Level.ok ? C.edge : C.of(level);
         final line = Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.4
@@ -1154,7 +1149,7 @@ class _MapPainter extends CustomPainter {
           canvas.drawCircle(at, 1.7, Paint()..color = c.withValues(alpha: 0.95 * fade));
         }
         // Power climbs from the UPS up to the device; data runs both ways.
-        if (power) dot(1 - (t * 1.6 % 1.0), const Color(0xFFE8B949));
+        if (power) dot(1 - (t * 1.6 % 1.0), C.warn);
         if (data) {
           dot(t * 1.3 % 1.0, C.flow);
           dot(1 - ((t * 1.3 + 0.5) % 1.0), C.flow);
@@ -1183,7 +1178,7 @@ class _MapPainter extends CustomPainter {
     for (final (_, w) in m.regions) {
       final box = RRect.fromRectAndRadius(Rect.fromPoints(m._screen(w.topLeft), m._screen(w.bottomRight)), Radius.circular(r));
       canvas.drawRRect(box, Paint()..color = Colors.white.withValues(alpha: 0.022));
-      canvas.drawRRect(box, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = const Color(0xFF282E36));
+      canvas.drawRRect(box, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = C.raised);
     }
   }
 
@@ -1193,14 +1188,14 @@ class _MapPainter extends CustomPainter {
   // with 45° bends, pads where they land and vias where they join a bus. Each
   // kind of connection is its own quiet layer; colour is kept for problems.
 
-  static const board = Color(0xFF15181D);
-  static const layerNet = Color(0xFF3D5A61); // private network (Tailscale)
-  static const layerSync = Color(0xFF4A4E72); // Syncthing
-  static const layerUsb = Color(0xFF5C6878);
-  static const layerPower = Color(0xFF6A5734);
-  static const pulseNet = Color(0xFF6FD3DB);
-  static const pulseSync = Color(0xFF9EA6F0);
-  static const pulsePower = Color(0xFFE8B949);
+  static const board = C.bg;
+  static const layerNet = Color(0xFF12666E); // private network (Tailscale)
+  static const layerSync = Color(0xFF3F2B78); // Syncthing
+  static const layerUsb = Color(0xFF707983);
+  static const layerPower = Color(0xFF8A5C0C);
+  static const pulseNet = C.flow;
+  static const pulseSync = Color(0xFF9A82E6);
+  static const pulsePower = C.warn;
 
   /// An orthogonal path through [pts] with every corner cut at 45°.
   static Path _trace(List<Offset> pts, double c) {
@@ -1274,7 +1269,7 @@ class _MapPainter extends CustomPainter {
     final z = m.zoom.clamp(0.6, 1.4);
     final pin = Paint()
       ..strokeWidth = 2.2 * z
-      ..color = const Color(0xFF48515D);
+      ..color = C.edge;
     for (final n in m.nodes) {
       final r = rects[n.id];
       if (r == null || n.thing) continue;
@@ -1370,14 +1365,14 @@ class _MapPainter extends CustomPainter {
       textDirection: TextDirection.ltr,
     )..layout();
     final box = Rect.fromCenter(center: hub, width: (tp.width + 40) * z, height: 28 * z);
-    final pin = Paint()..strokeWidth = 2 * z..color = const Color(0xFF39414B);
+    final pin = Paint()..strokeWidth = 2 * z..color = const Color(0xFF3D434B);
     for (var x = box.left + 10 * z; x < box.right - 6 * z; x += 11 * z) {
       canvas.drawLine(Offset(x, box.top - 4 * z), Offset(x, box.top), pin);
       canvas.drawLine(Offset(x, box.bottom), Offset(x, box.bottom + 4 * z), pin);
     }
     final rr = RRect.fromRectAndRadius(box, Radius.circular(6 * z));
-    canvas.drawRRect(rr, Paint()..color = const Color(0xFF1C2026));
-    canvas.drawRRect(rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = const Color(0xFF3A434F));
+    canvas.drawRRect(rr, Paint()..color = C.surface);
+    canvas.drawRRect(rr, Paint()..style = PaintingStyle.stroke..strokeWidth = 1..color = C.edge);
     canvas.drawCircle(Offset(box.left + 12 * z, hub.dy), 3 * z, Paint()..color = C.flow);
     canvas.save();
     canvas.translate(box.left + 22 * z, hub.dy - tp.height * z / 2);
@@ -1480,9 +1475,10 @@ class _MapPainter extends CustomPainter {
 
 /// A device on a busy map: one compact line.
 class _Chip extends StatelessWidget {
-  const _Chip(this.s, {required this.isMe, required this.focused});
+  const _Chip(this.s, {required this.isMe, required this.focused, this.panel});
   final DeviceStatus s;
   final bool isMe, focused;
+  final String? panel;
 
   @override
   Widget build(BuildContext context) {
@@ -1493,25 +1489,18 @@ class _Chip extends StatelessWidget {
       duration: const Duration(milliseconds: 160),
       padding: const EdgeInsets.fromLTRB(7, 6, 8, 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF232830), Color(0xFF1B1F25)]),
+        color: C.surface,
         border: Border.all(
             color: focused
-                ? C.text.withValues(alpha: 0.5)
+                ? C.focus
                 : problem
-                    ? C.of(s.level).withValues(alpha: 0.55)
+                    ? C.of(s.level)
                     : isMe
-                        ? C.flow.withValues(alpha: 0.45)
-                        : const Color(0xFF323944)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 14, offset: const Offset(0, 6))],
+                        ? C.flow
+                        : C.edge),
       ),
       child: Row(children: [
-        Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: const Color(0xFF14171B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF2C323B))),
-          child: Icon(kindIcon(r.kind, r.name), size: 15, color: s.fresh ? C.text : C.muted),
-        ),
+        _MapDeviceArt(s, panel: panel, size: Size(panel == null ? 30 : 56, 30)),
         const SizedBox(width: 8),
         Expanded(
           child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1519,7 +1508,7 @@ class _Chip extends StatelessWidget {
             Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 10, color: problem ? C.of(s.level) : C.muted, height: 1.3)),
           ]),
         ),
-        _Pulse(s.level, live: r.live),
+        StatusDot(s.level, size: 8),
       ]),
     );
   }
@@ -1534,38 +1523,32 @@ class _FamilyNode extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = n.s;
     final problem = s.level != Level.ok;
-    Widget sheet(double dx, double dy, double a) => Positioned(
+    Widget sheet(double dx, double dy, Color color) => Positioned(
           left: dx,
           right: -dx,
           top: dy,
           bottom: -dy,
           child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              color: Color.lerp(const Color(0xFF1B1F25), const Color(0xFF15181D), a),
-              border: Border.all(color: const Color(0xFF2C323B)),
-            ),
+            decoration: BoxDecoration(color: color, border: panelBorder),
           ),
         );
     return Stack(clipBehavior: Clip.none, children: [
-      sheet(6, 6, 0.6),
-      sheet(3, 3, 0.3),
+      sheet(6, 6, C.bg),
+      sheet(3, 3, C.raised),
       Positioned.fill(
         child: Container(
           padding: const EdgeInsets.fromLTRB(7, 6, 10, 6),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF262C35), Color(0xFF1D2128)]),
-            border: Border.all(color: problem ? C.of(s.level).withValues(alpha: 0.55) : const Color(0xFF3A424E)),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 14, offset: const Offset(0, 6))],
+            color: C.surface,
+            border: Border.all(color: problem ? C.of(s.level) : C.edge),
           ),
           child: Row(children: [
             Container(
               width: 30,
               height: 30,
               alignment: Alignment.center,
-              decoration: BoxDecoration(color: const Color(0xFF14171B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF2C323B))),
-              child: Text('${n.members.length}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, fontFeatures: [FontFeature.tabularFigures()])),
+              color: C.bg,
+              child: Text('${n.members.length}', style: pixelLabel),
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -1595,9 +1578,8 @@ class _FamilyTag extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.fromLTRB(9, 3, 6, 3),
             decoration: BoxDecoration(
-              color: const Color(0xFF1C2026),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFF2C323B)),
+              color: C.surface,
+              border: panelBorder,
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(text.toUpperCase(), style: const TextStyle(fontSize: 9.5, letterSpacing: 0.9, fontWeight: FontWeight.w600, color: C.muted)),
@@ -1618,10 +1600,11 @@ String _cardWhat(Report r) {
 
 /// One device: what it is, whether it is well, and its key gauges.
 class _Card extends StatelessWidget {
-  const _Card(this.s, {required this.isMe, required this.lifted});
+  const _Card(this.s, {required this.isMe, required this.lifted, this.panel});
   final DeviceStatus s;
   final bool isMe;
   final bool lifted;
+  final String? panel;
 
   String get _what {
     final r = s.report;
@@ -1647,23 +1630,16 @@ class _Card extends StatelessWidget {
       transform: Matrix4.translationValues(0, lifted ? -3 : 0, 0),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF232830), Color(0xFF1B1F25)]),
+        color: C.surface,
         border: Border.all(
-            color: problem ? C.of(s.level).withValues(alpha: 0.55) : isMe ? C.flow.withValues(alpha: 0.45) : const Color(0xFF323944)),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withValues(alpha: lifted ? 0.55 : 0.4), blurRadius: lifted ? 26 : 18, offset: Offset(0, lifted ? 12 : 8)),
-        ],
+            color: lifted ? C.focus : problem ? C.of(s.level) : isMe ? C.flow : C.edge),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(color: const Color(0xFF14171B), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFF2C323B))),
-            child: Icon(kindIcon(r.kind, r.name), size: 15, color: s.fresh ? C.text : C.muted),
-          ),
-          const SizedBox(width: 9),
+          if (panel == null) ...[
+            _MapDeviceArt(s, size: const Size.square(28)),
+            const SizedBox(width: 9),
+          ],
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2)),
@@ -1673,120 +1649,51 @@ class _Card extends StatelessWidget {
                   style: TextStyle(fontSize: 10.5, color: problem ? C.of(s.level) : C.muted, height: 1.3)),
             ]),
           ),
-          _Pulse(s.level, live: s.report.live),
+          StatusDot(s.level, size: 8),
         ]),
-        const Spacer(),
-        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [for (final g in gauges) _Ring(g.$1, g.$2)]),
+        if (panel != null)
+          Expanded(child: _MapDeviceArt(s, panel: panel, size: Size.infinite))
+        else
+          const Spacer(),
+        Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [for (final g in gauges) Flexible(child: _MapGauge(g.$1, g.$2))]),
       ]),
     );
   }
 }
 
-/// A status dot that breathes while the device is reporting live.
-class _Pulse extends StatefulWidget {
-  const _Pulse(this.level, {required this.live});
-  final Level level;
-  final bool live;
-  @override
-  State<_Pulse> createState() => _PulseState();
-}
-
-class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
-  late final AnimationController c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800))..repeat();
-
-  @override
-  void dispose() {
-    c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final color = C.of(widget.level);
-    return SizedBox(
-      width: 16,
-      height: 16,
-      child: AnimatedBuilder(
-        animation: c,
-        builder: (_, _) => CustomPaint(
-          painter: _PulsePainter(color, widget.live ? c.value : null),
-        ),
-      ),
-    );
-  }
-}
-
-class _PulsePainter extends CustomPainter {
-  _PulsePainter(this.color, this.t);
-  final Color color;
-  final double? t;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    if (t != null) {
-      canvas.drawCircle(c, 3 + 5 * t!, Paint()..color = color.withValues(alpha: 0.35 * (1 - t!)));
-    }
-    canvas.drawCircle(c, 3.2, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_PulsePainter o) => o.t != t || o.color != color;
-}
-
-/// A small ring gauge with its value inside and a label under it.
-class _Ring extends StatelessWidget {
-  const _Ring(this.label, this.value);
+/// Compact percentage readout for a map node.
+class _MapGauge extends StatelessWidget {
+  const _MapGauge(this.label, this.value);
   final String label;
   final double? value;
 
-  /// Full is bad for most gauges, empty is bad for a battery.
-  Level get level {
+  Color get _ink {
     final v = value;
-    if (v == null) return Level.inactive;
-    if (label == 'BAT') return v < 10 ? Level.fault : v < 20 ? Level.warn : Level.ok;
-    return v >= 95 ? Level.fault : v >= 85 ? Level.warn : Level.ok;
+    if (v == null) return C.muted;
+    if (label == 'BAT') return v < 10 ? C.fault : v < 20 ? C.warn : C.text;
+    return v >= 95 ? C.fault : v >= 85 ? C.warn : C.text;
   }
 
   @override
   Widget build(BuildContext context) {
     final v = value;
-    final l = level;
     return Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(v == null ? '–' : '${v.round()}%', maxLines: 1, overflow: TextOverflow.ellipsis, style: pixelLabel.copyWith(color: _ink)),
       SizedBox(
-        width: 30,
-        height: 30,
-        child: CustomPaint(
-          painter: _RingPainter(v, l == Level.ok ? const Color(0xFFC9D1DC) : C.of(l)),
-          child: Center(
-            child: Text(v == null ? '–' : '${v.round()}',
-                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])),
+        width: 32,
+        height: 4,
+        child: ColoredBox(
+          color: C.bg,
+          child: v == null ? null : FractionallySizedBox(
+            alignment: Alignment.centerLeft,
+            widthFactor: (v / 100).clamp(0.0, 1.0),
+            child: ColoredBox(color: _ink),
           ),
         ),
       ),
-      const SizedBox(height: 3),
-      Text(label, style: const TextStyle(fontSize: 8.5, color: C.muted, fontWeight: FontWeight.w600, letterSpacing: 0.8)),
+      Text(label, style: const TextStyle(fontSize: 9, color: C.muted)),
     ]);
   }
-}
-
-class _RingPainter extends CustomPainter {
-  _RingPainter(this.v, this.color);
-  final double? v;
-  final Color color;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = Rect.fromCircle(center: size.center(Offset.zero), radius: size.width / 2 - 2);
-    final base = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6
-      ..color = const Color(0xFF2E353F);
-    canvas.drawArc(r, 0, 2 * math.pi, false, base);
-    if (v == null) return;
-    canvas.drawArc(r, -math.pi / 2, 2 * math.pi * (v!.clamp(0, 100) / 100), false, base..color = color..strokeCap = StrokeCap.round);
-  }
-
-  @override
-  bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color;
 }
 
 class _LinkDetail extends StatelessWidget {
@@ -1801,8 +1708,7 @@ class _LinkDetail extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 6, 4, 6),
         decoration: BoxDecoration(
           color: C.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: level == Level.ok ? C.line : C.of(level).withValues(alpha: 0.5)),
+          border: Border.all(color: level == Level.ok ? C.edge : C.of(level)),
         ),
         child: Row(children: [
           StatusDot(level, size: 8),
@@ -1816,9 +1722,10 @@ class _LinkDetail extends StatelessWidget {
 
 /// An attached thing: smaller and flatter than a device, hanging below it.
 class _ThingChip extends StatelessWidget {
-  const _ThingChip(this.s, {required this.focused});
+  const _ThingChip(this.s, {required this.focused, this.panel});
   final DeviceStatus s;
   final bool focused;
+  final String? panel;
 
   @override
   Widget build(BuildContext context) {
@@ -1831,25 +1738,18 @@ class _ThingChip extends StatelessWidget {
       duration: const Duration(milliseconds: 160),
       padding: const EdgeInsets.fromLTRB(6, 5, 9, 5),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(10),
-        color: const Color(0xFF1A1E24),
+        color: C.surface,
         border: Border.all(
             color: focused
-                ? C.text.withValues(alpha: 0.5)
+                ? C.focus
                 : problem
-                    ? C.of(s.level).withValues(alpha: 0.55)
-                    : const Color(0xFF2E353F)),
-        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                    ? C.of(s.level)
+                    : C.edge),
       ),
       child: Opacity(
         opacity: off ? 0.6 : 1,
         child: Row(children: [
-          Container(
-            width: 26,
-            height: 26,
-            decoration: BoxDecoration(color: const Color(0xFF14171B), borderRadius: BorderRadius.circular(7), border: Border.all(color: const Color(0xFF2C323B))),
-            child: Icon(r.isThing ? thingIcon(r.node?.type) : kindIcon(r.kind, r.name), size: 14, color: problem ? C.of(s.level) : C.text),
-          ),
+          _MapDeviceArt(s, panel: panel, size: Size(panel == null ? 26 : 56, 26)),
           const SizedBox(width: 8),
           Expanded(
             child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1859,6 +1759,30 @@ class _ThingChip extends StatelessWidget {
             ]),
           ),
         ]),
+      ),
+    );
+  }
+}
+
+class _MapDeviceArt extends StatelessWidget {
+  const _MapDeviceArt(this.status, {required this.size, this.panel});
+  final DeviceStatus status;
+  final Size size;
+  final String? panel;
+
+  @override
+  Widget build(BuildContext context) {
+    final report = status.report;
+    final icon = Icon(
+      report.isThing ? thingIcon(report.node?.type) : kindIcon(report.kind, report.name),
+      size: 15,
+      color: status.fresh ? C.text : C.muted,
+    );
+    return SizedBox.fromSize(
+      size: size,
+      child: ColoredBox(
+        color: C.bg,
+        child: panel == null ? icon : HardwarePanel(panel!, status, fallback: icon),
       ),
     );
   }
@@ -1908,12 +1832,11 @@ class _AttachTag extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(8, 3, 6, 3),
           decoration: BoxDecoration(
-            color: const Color(0xFF15181D),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: problem ? C.of(level).withValues(alpha: 0.6) : const Color(0xFF3A434F)),
+            color: C.bg,
+            border: Border.all(color: problem ? C.of(level) : C.edge),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 7, height: 7, decoration: BoxDecoration(shape: BoxShape.circle, color: problem ? C.of(level) : const Color(0xFF4FA36B))),
+            StatusDot(level, size: 7),
             const SizedBox(width: 6),
             Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w500, color: problem ? C.of(level) : C.muted))),

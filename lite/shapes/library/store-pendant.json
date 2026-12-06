@@ -1,0 +1,100 @@
+{
+ "v": 1,
+ "id": "store-pendant",
+ "name": "Pendant lamp",
+ "kind": "ceiling-light",
+ "size": [
+  420,
+  420,
+  1100
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "Generic store stock, typical size",
+   "seen": "2026-12-04",
+   "note": "Typical 420 mm dome pendant on a 0.8 m cord."
+  }
+ ],
+ "palette": {
+  "cord": "grey.0",
+  "shade": "grey.12",
+  "inside": "grey.10",
+  "cap": "grey.2"
+ },
+ "parts": [
+  {
+   "id": "cord",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    300
+   ],
+   "size": [
+    8,
+    8,
+    800
+   ],
+   "color": "cord",
+   "sides": 6
+  },
+  {
+   "id": "cap",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    250
+   ],
+   "size": [
+    70,
+    70,
+    60
+   ],
+   "color": "cap",
+   "sides": 12
+  },
+  {
+   "id": "shade",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    40
+   ],
+   "size": [
+    420,
+    420,
+    220
+   ],
+   "color": "shade",
+   "sides": 20,
+   "taper": 0.3
+  },
+  {
+   "id": "bulb",
+   "shape": "cylinder",
+   "at": [
+    0,
+    0,
+    30
+   ],
+   "size": [
+    150,
+    150,
+    14
+   ],
+   "color": "inside",
+   "sides": 16,
+   "faces": {
+    "bottom": "light"
+   }
+  }
+ ],
+ "tags": [
+  "lamp",
+  "pendant",
+  "fixture"
+ ]
+}

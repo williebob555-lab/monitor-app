@@ -759,4 +759,18 @@ This log separates confirmed product constraints from working technical decision
 
 The Flutter UI can hold disposable session drafts while the shared planning contract is being developed. Drafts own interaction state only and have no service or file boundary. Durable project identity, revisions, placement, and links to Things belong to a future monitor_core contract. The current rack checks use only entered geometry and cannot establish installation compatibility.
 
+### Room UI and panel artwork typography
+
+The app bundles fonts generated from `lite/style/fonts.json` so standard Flutter labels keep text scaling, focus and accessibility. Use the 5x7 glyphs for titles and the 3x5 glyphs for compact labels. At the initial scale, each glyph pixel is two logical pixels. Body text and editable values use Inter in the first pass, with Inter also providing glyphs outside the kit. Readable muted text uses the palette's `grey.10` on panel surfaces.
+
+The live map and Device Dive use an explicit front-slot artwork assignment from the saved room. Both systems of a dual-boot machine share the same artwork. If several different panels are assigned, the device retains its generic icon. Live bindings follow the displayed report, and an absent binding clears the sample reading or light from the artwork.
+
+The SSH terminal uses a separate monospaced font built from the 5x7 kit with distinct lowercase letters and complete printable ASCII. The terminal preserves the case of commands, paths, and fingerprints. The on-screen connection and identity prompts share the room's palette and use ordinary text for explanations.
+
 With the shared planning contract available, an explicit save writes a project revision through `ProjectStore`. If a newer revision is already present, the UI keeps the working copy open for review or export. Known equipment height and planned rack position are saved independently through the typed placement contract.
+
+### Room pixel-art direction
+
+Use published views to fix the silhouette and visible hardware before detailing a product. Keep part dimensions and placement in millimetres. Use authored pixel faces for identifying details and material textures, and draw a shared outer outline for compound shapes with a continuous surface.
+
+Render the scene on one high-definition pixel grid. Keep one piece of geometry through the zoom and filter surface detail gradually as it becomes smaller. Existing visual extensions carry contours, rods and closed meshes. Resolve visibility per pixel among those surfaces, and reuse the same painter for authoring previews and the room. Review the silhouette, contact shadows, material clusters and legibility at room distance and in close-ups, including on a phone and tablet.

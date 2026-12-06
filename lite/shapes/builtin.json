@@ -10,19 +10,45 @@
       "size": [600, 600, 640],
       "basis": "estimated",
       "palette": {
-        "body": "grey.3"
+        "body": "grey.3",
+        "frame": "grey.2"
       },
       "parts": [
         {
           "id": "body",
           "shape": "box",
-          "at": [0, 0, 0],
-          "size": [600, 600, 640],
+          "at": [0, -20, 50],
+          "size": [540, 560, 560],
           "color": "body",
           "faces": {
             "front": "rack",
             "back": "rack-rear"
           }
+        },
+        {
+          "id": "side",
+          "shape": "box",
+          "at": [-285, 0, 0],
+          "size": [30, 600, 640],
+          "color": "frame",
+          "radial": 2
+        },
+        {
+          "id": "cap",
+          "shape": "box",
+          "at": [0, 0, 610],
+          "size": [540, 600, 30],
+          "color": "frame",
+          "faces": {
+            "top": "vent"
+          }
+        },
+        {
+          "id": "plinth",
+          "shape": "box",
+          "at": [0, 0, 0],
+          "size": [540, 600, 50],
+          "color": "frame"
         }
       ],
       "snaps": [
@@ -52,18 +78,65 @@
       },
       "parts": [
         {
-          "id": "leg-left",
+          "id": "leg-lb",
           "shape": "box",
-          "at": [-680, 0, 0],
-          "size": [40, 680, 710],
+          "at": [-665, -310, 0],
+          "size": [50, 50, 710],
           "color": "legs"
         },
         {
-          "id": "leg-right",
+          "id": "leg-rb",
           "shape": "box",
-          "at": [680, 0, 0],
-          "size": [40, 680, 710],
+          "at": [665, -310, 0],
+          "size": [50, 50, 710],
           "color": "legs"
+        },
+        {
+          "id": "leg-lf",
+          "shape": "box",
+          "at": [-665, 310, 0],
+          "size": [50, 50, 710],
+          "color": "legs"
+        },
+        {
+          "id": "leg-rf",
+          "shape": "box",
+          "at": [665, 310, 0],
+          "size": [50, 50, 710],
+          "color": "legs"
+        },
+        {
+          "id": "rail-left",
+          "shape": "box",
+          "at": [-665, 0, 120],
+          "size": [40, 570, 40],
+          "color": "legs"
+        },
+        {
+          "id": "rail-right",
+          "shape": "box",
+          "at": [665, 0, 120],
+          "size": [40, 570, 40],
+          "color": "legs"
+        },
+        {
+          "id": "modesty",
+          "shape": "box",
+          "at": [0, -315, 330],
+          "size": [1280, 18, 380],
+          "color": "legs"
+        },
+        {
+          "id": "drawer",
+          "shape": "box",
+          "at": [250, 40, 620],
+          "size": [520, 560, 90],
+          "color": "top",
+          "faces": {
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 12
         },
         {
           "id": "top",
@@ -72,7 +145,8 @@
           "size": [1400, 700, 30],
           "color": "top",
           "faces": {
-            "top": "wood"
+            "top": "wood",
+            "front": "wood"
           }
         }
       ],
@@ -165,13 +239,74 @@
           "color": "legs"
         },
         {
+          "id": "modesty-back",
+          "shape": "box",
+          "at": [-30, -785, 300],
+          "size": [1440, 18, 410],
+          "color": "legs"
+        },
+        {
+          "id": "modesty-side",
+          "shape": "box",
+          "at": [785, 0, 300],
+          "size": [18, 1440, 410],
+          "color": "legs"
+        },
+        {
+          "id": "pedestal",
+          "shape": "box",
+          "at": [550, -300, 0],
+          "size": [420, 560, 690],
+          "color": "top",
+          "open": "front",
+          "wall": 18
+        },
+        {
+          "id": "drawer-1",
+          "shape": "box",
+          "at": [550, -290, 22],
+          "size": [384, 530, 208],
+          "color": "top",
+          "faces": {
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 12
+        },
+        {
+          "id": "drawer-2",
+          "shape": "box",
+          "at": [550, -290, 242],
+          "size": [384, 530, 208],
+          "color": "top",
+          "faces": {
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 12
+        },
+        {
+          "id": "drawer-3",
+          "shape": "box",
+          "at": [550, -290, 462],
+          "size": [384, 530, 208],
+          "color": "top",
+          "faces": {
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 12,
+          "slide": 180
+        },
+        {
           "id": "top",
           "shape": "box",
           "at": [0, -450, 710],
           "size": [1600, 700, 30],
           "color": "top",
           "faces": {
-            "top": "wood"
+            "top": "wood",
+            "front": "wood"
           }
         },
         {
@@ -181,7 +316,8 @@
           "size": [700, 900, 30],
           "color": "top",
           "faces": {
-            "top": "wood"
+            "top": "wood",
+            "left": "wood"
           }
         }
       ],
@@ -212,6 +348,13 @@
       },
       "parts": [
         {
+          "id": "back",
+          "shape": "box",
+          "at": [0, -141, 0],
+          "size": [760, 18, 1800],
+          "color": "warm.2"
+        },
+        {
           "id": "side-left",
           "shape": "box",
           "at": [-390, 0, 0],
@@ -228,36 +371,36 @@
         {
           "id": "board-1",
           "shape": "box",
-          "at": [0, 0, 0],
-          "size": [760, 300, 20],
+          "at": [0, 9, 0],
+          "size": [760, 282, 20],
           "color": "body"
         },
         {
           "id": "board-2",
           "shape": "box",
-          "at": [0, 0, 445],
-          "size": [760, 300, 20],
+          "at": [0, 9, 445],
+          "size": [760, 282, 20],
           "color": "body"
         },
         {
           "id": "board-3",
           "shape": "box",
-          "at": [0, 0, 890],
-          "size": [760, 300, 20],
+          "at": [0, 9, 890],
+          "size": [760, 282, 20],
           "color": "body"
         },
         {
           "id": "board-4",
           "shape": "box",
-          "at": [0, 0, 1335],
-          "size": [760, 300, 20],
+          "at": [0, 9, 1335],
+          "size": [760, 282, 20],
           "color": "body"
         },
         {
           "id": "board-5",
           "shape": "box",
-          "at": [0, 0, 1780],
-          "size": [760, 300, 20],
+          "at": [0, 9, 1780],
+          "size": [760, 282, 20],
           "color": "body"
         }
       ],
@@ -308,17 +451,27 @@
       "parts": [
         {
           "id": "foot",
-          "shape": "box",
-          "at": [0, -50, 0],
-          "size": [214, 80, 10],
-          "color": "body"
+          "shape": "rbox",
+          "at": [0, -15, 0],
+          "size": [214, 150, 12],
+          "color": "body",
+          "r": 30
         },
         {
           "id": "neck",
           "shape": "box",
-          "at": [0, -50, 0],
-          "size": [50, 25, 130],
+          "at": [0, -10, 12],
+          "size": [50, 25, 200],
           "color": "body"
+        },
+        {
+          "id": "back",
+          "shape": "rbox",
+          "at": [0, 30, 150],
+          "size": [360, 60, 220],
+          "color": "body",
+          "r": 20,
+          "taper": 0.85
         },
         {
           "id": "screen",
@@ -350,7 +503,8 @@
           "size": [210, 450, 460],
           "color": "body",
           "faces": {
-            "front": "tower"
+            "front": "tower",
+            "back": "panel:tower-rear"
           }
         }
       ],
@@ -361,6 +515,68 @@
           "at": [0, 0, 460],
           "size": [210, 450]
         }
+      ],
+      "ports": [
+        {
+          "id": "power-in",
+          "kind": "iec-c14",
+          "at": [40, -225, 60],
+          "label": "Power in"
+        },
+        {
+          "id": "usb-1",
+          "kind": "usb-a",
+          "at": [55, -225, 400],
+          "label": "USB"
+        },
+        {
+          "id": "usb-2",
+          "kind": "usb-a",
+          "at": [55, -225, 385],
+          "label": "USB"
+        },
+        {
+          "id": "usb-3",
+          "kind": "usb-a",
+          "at": [75, -225, 400],
+          "label": "USB"
+        },
+        {
+          "id": "usb-4",
+          "kind": "usb-a",
+          "at": [75, -225, 385],
+          "label": "USB"
+        },
+        {
+          "id": "usb-c",
+          "kind": "usb-c",
+          "at": [65, -225, 368],
+          "label": "USB-C"
+        },
+        {
+          "id": "lan",
+          "kind": "rj45",
+          "at": [65, -225, 348],
+          "label": "Ethernet"
+        },
+        {
+          "id": "audio-out",
+          "kind": "jack-35",
+          "at": [65, -225, 322],
+          "label": "Line out"
+        },
+        {
+          "id": "display-1",
+          "kind": "displayport",
+          "at": [20, -225, 255],
+          "label": "DisplayPort"
+        },
+        {
+          "id": "display-2",
+          "kind": "hdmi-a",
+          "at": [45, -225, 255],
+          "label": "HDMI"
+        }
       ]
     },
     {
@@ -368,7 +584,7 @@
       "id": "laptop",
       "name": "Laptop",
       "kind": "laptop",
-      "size": [330, 230, 220],
+      "size": [330, 300, 208],
       "basis": "estimated",
       "palette": {
         "body": "grey.7",
@@ -378,7 +594,7 @@
         {
           "id": "base",
           "shape": "box",
-          "at": [0, 0, 0],
+          "at": [0, 35, 0],
           "size": [330, 230, 14],
           "color": "body",
           "faces": {
@@ -389,12 +605,13 @@
         {
           "id": "screen",
           "shape": "box",
-          "at": [0, -110, 14],
-          "size": [330, 8, 206],
+          "at": [0, -75, 14],
+          "size": [330, 8, 194],
           "color": "lid",
           "faces": {
             "front": "glass"
-          }
+          },
+          "lean": -20
         }
       ]
     },
@@ -866,7 +1083,9 @@
       "size": [460, 620, 1330],
       "basis": "guess",
       "palette": {
-        "body": "grey.7"
+        "body": "grey.7",
+        "drawer": "grey.8",
+        "files": "grey.11"
       },
       "parts": [
         {
@@ -875,9 +1094,68 @@
           "at": [0, 0, 0],
           "size": [460, 620, 1330],
           "color": "body",
+          "open": "front",
+          "wall": 20
+        },
+        {
+          "id": "drawer-1",
+          "shape": "box",
+          "at": [0, 10, 992],
+          "size": [416, 590, 308],
+          "color": "drawer",
           "faces": {
-            "front": "drawers"
-          }
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 14,
+          "slide": 300
+        },
+        {
+          "id": "drawer-2",
+          "shape": "box",
+          "at": [0, 10, 670],
+          "size": [416, 590, 308],
+          "color": "drawer",
+          "faces": {
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 14
+        },
+        {
+          "id": "drawer-3",
+          "shape": "box",
+          "at": [0, 10, 348],
+          "size": [416, 590, 308],
+          "color": "drawer",
+          "faces": {
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 14
+        },
+        {
+          "id": "drawer-4",
+          "shape": "box",
+          "at": [0, 10, 26],
+          "size": [416, 590, 308],
+          "color": "drawer",
+          "faces": {
+            "front": "drawer"
+          },
+          "open": "top",
+          "wall": 14
+        },
+        {
+          "id": "files",
+          "shape": "box",
+          "at": [0, 10, 1006],
+          "size": [388, 540, 240],
+          "color": "files",
+          "faces": {
+            "top": "files"
+          },
+          "slide": 300
         }
       ],
       "snaps": [

@@ -1,0 +1,162 @@
+{
+ "v": 1,
+ "id": "focusrite-scarlett-2i2-g4",
+ "name": "Focusrite Scarlett 2i2 (4th gen)",
+ "kind": "audio-interface",
+ "size": [
+  180,
+  120,
+  47.5
+ ],
+ "basis": "spec",
+ "sources": [
+  {
+   "url": "https://userguides.focusrite.com/hc/en-gb/articles/19640363197458-2i2-4th-Gen-hardware-features",
+   "what": "front and back controls and connectors, in order",
+   "seen": "2026-12-04"
+  },
+  {
+   "url": "https://focusrite.com/products/scarlett-2i2",
+   "what": "dimensions",
+   "seen": "2026-12-01"
+  },
+  {
+   "what": "layout",
+   "seen": "2026-12-04",
+   "note": "Scarlett red anodised case with black front and back panels; controls in the user guide's order, positions estimated, not yet checked against a photo."
+  }
+ ],
+ "maker": "Focusrite",
+ "model": "Scarlett 2i2 4th Gen",
+ "tags": [
+  "audio interface",
+  "focusrite",
+  "fine detail"
+ ],
+ "palette": {
+  "case": "red.0",
+  "panel": "grey.1"
+ },
+ "parts": [
+  {
+   "id": "case",
+   "shape": "rbox",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    180,
+    117,
+    47.5
+   ],
+   "color": "case",
+   "r": 6
+  },
+  {
+   "id": "front-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    59.2,
+    3
+   ],
+   "size": [
+    176,
+    1.5,
+    41
+   ],
+   "color": "panel",
+   "faces": {
+    "front": "panel:focusrite-scarlett-2i2-g4-front"
+   }
+  },
+  {
+   "id": "back-panel",
+   "shape": "panel",
+   "at": [
+    0,
+    -59.2,
+    3
+   ],
+   "size": [
+    176,
+    1.5,
+    41
+   ],
+   "color": "panel",
+   "faces": {
+    "back": "panel:focusrite-scarlett-2i2-g4-back"
+   }
+  }
+ ],
+ "ports": [
+  {
+   "id": "usb",
+   "kind": "usb-c",
+   "at": [
+    46.0,
+    -58.5,
+    24
+   ],
+   "label": "USB",
+   "on": "back-panel"
+  },
+  {
+   "id": "out-r",
+   "kind": "trs-635",
+   "at": [
+    24.0,
+    -58.5,
+    26
+   ],
+   "label": "Output R",
+   "on": "back-panel"
+  },
+  {
+   "id": "out-l",
+   "kind": "trs-635",
+   "at": [
+    4.0,
+    -58.5,
+    26
+   ],
+   "label": "Output L",
+   "on": "back-panel"
+  },
+  {
+   "id": "in-2",
+   "kind": "xlr3",
+   "at": [
+    -32.0,
+    -58.5,
+    25
+   ],
+   "label": "Input 2",
+   "on": "back-panel"
+  },
+  {
+   "id": "in-1",
+   "kind": "xlr3",
+   "at": [
+    -64.0,
+    -58.5,
+    25
+   ],
+   "label": "Input 1",
+   "on": "back-panel"
+  },
+  {
+   "id": "headphones",
+   "kind": "trs-635",
+   "at": [
+    78.0,
+    58.5,
+    32
+   ],
+   "label": "Headphones",
+   "on": "front-panel"
+  }
+ ]
+}

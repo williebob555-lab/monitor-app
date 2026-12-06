@@ -1,0 +1,33 @@
+{
+  "v": 1,
+  "id": "google-pixel-9-pro-xl",
+  "name": "Google Pixel 9 Pro XL",
+  "kind": "phone",
+  "size": [76.6,162.8,8.5],
+  "basis": "spec",
+  "sources": [
+    {"url":"https://store.google.com/jp/magazine/introducing-google-pixel-9-pro?hl=ja","what":"Published phone dimensions","seen":"2026-12-02","note":"Screen-up placement. The published body dimensions are retained, with the approximate camera rise represented inside the modeled depth. Black Obsidian finish."},
+    {"url":"https://support.google.com/pixelphone/answer/7157629?hl=en#pixel9proxl","what":"Pixel 9 Pro XL front, rear and edge hardware diagram","seen":"2026-12-02","note":"The isolated camera bar has three optics, a flash and a temperature sensor. Side controls and bottom ports follow the hardware diagram."}
+  ],
+  "palette": {"body":"grey.1","metal":"grey.3","bezel":"grey.0","glass":"grey.0","lens":"grey.0","flash":"amber.4"},
+  "parts": [
+    {"id":"frame","shape":"rbox","at":[0,0,1.65],"size":[76.6,162.8,6.05],"color":"metal","r":9,"faces":{"front":"panel:pixel-9-pro-xl-foot","back":"panel:pixel-9-pro-xl-rail","left":"panel:pixel-9-pro-xl-rail","right":"panel:pixel-9-pro-xl-rail"}},
+    {"id":"back","shape":"rbox","at":[0,0,1.25],"size":[74.4,160.6,0.7],"color":"body","r":8.5,"faces":{"bottom":"panel:pixel-9-pro-xl-back"}},
+    {"id":"glass-face","shape":"rbox","at":[0,0,7.55],"size":[74.8,160.9,0.95],"color":"glass","r":8.5,"faces":{"top":"glass"}},
+    {"id":"selfie-camera","shape":"cylinder","at":[0,-73.5,8.38],"size":[3.8,3.8,0.12],"color":"bezel","sides":12,"faces":{"top":"panel:pixel-9-pro-xl-camera"}},
+    {"id":"earpiece","shape":"rbox","at":[0,-79.4,8.38],"size":[12.5,1.25,0.12],"color":"bezel","r":0.6},
+    {"id":"camera-bar","shape":"rbox","at":[0,-54,0.22],"size":[69,23,1.59],"color":"metal","r":10,"faces":{"bottom":"panel:pixel-9-pro-xl-bar"}},
+    {"id":"camera-window","shape":"rbox","at":[-5.5,-54,0.13],"size":[52.1,17.7,0.39],"color":"bezel","r":8.45},
+    {"id":"rear-lens-wide","shape":"cylinder","at":[-21.3,-54,0],"size":[11.8,11.8,0.41],"color":"lens","sides":16,"faces":{"bottom":"panel:pixel-9-pro-xl-camera"}},
+    {"id":"rear-lens-ultrawide","shape":"cylinder","at":[-5.7,-54,0],"size":[11.5,11.5,0.41],"color":"lens","sides":16,"faces":{"bottom":"panel:pixel-9-pro-xl-camera"}},
+    {"id":"rear-lens-periscope","shape":"cylinder","at":[10.3,-54,0],"size":[12,12,0.41],"color":"lens","sides":16,"faces":{"bottom":"panel:pixel-9-pro-xl-periscope"}},
+    {"id":"camera-flash","shape":"cylinder","at":[25,-57.1,0],"size":[5.7,5.7,0.42],"color":"flash","sides":16},
+    {"id":"temperature-sensor","shape":"cylinder","at":[25,-49.8,0],"size":[4.8,4.8,0.42],"color":"bezel","sides":16},
+    {"id":"camera-mic","shape":"cylinder","at":[20.5,-51,0],"size":[1.25,1.25,0.32],"color":"bezel","sides":8},
+    {"id":"power","shape":"rbox","at":[37.65,-41,3.4],"size":[1.3,11,1.6],"color":"body","r":0.6},
+    {"id":"volume","shape":"rbox","at":[37.65,-22,3.4],"size":[1.3,19,1.6],"color":"body","r":0.6}
+  ],
+  "maker": "Google",
+  "model": "Pixel 9 Pro XL",
+  "tags": ["phone","android","pixel","fine detail"]
+}

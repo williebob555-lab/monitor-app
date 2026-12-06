@@ -1,0 +1,127 @@
+{
+ "v": 1,
+ "id": "yamaha-hs5",
+ "name": "Yamaha HS5",
+ "kind": "speaker",
+ "size": [
+  170,
+  222,
+  285
+ ],
+ "basis": "spec",
+ "sources": [
+  {
+   "url": "https://www.thomann.co.uk/yamaha_hs_5.htm",
+   "what": "dimensions (170 W x 285 H x 222 D mm), rear XLR and TRS inputs, level, room control and high trim",
+   "seen": "2026-12-04"
+  },
+  {
+   "what": "layout",
+   "seen": "2026-12-04",
+   "note": "White woofer cone on a black cabinet, rear bass port; positions estimated, not yet checked against a photo."
+  }
+ ],
+ "maker": "Yamaha",
+ "model": "HS5",
+ "tags": [
+  "speaker",
+  "studio monitor",
+  "yamaha",
+  "fine detail"
+ ],
+ "palette": {
+  "case": "grey.1",
+  "baffle": "grey.1",
+  "plate": "grey.2"
+ },
+ "parts": [
+  {
+   "id": "cabinet",
+   "shape": "rbox",
+   "at": [
+    0,
+    -2,
+    0
+   ],
+   "size": [
+    170,
+    214,
+    285
+   ],
+   "color": "case",
+   "r": 4
+  },
+  {
+   "id": "front-baffle",
+   "shape": "rbox",
+   "at": [
+    0,
+    108.0,
+    0
+   ],
+   "size": [
+    170,
+    6,
+    285
+   ],
+   "color": "baffle",
+   "r": 3,
+   "faces": {
+    "front": "panel:yamaha-hs5-front"
+   }
+  },
+  {
+   "id": "rear-plate",
+   "shape": "panel",
+   "at": [
+    0,
+    -110.0,
+    5
+   ],
+   "size": [
+    160,
+    2,
+    275
+   ],
+   "color": "plate",
+   "faces": {
+    "back": "panel:yamaha-hs5-rear"
+   }
+  }
+ ],
+ "ports": [
+  {
+   "id": "input-xlr",
+   "kind": "xlr3",
+   "at": [
+    34.0,
+    -111.0,
+    110
+   ],
+   "label": "XLR input",
+   "on": "rear-plate"
+  },
+  {
+   "id": "input-trs",
+   "kind": "trs-635",
+   "at": [
+    -30.0,
+    -111.0,
+    110
+   ],
+   "label": "TRS input",
+   "on": "rear-plate"
+  },
+  {
+   "id": "power-in",
+   "kind": "iec-c14",
+   "at": [
+    -30.0,
+    -111.0,
+    47
+   ],
+   "label": "Power",
+   "on": "rear-plate"
+  }
+ ]
+}

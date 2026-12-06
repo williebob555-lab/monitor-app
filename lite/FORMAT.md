@@ -523,14 +523,24 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   into: `a` along the left wall, `b` along the right wall, `z` up. `size`
   is the left wall's length, the right wall's length and the ceiling. The
   other two sides are open, so nothing hides behind a wall.
-* **Cables** are not stored in the room: they are drawn from the device
-  files' `node.links` (`roomCables`), so the room shows what the computers
-  report and nothing guessed. Drawn: usb, power, audio, network,
-  thunderbolt, serial, between two things that are both in the room, once
-  per pair of ends (both systems of a dual-boot machine declare the same
-  UPS cable). Not drawn: dual-boot, docker, sata, pcie, bluetooth. They run
-  from the back of one end down to the floor, along it, and up the other;
-  faint when an end says `connected: false`.
+* **Cables** come from two places (`roomCables`). Reported ones are drawn
+  from the device files' `node.links`, so the room shows what the computers
+  report: usb, power, audio, network, thunderbolt, serial, between two
+  things that are both in the room, once per pair of ends (both systems of
+  a dual-boot machine declare the same UPS cable). Not drawn: dual-boot,
+  docker, sata, pcie, bluetooth. Declared ones are the room's own
+  `cables[]`, for things nothing reports (a bass into a pedal):
+  `{"id", "from": {"object", "port"}, "to": {...}, "via", "length",
+  "lengthSrc": "nominal|measured|estimated", "item", "clips": [[a, b, z]],
+  "diameter"}` (`plugCable`, `unplugCable`, `roomCableDecls`). Every cable
+  starts at its ports (a shape's `ports`, else the back of the object),
+  leaves each plug straight out, and settles under gravity around and over
+  what is in the room (`settleCable`, same boxes as drawing and picking);
+  `clips` pin it where you route it. A cable with no length gets its
+  floor route plus 20% (`estimated`, never called too short); one too short for its route keeps its plugs and
+  says so (`route.tooShort`, `shortBy`) and is drawn red. Cables are solid
+  tubes in the room's depth buffer, drawn while editing; status stays on
+  the objects. Faint when an end says `connected: false`.
 * `finish`: the floor's and each wall's look. Floors: `planks-oak`,
   `planks-dark`, `tiles-grey`, `checker`, `carpet-blue`, `carpet-grey`,
   `concrete`; walls: `paint-grey`, `paint-warm`, `paint-blue`, `brick`,
@@ -791,6 +801,13 @@ docs/SHAPES.md.
   `screen glass rack rack-rear tower led keys grille mesh vent cone ports
   bays knobs wood label` or `panel:<name>`). At most 64 parts.
 * `snaps[]`: `surface` (stand here), `rack`, `wall`, `stack`.
+* `ports[]`: where cables plug in. `id`, `kind` (`jack-635`, `xlr3`,
+  `iec-c13`, `usb-c`, ... see the connector library), `at` (the socket's
+  centre, inside `size`), `dir` (the way a plug leaves it), `label`
+  (`shapePorts`, `portInRoom`).
+* `x-pixel-profiles`, `x-pixel-rods`, `x-pixel-meshes`: solid geometry for
+  a part (extruded outline, bent tube, closed triangle mesh), normalized to
+  the part's box and checked with the shape (`ShapeSolids`).
 * `basis`: `measured`, `spec` (needs a source with a `url`), `estimated`,
   `guess`. `sources[]`: `url`, `what`, `note`, `seen` (yyyy-mm-dd).
 * `maker`, `model`, `product` (a product id), `tags`, `state` (`active`,

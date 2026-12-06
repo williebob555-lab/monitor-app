@@ -1,0 +1,414 @@
+{
+ "v": 1,
+ "id": "store-glass-case",
+ "name": "Lit glass display case",
+ "kind": "display-case",
+ "size": [
+  1800,
+  550,
+  1000
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "Generic store stock, typical size",
+   "seen": "2026-12-04",
+   "note": "Typical retail showcase: 1.8 m long, 550 mm deep, 1 m high, aluminium frame, 5 mm glass, LED strip."
+  }
+ ],
+ "palette": {
+  "plinth": "grey.1",
+  "frame": "grey.9",
+  "glass": "cyan.3",
+  "led": "grey.13",
+  "floor": "grey.11"
+ },
+ "parts": [
+  {
+   "id": "plinth",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    0
+   ],
+   "size": [
+    1800,
+    550,
+    120
+   ],
+   "color": "plinth"
+  },
+  {
+   "id": "deck",
+   "shape": "box",
+   "at": [
+    0,
+    0,
+    120
+   ],
+   "size": [
+    1780,
+    530,
+    12
+   ],
+   "color": "floor"
+  },
+  {
+   "id": "post-1",
+   "shape": "box",
+   "at": [
+    -890.0,
+    -265.0,
+    120
+   ],
+   "size": [
+    20,
+    20,
+    880
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "post-2",
+   "shape": "box",
+   "at": [
+    -890.0,
+    265.0,
+    120
+   ],
+   "size": [
+    20,
+    20,
+    880
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "post-3",
+   "shape": "box",
+   "at": [
+    890.0,
+    -265.0,
+    120
+   ],
+   "size": [
+    20,
+    20,
+    880
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "post-4",
+   "shape": "box",
+   "at": [
+    890.0,
+    265.0,
+    120
+   ],
+   "size": [
+    20,
+    20,
+    880
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "rail-front",
+   "shape": "box",
+   "at": [
+    0,
+    265.0,
+    980
+   ],
+   "size": [
+    1760,
+    20,
+    20
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "rail-back",
+   "shape": "box",
+   "at": [
+    0,
+    -265.0,
+    980
+   ],
+   "size": [
+    1760,
+    20,
+    20
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "rail-left",
+   "shape": "box",
+   "at": [
+    -890.0,
+    0,
+    980
+   ],
+   "size": [
+    20,
+    510,
+    20
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "rail-right",
+   "shape": "box",
+   "at": [
+    890.0,
+    0,
+    980
+   ],
+   "size": [
+    20,
+    510,
+    20
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "kick-rail",
+   "shape": "box",
+   "at": [
+    0,
+    265.0,
+    120
+   ],
+   "size": [
+    1760,
+    20,
+    20
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "glass-front",
+   "shape": "panel",
+   "at": [
+    0,
+    269.0,
+    140
+   ],
+   "size": [
+    1760,
+    5,
+    840
+   ],
+   "color": "glass",
+   "faces": {
+    "all": "clear"
+   }
+  },
+  {
+   "id": "glass-back",
+   "shape": "panel",
+   "at": [
+    0,
+    -269.0,
+    140
+   ],
+   "size": [
+    1760,
+    5,
+    840
+   ],
+   "color": "glass",
+   "faces": {
+    "all": "clear"
+   }
+  },
+  {
+   "id": "glass-left",
+   "shape": "panel",
+   "at": [
+    -894.0,
+    0,
+    140
+   ],
+   "size": [
+    5,
+    510,
+    840
+   ],
+   "color": "glass",
+   "faces": {
+    "all": "clear"
+   }
+  },
+  {
+   "id": "glass-right",
+   "shape": "panel",
+   "at": [
+    894.0,
+    0,
+    140
+   ],
+   "size": [
+    5,
+    510,
+    840
+   ],
+   "color": "glass",
+   "faces": {
+    "all": "clear"
+   }
+  },
+  {
+   "id": "glass-top",
+   "shape": "panel",
+   "at": [
+    0,
+    0,
+    994
+   ],
+   "size": [
+    1760,
+    510,
+    6
+   ],
+   "color": "glass",
+   "faces": {
+    "all": "clear"
+   }
+  },
+  {
+   "id": "shelf-1",
+   "shape": "panel",
+   "at": [
+    0,
+    0,
+    440
+   ],
+   "size": [
+    1740,
+    490,
+    6
+   ],
+   "color": "glass",
+   "faces": {
+    "all": "clear"
+   }
+  },
+  {
+   "id": "shelf-1-clips",
+   "shape": "box",
+   "at": [
+    0,
+    -249.0,
+    432
+   ],
+   "size": [
+    1760,
+    12,
+    8
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "shelf-2",
+   "shape": "panel",
+   "at": [
+    0,
+    0,
+    720
+   ],
+   "size": [
+    1740,
+    490,
+    6
+   ],
+   "color": "glass",
+   "faces": {
+    "all": "clear"
+   }
+  },
+  {
+   "id": "shelf-2-clips",
+   "shape": "box",
+   "at": [
+    0,
+    -249.0,
+    712
+   ],
+   "size": [
+    1760,
+    12,
+    8
+   ],
+   "color": "frame"
+  },
+  {
+   "id": "led",
+   "shape": "box",
+   "at": [
+    0,
+    251.0,
+    974
+   ],
+   "size": [
+    1740,
+    10,
+    6
+   ],
+   "color": "led",
+   "faces": {
+    "bottom": "light"
+   }
+  }
+ ],
+ "tags": [
+  "fixture",
+  "display",
+  "led strip",
+  "fine detail"
+ ],
+ "snaps": [
+  {
+   "id": "deck",
+   "kind": "surface",
+   "at": [
+    0,
+    0,
+    132
+   ],
+   "size": [
+    1760,
+    510
+   ]
+  },
+  {
+   "id": "shelf-1",
+   "kind": "surface",
+   "at": [
+    0,
+    0,
+    446
+   ],
+   "size": [
+    1740,
+    490
+   ]
+  },
+  {
+   "id": "shelf-2",
+   "kind": "surface",
+   "at": [
+    0,
+    0,
+    726
+   ],
+   "size": [
+    1740,
+    490
+   ]
+  }
+ ]
+}

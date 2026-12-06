@@ -267,6 +267,10 @@ SQLite WAL remains the personal-scale starting point. Schema migrations, backup,
 
 ## Experience clients
 
+Monitor App 2.x opens the saved or suggested room when its Monitor folder is available. The Flutter shell uses the existing room engine for the scene and opens the device overview and Setup from the room toolbar. The overview still contains the map, projects, inventory, and history. When the Monitor folder is unavailable, the shell opens the overview so Setup remains reachable.
+
+The live map and Device Dive look up the same saved room's front rack slots through `RoomStore` and `panelDirFor`. They share the room's faceplate renderer and use their displayed system's live readings for the bindings. A recorded map uses its recorded topology without applying today's room links.
+
 In Monitor App 2.x, Projects in `lite/app` keeps editable working copies and saves project revisions through `monitor_core.ProjectStore` in the selected Monitor folder. The rack elevation and equipment list show the first rack in the same project. Equipment may reference an existing monitor report by ID so the UI can open it through the usual device route. Projects describe design state. The production data interface is documented in `lite/FORMAT.md`.
 
 The local experience renders the same domain model available to replication and query. The living schematic summarizes relationships and state. Domain lenses expose power, audio, storage, network infrastructure, thermal, security, and other coherent subsets. Search reaches exact signals. The final scene remains a projection of the domain model, never the source of truth.
@@ -277,6 +281,35 @@ The shared client is `MonitorApp.Client.Core` (view models plus `IPeerDataSource
 The shared client is `MonitorApp.Client.Core` (view models plus `IPeerDataSource` and optional capability interfaces: alerts, viewing interest, pairing, QR-scan pairing, host-service control), `MonitorApp.Client.Ui` (Avalonia views, styles, and the adaptive `MainView` shell used unchanged by every head), and thin heads: `MonitorApp.Client.Desktop` (window plus the loopback HTTP adapter) and `MonitorApp.Android` (`AvaloniaMainActivity` over `MonitorApp.Client.Mobile.InProcessPeerDataSource`, which reads the in-process `MobilePeerRuntime` and its store directly). The home screen is Devices (every known peer with online state and headline metrics); views that stay on screen declare viewing interest so viewed peers sample fast. Live views update by push when the source supports it and poll otherwise. See T036, T040.
 
 The client also keeps actual and design contexts visually and semantically distinct. The default current view shows actual state. A named plan or deliberate overlay may compare actual and design state, with separate costs, quantities, loads, cable availability, connections, freshness, and constraint findings. Historical time applies to recorded actual state; plan revisions use their own revision history and must not masquerade as observed history.
+
+## Pixel art in the room
+
+The room image is rasterized on one high-definition pixel grid and
+enlarged with nearest-neighbor sampling. The camera still moves through
+room coordinates continuously. The same meshes and surface artwork
+render at each zoom. Nearby surfaces take up more pixels, and small
+surface details are filtered gradually with distance.
+
+The shape contract keeps its dimensions, placements and regular parts.
+The app reads solid artwork from its supported `x-` fields and uses
+per-pixel depth within those models to resolve the visibility of the
+hardware and surface details. The shared engine still owns picking
+and physical placement. The legacy room traces still use the positions
+supplied by core.
+
+## Room cable routing proposal
+
+The room editor lets the user select a cable, plug one end into a named port, and take the free end to another port. Either end can be unplugged and rerouted. A routing handle can guide the cable over a bridge or through a clip. A bridge supports the cable where it makes contact. A clip holds a chosen point on the cable. Moving a device or bridge settles the affected spans in the same view. Use the connector library and existing connection checks for fit and signal compatibility.
+
+Store cable identity, endpoint port references, measured or nominal free length, and any intentional routing guides. Keep the actual connection and a project placement in their respective workspaces. Transform a port's local position and direction with its room object, including rack placement. A cable profile supplies jacket diameter, bend radius and stretch limit where known. Defaults that only affect appearance are estimates. The current report links give physical relationships and approximate routes, so they can seed a trace while exact ports and lengths are missing.
+
+Settle a chain of short segments under gravity in room coordinates. Pin attached ends and clip points, apply compliant length and bend constraints, and resolve contact against the floor, walls, and simplified equipment and bridge geometry inflated by the jacket radius. Let an unfastened cable slide over a bridge when its ends move. The unsupported lengths sag. A lower bound from the routed path and a bounded stretch limit expose a cable that is too short without pulling a plug through a face or stretching the entire cable indefinitely. Any tension shown is a simulation estimate. [Macklin, Müller, and Chentanez, XPBD](https://doi.org/10.1145/2994258.2994272).
+
+Solve briefly when an endpoint, guide, or obstacle changes. Seed from the previous pose while dragging, cache the settled result, and reproject it during camera glides. Save the route choices and cable length. Contact points and the settled curve can be rebuilt. Have `monitor_core` supply connectors, the world-space curve, its provenance, and any route problem. The painter clips short spans against scene depth so the bridge can cover a span passing behind it while a foreground span stays visible. Project the visible spans onto the scene's pixel grid with a solid jacket color, a darker edge, and a highlight where there is enough width. Use actual jacket diameter for close-ups and a stable minimum width for editing at room scale.
+
+The first end-to-end test places two devices and a raised bridge. Plug a longer cable into their ports and guide it across the bridge. The cable stays attached, clears the bridge and floor, and hangs on both sides. Move the bridge and check that contact and sag change. Replace the cable with one too short and check that the editor explains the problem. Reopen the room and compare the settled route. Inspect occlusion and pixel width at phone scale from two camera angles. Collision between cables and bundle ties can follow once this route works.
+
+The **Music setup** design gives the port and inventory work three examples. Route the Studio-5 output to the POD Go's **Guitar In**, and the POD Go's **Amp Out** to the Fender's instrument input. Each needs its own ¼-inch TS instrument cable. Route a handheld XLR mic to one of the 828's front mic inputs with an XLR female-to-male mic cable. Choose the exact mic before setting phantom power. Match each link to an available physical cable with enough routed length, flag missing or unknown requirements, and preserve the chosen assignment across reopening. The room template currently saves the placements and the rack slot. [Line 6 POD Go controls](https://line6.com/podgo/), [MOTU 828 user guide](https://cdn-data.motu.com/manuals/usb-c-audio/828_User_Guide.pdf#page=11).
 
 ## Planning and constraint services
 
