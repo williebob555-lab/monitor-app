@@ -54,9 +54,9 @@ jobs:
         working-directory: lite/spikes/gpu_store
         run: |
           flutter pub get
-          flutter build apk --release
+          flutter build apk --release --build-number=${{ github.run_number }}
           mkdir -p ../../../out && cp build/app/outputs/flutter-apk/app-release.apk ../../../out/gpu-store-spike.apk
-          flutter build apk --release --dart-define=AUTO=true
+          flutter build apk --release --build-number=${{ github.run_number }} --dart-define=AUTO=true
           cp build/app/outputs/flutter-apk/app-release.apk ../../../out/gpu-store-spike-auto.apk
       - uses: actions/upload-artifact@v4
         with:

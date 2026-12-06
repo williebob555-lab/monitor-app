@@ -4,7 +4,8 @@
 // The store is drawn with Flutter GPU into a small texture (320 art
 // pixels across the short side) with a real depth buffer, lit per pixel
 // in the store's banded, dithered style, then scaled up with sharp pixels.
-// The camera walks a loop through the store. On screen: frames per second,
+// Tap the floor to walk there, drag to look; W A S D or the arrow keys on
+// a computer. (The AUTO build walks a loop instead.) On screen: frames per second,
 // frame interval and GPU raster times (median and 95th percentile).
 import 'dart:convert';
 import 'dart:math' as math;
@@ -36,6 +37,14 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
   bool _fine = false;
   double _t = 0;
   double _logged = 0;
+
+  // Walking, with no on-screen joystick: tap a spot on the floor to walk
+  // there, drag anywhere to look around. On a computer, W A S D (or the
+  // arrow keys) walk and a mouse drag looks. Eye height 1.6 m.
+  _Walker? _walker;
+  final _pointers = <int, (Offset, Offset, Duration, double)>{}; // id -> (down at, last, when, distance moved)
+  Offset _look = Offset.zero;
+  final _keys = FocusNode()..requestFocus();
 
   /// Built with --dart-define=AUTO=true (the emulator check): steps the
   /// store through x1, x2 and x4 every 10 s and logs the numbers.
@@ -152,8 +161,18 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
         debugPrint('SPIKE shots done');
       }
     }
+    final walker = _walker ??= _Walker(store);
+    if (!_auto && _last != null) {
+      final dt = math.min(.05, (_intervals.isEmpty ? 16 : _intervals.last) / 1000);
+      final keys = HardwareKeyboard.instance.logicalKeysPressed;
+      bool down(LogicalKeyboardKey a, LogicalKeyboardKey b) => keys.contains(a) || keys.contains(b);
+      final ws = (down(LogicalKeyboardKey.keyW, LogicalKeyboardKey.arrowUp) ? 1.0 : 0.0) - (down(LogicalKeyboardKey.keyS, LogicalKeyboardKey.arrowDown) ? 1.0 : 0.0);
+      final ad = (down(LogicalKeyboardKey.keyD, LogicalKeyboardKey.arrowRight) ? 1.0 : 0.0) - (down(LogicalKeyboardKey.keyA, LogicalKeyboardKey.arrowLeft) ? 1.0 : 0.0);
+      walker.step(dt, ws == 0 && ad == 0 ? null : Offset(ad, -ws), _look == Offset.zero ? null : _look);
+      _look = Offset.zero;
+    }
     final img = store.render(w, h, _t, _copies,
-        view: shot == null ? null : _Store.views[shot.view], debug: shot?.debug ?? 0);
+        view: shot == null ? (_auto ? null : walker.view) : _Store.views[shot.view], debug: shot?.debug ?? 0);
     _encode.add(sw.elapsedMicroseconds / 1000);
     _trim(_encode);
     setState(() => _image = img);
@@ -183,6 +202,30 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
       backgroundColor: Colors.black,
       body: Stack(fit: StackFit.expand, children: [
         if (img != null) Positioned.fill(child: RawImage(image: img, fit: BoxFit.fill, filterQuality: FilterQuality.none)),
+        Positioned.fill(
+          child: KeyboardListener(
+            focusNode: _keys,
+            autofocus: true,
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (e) => _pointers[e.pointer] = (e.localPosition, e.localPosition, e.timeStamp, 0),
+              onPointerMove: (e) {
+                final p = _pointers[e.pointer];
+                if (p == null) return;
+                _look += e.localPosition - p.$2;
+                _pointers[e.pointer] = (p.$1, e.localPosition, p.$3, p.$4 + (e.localPosition - p.$2).distance);
+              },
+              onPointerUp: (e) {
+                final p = _pointers.remove(e.pointer);
+                // A tap (short, barely moved): walk to that spot on the floor.
+                if (p == null || p.$4 > 12 || e.timeStamp - p.$3 > const Duration(milliseconds: 350)) return;
+                final size = MediaQuery.sizeOf(context);
+                _walker?.walkTo(e.localPosition.dx / size.width, e.localPosition.dy / size.height, size.width / size.height);
+              },
+              onPointerCancel: (e) => _pointers.remove(e.pointer),
+            ),
+          ),
+        ),
         SafeArea(
           child: Padding(
             padding: const EdgeInsets.all(8),
@@ -220,6 +263,93 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
   }
 }
 
+/// First-person walking through the store: where the eye is and where it
+/// looks, kept out of walls and out of anything standing on the floor
+/// (each object's footprint, from the store's own triangles).
+class _Walker {
+  _Walker(_Store store)
+      : _room = store.room,
+        _blocks = store.footprints() {
+    x = _room[0] / 2;
+    y = _room[1] * .55;
+    // Start clear of anything.
+    for (var i = 0; i < 40 && _blocked(x, y); i++) {
+      x += 150;
+    }
+    debugPrint('SPIKE walker at ${x.round()},${y.round()} footprints ${_blocks.length}');
+  }
+
+  final List<double> _room;
+  final List<(double, double, double, double)> _blocks;
+  double x = 0, y = 0, yaw = -math.pi / 2, pitch = -.08;
+
+  static const _body = 250.0; // mm, half the width of a person
+  static const _speed = 1400.0; // mm a second at full stick
+
+  (double, double, double, double, double) get view => (x, y, 1600, yaw * 180 / math.pi, -pitch * 180 / math.pi);
+
+  /// Where a tap sends the walker: the floor point under screen point
+  /// ([u], [v], 0 to 1 across and down), if the floor is there.
+  (double, double)? _target;
+
+  void walkTo(double u, double v, double aspect) {
+    final t = math.tan(_Store.fovY(aspect) / 2);
+    final cp = math.cos(pitch), sp = math.sin(pitch);
+    final f = (math.cos(yaw) * cp, math.sin(yaw) * cp, sp);
+    final r = (math.sin(yaw), -math.cos(yaw), 0.0);
+    final up = (-math.cos(yaw) * sp, -math.sin(yaw) * sp, cp);
+    final nx = (2 * u - 1) * t * aspect, ny = (1 - 2 * v) * t;
+    final d = (f.$1 + r.$1 * nx + up.$1 * ny, f.$2 + r.$2 * nx + up.$2 * ny, f.$3 + r.$3 * nx + up.$3 * ny);
+    if (d.$3 > -1e-3) return; // at or above the horizon: no floor there
+    final k = 1600 / -d.$3;
+    _target = (x + d.$1 * k, y + d.$2 * k);
+  }
+
+  void step(double dt, Offset? stick, Offset? look) {
+    if (look != null) {
+      yaw -= look.dx * .006;
+      pitch = (pitch - look.dy * .004).clamp(-1.1, .9);
+    }
+    if (stick != null) {
+      _target = null;
+    } else if (_target case (final tx, final ty)) {
+      // Walk toward the tapped spot; stop there, or where something is in
+      // the way.
+      final ex = tx - x, ey = ty - y, d = math.sqrt(ex * ex + ey * ey);
+      final stepLen = _speed * dt;
+      if (d <= stepLen) {
+        if (!_blocked(tx, ty)) {
+          x = tx;
+          y = ty;
+        }
+        _target = null;
+        return;
+      }
+      final nx = x + ex / d * stepLen, ny = y + ey / d * stepLen;
+      final ox = x, oy = y;
+      if (!_blocked(nx, y)) x = nx;
+      if (!_blocked(x, ny)) y = ny;
+      if (x == ox && y == oy) _target = null;
+      return;
+    }
+    if (stick == null) return;
+    final fwd = (-stick.dy).clamp(-1.0, 1.0), side = stick.dx.clamp(-1.0, 1.0);
+    final dx = (math.cos(yaw) * fwd + math.sin(yaw) * side) * _speed * dt;
+    final dy = (math.sin(yaw) * fwd - math.cos(yaw) * side) * _speed * dt;
+    // Slide along whatever is in the way, one axis at a time.
+    if (!_blocked(x + dx, y)) x += dx;
+    if (!_blocked(x, y + dy)) y += dy;
+  }
+
+  bool _blocked(double px, double py) {
+    if (px < _body || py < _body || px > _room[0] - _body || py > _room[1] - _body) return true;
+    for (final (x0, y0, x1, y1) in _blocks) {
+      if (px > x0 - _body && px < x1 + _body && py > y0 - _body && py < y1 + _body) return true;
+    }
+    return false;
+  }
+}
+
 /// One review shot: its name (the screenshot's file), which view, which
 /// review aid (0 none, 1 unlit paint, 2 paint modes, 3 owners).
 class _Shot {
@@ -238,6 +368,7 @@ class _Store {
         room = [for (final x in info['room'] as List) (x as num).toDouble()],
         _lights = (info['lights'] as List).cast<Map<String, Object?>>(),
         lights = (info['lights'] as List).length {
+    _bin = bin;
     _vertices = gpu.gpuContext.createDeviceBufferWithCopy(bin);
     final vert = lib['StoreVertex']!, frag = lib['StoreFragment']!;
     _pipeline = gpu.gpuContext.createRenderPipeline(vert, frag);
@@ -327,6 +458,28 @@ class _Store {
   }
 
   final int triangles, glass, objects, lights;
+  late final ByteData _bin;
+
+  /// Each object's footprint on the floor (x0, y0, x1, y1, mm), for those
+  /// that stand on it and reach above the knee; things on the walls, up
+  /// in the ceiling or low on the floor (a rug, a cable) are walked past.
+  List<(double, double, double, double)> footprints() {
+    final f = _bin.buffer.asFloat32List(_bin.offsetInBytes, _bin.lengthInBytes ~/ 4);
+    final box = <int, List<double>>{};
+    for (var i = 0; i + 20 <= (triangles - glass) * 60; i += 20) {
+      final owner = f[i + 9].round();
+      if (owner == 0) continue;
+      final b = box.putIfAbsent(owner, () => [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]);
+      for (var k = 0; k < 3; k++) {
+        b[k] = math.min(b[k], f[i + k]);
+        b[k + 3] = math.max(b[k + 3], f[i + k]);
+      }
+    }
+    return [
+      for (final b in box.values)
+        if (b[2] < 150 && b[5] > 450 && b[0] > 60 && b[1] > 60 && b[3] < room[0] - 60 && b[4] < room[1] - 60) (b[0], b[1], b[3], b[4]),
+    ];
+  }
   final List<double> room;
   final List<Map<String, Object?>> _lights;
   late final gpu.DeviceBuffer _vertices;
@@ -410,7 +563,7 @@ class _Store {
     final look = vm.Vector3(math.cos(yaw) * math.cos(pitch), math.sin(yaw) * math.cos(pitch), math.sin(pitch));
     final viewM = vm.makeViewMatrix(eye, eye + look, vm.Vector3(0, 0, 1));
     // 50 degrees top to bottom on a portrait phone; depth 0 to 1.
-    final fovY = 2 * math.atan(math.max(math.tan(25 * math.pi / 180), (h / w) * math.tan(37.5 * math.pi / 180) * (w / h)));
+    final fovY = _Store.fovY(w / h);
     final focal = h / 2 / math.tan(fovY / 2);
     final proj = _perspective(fovY, w / h, 40, 20000);
 
@@ -505,6 +658,10 @@ class _Store {
     _host.reset();
     return output.asImage();
   }
+
+  /// The camera's field of view top to bottom for a screen [aspect] (width
+  /// / height) wide.
+  static double fovY(double aspect) => 2 * math.atan(math.max(math.tan(25 * math.pi / 180), math.tan(37.5 * math.pi / 180)));
 
   /// Bytes per triangle in the vertex buffer (3 vertices of 20 floats).
   static const _triangleBytes = 3 * 20 * 4;
