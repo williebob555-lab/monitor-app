@@ -109,6 +109,14 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     try {
       _frame(now);
     } catch (e, s) {
+      // The stress copies (several draws of the whole store in one pass)
+      // failed on the Pixel's Vulkan backend ("Failed to append draw");
+      // drop back to one store and keep going rather than stop.
+      if (_copies > 1) {
+        debugPrint('SPIKE copies $_copies failed, back to 1: $e');
+        _copies = 1;
+        return;
+      }
       _ticker.stop();
       setState(() => _error = '$e\n$s');
     }
@@ -251,8 +259,6 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
           right: 8,
           bottom: 24,
           child: Column(children: [
-            FilledButton(onPressed: () => setState(() => _copies = _copies >= 4 ? 1 : _copies * 2), child: Text('Store x$_copies')),
-            const SizedBox(height: 8),
             FilledButton(onPressed: () => setState(() => _fine = !_fine), child: Text(_fine ? 'Full res' : 'Art pixels')),
             const SizedBox(height: 8),
             FilledButton(onPressed: () => setState(() => _store?.flipV = !(_store?.flipV ?? false)), child: const Text('Flip')),
