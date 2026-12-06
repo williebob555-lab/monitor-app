@@ -27,8 +27,21 @@ vec2 probe(vec2 uv) {
   return vec2(id, d);
 }
 
+// The pixel-art finish, kept restrained (Wilson 2026-12-06: the boosted
+// saturation of the room's grade was too much): no extra colour, black
+// lifted just enough to read as a dark shade rather than a hole, and each
+// colour stepped into a few bands along its brightness (hue kept), so a
+// flat face reads as clusters of colour instead of a smooth gradient.
+vec3 finish(vec3 c) {
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float lifted = 0.07 + 0.93 * l;
+  float banded = floor(lifted * 10.0 + 0.5) / 10.0;
+  return l > 0.002 ? clamp(c * (banded / l), 0.0, 1.0) : vec3(banded);
+}
+
 void main() {
   vec4 c = texture(colour_tex, at(v_uv));
+  c.rgb = finish(c.rgb);
   vec2 me = probe(v_uv);
   vec2 t = outline_info.texel.xy;
   float edge = 0.0;
@@ -42,7 +55,14 @@ void main() {
   n = probe(v_uv - vec2(0.0, t.y));
   if (abs(n.x - me.x) > 0.5 && n.y > me.y + 0.002) edge = 1.0;
   // The room's shell (owner 0) and empty space get no outline.
-  if (me.x < 0.5 || me.x > 65534.5) edge = 0.0;
+  bool object = me.x > 0.5 && me.x < 65534.5;
+  if (!object) edge = 0.0;
+  // A one-pixel highlight along the top of each object, where something
+  // else (or nothing) is just above it: the hand-drawn rim light.
+  if (object && edge < 0.5) {
+    vec2 above = probe(v_uv - vec2(0.0, t.y));
+    if (abs(above.x - me.x) > 0.5) c.rgb = min(vec3(1.0), c.rgb * 1.18 + 0.05);
+  }
   frag_color = edge > 0.5 ? outline_info.ink : c;
   // Review aid (AUTO builds): each owner its own colour, darker farther.
   if (outline_info.texel.w > 0.5) {

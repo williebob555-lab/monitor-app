@@ -131,7 +131,9 @@ class _SpikeState extends State<Spike> with SingleTickerProviderStateMixin {
     _last = now;
     final size = MediaQuery.sizeOf(context);
     if (size.shortestSide < 1) return;
-    final k = _fine ? 1.0 : 320 / size.shortestSide;
+    // About 240 art pixels across the short side: chunky, the pixel-art
+    // look, at the cost of detail far away.
+    final k = _fine ? 1.0 : 240 / size.shortestSide;
     final w = (size.width * k).round(), h = (size.height * k).round();
     final sw = Stopwatch()..start();
     // AUTO, after the timing run: the review shots, 10 s each. Each logs
