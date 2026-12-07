@@ -1,0 +1,178 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:monitor_core/monitor_core.dart';
+
+import '../controls_view.dart';
+import '../parts.dart';
+import '../services_panel.dart';
+import '../state.dart';
+import '../theme.dart';
+import 'pixels.dart';
+
+/// One number on a thing's up-close readout: a small label over a big
+/// value, coloured by how it is doing; [estimated] values carry a "~".
+class Readout {
+  const Readout(this.label, this.value, {this.level = Level.ok, this.estimated = false});
+  final String label, value;
+  final Level level;
+  final bool estimated;
+}
+
+Reading? _r(Report r, String key) => r.readings.where((x) => x.key == key).firstOrNull;
+
+String _num(Object? v, {int digits = 0}) => v is num ? v.toStringAsFixed(digits) : '$v';
+
+/// What a thing shows up close, most important first (Wilson 2026-12-06:
+/// the room should "actively show important information"). A UPS shows
+/// power, charge, runtime and load; a container its state, CPU, memory and
+/// whether its page answers; a computer the parts its dashboard tiles
+/// had (CPU, memory, disk, network, battery). Unknown values are left out,
+/// never shown as 0.
+List<Readout> readoutsOf(Report r, Map<String, String> names, {Set<String> away = const {}}) {
+  final out = <Readout>[];
+  void add(String key, String label, String Function(Reading) text, {Level Function(Reading)? level}) {
+    final x = _r(r, key);
+    if (x == null || x.value == null || x.src == 'unknown') return;
+    out.add(Readout(label, text(x), level: level?.call(x) ?? Level.ok, estimated: x.src == 'estimated'));
+  }
+
+  if (r.readings.any((x) => x.key.startsWith('ups.'))) {
+    add('ups.status', 'POWER', (x) => '${x.value}'.toUpperCase(), level: (x) => x.value == 'mains' ? Level.ok : Level.warn);
+    add('ups.charge', 'CHARGE', (x) => '${_num(x.value)}%', level: (x) => (x.value as num? ?? 100) < 35 ? Level.warn : Level.ok);
+    add('ups.runtime', 'RUNTIME', (x) => '${_num(x.value)} MIN');
+    add('ups.load', 'LOAD', (x) => '${_num(x.value)}%', level: (x) => (x.value as num? ?? 0) > 80 ? Level.warn : Level.ok);
+    return out;
+  }
+  if (r.readings.any((x) => x.key == 'ct.state')) {
+    add('ct.state', 'STATE', (x) {
+      final h = _r(r, 'ct.health')?.value;
+      return (h is String && h.isNotEmpty ? '${x.value} · $h' : '${x.value}').toUpperCase();
+    }, level: (x) => x.value == 'running' ? (_r(r, 'ct.health')?.value == 'unhealthy' ? Level.fault : Level.ok) : Level.fault);
+    add('ct.cpu', 'CPU', (x) => '${_num(x.value, digits: 1)}%');
+    add('ct.mem', 'MEMORY', (x) => '${_num(x.value)} MB');
+    add('ct.http', 'PAGE', (x) => x.value is num && (x.value as num) < 400 ? 'ANSWERS' : 'HTTP ${x.value}',
+        level: (x) => x.value is num && (x.value as num) < 400 ? Level.ok : Level.warn);
+    return out;
+  }
+  for (final p in partsOf(r, names, away: away)) {
+    if (p.id.startsWith('g:')) continue;
+    out.add(Readout(p.title.toUpperCase(), p.value.toUpperCase(), level: p.level));
+    if (out.length == 6) break;
+  }
+  return out;
+}
+
+/// The address to open a container's own page at from this device: its
+/// `ct.url`, with a loopback host swapped for [hostIp], its computer's
+/// tailnet address (127.0.0.1 on wc-alpha is not 127.0.0.1 here); null
+/// when it is loopback and that address is not known.
+Uri? openableAt(Report container, {String? hostIp}) {
+  final u = serviceInterface(container);
+  if (u == null) return null;
+  if (u.host != '127.0.0.1' && u.host != 'localhost' && u.host != '::1') return u;
+  return hostIp == null ? null : u.replace(host: hostIp);
+}
+
+/// The readout strip: a dark LCD band of label-over-value cells.
+class ReadoutStrip extends StatelessWidget {
+  const ReadoutStrip(this.items, {super.key});
+  final List<Readout> items;
+
+  @override
+  Widget build(BuildContext context) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 2),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+      decoration: BoxDecoration(color: px('grey', 0), border: Border.all(color: px('grey', 3))),
+      child: Wrap(spacing: 18, runSpacing: 6, children: [
+        for (final x in items)
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(x.label, style: pixelLabel.copyWith(color: px('grey', 9), fontSize: 10)),
+            Text('${x.estimated ? '~' : ''}${x.value}',
+                style: pixelTitle.copyWith(fontSize: 18, color: x.level == Level.ok ? px('green', 4) : C.of(x.level))),
+          ]),
+      ]),
+    );
+  }
+}
+
+/// A square pixel push-button: raised while up, lit (cyan) while it is
+/// the current setting, dim while it cannot be pressed.
+class PxButton extends StatelessWidget {
+  const PxButton(this.label, {super.key, this.onPressed, this.on = false, this.quiet = false});
+  final String label;
+  final VoidCallback? onPressed;
+  final bool on, quiet;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    final face = on ? C.flow : (quiet ? Colors.transparent : C.raised);
+    final ink = on ? C.line : (enabled ? (quiet ? C.flow : C.text) : C.inactive);
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onPressed,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 36, minWidth: 44),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: quiet
+              ? null
+              : BoxDecoration(
+                  color: face,
+                  border: Border(
+                    top: BorderSide(color: on ? px('cyan', 5) : C.edge),
+                    left: BorderSide(color: on ? px('cyan', 5) : C.edge),
+                    right: const BorderSide(color: C.line),
+                    bottom: const BorderSide(color: C.line, width: 2),
+                  ),
+                ),
+          child: Text(label, textAlign: TextAlign.center, style: pixelLabel.copyWith(color: ink, fontSize: 12)),
+        ),
+      ),
+    );
+  }
+}
+
+/// A thing's settings as buttons on the thing (the UPS alarm, Update now
+/// on a computer): pressing one asks first, in the app, then writes the
+/// request its owning device applies on its next check. Shows where the
+/// last request stands.
+class ObjectControls extends StatelessWidget {
+  const ObjectControls(this.st, this.r, {super.key});
+  final AppState st;
+  final Report r;
+
+  @override
+  Widget build(BuildContext context) {
+    if (r.controls.isEmpty) return const SizedBox.shrink();
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+      for (final c in r.controls) ...[
+        const SizedBox(height: 6),
+        Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, runSpacing: 6, children: [
+          Text(c.label.toUpperCase(), style: pixelLabel.copyWith(color: px('grey', 10))),
+          ..._buttons(context, c),
+        ]),
+        if (st.lastAsk(r.id, c.key) case final last?)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(askStatus(st, last.$1, last.$2),
+                maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: last.$2?.ok == false ? C.fault : C.muted, fontSize: 12)),
+          ),
+      ],
+    ]);
+  }
+
+  List<Widget> _buttons(BuildContext context, Control c) {
+    final last = st.lastAsk(r.id, c.key);
+    final waiting = last != null && last.$2 == null && DateTime.now().toUtc().difference(last.$1.time) < ControlRequest.maxAge;
+    if (c.options.length == 1) {
+      return [PxButton(actionLabel(c.options.single), onPressed: waiting ? null : () => confirmAsk(context, st, r, c, c.options.single))];
+    }
+    return [
+      for (final o in c.options)
+        PxButton(o, on: o == c.value, onPressed: waiting || o == c.value ? null : () => confirmAsk(context, st, r, c, o)),
+    ];
+  }
+}

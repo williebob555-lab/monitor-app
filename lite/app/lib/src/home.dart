@@ -59,6 +59,7 @@ class RoomHome extends StatelessWidget {
         roomReadouts: HomeGlance(
           state.things,
           includeDisks: false,
+          onlyTrouble: true,
           onOpen: (id) => Navigator.of(context).push<void>(
             MaterialPageRoute(builder: (_) => DevicePage(state, id)),
           ),

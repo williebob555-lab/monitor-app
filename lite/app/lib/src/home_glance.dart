@@ -4,12 +4,17 @@ import 'package:monitor_core/monitor_core.dart';
 import 'theme.dart';
 
 class HomeGlance extends StatelessWidget {
-  const HomeGlance(this.things, {super.key, required this.onOpen, this.now, this.includeDisks = true});
+  const HomeGlance(this.things, {super.key, required this.onOpen, this.now, this.includeDisks = true, this.onlyTrouble = false});
 
   final Map<String, Thing> things;
   final ValueChanged<String> onOpen;
   final DateTime? now;
   final bool includeDisks;
+
+  /// Only lines that need attention (warn or fault: a UPS on battery, a
+  /// failing disk). Over the room, calm news lives on the things
+  /// themselves (the UPS's own screen), not in a banner.
+  final bool onlyTrouble;
 
   @override
   Widget build(BuildContext context) {
@@ -19,7 +24,7 @@ class HomeGlance extends StatelessWidget {
         if (entry.value.report.node?.type != 'disk' ||
             (includeDisks && thingStatus(entry.value, now: at).fresh))
           entry.key: entry.value,
-    }, now: at);
+    }, now: at).where((r) => !onlyTrouble || r.level == Level.warn || r.level == Level.fault).toList();
     if (rows.isEmpty) return const SizedBox.shrink();
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
