@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -1055,5 +1056,63 @@ void main() {
     expect(page(tester).room.objects.length, n + 1);
     expect(page(tester).room.objects.last.kind, 'guitar');
     keepsRules(tester);
+  });
+
+  testWidgets('attach: a mic on a boom stand follows the boom and the head as their sliders move; Undo puts the pose back', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final sets = [
+      for (final f in ['assets/shapes/library.json', 'assets/shapes/equipment.json', 'assets/shapes/stands.json']) parseShapeSet(jsonDecode(File(f).readAsStringSync())).$1,
+    ];
+    final lib = ShapeLibrary({for (final set in sets) for (final x in set) x.id: x});
+    final was = ShapeLibrary.active;
+    addTearDown(() => ShapeLibrary.active = was);
+    ShapeLibrary.active = lib;
+    final s = page(tester);
+    // ignore: invalid_use_of_protected_member
+    s.setState(() {
+      s.catalog = ShapeCatalog(lib, [('Library', [for (final set in sets) ...set])]);
+      s.room.shapes = lib;
+    });
+    await tester.pump();
+    s.addShape(lib.shapes['km-210-9']!);
+    await tester.pump();
+    final stand = s.room.object(s.selected!)!;
+    s.addShape(lib.shapes['shure-sm58-a25d']!);
+    await tester.pump();
+    final mic = s.room.object(s.selected!)!;
+    final thread = lib.shapes['km-210-9']!.snaps.single;
+    attachTo(s.room, stand, thread, mic);
+    // ignore: invalid_use_of_protected_member
+    s.setState(() => s.selected = stand.id);
+    await tester.pump();
+    // The stand's joints each have a slider: the head swivels, the clamp tilts the boom.
+    expect(find.byKey(const ValueKey('joint-head')), findsOneWidget);
+    expect(find.byKey(const ValueKey('joint-clamp')), findsOneWidget);
+    expect(find.text('Clamp: tilt'), findsOneWidget);
+    final fit = fittingOf(s.room, mic)!;
+    double gap() {
+      final r = page(tester).room;
+      final (a, b) = (mountPose(r, r.object(mic.id)!, fit).at, mountPose(r, r.object(stand.id)!, thread).at);
+      return math.sqrt(math.pow(a.$1 - b.$1, 2) + math.pow(a.$2 - b.$2, 2) + math.pow(a.$3 - b.$3, 2));
+    }
+
+    expect(gap(), lessThan(1));
+    final base0 = s.room.baseOf(mic);
+    await tester.drag(find.byKey(const ValueKey('joint-slider-clamp')), const Offset(200, 0));
+    await tester.pump();
+    // Lowered toward horizontal: the mic came down with the boom tip, still on it.
+    expect(jointAngles(page(tester).room.object(stand.id)!)['clamp'], greaterThan(70));
+    expect(page(tester).room.baseOf(page(tester).room.object(mic.id)!), lessThan(base0 - 50));
+    expect(gap(), lessThan(1));
+    await tester.drag(find.byKey(const ValueKey('joint-slider-head')), const Offset(-150, 0));
+    await tester.pump();
+    expect(gap(), lessThan(1));
+    page(tester).undo();
+    await tester.pump();
+    expect(jointAngles(page(tester).room.object(stand.id)!)['head'], anyOf(isNull, 0));
+    expect(gap(), lessThan(1));
   });
 }

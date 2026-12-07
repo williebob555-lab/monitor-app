@@ -127,6 +127,10 @@ List<RealityProblem> checkShapeReality(ShapeDef shape) {
   for (final line in checkPortSurfaces(shape)) {
     out.add(RealityProblem('ports', shape.id, '${shape.name}: $line'));
   }
+  // Jointed parts swing clear of the rest at both ends of their range.
+  for (final line in checkJoints(shape)) {
+    out.add(RealityProblem('solid', shape.id, line));
+  }
   // Parts as boxes (a turned part by the box around it), joined when they
   // touch within 1.5 mm. Whatever isn't joined to a part on the ground (or,
   // for a thing on a wall, to its back; hung from the ceiling, its top)

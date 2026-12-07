@@ -160,7 +160,28 @@ top materials.
   outline behind its parts. Use it for joined surfaces, where outlining the
   individual parts would put dark seams across the finished object.
 * **Snaps**: `surface` (things stand here: shelves, desk tops; `at` and
-  `size [w, d]`), `rack` (19-inch rails), `wall`, `stack`.
+  `size [w, d]`), `rack` (19-inch rails), `wall`, `stack`, `mount`.
+* **Joints.** A part can hang from another (`"parent": "<part id>"`); a
+  part with `"joint": {"at": [x, y, z], "axis": "swivel" | "tilt", "min",
+  "max", "angle"}` turns, with everything hanging from it, about `at`:
+  `swivel` about the vertical, `tilt` tipping its top toward its front
+  (-170 to 170 degrees). The part file is drawn at 0 degrees; `angle` is
+  how it is posed until someone moves it, kept within `min`..`max`. A room
+  object's own pose is `extra.joints` (`{"clamp": 110}`); a picked thing
+  has a slider per joint. The checks pose every joint at its min and max
+  and report a part it swings into (other than the one it hangs from):
+  set the range to what the real thing can do.
+* **Attach points** (`kind: "mount"`): where something else is fixed on,
+  like a boom's thread or a clip's socket. `at`, `dir` (the way the thread
+  points out of it) and `up` (what is up for whatever goes on), `part`
+  (the part it moves with, so it follows joints), optional `port` (a port
+  id, so cables keep using ports), and either `accepts` (on the holder:
+  the fittings it takes, such as `mic-thread-5/8`) or `fits` (on the thing:
+  its own fitting). Dragged within 150 mm of a free mount that accepts its
+  fitting, a thing attaches: turned so the fittings meet, held there as
+  the holder moves or poses (`on` the holder, `extra.attach` the mount's
+  id), and comes off when dragged away. `lite/app/assets/shapes/stands.json`
+  (K&M 210/9 and Shure SM58) shows both.
 * **How it knows its sizes** (`basis`): `measured` (someone measured it),
   `spec` (a published spec sheet: at least one source with a `url` is
   required), `estimated`, `guess`. `sources` say where each came from and

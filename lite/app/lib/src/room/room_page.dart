@@ -1470,6 +1470,22 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     save();
   }
 
+  /// [o]'s joints (a stand's boom and head, a mic clip), or empty.
+  List<ShapePart> jointsOf(RoomObject o) {
+    final d = o.shape == null ? null : catalog.library.shapes[o.shape];
+    return d == null ? const [] : d.jointParts;
+  }
+
+  /// Poses [o]'s joint [part] at [deg] (kept within its range); what is
+  /// attached to it (a mic on the boom) moves with it. Saved when the
+  /// slider is let go.
+  void pose(RoomObject o, String part, double deg) {
+    setState(() {
+      o.extra['joints'] = {...jointAngles(o), part: deg};
+      reseatAttached(room, o);
+    });
+  }
+
   /// [o]'s family in the inventory (its other colours), or empty.
   List<ShapeDef> coloursOf(RoomObject o) {
     final d = o.shape == null ? null : catalog.library.shapes[o.shape];
@@ -2150,6 +2166,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                   onStep: stepPicked,
                   colours: selected == null || room.object(selected!) == null ? const [] : coloursOf(room.object(selected!)!),
                   onColour: (v) => recolour(room.object(selected!)!, v),
+                  joints: selected == null || room.object(selected!) == null ? const [] : jointsOf(room.object(selected!)!),
+                  onPose: (part, deg) => pose(room.object(selected!)!, part, deg),
                 ),
               ),
             if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
@@ -2231,6 +2249,8 @@ class _EditBar extends StatelessWidget {
     required this.onStep,
     required this.onColour,
     this.colours = const [],
+    this.joints = const [],
+    this.onPose,
     this.where,
     required this.catalog,
     required this.onPick,
@@ -2253,6 +2273,10 @@ class _EditBar extends StatelessWidget {
   /// The picked thing's other colours, to pick from on it.
   final List<ShapeDef> colours;
   final ValueChanged<ShapeDef> onColour;
+
+  /// The picked thing's joints, each with a slider over its range.
+  final List<ShapePart> joints;
+  final void Function(String part, double deg)? onPose;
 
   /// Where the picked thing is, when it could be somewhere else here too
   /// (on, in or under what it stands over).
@@ -2330,10 +2354,36 @@ class _EditBar extends StatelessWidget {
             SizedBox(width: 44, child: Text('${(s.rot % 360).round()}°', textAlign: TextAlign.right, style: TextStyle(color: px('grey', 11), fontSize: 13))),
             IconButton(key: const ValueKey('turn-right'), tooltip: 'Turn right 15° (R)', visualDensity: VisualDensity.compact, onPressed: () => onTurn(15), icon: const Icon(Icons.rotate_right, size: 20)),
           ]),
+        // Posing: a boom raised, a head swung, a mic clip tipped.
+        if (s != null)
+          for (final j in joints)
+            Row(key: ValueKey('joint-${j.id}'), children: [
+              SizedBox(width: 96, child: Text(jointLabel(j), overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 10), fontSize: 12))),
+              Expanded(
+                child: SliderTheme(
+                  data: SliderTheme.of(context).copyWith(trackHeight: 2, overlayShape: SliderComponentShape.noOverlay),
+                  child: Slider(
+                    key: ValueKey('joint-slider-${j.id}'),
+                    value: (jointAngles(s)[j.id] ?? j.joint!.angle).clamp(j.joint!.min, j.joint!.max).toDouble(),
+                    min: j.joint!.min,
+                    max: j.joint!.max,
+                    onChanged: onPose == null ? null : (v) => onPose!(j.id, v.roundToDouble()),
+                    onChangeEnd: (_) => onTurned(),
+                  ),
+                ),
+              ),
+              SizedBox(width: 44, child: Text('${(jointAngles(s)[j.id] ?? j.joint!.angle).clamp(j.joint!.min, j.joint!.max).round()}°', textAlign: TextAlign.right, style: TextStyle(color: px('grey', 11), fontSize: 13))),
+            ]),
         for (final p in problems.take(3)) Text(p, style: TextStyle(color: px('amber', 3), fontSize: 12)),
       ]),
     );
   }
+}
+
+/// A joint's name for its slider: "Clamp: tilt", "Head: swivel".
+String jointLabel(ShapePart j) {
+  final name = j.id.replaceAll('-', ' ');
+  return '${name[0].toUpperCase()}${name.substring(1)}: ${j.joint!.axis}';
 }
 
 /// Zoom in, out, and back to the whole room.
