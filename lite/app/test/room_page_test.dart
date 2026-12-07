@@ -18,6 +18,7 @@ import 'package:monitor_lite/src/room/palette.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
 import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_lite/src/room/scene.dart';
+import 'package:monitor_lite/src/room/shapes.dart';
 import 'package:monitor_lite/src/setup_page.dart';
 import 'package:monitor_lite/src/state.dart';
 import 'package:monitor_lite/src/theme.dart';
@@ -878,7 +879,7 @@ void main() {
     await tester.pump();
     expect(room().object('rack-right')!.rot, rot1);
     // And the undone room is the one saved.
-    expect(RoomStore(st.folder.root, st.host.id).list()!.first.object('rack-right')!.rot, rot1);
+    expect(RoomStore(st.folder.root, st.host.id).list().first.object('rack-right')!.rot, rot1);
   });
 
   testWidgets('editing: a window added goes into a wall, is picked there, and slides along it', (tester) async {
@@ -893,6 +894,7 @@ void main() {
     expect((openingWall(w), w.z), ('right', 900.0));
     expect(page(tester).selected, w.id);
     // Tapped off it and back on, it is picked from the wall.
+    // ignore: invalid_use_of_protected_member
     page(tester).setState(() => page(tester).selected = null);
     final mid = at(tester, (w.a, w.b, w.z + w.h / 2));
     await tester.tapAt(mid);
@@ -992,5 +994,66 @@ void main() {
     page(tester).undo();
     await tester.pump();
     expect(now().on, isNull);
+  });
+
+  testWidgets('inventory: tabs by kind of thing, one tile per thing with its colours picked on it, and a hotbar with keys 1 to 9', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    RoomPalette.recent.value = const [];
+    // The shape sets the app ships (assets don't load under test).
+    final sets = [
+      for (final f in ['assets/shapes/library.json', 'assets/shapes/equipment.json']) parseShapeSet(jsonDecode(File(f).readAsStringSync())).$1,
+    ];
+    final lib = ShapeLibrary({for (final set in sets) for (final x in set) x.id: x});
+    final was = ShapeLibrary.active;
+    addTearDown(() => ShapeLibrary.active = was);
+    ShapeLibrary.active = lib;
+    // ignore: invalid_use_of_protected_member
+    page(tester).setState(() => page(tester).catalog = ShapeCatalog(lib, [('Library', [for (final set in sets) ...set])]));
+    await tester.pump();
+    final palette = find.byType(RoomPalette);
+    expect(find.descendant(of: palette, matching: find.text('All')), findsOneWidget);
+    expect(find.descendant(of: palette, matching: find.text('Rack gear')), findsOneWidget);
+    // The tabs scroll sideways; Instruments shows only instruments.
+    final tabs = find.descendant(of: find.byKey(const ValueKey('inventory-tabs')), matching: find.byType(Scrollable));
+    for (var i = 0; i < 8 && find.descendant(of: palette, matching: find.text('Instruments')).evaluate().isEmpty; i++) {
+      await tester.drag(tabs, const Offset(-120, 0));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.descendant(of: palette, matching: find.text('Instruments')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: palette, matching: find.text('Instruments')));
+    await tester.pump();
+    final shown = tester.widgetList<Draggable<ShapeDef>>(find.descendant(of: palette, matching: find.byWidgetPredicate((w) => w is Draggable<ShapeDef>))).map((d) => d.data!.kind).toSet();
+    expect(shown, isNotEmpty);
+    expect(shown.every((k) => const {'guitar', 'bass', 'trombone', 'euphonium', 'bass-stand', 'trombone-stand'}.contains(k)), isTrue, reason: '$shown');
+    await tester.drag(tabs, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: palette, matching: find.text('All')));
+    await tester.pump();
+    // Electric guitars in four colours are one tile.
+    await search(tester, 'Electric guitar');
+    final guitars = find.descendant(of: palette, matching: find.byWidgetPredicate((w) => w is Draggable<ShapeDef> && w.data!.kind == 'guitar' && w.data!.name.startsWith('Electric guitar')));
+    expect(guitars, findsOneWidget);
+    await tester.tap(guitars);
+    await tester.pump();
+    final s = page(tester);
+    final g = s.room.object(s.selected!)!;
+    // Its colours are on it: pick another.
+    expect(find.byKey(const ValueKey('colours')), findsOneWidget);
+    final red = s.coloursOf(g).firstWhere((v) => v.name.endsWith('red'));
+    await tester.tap(find.byKey(ValueKey('colour-${red.id}')));
+    await tester.pump();
+    expect((page(tester).room.object(g.id)!.shape, page(tester).room.object(g.id)!.name), (red.id, red.name));
+    // The hotbar has it, and 1 puts another in.
+    expect(find.byKey(const ValueKey('hotbar-1')), findsOneWidget);
+    final n = page(tester).room.objects.length;
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.pump();
+    expect(page(tester).room.objects.length, n + 1);
+    expect(page(tester).room.objects.last.kind, 'guitar');
+    keepsRules(tester);
   });
 }

@@ -18,6 +18,7 @@ import '../theme.dart';
 import 'editor.dart';
 import 'finish_picker.dart';
 import 'indicators.dart';
+import 'inventory_sort.dart';
 import 'panel_art.dart';
 import 'palette.dart';
 import 'pixels.dart';
@@ -376,6 +377,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     final o = _incoming == null ? null : room.object(_incoming!);
     _incoming = null;
     if (o == null) return;
+    final d = o.shape == null ? null : catalog.library.shapes[o.shape];
+    if (d != null) RoomPalette.used(d);
     setState(() {
       settle(room, o);
       if (collisions(room, o).isNotEmpty) _clearSpot(o);
@@ -1456,6 +1459,39 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     return s.level == 0 ? 'On ${x.name}' : 'In ${x.name}, ${n - s.level} of $n';
   }
 
+  /// Gives [o] another of its family's colours: [v]'s model, same place.
+  void recolour(RoomObject o, ShapeDef v) {
+    final was = o.shape == null ? null : catalog.library.shapes[o.shape];
+    setState(() {
+      if (was != null && o.name == was.name) o.name = v.name;
+      o.shape = v.id;
+    });
+    _loadPanels();
+    save();
+  }
+
+  /// [o]'s family in the inventory (its other colours), or empty.
+  List<ShapeDef> coloursOf(RoomObject o) {
+    final d = o.shape == null ? null : catalog.library.shapes[o.shape];
+    if (d == null) return const [];
+    final key = familyKey(d);
+    final seen = <String>{};
+    final out = [
+      for (final (_, shapes) in catalog.groups)
+        for (final x in shapes)
+          if (familyKey(x) == key && seen.add(x.id)) x,
+    ];
+    return out.length > 1 ? out : const [];
+  }
+
+  /// Puts hotbar thing [i] (from 1) in the room again.
+  void _hotbar(int i) {
+    if (!editing) return;
+    final ids = RoomPalette.recent.value;
+    if (i > ids.length) return;
+    if (catalog.library.shapes[ids[i - 1]] case final d?) addShape(d);
+  }
+
   void _turnPicked(double deg) {
     final o = editing && selected != null ? room.object(selected!) : null;
     if (o != null) turnObject(o, deg);
@@ -1678,6 +1714,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   /// Puts [def] at its own size in the free spot nearest the middle of the
   /// floor, selected (2.9.0 dropped it into whatever was there).
   void addShape(ShapeDef def) {
+    RoomPalette.used(def);
     final o = _newFrom(def, room.left / 2, room.right / 2);
     setState(() {
       room.objects.add(o);
@@ -1885,6 +1922,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         const SingleActivator(LogicalKeyboardKey.pageDown): () => stepPicked(-1),
         const SingleActivator(LogicalKeyboardKey.pageUp): () => stepPicked(1),
         const SingleActivator(LogicalKeyboardKey.keyR): () => _turnPicked(15),
+        // 1 to 9 put the hotbar's things in again.
+        for (var i = 1; i <= 9; i++) SingleActivator(LogicalKeyboardKey(0x00000000030 + i)): () => _hotbar(i),
         const SingleActivator(LogicalKeyboardKey.keyR, shift: true): () => _turnPicked(-15),
         const SingleActivator(LogicalKeyboardKey.keyR, alt: true): () => _turnPicked(1),
         const SingleActivator(LogicalKeyboardKey.keyR, alt: true, shift: true): () => _turnPicked(-1),
@@ -2109,6 +2148,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                   onTurned: save,
                   where: selected == null || room.object(selected!) == null ? null : whereIs(room.object(selected!)!),
                   onStep: stepPicked,
+                  colours: selected == null || room.object(selected!) == null ? const [] : coloursOf(room.object(selected!)!),
+                  onColour: (v) => recolour(room.object(selected!)!, v),
                 ),
               ),
             if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
@@ -2188,6 +2229,8 @@ class _EditBar extends StatelessWidget {
     required this.onTurned,
     required this.onRemove,
     required this.onStep,
+    required this.onColour,
+    this.colours = const [],
     this.where,
     required this.catalog,
     required this.onPick,
@@ -2206,6 +2249,10 @@ class _EditBar extends StatelessWidget {
   final VoidCallback onMore, onEdit, onRemove, onTurned;
   final ValueChanged<double> onTurn, onTurning;
   final ValueChanged<int> onStep;
+
+  /// The picked thing's other colours, to pick from on it.
+  final List<ShapeDef> colours;
+  final ValueChanged<ShapeDef> onColour;
 
   /// Where the picked thing is, when it could be somewhere else here too
   /// (on, in or under what it stands over).
@@ -2238,6 +2285,29 @@ class _EditBar extends StatelessWidget {
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
             IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
           ]),
+        if (s != null && colours.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Wrap(key: const ValueKey('colours'), spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Colour', style: TextStyle(color: px('grey', 10), fontSize: 12)),
+              for (final v in colours)
+                Tooltip(
+                  message: variantName(v) ?? v.name,
+                  child: InkWell(
+                    key: ValueKey('colour-${v.id}'),
+                    onTap: () => onColour(v),
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: px(swatchOf(v).$1, swatchOf(v).$2),
+                        border: Border.all(color: v.id == s.shape ? px('cyan', 4) : px('grey', 7), width: v.id == s.shape ? 2 : 1),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
         // Turning to the degree: 15 degree steps, or the slider for any
         // angle (R and Shift+R on a keyboard, Alt for 1 degree; two fingers
         // twist a thing held on a touch screen).
