@@ -402,6 +402,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         h: def.size.$3,
         shape: def.id == def.kind ? null : def.id,
         units: def.kind == 'rack' ? rackModelUnits(def) : null,
+        own: _ownFor(def),
       );
 
   /// Moves [o] to the nearest free spot of floor, looking outward from
@@ -501,6 +502,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _load();
+    _loadHotbar();
+    RoomPalette.recent.addListener(_saveHotbar);
     st.addListener(_changed);
     WidgetsBinding.instance.addPostFrameCallback((_) => _spinWhenNeeded());
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
@@ -518,6 +521,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     WidgetsBinding.instance.removeObserver(this);
     _spinTimer?.cancel();
     st.removeListener(_changed);
+    RoomPalette.recent.removeListener(_saveHotbar);
     _glide.dispose();
     _noticeTimer?.cancel();
     super.dispose();
@@ -560,6 +564,42 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   /// Products in the shared folder (model/products), whose offers are the
   /// prices on the tags.
   Map<String, Product> products = {};
+
+  /// The hotbar, kept on this device (hotbar.json in its state folder) so
+  /// it is there next time.
+  File get _hotbarFile => File('${st.host.stateDir}${Platform.pathSeparator}hotbar.json');
+  void _loadHotbar() {
+    try {
+      final j = jsonDecode(_hotbarFile.readAsStringSync());
+      if (j is List && RoomPalette.recent.value.isEmpty) RoomPalette.recent.value = [for (final x in j.take(9)) if (x is String) x];
+    } catch (_) {}
+  }
+
+  void _saveHotbar() {
+    try {
+      Directory(st.host.stateDir).createSync(recursive: true);
+      final tmp = File('${_hotbarFile.path}.tmp')..writeAsStringSync(jsonEncode(RoomPalette.recent.value));
+      tmp.renameSync(_hotbarFile.path);
+    } catch (_) {}
+  }
+
+  /// The inventory's owned / could-buy / virtual marks, worked out again
+  /// when the catalog or the room changes.
+  Object? _marksFor;
+  void _updateMarks() {
+    final key = (catalog, _was, products.length);
+    if (key == _marksFor) return;
+    _marksFor = key;
+    final rooms = [room, for (final r in spaces()) if (r.id != room.id) r];
+    RoomPalette.marks.value = inventoryMarks(catalog.library.shapes.values, rooms, priceOf: (o) {
+      final t = PriceTag.of(o.product == null ? null : products[o.product]);
+      return t.price == null ? null : t.label;
+    });
+  }
+
+  /// A new thing's mark: a could-buy thing wears its price tag at home
+  /// too, until you say you own it.
+  String? _ownFor(ShapeDef def) => RoomPalette.marks.value[def.id]?.own == 'buy' && RoomPalette.marks.value[def.id]?.price != null ? 'buy' : null;
 
   /// What each could-buy thing's tag says: the price, and its shop and age
   /// or "no price yet".
@@ -1906,6 +1946,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     final f = focus;
     final o = f.object == null ? null : room.object(f.object!);
     final problems = editing ? room.check() : const <String>[];
+    // Nothing listens to the marks: tiles read them as they build.
+    if (editing) _updateMarks();
     return CallbackShortcuts(
       bindings: {
         // E opens and folds the inventory, as in creative-mode games.
