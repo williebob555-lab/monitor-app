@@ -70,7 +70,29 @@ RoomLive liveFrom(AppState st) => RoomLive(
       restarts: (id) => _restarts(st, id),
       notes: (id) => _notes(st, id),
       arrived: (id) => _arrived(st, id),
+      latency: () => linkOf(st.reports[st.host.id], (id) => st.statusOf(id)?.fresh == true),
     );
+
+/// How quick [r]'s links to the devices that are up ([up]) are: the
+/// middle ping (or TCP handshake) in ms, and how many of them answered
+/// nothing. Null with no peers to say.
+({double? ms, int lost})? linkOf(Report? r, bool Function(String id) up) {
+  if (r == null) return null;
+  final times = <double>[];
+  var lost = 0, any = false;
+  for (final MapEntry(:key, :value) in r.peers.entries) {
+    if (!up(key)) continue;
+    any = true;
+    if ((value.pingMs ?? value.tcpMs) case final ms?) {
+      times.add(ms.toDouble());
+    } else if (value.unreachable) {
+      lost++;
+    }
+  }
+  if (!any) return null;
+  times.sort();
+  return (ms: times.isEmpty ? null : times[times.length ~/ 2], lost: lost);
+}
 
 /// When each device's newest readings were seen arrive, by the time in
 /// them: the first look only learns it (no capsule for what was already
@@ -1712,7 +1734,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 top: size.height * 0.36,
                 child: _ZoomButtons(
                   zoom: _zoom,
-                  moved: _pan != (0, 0) || _orbit != 0,
+                  moved: _pan != (0.0, 0.0) || _orbit != 0,
                   onIn: () => setZoom(_zoom * 1.4),
                   onOut: () => setZoom(_zoom / 1.4),
                   onReset: () => setState(() {
