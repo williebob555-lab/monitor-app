@@ -61,6 +61,9 @@ void main() {
         put('rack-left', rack.id, leftBox.$1, leftBox.$2 + 19 / 2, z: 19),
         put('enclosure-right', box.id, rightBox.$1, rightBox.$2, rot: 90),
         put('rack-right', rack.id, rightBox.$1 + 19 / 2, rightBox.$2, z: 19, rot: 90),
+        // His two octagonal acoustic panels, high on the back wall.
+        put('panel-left', 'wilson-acoustic-panel-octagon', 2700, 35, z: 1350),
+        put('panel-right', 'wilson-acoustic-panel-octagon', 1250, 35, z: 1350),
       ]);
     const dpr = 2.0, w = 700.0, h = 600.0;
     tester.view.physicalSize = const Size(w * dpr, h * dpr);
@@ -71,12 +74,13 @@ void main() {
     final whole = roomViewpoint(room, w, h);
     final face = (mid.$1, mid.$2, deskTop + at[2]);
     for (final (name, cam) in [
-      ('1-room', RoomCamera(target: (1500, 900, 500), yaw: whole.yaw, pitch: whole.pitch, zoom: whole.zoom * 1.3)),
+      ('1-room', RoomCamera(target: (1500, 900, 900), yaw: whole.yaw, pitch: whole.pitch, zoom: whole.zoom * 1.1)),
       ('2-seat', RoomCamera(target: (900, 700, 600), yaw: 225, pitch: 20, zoom: .45)),
       ('3-face', RoomCamera(target: face, yaw: 225, pitch: 5, zoom: 1.6)),
       ('4-face-angle', RoomCamera(target: face, yaw: 195, pitch: 30, zoom: 1.2)),
       ('5-riser', RoomCamera(target: (ra, rb, deskTop + 100), yaw: 240, pitch: 35, zoom: .6)),
       ('6-enclosure', RoomCamera(target: (leftBox.$1, leftBox.$2, 450), yaw: 250, pitch: 15, zoom: .5)),
+      ('8-panel', RoomCamera(target: (1250, 35, 1830), yaw: 250, pitch: 5, zoom: .3)),
       ('7-enclosure-right', RoomCamera(target: (rightBox.$1, rightBox.$2, 450), yaw: 200, pitch: 15, zoom: .5)),
     ]) {
       final key = GlobalKey();
