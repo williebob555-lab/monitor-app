@@ -17,7 +17,7 @@ const eyeHeight = 1600.0;
 /// A new music store, stocked from [lib]. Pieces whose shape is missing
 /// from the catalog are left out.
 Room musicStore(ShapeLibrary lib) {
-  final r = Room(id: storeId, name: 'Music store', layout: 'closed', left: 10000, right: 8000, height: 4200, place: 'store', floor: 'planks-dark', wallLeft: 'paint-blue', wallRight: 'paint-blue');
+  final r = Room(id: storeId, name: 'Music store', layout: 'closed', left: 10000, right: 8000, height: 4200, place: 'store', floor: 'planks-dark', wallLeft: 'paint-navy', wallRight: 'paint-navy');
   void put(String id, String shapeId, double a, double b, {double rot = 0, String? on, String own = 'buy', double z = 0}) {
     final s = lib[shapeId];
     if (s == null) return;

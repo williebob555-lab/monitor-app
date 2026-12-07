@@ -105,11 +105,11 @@ float cover(vec3 n) {
 
 vec4 shade() {
   // Glass (drawn last, blended, no depth written): the CPU renderer's
-  // tint, 17% in a reflection band about every 1.2 m along the pane, 7%
+  // tint, 11% in a reflection band about every 1.2 m along the pane, 4%
   // elsewhere; premultiplied.
   if (v_mode > 3.5) {
     float band = mod((v_st.x + v_st.y * 0.6) / 150.0, 8.0);
-    float a = band < 0.9 ? 0.17 : 0.07;
+    float a = band < 0.9 ? 0.11 : 0.04;
     return vec4(v_color * a, a);
   }
   // Lamp faces (no normal) glow at their own colour.

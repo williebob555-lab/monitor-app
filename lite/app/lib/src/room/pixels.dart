@@ -102,6 +102,9 @@ Color _planks(int x, int y, int base) {
 
 Pattern wallPattern(String id) => switch (id) {
       'paint-warm' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('warm', 4) : px('warm', 5)),
+      // Flat deep blue, no flecks: the store's walls (a fleck pattern reads
+      // as noise once lit).
+      'paint-navy' => (8, 8, 30, (x, y) => px('blue', 1)),
       'paint-blue' => (8, 8, 30, (x, y) => (x + y * 3) % 7 == 0 ? px('blue', 1) : px('blue', 2)),
       'brick' => (24, 12, 12, (x, y) {
           final course = y ~/ 6;
