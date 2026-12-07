@@ -154,8 +154,12 @@ void main() {
 
     /// Face [f] as triangles: [col] its colour; [paint] how it is painted
     /// (mode, mm per repeat, atlas rect).
-    void face(Face f, Color col, {bool glow = false, double gloss = 0, (int, (double, double), (int, int, int, int))? paint}) {
-      final c = f.corners;
+    void face(Face f, Color col, {bool glow = false, double gloss = 0, double lift = 0, (int, (double, double), (int, int, int, int))? paint}) {
+      var c = f.corners;
+      if (lift != 0) {
+        final n = f.normal;
+        c = [for (final p in c) (p.$1 + n.$1 * lift, p.$2 + n.$2 * lift, p.$3 + n.$3 * lift)];
+      }
       if (c.length < 3) return;
       faces++;
       final n = glow ? (0.0, 0.0, 0.0) : f.normal;
@@ -214,9 +218,45 @@ void main() {
       final shape = room.library.forObject(o.shape, o.kind);
       final solids = PixelProfiles.of(shape);
       final fine = !solids.isEmpty || shape.tags.contains('fine detail');
-      for (final part in boxesOf(room, o)) {
+      final parts = boxesOf(room, o);
+      final facesOf = [for (final part in parts) solids.allFaces(part) ?? part.faces()];
+      // Parts flush with each other (a grille or a panel set into a
+      // cabinet's front) share a plane, and the depth test flickers
+      // between them. The smaller part's face is lifted half a millimetre
+      // off the plane per part under it, so the detail always wins.
+      (String, double) plane(Face f) {
+        final n = f.normal, o = f.origin;
+        final d = n.$1 * o.$1 + n.$2 * o.$2 + n.$3 * o.$3;
+        return ('${n.$1.toStringAsFixed(2)},${n.$2.toStringAsFixed(2)},${n.$3.toStringAsFixed(2)}', d);
+      }
+      // By direction and whole millimetre; neighbours are looked up too,
+      // so faces within a millimetre of each other count as one plane.
+      // Every face of the object, numbered, so faces of one part that lie
+      // on each other are told apart too.
+      final number = Map<Face, int>.identity();
+      final sharing = <String, List<(int, double, double)>>{};
+      for (final fs in facesOf) {
+        for (final f in fs) {
+          final (n, d) = plane(f);
+          final id = number[f] = number.length;
+          sharing.putIfAbsent('$n@${d.round()}', () => []).add((id, d, f.width * f.height));
+        }
+      }
+      double liftOf(int part, Face f) {
+        final k = number[f]!;
+        final (n, d) = plane(f);
+        final mine = f.width * f.height;
+        final under = <int>{};
+        for (final r in [d.round() - 1, d.round(), d.round() + 1]) {
+          for (final (j, dj, a) in sharing['$n@$r'] ?? const <(int, double, double)>[]) {
+            if (j != k && (dj - d).abs() < 1 && (a > mine || (a == mine && j < k))) under.add(j);
+          }
+        }
+        return under.length * .5;
+      }
+      for (final (k, part) in parts.indexed) {
         final (ramp, step) = part.ink;
-        for (final f in solids.allFaces(part) ?? part.faces()) {
+        for (final f in facesOf[k]) {
           final d = part.decorOn(f.side);
           if (d == 'clear') {
             glass.add((f, owner));
@@ -245,11 +285,11 @@ void main() {
           // that slides across it as you move; metal and glass sharper.
           final gloss = math.max(shine(ramp, d), 10.0);
           if (art != null && art.width > 0) {
-            face(f, col, gloss: gloss, paint: (1, (f.width, f.height), atlas.add(d!, art.width, art.height, art.rgba)));
+            face(f, col, gloss: gloss, lift: liftOf(k, f), paint: (1, (f.width, f.height), atlas.add(d!, art.width, art.height, art.rgba)));
           } else if (d == 'wood') {
-            face(f, col, paint: (3, (1.0, 1.0), (0, 0, 1, 1)));
+            face(f, col, lift: liftOf(k, f), paint: (3, (1.0, 1.0), (0, 0, 1, 1)));
           } else {
-            face(f, col, gloss: gloss);
+            face(f, col, gloss: gloss, lift: liftOf(k, f));
           }
         }
       }

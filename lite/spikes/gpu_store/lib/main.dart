@@ -616,7 +616,9 @@ class _Store {
     // 50 degrees top to bottom on a portrait phone; depth 0 to 1.
     final fovY = _Store.fovY(w / h);
     final focal = h / 2 / math.tan(fovY / 2);
-    final proj = _perspective(fovY, w / h, 40, 20000);
+    // Near plane 100 mm (the walker keeps 250 mm from everything): 2.5 x
+    // the depth precision of 40 mm, so close faces never trade places.
+    final proj = _perspective(fovY, w / h, 100, 20000);
 
     final cmd = gpu.gpuContext.createCommandBuffer();
     stage = 'shade map';
