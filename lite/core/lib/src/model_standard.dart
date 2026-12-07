@@ -12,6 +12,15 @@ const rackHolesInUnit = [6.35, 22.225, 38.1];
 /// 19-inch gear across its ears.
 const rackPanelWidth = 482.6;
 
+/// 10-inch racks (EIA-310 half-width, as in the DeskPi RackMate): rail
+/// holes 236.525 mm apart, gear up to 254 mm (10 in) across; makers cut
+/// the plate a little narrower, as the GeeekPi monitor's 250 mm.
+const rack10HoleSpan = 236.525;
+const rack10PanelWidth = 254.0;
+
+/// Whether the gear is for a 10-inch rack (tagged `10-inch rack`).
+bool isTenInch(ShapeDef s) => s.tags.contains('10-inch rack');
+
 /// Rack gear: something that mounts by its ears in a 19-inch rack (gear
 /// and shelves, not the rack itself).
 bool isRackGear(ShapeDef s) =>
@@ -67,7 +76,13 @@ List<RealityProblem> checkModelStandard(ShapeDef s) {
   if (s.basis == 'measured' && estimatedNotes) fail('estimates', 'is marked measured, but its sources say parts are estimated.');
 
   if (!isRackGear(s)) return out;
-  if ((s.size.$1 - rackPanelWidth).abs() > 1) {
+  final ten = isTenInch(s);
+  final span = ten ? rack10HoleSpan : rackHoleSpan;
+  if (ten) {
+    if (s.size.$1 > rack10PanelWidth + .5 || s.size.$1 < rack10PanelWidth - 6) {
+      fail('rack-size', 'is ${s.size.$1} mm across; 10-inch gear is 248 to $rack10PanelWidth mm across.');
+    }
+  } else if ((s.size.$1 - rackPanelWidth).abs() > 1) {
     fail('rack-size', 'is ${s.size.$1} mm across; 19-inch gear is $rackPanelWidth mm across its ears.');
   }
   // Makers round a 1U height to 1.73 or 1.8 in, so allow 1.5 mm either way.
@@ -82,7 +97,7 @@ List<RealityProblem> checkModelStandard(ShapeDef s) {
     final screws = rackScrews(s);
     if (screws.isEmpty) fail('rack-holes', 'lists no ear screws (x-rack.screws).');
     for (final (x, z) in screws) {
-      final across = (x.abs() - rackHoleSpan / 2).abs();
+      final across = (x.abs() - span / 2).abs();
       final inUnit = z - (z / rackUnitMm).floor() * rackUnitMm;
       final off = rackHolesInUnit.map((h) => (inUnit - h).abs()).reduce(math.min);
       if (across > .8 || off > .8) {

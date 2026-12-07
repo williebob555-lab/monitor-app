@@ -194,12 +194,20 @@ class RoomPainter extends CustomPainter {
   /// A good [pixel] for a [size] screen: about 320 art pixels across its
   /// short side in the room, finer when walked up to a rack or screen, whose
   /// panel art is already 1 px to the mm.
-  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 900 : 320);
+  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 360 : 300);
 
   static String slotKey(RoomObject rack, RackSlot s) => '${rack.id}/${s.u.$1}/${s.face}';
 
   /// One screen pixel's width in logical px, for 1 px lines.
-  double get onePx => pixel * dpr > 1.01 ? pixel / 3 : 1 / dpr;
+  double get onePx => _pixel * dpr > 1.01 ? _pixel / 3 : 1 / dpr;
+
+  /// [pixel] snapped so one art pixel is a whole number of device pixels:
+  /// at 4.9 device px an art pixel, some art pixels came out 4 wide and
+  /// some 5, and a phone's GPU smoothed the upscale (Wilson 2026-12-07:
+  /// "zooming out is blurry, not pixellated").
+  double get _pixel => snapPixel(pixel, dpr);
+
+  static double snapPixel(double pixel, double dpr) => pixel <= 0 ? 0 : math.max(1, (pixel * dpr).round()) / dpr;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -208,17 +216,24 @@ class RoomPainter extends CustomPainter {
     // enlarges those pixels without smoothing across their boundaries.
     // [pixel] logical px to an art pixel; by default one art pixel per
     // logical px (the approved Studio-5 density).
-    final k = pixel > 0 ? 1 / pixel : 1.0;
+    final k = _pixel > 0 ? 1 / _pixel : 1.0;
     final width = math.max(1, (size.width * k).ceil()), height = math.max(1, (size.height * k).ceil());
     final recorder = ui.PictureRecorder();
-    final art = Canvas(recorder)..scale(width / size.width, height / size.height);
+    final art = Canvas(recorder)..scale(k, k);
     _paintRoom(art, size);
     final picture = recorder.endRecording();
     final image = picture.toImageSync(width, height);
     try {
-      canvas.drawImageRect(
-        image, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-        Offset.zero & size, _rawPixelPaint,
+      // Upscaled through an image shader set to nearest-neighbour: phone
+      // GPUs honour a shader's filter where drawImageRect's paint filter
+      // can be dropped, and each art pixel covers exactly n x n device px.
+      final m = Matrix4.diagonal3Values(1 / k, 1 / k, 1).storage;
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..isAntiAlias = false
+          ..filterQuality = FilterQuality.none
+          ..shader = ui.ImageShader(image, TileMode.clamp, TileMode.clamp, m, filterQuality: FilterQuality.none),
       );
     } finally {
       image.dispose();
@@ -231,10 +246,6 @@ class RoomPainter extends CustomPainter {
       canvas.restore();
     }
   }
-
-  static final _rawPixelPaint = Paint()
-    ..isAntiAlias = false
-    ..filterQuality = FilterQuality.none;
 
   (Offset, Offset)? _corner;
 
@@ -290,7 +301,7 @@ class RoomPainter extends CustomPainter {
     }
     if (!editing && !thumb) _signs(objects, owners, hosts, surfaces);
     if (editing && !thumb) overlays.add(() => _rackUnits(canvas));
-    final scale = pixel > 0 ? 1 / pixel : 1.0;
+    final scale = _pixel > 0 ? 1 / _pixel : 1.0;
     if (!thumb) _priceTags(owners, surfaces);
     _cables(surfaces, owners.length, scale);
     final edges = [
