@@ -78,4 +78,47 @@ void main() {
     expect(rack.slots, hasLength(1));
     expect((back.shape, back.observes), (gear.id, 'motu'));
   });
+
+  test('in, under and on: a box steps from a desk top to under it, and down a shelf board by board, never inside a solid', () {
+    final room = Room(id: 'r', name: 'R', left: 3600, right: 3600)..shapes = lib;
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: 1200, b: 1800, w: 1400, d: 700, h: 740);
+    final shelf = RoomObject(id: 'shelf', kind: 'shelf', name: 'Shelf', a: 2800, b: 1800, w: 800, d: 300, h: 1800);
+    final box = RoomObject(id: 'box', kind: 'box', name: 'Box', a: 1100, b: 1800, w: 300, d: 200, h: 300);
+    room.objects.addAll([desk, shelf, box]);
+    landOn(room, box);
+    expect((box.on, room.baseOf(box)), ('desk', 740.0));
+    // Under the desk: on the floor, clear of its legs and drawer.
+    expect(stepLevel(room, box, -1), isTrue);
+    expect((box.on, room.baseOf(box), box.extra['placed']), (null, 0.0, 'desk'));
+    expect(collisions(room, box), isEmpty);
+    // Slid about under it, it stays under (not up onto the top).
+    box.a = 1000;
+    landOn(room, box);
+    expect(box.on, isNull);
+    // Slid out from under, it is just on the floor; back over, onto the top.
+    box.a = 400;
+    landOn(room, box);
+    expect(box.extra['placed'], isNull);
+    box.a = 1100;
+    landOn(room, box);
+    expect(box.on, 'desk');
+    expect(stepLevel(room, box, 1), isFalse); // nothing higher
+    // Into the shelf: from its top down through each board.
+    box
+      ..a = 2800
+      ..b = 1800
+      ..on = null;
+    landOn(room, box);
+    expect((box.on, room.baseOf(box)), ('shelf', 1800.0));
+    final heights = [room.baseOf(box)];
+    while (stepLevel(room, box, -1)) {
+      heights.add(room.baseOf(box));
+      expect(box.on, 'shelf');
+    }
+    expect(heights, [1800, 1355, 910, 465, 20]);
+    // Bigger than the gap between boards: only the top.
+    final tall = RoomObject(id: 'tall', kind: 'box', name: 'Tall', a: 2800, b: 1800, w: 300, d: 200, h: 500);
+    room.objects.add(tall);
+    expect(spotsFor(room, tall).map((s) => (s.on, s.level)), [('shelf', 0)]);
+  });
 }

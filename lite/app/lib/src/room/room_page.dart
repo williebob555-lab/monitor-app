@@ -1433,6 +1433,29 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     if (blocked && notice == null) _notify('No room to turn ${o.name} there: move it out a little first');
   }
 
+  /// Moves what is picked down (-1) or up (1) a place: under the desk,
+  /// into the shelf below, back onto the top.
+  void stepPicked(int dir) {
+    final o = editing && selected != null ? room.object(selected!) : null;
+    if (o == null) return;
+    var moved = false;
+    setState(() => moved = stepLevel(room, o, dir));
+    if (moved) save();
+  }
+
+  /// Where [o] is, in words: "On Desk", "Under Desk", "In Shelf, 2 of 5".
+  String? whereIs(RoomObject o) {
+    final spots = spotsFor(room, o);
+    if (spots.length < 2) return null;
+    final i = spotIndex(o, spots);
+    if (i < 0) return null;
+    final s = spots[i];
+    if (s.on == null) return s.under == null ? 'On the floor' : 'Under ${room.object(s.under!)?.name ?? 'it'}';
+    final x = room.object(s.on!)!;
+    final n = room.levelsOf(x).length;
+    return s.level == 0 ? 'On ${x.name}' : 'In ${x.name}, ${n - s.level} of $n';
+  }
+
   void _turnPicked(double deg) {
     final o = editing && selected != null ? room.object(selected!) : null;
     if (o != null) turnObject(o, deg);
@@ -1857,6 +1880,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         const SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true): redo,
         const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
         // R turns what is picked 15 degrees, Shift+R back; with Alt, 1 degree.
+        // Page Down puts what is picked a place lower (under the desk, into
+        // the shelf below), Page Up a place higher.
+        const SingleActivator(LogicalKeyboardKey.pageDown): () => stepPicked(-1),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => stepPicked(1),
         const SingleActivator(LogicalKeyboardKey.keyR): () => _turnPicked(15),
         const SingleActivator(LogicalKeyboardKey.keyR, shift: true): () => _turnPicked(-15),
         const SingleActivator(LogicalKeyboardKey.keyR, alt: true): () => _turnPicked(1),
@@ -2080,6 +2107,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                   onTurn: (deg) => turnObject(room.object(selected!)!, deg),
                   onTurning: (deg) => turnTo(room.object(selected!)!, deg),
                   onTurned: save,
+                  where: selected == null || room.object(selected!) == null ? null : whereIs(room.object(selected!)!),
+                  onStep: stepPicked,
                 ),
               ),
             if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
@@ -2158,6 +2187,8 @@ class _EditBar extends StatelessWidget {
     required this.onTurning,
     required this.onTurned,
     required this.onRemove,
+    required this.onStep,
+    this.where,
     required this.catalog,
     required this.onPick,
     required this.paletteKey,
@@ -2174,6 +2205,11 @@ class _EditBar extends StatelessWidget {
   final String? root;
   final VoidCallback onMore, onEdit, onRemove, onTurned;
   final ValueChanged<double> onTurn, onTurning;
+  final ValueChanged<int> onStep;
+
+  /// Where the picked thing is, when it could be somewhere else here too
+  /// (on, in or under what it stands over).
+  final String? where;
   @override
   Widget build(BuildContext context) {
     final s = selected;
@@ -2194,6 +2230,11 @@ class _EditBar extends StatelessWidget {
               child: Text('${s.name}${s.guess ? ' (guessed)' : ''}\n${roomDimensions(s.w, s.d, s.h)}',
                   style: TextStyle(color: px('grey', 11), fontSize: 13)),
             ),
+            if (where != null) ...[
+              IconButton(key: const ValueKey('step-down'), tooltip: 'A place lower: under, or the shelf below (Page Down)', visualDensity: VisualDensity.compact, onPressed: () => onStep(-1), icon: const Icon(Icons.keyboard_double_arrow_down, size: 20)),
+              Flexible(child: Text(where!, key: const ValueKey('where'), overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 11), fontSize: 13))),
+              IconButton(key: const ValueKey('step-up'), tooltip: 'A place higher (Page Up)', visualDensity: VisualDensity.compact, onPressed: () => onStep(1), icon: const Icon(Icons.keyboard_double_arrow_up, size: 20)),
+            ],
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
             IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
           ]),

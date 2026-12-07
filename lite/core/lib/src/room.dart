@@ -385,7 +385,7 @@ class Room implements Versioned {
     while (cur.on != null) {
       final under = object(cur.on!);
       if (under == null || !seen.add(under.id)) break;
-      z += under.z + topOf(under);
+      z += under.z + levelOf(under, cur);
       cur = under;
     }
     return z;
@@ -397,6 +397,21 @@ class Room implements Versioned {
     final def = library.forObject(o.shape, o.kind);
     final s = def.surfaces;
     return s.isEmpty ? o.h : s.first * o.h / def.size.$3;
+  }
+
+  /// Every height (mm above its bottom) things can stand at on or in [o],
+  /// highest first: a bookshelf's top and each shelf inside it.
+  List<double> levelsOf(RoomObject o) {
+    final def = library.forObject(o.shape, o.kind);
+    return def.surfaces.isEmpty ? [o.h] : [for (final s in def.surfaces) s * o.h / def.size.$3];
+  }
+
+  /// The height in [under] that [rider] stands at: its top, or the shelf
+  /// inside it that [rider] was put on (`extra['level']`, 0 = the top).
+  double levelOf(RoomObject under, RoomObject rider) {
+    final l = levelsOf(under);
+    final i = rider.extra['level'];
+    return i is int && i > 0 && i < l.length ? l[i] : l.first;
   }
 
   static Room? fromJson(Object? j) {
@@ -812,9 +827,118 @@ RoomObject? surfaceUnder(Room room, RoomObject o) {
   return best;
 }
 
+/// A place [o] can be at where it stands on the plan: on the floor
+/// ([on] null; [under] the thing it is under, if any) or on level [level]
+/// of [on] (0 its top, then the shelves inside it), at [z] mm.
+typedef Spot = ({String? on, int level, double z, String? under});
+
+/// Every place [o] fits where it stands on the plan, lowest first: the
+/// floor (under a desk or table when it is there), the top of what is
+/// there and each shelf inside it that it fits in, never inside a solid
+/// (Wilson 2026-12-07: "stack things or put things in/under/over other
+/// things. Do not confuse "in" with "colliding"").
+List<Spot> spotsFor(Room room, RoomObject o) {
+  if (hangs(o) || isOpening(o) || const {'poster', 'picture', 'clock', 'rug'}.contains(o.kind)) return const [];
+  final mine = {o.id, for (final r in riders(room, o)) r.id};
+  final was = (o.on, o.extra['level'], o.z);
+  final out = <Spot>[];
+  bool fits(String? on, int level) {
+    o.on = on;
+    o.z = 0;
+    if (level > 0) {
+      o.extra['level'] = level;
+    } else {
+      o.extra.remove('level');
+    }
+    return collisions(room, o).isEmpty;
+  }
+
+  // Over what: the things whose footprint it stands in.
+  final over = [
+    for (final x in room.objects)
+      if (!mine.contains(x.id) && !const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind) && x.on == null && _insidePoly(x.footprint(), o.a, o.b)) x
+  ];
+  if (!_floorOnly.contains(o.kind) && fits(null, 0) || _floorOnly.contains(o.kind)) {
+    final under = over.where((x) => room.library.forObject(x.shape, x.kind).surfaces.isNotEmpty).firstOrNull;
+    out.add((on: null, level: 0, z: 0.0, under: under?.id));
+  }
+  if (!_floorOnly.contains(o.kind)) {
+    for (final x in room.objects) {
+      if (mine.contains(x.id) || !_insidePoly(x.footprint(), o.a, o.b)) continue;
+      if (room.library.forObject(x.shape, x.kind).surfaces.isEmpty || const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind)) continue;
+      final held = holds(room, x, o);
+      if (o.h >= 900 && !held) continue;
+      if (!held && o.w * o.d >= x.w * x.d) continue;
+      final levels = room.levelsOf(x);
+      for (var i = 0; i < levels.length; i++) {
+        // Inside, it has to fit under the shelf above.
+        if (i > 0 && o.h > levels[i - 1] - levels[i] - 5) continue;
+        if (!held && !fits(x.id, i)) continue;
+        out.add((on: x.id, level: i, z: room.baseOf(x) + levels[i], under: null));
+      }
+    }
+  }
+  o.on = was.$1;
+  o.z = was.$3;
+  if (was.$2 == null) {
+    o.extra.remove('level');
+  } else {
+    o.extra['level'] = was.$2;
+  }
+  out.sort((a, b) => a.z.compareTo(b.z));
+  return out;
+}
+
+/// Where [o] is now among [spots], or -1.
+int spotIndex(RoomObject o, List<Spot> spots) {
+  final level = o.extra['level'] is int ? o.extra['level'] as int : 0;
+  return spots.indexWhere((s) => s.on == o.on && (s.on == null || s.level == level));
+}
+
+/// Puts [o] at [s], and keeps it there while it is slid within what it
+/// is in or under (`extra['placed']`), instead of rising onto the top.
+void putAt(RoomObject o, Spot s) {
+  o.on = s.on;
+  o.z = 0;
+  if (s.level > 0) {
+    o.extra['level'] = s.level;
+  } else {
+    o.extra.remove('level');
+  }
+  final placed = s.on ?? s.under;
+  if (placed != null && (s.level > 0 || s.on == null)) {
+    o.extra['placed'] = placed;
+  } else {
+    o.extra.remove('placed');
+  }
+}
+
+/// Moves [o] one place down ([dir] -1) or up (1) where it stands: from a
+/// desk's top to under it, from a bookshelf's top into each shelf. Says
+/// whether it moved.
+bool stepLevel(Room room, RoomObject o, int dir) {
+  final spots = spotsFor(room, o);
+  final i = spotIndex(o, spots);
+  final j = i < 0 ? (dir > 0 ? spots.length - 1 : 0) : i + dir;
+  if (j < 0 || j >= spots.length || j == i) return false;
+  putAt(o, spots[j]);
+  return true;
+}
+
 /// Sets [o] on whatever is under it now (or the floor), keeping it where
 /// it is on the plan. Says whether that changed.
 bool landOn(Room room, RoomObject o) {
+  // Put in or under something on purpose, it stays there while it is
+  // slid about inside it.
+  if (o.extra['placed'] case final String id) {
+    final x = room.object(id);
+    if (x != null && _insidePoly(x.footprint(), o.a, o.b)) {
+      final spots = spotsFor(room, o);
+      if (spotIndex(o, spots) >= 0) return false;
+    }
+    o.extra.remove('placed');
+    o.extra.remove('level');
+  }
   final x = surfaceUnder(room, o);
   final under = x?.id;
   if (x != null && holds(room, x, o)) seatIn(room, x, o);

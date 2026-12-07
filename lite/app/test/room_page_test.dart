@@ -966,4 +966,31 @@ void main() {
     expect(twisted % 5, 0);
     keepsRules(tester);
   });
+
+  testWidgets('editing: Page Down and the arrows put a thing under the desk, and Page Up back on it', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    // Something on the desk with room under it (not over the computer).
+    final laptop = s.room.objects.firstWhere((o) => o.on != null && spotsFor(s.room, o).length > 1);
+    final desk = s.room.object(laptop.on!)!;
+    // ignore: invalid_use_of_protected_member
+    s.setState(() => s.selected = laptop.id);
+    await tester.pump();
+    expect(find.text('On ${desk.name}'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    RoomObject now() => page(tester).room.object(laptop.id)!;
+    expect((now().on, page(tester).room.baseOf(now())), (null, 0.0));
+    expect(find.text('Under ${desk.name}'), findsOneWidget);
+    keepsRules(tester);
+    await tester.tap(find.byKey(const ValueKey('step-up')));
+    await tester.pump();
+    expect(now().on, desk.id);
+    page(tester).undo();
+    await tester.pump();
+    expect(now().on, isNull);
+  });
 }
