@@ -1,0 +1,333 @@
+{
+ "v": 1,
+ "id": "wilson-corner-desk",
+ "name": "Wilson's corner desk",
+ "kind": "corner-desk",
+ "size": [
+  2337.0,
+  1118.0,
+  764.0
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "seen": "2026-12-07",
+   "note": "From Wilson: long run about 92 in, return \"40 something\" in, 23 in deep. The return is estimated at 44 in (1118 mm) and the height at 30 in (762 mm)."
+  },
+  {
+   "what": "construction",
+   "seen": "2026-12-07",
+   "note": "From two of his photos (private): 2x pine plank top in two runs, dark stain, 45 degree chamfer at the inside corner, a grommet with a 2 mm lip in the far back corner, plywood slab legs, a plywood apron, 2x4 stretchers along both walls."
+  },
+  {
+   "what": "estimates",
+   "seen": "2026-12-07",
+   "note": "Estimated: chamfer 12 in (305 mm), leg and apron positions, apron 180 mm tall, stretchers 150 mm up."
+  }
+ ],
+ "palette": {
+  "stain": "brown.2",
+  "pine": "brown.7",
+  "ply": "brown.8",
+  "grommet": "grey.1"
+ },
+ "tags": [
+  "corner desk",
+  "handmade",
+  "pine",
+  "plywood",
+  "fine detail"
+ ],
+ "snaps": [
+  {
+   "id": "top",
+   "kind": "surface",
+   "at": [
+    0,
+    -267.0,
+    762.0
+   ],
+   "size": [
+    2337.0,
+    584.0
+   ]
+  },
+  {
+   "id": "return",
+   "kind": "surface",
+   "at": [
+    876.5,
+    292.0,
+    762.0
+   ],
+   "size": [
+    584.0,
+    534.0
+   ]
+  }
+ ],
+ "parts": [
+  {
+   "id": "top",
+   "shape": "box",
+   "at": [
+    0.0,
+    -267.0,
+    724.0
+   ],
+   "size": [
+    2337.0,
+    584.0,
+    38.0
+   ],
+   "color": "stain",
+   "faces": {
+    "top": "wood",
+    "front": "wood"
+   }
+  },
+  {
+   "id": "return-top",
+   "shape": "box",
+   "at": [
+    876.5,
+    292.0,
+    724.0
+   ],
+   "size": [
+    584.0,
+    534.0,
+    38.0
+   ],
+   "color": "stain",
+   "faces": {
+    "top": "wood",
+    "left": "wood",
+    "front": "wood"
+   }
+  },
+  {
+   "id": "corner-chamfer",
+   "shape": "box",
+   "at": [
+    432.0,
+    177.5,
+    724.0
+   ],
+   "size": [
+    305.0,
+    305.0,
+    38.0
+   ],
+   "color": "stain",
+   "faces": {
+    "all": "wood"
+   }
+  },
+  {
+   "id": "leg-left",
+   "shape": "box",
+   "at": [
+    -1119.0,
+    -267.0,
+    0
+   ],
+   "size": [
+    19.0,
+    504.0,
+    724.0
+   ],
+   "color": "ply",
+   "faces": {
+    "left": "wood",
+    "right": "wood"
+   }
+  },
+  {
+   "id": "leg-return-end",
+   "shape": "box",
+   "at": [
+    876.5,
+    509.5,
+    0
+   ],
+   "size": [
+    504.0,
+    19.0,
+    724.0
+   ],
+   "color": "ply",
+   "faces": {
+    "front": "wood"
+   }
+  },
+  {
+   "id": "leg-return-inner",
+   "shape": "box",
+   "at": [
+    634.0,
+    415.0,
+    0
+   ],
+   "size": [
+    19.0,
+    170.0,
+    724.0
+   ],
+   "color": "ply",
+   "faces": {
+    "left": "wood"
+   }
+  },
+  {
+   "id": "apron",
+   "shape": "box",
+   "at": [
+    -415.0,
+    -44.5,
+    544.0
+   ],
+   "size": [
+    1389.0,
+    19.0,
+    180.0
+   ],
+   "color": "pine",
+   "faces": {
+    "front": "wood"
+   }
+  },
+  {
+   "id": "stretcher-back",
+   "shape": "box",
+   "at": [
+    9.5,
+    -500.0,
+    150.0
+   ],
+   "size": [
+    2238.0,
+    38.0,
+    89.0
+   ],
+   "color": "pine",
+   "faces": {
+    "front": "wood"
+   }
+  },
+  {
+   "id": "stretcher-right",
+   "shape": "box",
+   "at": [
+    1109.5,
+    9.5,
+    150.0
+   ],
+   "size": [
+    38.0,
+    981.0,
+    89.0
+   ],
+   "color": "pine",
+   "faces": {
+    "left": "wood"
+   }
+  },
+  {
+   "id": "grommet",
+   "shape": "cylinder",
+   "at": [
+    1018.5,
+    -409.0,
+    761.0
+   ],
+   "size": [
+    60,
+    60,
+    3
+   ],
+   "color": "grommet",
+   "sides": 12
+  }
+ ],
+ "x-pixel-meshes": [
+  {
+   "part": "corner-chamfer",
+   "vertices": [
+    [
+     0.0,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.0,
+     1.0
+    ]
+   ],
+   "triangles": [
+    [
+     0,
+     2,
+     1
+    ],
+    [
+     3,
+     4,
+     5
+    ],
+    [
+     0,
+     1,
+     4
+    ],
+    [
+     0,
+     4,
+     3
+    ],
+    [
+     1,
+     2,
+     5
+    ],
+    [
+     1,
+     5,
+     4
+    ],
+    [
+     2,
+     0,
+     3
+    ],
+    [
+     2,
+     3,
+     5
+    ]
+   ]
+  }
+ ]
+}
