@@ -339,8 +339,10 @@ class _Walker {
 
   void step(double dt, Offset? stick, Offset? look) {
     if (look != null) {
-      yaw -= look.dx * .006;
-      pitch = (pitch - look.dy * .004).clamp(-1.1, .9);
+      // Grab the scene, as the app's room does: drag right and the view
+      // turns left, drag down and it looks up.
+      yaw += look.dx * .006;
+      pitch = (pitch + look.dy * .004).clamp(-1.1, .9);
     }
     if (stick != null) {
       _target = null;

@@ -1066,7 +1066,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         _standHere(c);
         stack.removeRange(1, stack.length);
         _walkYaw = (_walkYaw + delta.dx * 0.22) % 360;
-        _walkPitch = (_walkPitch + delta.dy * 0.18).clamp(-40.0, 60.0);
+        // Both axes grab the scene: dragging down pulls the view up (it
+        // used to look down, the opposite of the sideways drag).
+        _walkPitch = (_walkPitch - delta.dy * 0.18).clamp(-40.0, 60.0);
         cam = viewFor(focus);
       });
       return;
