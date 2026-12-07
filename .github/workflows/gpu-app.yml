@@ -10,7 +10,7 @@ on:
     paths:
       - 'lite/app/lib/src/gpu/**'
       - 'lite/app/shaders/**'
-      - 'lite/app/lib/src/room/**'
+      - 'lite/app/lib/**'
       - 'lite/app/tool/review_run.sh'
       - '.github/workflows/gpu-app.yml'
   workflow_dispatch:

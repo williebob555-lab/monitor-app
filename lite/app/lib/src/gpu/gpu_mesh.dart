@@ -98,9 +98,11 @@ class GpuMesh {
     // block the view in.
     (int, (double, double), (int, int, int, int)) finish(String key, Pattern p) =>
         (2, (p.$1 * p.$3, p.$2 * p.$3), b.pattern(key, p));
-    final (floor, lw, rw) = roomShell(room);
+    final (_, lw, rw) = roomShell(room);
     final fp = floorPattern(room.floor);
-    b.face(floor, px('warm', 1), paint: finish('floor:${room.floor}', fp));
+    // The floor facing up (roomShell's floor faces down: its normal is
+    // down x right).
+    b.face(Face('floor', (0, 0, 0), (0, r, 0), (l, 0, 0)), px('warm', 1), paint: finish('floor:${room.floor}', fp));
     if (room.walled) {
       for (final f in [lw, rw, ...roomEnclosure(room)]) {
         if (f.side == 'ceiling') {
