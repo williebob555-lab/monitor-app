@@ -385,7 +385,7 @@ class Room implements Versioned {
     while (cur.on != null) {
       final under = object(cur.on!);
       if (under == null || !seen.add(under.id)) break;
-      z += under.z + topOf(under);
+      z += under.z + levelOf(under, cur);
       cur = under;
     }
     return z;
@@ -397,6 +397,21 @@ class Room implements Versioned {
     final def = library.forObject(o.shape, o.kind);
     final s = def.surfaces;
     return s.isEmpty ? o.h : s.first * o.h / def.size.$3;
+  }
+
+  /// Every height (mm above its bottom) things can stand at on or in [o],
+  /// highest first: a bookshelf's top and each shelf inside it.
+  List<double> levelsOf(RoomObject o) {
+    final def = library.forObject(o.shape, o.kind);
+    return def.surfaces.isEmpty ? [o.h] : [for (final s in def.surfaces) s * o.h / def.size.$3];
+  }
+
+  /// The height in [under] that [rider] stands at: its top, or the shelf
+  /// inside it that [rider] was put on (`extra['level']`, 0 = the top).
+  double levelOf(RoomObject under, RoomObject rider) {
+    final l = levelsOf(under);
+    final i = rider.extra['level'];
+    return i is int && i > 0 && i < l.length ? l[i] : l.first;
   }
 
   static Room? fromJson(Object? j) {
@@ -514,7 +529,7 @@ bool hangs(RoomObject o) => wallKinds.contains(o.kind) || o.extra['mount'] == 'w
 /// Whether [o] can be put up on a wall: wall kinds, and things light and
 /// small enough to mount (a speaker, a shelf of boxes, a screen), never
 /// furniture.
-bool canHang(RoomObject o) => o.kind != 'door' && o.kind != 'rug' && (wallKinds.contains(o.kind) || (!_floorOnly.contains(o.kind) && o.kind != 'rack' && o.h <= 900 && o.w <= 1400));
+bool canHang(RoomObject o) => o.kind != 'rug' && (wallKinds.contains(o.kind) || (!_floorOnly.contains(o.kind) && o.kind != 'rack' && o.h <= 900 && o.w <= 1400));
 
 /// Puts [o] up on [wall] ('left': the wall along a at b = 0; 'right': the
 /// wall along b at a = 0), its middle [along] mm along it and [mid] mm up,
@@ -527,7 +542,8 @@ void hangOn(Room room, RoomObject o, String wall, double along, double mid) {
   if (!wallKinds.contains(o.kind)) o.extra['mount'] = 'wall';
   final length = left ? room.left : room.right;
   final at = snap(along.clamp(o.w / 2, math.max(o.w / 2, length - o.w / 2)));
-  o.z = snap((mid - o.h / 2).clamp(0.0, math.max(0.0, room.height - o.h)));
+  // A door stands on the floor; it only slides along its wall.
+  o.z = o.kind == 'door' ? 0 : snap((mid - o.h / 2).clamp(0.0, math.max(0.0, room.height - o.h)));
   if (left) {
     o.a = at;
     o.b = o.d / 2;
@@ -550,6 +566,92 @@ void unhang(RoomObject o) {
   final f = o.footprint();
   final ha = f.map((p) => (p.$1 - o.a).abs()).reduce(math.max), hb = f.map((p) => (p.$2 - o.b).abs()).reduce(math.max);
   return (a.clamp(ha, math.max(ha, room.left - ha)), b.clamp(hb, math.max(hb, room.right - hb)));
+}
+
+/// Moves everything that stands on the floor or hangs on a wall but has
+/// got behind a wall (saved by an older app) back inside, with what stands
+/// on it (Wilson 2026-12-07: "if something manages to get put behind a
+/// wall ... I can't grab it to bring it back"). Doors and windows sit in
+/// the wall and stay. Returns what moved.
+List<RoomObject> bringInside(Room room) {
+  final moved = <RoomObject>[];
+  // Doors and windows added over and over at the same spot out in the
+  // room, because nothing showed (Wilson's room had five windows on one
+  // spot mid-floor): one of each is kept.
+  final seen = <String>{};
+  room.objects.removeWhere((o) {
+    if (!isOpening(o) || !room.walled || openingWall(o) != null) return false;
+    return !seen.add('${o.kind} ${o.a} ${o.b} ${o.w} ${o.h}');
+  });
+  for (final o in [...room.objects]) {
+    if (isOpening(o)) {
+      // A door or window out in the room (2.10 put them mid-floor, where
+      // nothing drew them) goes onto a wall.
+      if (room.walled && openingWall(o) == null) {
+        placeOpening(room, o);
+        moved.add(o);
+      }
+      continue;
+    }
+    if (o.on != null) continue;
+    final (a, b) = insideWalls(room, o, o.a, o.b);
+    if ((a - o.a).abs() < 0.5 && (b - o.b).abs() < 0.5) continue;
+    final (da, db) = (a - o.a, b - o.b);
+    o.a = a;
+    o.b = b;
+    carryRiders(room, o, da, db);
+    moved.add(o);
+  }
+  return moved;
+}
+
+/// Doors and windows: openings in a wall, drawn as part of it.
+bool isOpening(RoomObject o) => o.kind == 'door' || o.kind == 'window';
+
+/// The wall a door or window is in ('left' or 'right'), or null when it is
+/// out in the room.
+String? openingWall(RoomObject o) => switch ((o.b < 150, o.a < 150)) {
+      (true, true) => o.rot == 90 ? 'right' : 'left',
+      (true, false) => 'left',
+      (false, true) => 'right',
+      _ => null,
+    };
+
+/// Puts door or window [o] in a wall: a window on the right wall with its
+/// sill at 900 mm, a door on the left wall, each in the middle of the
+/// longest free stretch of that wall, or [wall] at [along] when given.
+void placeOpening(Room room, RoomObject o, {String? wall, double? along}) {
+  final w = wall ?? (o.kind == 'window' ? 'right' : 'left');
+  final length = w == 'left' ? room.left : room.right;
+  var at = along;
+  if (at == null) {
+    // The longest stretch of this wall that no other opening uses.
+    final spans = [
+      for (final x in room.objects)
+        if (x.id != o.id && isOpening(x) && openingWall(x) == w) ((w == 'left' ? x.a : x.b) - x.w / 2, (w == 'left' ? x.a : x.b) + x.w / 2)
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    var from = 0.0, best = (0.0, length);
+    var bestLen = -1.0;
+    for (final (lo, hi) in [...spans, (length, length)]) {
+      if (lo - from > bestLen) {
+        bestLen = lo - from;
+        best = (from, lo);
+      }
+      from = math.max(from, hi);
+    }
+    at = (best.$1 + best.$2) / 2;
+  }
+  hangOn(room, o, w, at, o.kind == 'window' ? 900 + o.h / 2 : o.h / 2);
+}
+
+/// The door or window under ([along], [z]) on [wall], if any.
+RoomObject? openingOn(Room room, String wall, double along, double z) {
+  for (final o in room.objects.reversed) {
+    if (!isOpening(o) || openingWall(o) != wall) continue;
+    final at = wall == 'left' ? o.a : o.b;
+    if ((along - at).abs() <= o.w / 2 && z >= o.z && z <= o.z + o.h) return o;
+  }
+  return null;
 }
 
 /// Flat things (rugs) and things on walls never block anything.
@@ -592,6 +694,20 @@ List<RoomObject> collisions(Room room, RoomObject o) {
 bool moveClear(Room room, RoomObject o, double a, double b) {
   final (a0, b0) = (o.a, o.b);
   (a, b) = insideWalls(room, o, a, b);
+  // Over a stand made for it: it goes in, lifted over the stand's frame
+  // (a bass dragged onto its stand is not stopped by the stand's feet).
+  for (final x in room.objects) {
+    if (x.id == o.id || !holds(room, x, o) || !_insidePoly(x.footprint(), a, b)) continue;
+    o.a = a;
+    o.b = b;
+    final was = o.on;
+    o.on = x.id;
+    final clear = collisions(room, o).every((y) => y.id == x.id);
+    o.on = was;
+    if (clear) return true;
+    o.a = a0;
+    o.b = b0;
+  }
   if (collisions(room, o).isNotEmpty) {
     o.a = a;
     o.b = b;
@@ -687,15 +803,20 @@ RoomObject? surfaceUnder(Room room, RoomObject o) {
   if (const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(o.kind)) return null;
   // Furniture stands on the floor: a shelf dragged across the desk is on
   // its way to a wall, not climbing onto the desk.
-  if (_floorOnly.contains(o.kind) || o.h >= 900) return null;
+  if (_floorOnly.contains(o.kind)) return null;
   final mine = {o.id, for (final r in riders(room, o)) r.id};
   RoomObject? best;
   var top = -1.0;
   for (final x in room.objects) {
     if (mine.contains(x.id) || const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind)) continue;
     if (room.library.forObject(x.shape, x.kind).surfaces.isEmpty) continue;
-    // It has to fit: smaller than what it stands on.
-    if (o.w * o.d >= x.w * x.d) continue;
+    final held = holds(room, x, o);
+    // Something tall only goes in a holder made for it (a bass in its
+    // stand), never on a desk (Wilson 2026-12-07: "I can't even put the
+    // bass on the bass stand").
+    if (o.h >= 900 && !held) continue;
+    // It has to fit: smaller than what it stands on, or held by it.
+    if (!held && o.w * o.d >= x.w * x.d) continue;
     if (!_insidePoly(x.footprint(), o.a, o.b)) continue;
     final h = room.baseOf(x) + room.topOf(x);
     if (h > top) {
@@ -706,14 +827,149 @@ RoomObject? surfaceUnder(Room room, RoomObject o) {
   return best;
 }
 
+/// A place [o] can be at where it stands on the plan: on the floor
+/// ([on] null; [under] the thing it is under, if any) or on level [level]
+/// of [on] (0 its top, then the shelves inside it), at [z] mm.
+typedef Spot = ({String? on, int level, double z, String? under});
+
+/// Every place [o] fits where it stands on the plan, lowest first: the
+/// floor (under a desk or table when it is there), the top of what is
+/// there and each shelf inside it that it fits in, never inside a solid
+/// (Wilson 2026-12-07: "stack things or put things in/under/over other
+/// things. Do not confuse "in" with "colliding"").
+List<Spot> spotsFor(Room room, RoomObject o) {
+  if (hangs(o) || isOpening(o) || const {'poster', 'picture', 'clock', 'rug'}.contains(o.kind)) return const [];
+  final mine = {o.id, for (final r in riders(room, o)) r.id};
+  final was = (o.on, o.extra['level'], o.z);
+  final out = <Spot>[];
+  bool fits(String? on, int level) {
+    o.on = on;
+    o.z = 0;
+    if (level > 0) {
+      o.extra['level'] = level;
+    } else {
+      o.extra.remove('level');
+    }
+    return collisions(room, o).isEmpty;
+  }
+
+  // Over what: the things whose footprint it stands in.
+  final over = [
+    for (final x in room.objects)
+      if (!mine.contains(x.id) && !const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind) && x.on == null && _insidePoly(x.footprint(), o.a, o.b)) x
+  ];
+  if (!_floorOnly.contains(o.kind) && fits(null, 0) || _floorOnly.contains(o.kind)) {
+    final under = over.where((x) => room.library.forObject(x.shape, x.kind).surfaces.isNotEmpty).firstOrNull;
+    out.add((on: null, level: 0, z: 0.0, under: under?.id));
+  }
+  if (!_floorOnly.contains(o.kind)) {
+    for (final x in room.objects) {
+      if (mine.contains(x.id) || !_insidePoly(x.footprint(), o.a, o.b)) continue;
+      if (room.library.forObject(x.shape, x.kind).surfaces.isEmpty || const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind)) continue;
+      final held = holds(room, x, o);
+      if (o.h >= 900 && !held) continue;
+      if (!held && o.w * o.d >= x.w * x.d) continue;
+      final levels = room.levelsOf(x);
+      for (var i = 0; i < levels.length; i++) {
+        // Inside, it has to fit under the shelf above.
+        if (i > 0 && o.h > levels[i - 1] - levels[i] - 5) continue;
+        if (!held && !fits(x.id, i)) continue;
+        out.add((on: x.id, level: i, z: room.baseOf(x) + levels[i], under: null));
+      }
+    }
+  }
+  o.on = was.$1;
+  o.z = was.$3;
+  if (was.$2 == null) {
+    o.extra.remove('level');
+  } else {
+    o.extra['level'] = was.$2;
+  }
+  out.sort((a, b) => a.z.compareTo(b.z));
+  return out;
+}
+
+/// Where [o] is now among [spots], or -1.
+int spotIndex(RoomObject o, List<Spot> spots) {
+  final level = o.extra['level'] is int ? o.extra['level'] as int : 0;
+  return spots.indexWhere((s) => s.on == o.on && (s.on == null || s.level == level));
+}
+
+/// Puts [o] at [s], and keeps it there while it is slid within what it
+/// is in or under (`extra['placed']`), instead of rising onto the top.
+void putAt(RoomObject o, Spot s) {
+  o.on = s.on;
+  o.z = 0;
+  if (s.level > 0) {
+    o.extra['level'] = s.level;
+  } else {
+    o.extra.remove('level');
+  }
+  final placed = s.on ?? s.under;
+  if (placed != null && (s.level > 0 || s.on == null)) {
+    o.extra['placed'] = placed;
+  } else {
+    o.extra.remove('placed');
+  }
+}
+
+/// Moves [o] one place down ([dir] -1) or up (1) where it stands: from a
+/// desk's top to under it, from a bookshelf's top into each shelf. Says
+/// whether it moved.
+bool stepLevel(Room room, RoomObject o, int dir) {
+  final spots = spotsFor(room, o);
+  final i = spotIndex(o, spots);
+  final j = i < 0 ? (dir > 0 ? spots.length - 1 : 0) : i + dir;
+  if (j < 0 || j >= spots.length || j == i) return false;
+  putAt(o, spots[j]);
+  return true;
+}
+
 /// Sets [o] on whatever is under it now (or the floor), keeping it where
 /// it is on the plan. Says whether that changed.
 bool landOn(Room room, RoomObject o) {
-  final under = surfaceUnder(room, o)?.id;
+  // Put in or under something on purpose, it stays there while it is
+  // slid about inside it.
+  if (o.extra['placed'] case final String id) {
+    final x = room.object(id);
+    if (x != null && _insidePoly(x.footprint(), o.a, o.b)) {
+      final spots = spotsFor(room, o);
+      if (spotIndex(o, spots) >= 0) return false;
+    }
+    o.extra.remove('placed');
+    o.extra.remove('level');
+  }
+  final x = surfaceUnder(room, o);
+  final under = x?.id;
+  if (x != null && holds(room, x, o)) seatIn(room, x, o);
   if (under == o.on) return false;
   o.on = under;
   o.z = 0;
   return true;
+}
+
+/// Whether [holder] is a stand or cradle made for [o]: its shape is tagged
+/// a holder (stand, cradle, hanger, clip) and names what it holds the way
+/// [o]'s shape names itself (a bass stand tagged `bass` holds a bass).
+bool holds(Room room, RoomObject holder, RoomObject o) {
+  final h = room.library.forObject(holder.shape, holder.kind);
+  if (!h.tags.any(const {'holder', 'cradle', 'stand'}.contains) && !holder.kind.endsWith('-stand')) return false;
+  if (holder.kind == '${o.kind}-stand') return true;
+  final mine = {o.kind, ...room.library.forObject(o.shape, o.kind).tags};
+  return h.tags.any((t) => !const {'holder', 'cradle', 'stand'}.contains(t) && mine.contains(t));
+}
+
+/// Sits [o] in [holder]'s cradle: centred on it and facing the same way,
+/// the way it rests in a real stand.
+void seatIn(Room room, RoomObject holder, RoomObject o) {
+  final def = room.library.forObject(holder.shape, holder.kind);
+  final snap = def.snaps.where((x) => x.kind == 'surface').fold<ShapeSnap?>(null, (b, x) => b == null || x.at.$3 > b.at.$3 ? x : b);
+  final (fx, fy) = snap == null ? (0.0, 0.0) : (snap.at.$1 * holder.w / def.size.$1, snap.at.$2 * holder.d / def.size.$2);
+  final (fa, fb) = holder.front;
+  final (xa, xb) = holder.across;
+  o.a = holder.a + xa * fx + fa * fy;
+  o.b = holder.b + xb * fx + fb * fy;
+  o.rot = holder.rot;
 }
 
 /// Moves things the app placed by guess (never ones you placed) out of
@@ -815,7 +1071,7 @@ bool _overlap(List<(double, double)> p, List<(double, double)> q) {
 /// one (its back flush, facing out), else in the corner when near both,
 /// and keeps its footprint inside the room. Things standing on something
 /// and doors/windows are left alone. Positions snap to 10 mm.
-void settle(Room room, RoomObject o, {double reach = 150}) {
+void settle(Room room, RoomObject o, {double reach = 150, bool keepTurn = false}) {
   double snap(double v) => (v / 10).roundToDouble() * 10;
   if (o.on != null || o.extra['mount'] == 'wall') {
     o.a = snap(o.a);
@@ -830,19 +1086,22 @@ void settle(Room room, RoomObject o, {double reach = 150}) {
   if (o.kind != 'corner-desk') {
     // Back to the nearer wall it is close to, turned to face out of it.
     if (nearLeft && (!nearRight || o.b - halfB() <= o.a - halfA())) {
-      if (!facing(0) && !facing(45)) o.rot = 0;
+      if (!keepTurn && !facing(0) && !facing(45)) o.rot = 0;
       o.b = halfB();
     } else if (nearRight) {
-      if (!facing(90) && !facing(45)) o.rot = 90;
+      if (!keepTurn && !facing(90) && !facing(45)) o.rot = 90;
       o.a = halfA();
     }
-  } else if (nearLeft && nearRight) {
+  } else if (nearLeft && nearRight && !keepTurn) {
     o.rot = 0;
     o.a = halfA();
     o.b = halfB();
   }
-  o.a = snap(o.a.clamp(halfA(), math.max(halfA(), room.left - halfA())));
-  o.b = snap(o.b.clamp(halfB(), math.max(halfB(), room.right - halfB())));
+  // Snapped to 10 mm, then kept inside: a thing turned to an odd angle is
+  // not a whole number of centimetres across, and must not poke through.
+  double tidy(double v) => (v * 1000).roundToDouble() / 1000;
+  o.a = tidy(snap(o.a).clamp(halfA(), math.max(halfA(), room.left - halfA())).toDouble());
+  o.b = tidy(snap(o.b).clamp(halfB(), math.max(halfB(), room.right - halfB())).toDouble());
 }
 
 /// Rooms: `model/rooms/<id>/room.json`.

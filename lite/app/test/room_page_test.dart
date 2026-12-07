@@ -18,6 +18,7 @@ import 'package:monitor_lite/src/room/palette.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
 import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_lite/src/room/scene.dart';
+import 'package:monitor_lite/src/room/shapes.dart';
 import 'package:monitor_lite/src/setup_page.dart';
 import 'package:monitor_lite/src/state.dart';
 import 'package:monitor_lite/src/theme.dart';
@@ -563,7 +564,7 @@ void main() {
 
     // At the whole-room zoom too, one finger slides the view and never
     // turns it (Wilson 2026-12-06: "I need panning, not rotating").
-    final yaw = page(tester).cam!.yaw, t1 = page(tester).cam!.target;
+    final yaw = page(tester).cam!.yaw, t1 = page(tester).cam!.target, pitch0 = page(tester).cam!.pitch;
     await tester.dragFrom(centre, const Offset(80, 30));
     await tester.pump();
     expect(page(tester).cam!.yaw, yaw);
@@ -577,10 +578,22 @@ void main() {
     await g2.up();
     await tester.pump();
     expect(page(tester).cam!.yaw, isNot(yaw));
+    // Two fingers dragged up together tilt it (Wilson 2026-12-07).
+    final pitch = page(tester).cam!.pitch;
+    final h1 = await tester.startGesture(centre - const Offset(60, 0));
+    final h2 = await tester.startGesture(centre + const Offset(60, 0));
+    for (var i = 1; i <= 4; i++) {
+      await h1.moveTo(centre - Offset(60, 20.0 * i));
+      await h2.moveTo(centre + Offset(60, -20.0 * i));
+    }
+    await h1.up();
+    await h2.up();
+    await tester.pump();
+    expect(page(tester).cam!.pitch, isNot(closeTo(pitch, 1)));
     // Whole room puts it all back.
     await tester.tap(find.byTooltip('Whole room'));
     await tester.pump();
-    expect((page(tester).cam!.yaw, page(tester).cam!.target), (yaw, t1));
+    expect((page(tester).cam!.yaw, page(tester).cam!.target, page(tester).cam!.pitch), (yaw, t1, pitch0));
   });
 
   testWidgets('editing: remove a thing with one tap, and undo it', (tester) async {
@@ -755,7 +768,8 @@ void main() {
       // ignore: invalid_use_of_protected_member
       s.setState(() => s.selected = id);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Turn'));
+      if (find.byKey(const ValueKey('turn-right')).evaluate().isEmpty) continue; // on a wall
+      await tester.tap(find.byKey(const ValueKey('turn-right')));
       await tester.pump();
       keepsRules(tester);
     }
@@ -782,5 +796,264 @@ void main() {
     expect(page(tester).editing, isTrue);
     expect(RoomPalette.full.value, isTrue);
     RoomPalette.full.value = false;
+  });
+
+  testWidgets('editing: a rack unit drags up the rails to free units, out onto the floor, and back in', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    Room room() => page(tester).room;
+    final id = room().objects.firstWhere((o) => o.kind == 'rack' && o.slots.isNotEmpty).id;
+    RoomObject rack() => room().object(id)!;
+    final first = rack().slots.first;
+    final (u0, name, observes, units) = (first.u, first.name, first.observes, first.units);
+    RackSlot unit() => rack().slots.firstWhere((x) => x.observes == observes);
+    P3 mid(List<P3> q) => ((q[0].$1 + q[2].$1) / 2, (q[0].$2 + q[2].$2) / 2, (q[0].$3 + q[2].$3) / 2);
+    Future<void> drag(Offset from, Offset to) async {
+      final g = await tester.startGesture(from);
+      await g.moveBy(const Offset(0, 30));
+      await g.moveTo(to);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // Up near the top of the rails, where the rack is free.
+    final up = rackSpotNear(rack(), rack().units! - units, units, except: first)!;
+    final to = at(tester, mid(slotQuad(room(), rack(), RackSlot(u: up))!));
+    await drag(at(tester, mid(slotQuad(room(), rack(), first)!)), to);
+    expect(unit().u, isNot(u0));
+    expect(rackFree(rack(), unit().u.$1, unit().u.$2, except: unit()), isTrue);
+    // Out to the middle of the floor, it stands there on its own.
+    await drag(at(tester, mid(slotQuad(room(), rack(), unit())!)), at(tester, (room().left / 2, room().right / 2, 0)));
+    expect(rack().slots.where((x) => x.observes == observes), isEmpty);
+    final out = room().objects.firstWhere((o) => o.observes == observes);
+    expect((out.name, mountsInRack(room(), out), rackUnitsOf(out), out.on), (name, true, units, null));
+    keepsRules(tester);
+    // And back onto the rack's front, it mounts again where it was let go.
+    await drag(at(tester, (out.a, out.b, out.h / 2)), to);
+    expect(room().object(out.id), isNull);
+    expect((unit().name, unit().units), (name, units));
+    expect((unit().u.$1 - up.$1).abs(), lessThanOrEqualTo(1));
+  });
+
+  testWidgets('editing: every change can be undone and redone, with the buttons or Ctrl+Z and Ctrl+Shift+Z', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    Room room() => page(tester).room;
+    IconButton button(String k) => tester.widget<IconButton>(find.byKey(ValueKey(k)));
+    expect(button('undo').onPressed, isNull);
+    final rack = room().object('rack-right')!;
+    final b0 = rack.b;
+    final g = await tester.startGesture(at(tester, (rack.a, rack.b, rack.h)));
+    await g.moveBy(const Offset(0, 30));
+    await g.moveBy(const Offset(-60, -40));
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    final b1 = room().object('rack-right')!.b;
+    expect(b1, isNot(closeTo(b0, 1)));
+    // Turn it too: two changes to step back through.
+    page(tester).turnObject(room().object('rack-right')!);
+    await tester.pump();
+    final rot1 = room().object('rack-right')!.rot;
+    await tester.tap(find.byKey(const ValueKey('undo')));
+    await tester.pump();
+    expect(room().object('rack-right')!.rot, isNot(rot1));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(room().object('rack-right')!.b, closeTo(b0, 1));
+    expect(button('undo').onPressed, isNull);
+    // Redo brings the move back.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(room().object('rack-right')!.b, closeTo(b1, 1));
+    await tester.tap(find.byKey(const ValueKey('redo')));
+    await tester.pump();
+    expect(room().object('rack-right')!.rot, rot1);
+    // And the undone room is the one saved.
+    expect(RoomStore(st.folder.root, st.host.id).list().first.object('rack-right')!.rot, rot1);
+  });
+
+  testWidgets('editing: a window added goes into a wall, is picked there, and slides along it', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    Room room() => page(tester).room;
+    page(tester).addObject('window');
+    await tester.pump();
+    final w = room().objects.lastWhere((o) => o.kind == 'window');
+    expect((openingWall(w), w.z), ('right', 900.0));
+    expect(page(tester).selected, w.id);
+    // Tapped off it and back on, it is picked from the wall.
+    // ignore: invalid_use_of_protected_member
+    page(tester).setState(() => page(tester).selected = null);
+    final mid = at(tester, (w.a, w.b, w.z + w.h / 2));
+    await tester.tapAt(mid);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(page(tester).selected, w.id);
+    // Dragged sideways it slides along the right wall, never off it.
+    final b0 = w.b;
+    final to = at(tester, (w.a, w.b - 600, w.z + w.h / 2));
+    final g = await tester.startGesture(mid);
+    await g.moveBy(const Offset(0, 30));
+    await g.moveTo(to);
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    final moved = room().object(w.id)!;
+    expect(openingWall(moved), 'right');
+    expect(moved.b, lessThan(b0 - 300));
+    expect(moved.z, closeTo(900, 60));
+    // A door stands on the floor in the left wall.
+    page(tester).addObject('door');
+    await tester.pump();
+    final d = room().objects.lastWhere((o) => o.kind == 'door');
+    expect((openingWall(d), d.z), ('left', 0.0));
+  });
+
+  testWidgets('editing: turning to the degree with R, Alt+R, the slider, or two fingers on a thing held; Undo takes a turn back whole', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    final rack = s.room.object('rack-right')!;
+    final r0 = rack.rot;
+    // ignore: invalid_use_of_protected_member
+    s.setState(() => s.selected = rack.id);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pump();
+    double rot() => page(tester).room.object('rack-right')!.rot;
+    expect(rot(), (r0 + 15) % 360);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(rot(), (r0 + 16) % 360);
+    expect(find.text('${((r0 + 16) % 360).round()}°'), findsOneWidget);
+    // The slider, dragged, is one step in the history.
+    final undoBefore = page(tester).canUndo;
+    await tester.drag(find.byKey(const ValueKey('turn-slider')), const Offset(-60, 0));
+    await tester.pump();
+    final slid = rot();
+    expect(slid, isNot((r0 + 16) % 360));
+    expect(undoBefore, isTrue);
+    page(tester).undo();
+    await tester.pump();
+    expect(rot(), (r0 + 16) % 360);
+    keepsRules(tester);
+    // Two fingers: the first holds the rack, the second twists it.
+    final c = at(tester, (page(tester).room.object('rack-right')!.a, page(tester).room.object('rack-right')!.b, rack.h));
+    final g1 = await tester.startGesture(c, pointer: 1);
+    await g1.moveBy(const Offset(0, 25));
+    await tester.pump();
+    final g2 = await tester.startGesture(c + const Offset(80, 0), pointer: 2);
+    await tester.pump();
+    await g2.moveTo(c + const Offset(0, 80)); // a quarter turn around the first finger
+    await tester.pump();
+    await g2.up();
+    await g1.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    final twisted = rot();
+    expect((twisted - (r0 + 16) % 360).abs(), greaterThan(20));
+    expect(twisted % 5, 0);
+    keepsRules(tester);
+  });
+
+  testWidgets('editing: Page Down and the arrows put a thing under the desk, and Page Up back on it', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    // Something on the desk with room under it (not over the computer).
+    final laptop = s.room.objects.firstWhere((o) => o.on != null && spotsFor(s.room, o).length > 1);
+    final desk = s.room.object(laptop.on!)!;
+    // ignore: invalid_use_of_protected_member
+    s.setState(() => s.selected = laptop.id);
+    await tester.pump();
+    expect(find.text('On ${desk.name}'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    RoomObject now() => page(tester).room.object(laptop.id)!;
+    expect((now().on, page(tester).room.baseOf(now())), (null, 0.0));
+    expect(find.text('Under ${desk.name}'), findsOneWidget);
+    keepsRules(tester);
+    await tester.tap(find.byKey(const ValueKey('step-up')));
+    await tester.pump();
+    expect(now().on, desk.id);
+    page(tester).undo();
+    await tester.pump();
+    expect(now().on, isNull);
+  });
+
+  testWidgets('inventory: tabs by kind of thing, one tile per thing with its colours picked on it, and a hotbar with keys 1 to 9', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    RoomPalette.recent.value = const [];
+    // The shape sets the app ships (assets don't load under test).
+    final sets = [
+      for (final f in ['assets/shapes/library.json', 'assets/shapes/equipment.json']) parseShapeSet(jsonDecode(File(f).readAsStringSync())).$1,
+    ];
+    final lib = ShapeLibrary({for (final set in sets) for (final x in set) x.id: x});
+    final was = ShapeLibrary.active;
+    addTearDown(() => ShapeLibrary.active = was);
+    ShapeLibrary.active = lib;
+    // ignore: invalid_use_of_protected_member
+    page(tester).setState(() => page(tester).catalog = ShapeCatalog(lib, [('Library', [for (final set in sets) ...set])]));
+    await tester.pump();
+    final palette = find.byType(RoomPalette);
+    expect(find.descendant(of: palette, matching: find.text('All')), findsOneWidget);
+    expect(find.descendant(of: palette, matching: find.text('Rack gear')), findsOneWidget);
+    // The tabs scroll sideways; Instruments shows only instruments.
+    final tabs = find.descendant(of: find.byKey(const ValueKey('inventory-tabs')), matching: find.byType(Scrollable));
+    for (var i = 0; i < 8 && find.descendant(of: palette, matching: find.text('Instruments')).evaluate().isEmpty; i++) {
+      await tester.drag(tabs, const Offset(-120, 0));
+      await tester.pump();
+    }
+    await tester.ensureVisible(find.descendant(of: palette, matching: find.text('Instruments')));
+    await tester.pump();
+    await tester.tap(find.descendant(of: palette, matching: find.text('Instruments')));
+    await tester.pump();
+    final shown = tester.widgetList<Draggable<ShapeDef>>(find.descendant(of: palette, matching: find.byWidgetPredicate((w) => w is Draggable<ShapeDef>))).map((d) => d.data!.kind).toSet();
+    expect(shown, isNotEmpty);
+    expect(shown.every((k) => const {'guitar', 'bass', 'trombone', 'euphonium', 'bass-stand', 'trombone-stand'}.contains(k)), isTrue, reason: '$shown');
+    await tester.drag(tabs, const Offset(2000, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: palette, matching: find.text('All')));
+    await tester.pump();
+    // Electric guitars in four colours are one tile.
+    await search(tester, 'Electric guitar');
+    final guitars = find.descendant(of: palette, matching: find.byWidgetPredicate((w) => w is Draggable<ShapeDef> && w.data!.kind == 'guitar' && w.data!.name.startsWith('Electric guitar')));
+    expect(guitars, findsOneWidget);
+    await tester.tap(guitars);
+    await tester.pump();
+    final s = page(tester);
+    final g = s.room.object(s.selected!)!;
+    // Its colours are on it: pick another.
+    expect(find.byKey(const ValueKey('colours')), findsOneWidget);
+    final red = s.coloursOf(g).firstWhere((v) => v.name.endsWith('red'));
+    await tester.tap(find.byKey(ValueKey('colour-${red.id}')));
+    await tester.pump();
+    expect((page(tester).room.object(g.id)!.shape, page(tester).room.object(g.id)!.name), (red.id, red.name));
+    // The hotbar has it, and 1 puts another in.
+    expect(find.byKey(const ValueKey('hotbar-1')), findsOneWidget);
+    final n = page(tester).room.objects.length;
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await tester.pump();
+    expect(page(tester).room.objects.length, n + 1);
+    expect(page(tester).room.objects.last.kind, 'guitar');
+    keepsRules(tester);
   });
 }

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -21,12 +22,14 @@ import '../theme.dart';
 import 'editor.dart';
 import 'finish_picker.dart';
 import 'indicators.dart';
+import 'inventory_sort.dart';
 import 'panel_art.dart';
 import 'palette.dart';
 import 'pixels.dart';
 import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
+import 'acks.dart';
 import 'up_close.dart';
 
 const _musicPlacements = <(String, String, double, double, String?)>[
@@ -74,7 +77,30 @@ RoomLive liveFrom(AppState st) => RoomLive(
       restarts: (id) => _restarts(st, id),
       notes: (id) => _notes(st, id),
       arrived: (id) => _arrived(st, id),
+      latency: () => linkOf(st.reports[st.host.id], (id) => st.statusOf(id)?.fresh == true),
+      seen: (id, level) => Acks.levelSeen(st.folder.exists ? st.folder.root : null, id, level),
     );
+
+/// How quick [r]'s links to the devices that are up ([up]) are: the
+/// middle ping (or TCP handshake) in ms, and how many of them answered
+/// nothing. Null with no peers to say.
+({double? ms, int lost})? linkOf(Report? r, bool Function(String id) up) {
+  if (r == null) return null;
+  final times = <double>[];
+  var lost = 0, any = false;
+  for (final MapEntry(:key, :value) in r.peers.entries) {
+    if (!up(key)) continue;
+    any = true;
+    if ((value.pingMs ?? value.tcpMs) case final ms?) {
+      times.add(ms.toDouble());
+    } else if (value.unreachable) {
+      lost++;
+    }
+  }
+  if (!any) return null;
+  times.sort();
+  return (ms: times.isEmpty ? null : times[times.length ~/ 2], lost: lost);
+}
 
 /// When each device's newest readings were seen arrive, by the time in
 /// them: the first look only learns it (no capsule for what was already
@@ -111,6 +137,8 @@ List<String> _notes(AppState st, String id) {
         for (final line in firedLines(st.folder.root, rule)) {
           final t = line['t'], subject = line['subject'];
           if (t is! num || subject is! String) continue;
+          // Seen to with "Got it": put away.
+          if (Acks.noteSeen(st.folder.root, subject, t)) continue;
           if (now.difference(DateTime.fromMillisecondsSinceEpoch((t * 1000).round())) > _noteFor) continue;
           final words = line['notify'] ?? line['why'] ?? line['name'];
           final ago = now.difference(DateTime.fromMillisecondsSinceEpoch((t * 1000).round()));
@@ -246,6 +274,21 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     return ((t.$1 + a).clamp(0.0, room.left) - t.$1, (t.$2 + b).clamp(0.0, room.right) - t.$2);
   }
 
+  /// How far the corner view is tilted from its usual angle, degrees (up
+  /// is more from above): two fingers dragged up or down together, or the
+  /// right mouse button dragged up or down (Wilson 2026-12-07: "I want to
+  /// be able to tilt the 2.5D camera up or down").
+  double _tilt = 0;
+  static const minTilt = -17.0, maxTilt = 33.0;
+
+  void _tiltBy(double degrees) {
+    if (!roomLevel || plan || inside || _glide.isAnimating || stack.length != 1) return;
+    setState(() {
+      _tilt = (_tilt + degrees).clamp(minTilt, maxTilt);
+      cam = viewFor(focus);
+    });
+  }
+
   /// Turns the corner view by [degrees].
   void _turn(double degrees) {
     if (!roomLevel || plan || inside || _glide.isAnimating || stack.length != 1) return;
@@ -338,6 +381,8 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     final o = _incoming == null ? null : room.object(_incoming!);
     _incoming = null;
     if (o == null) return;
+    final d = o.shape == null ? null : catalog.library.shapes[o.shape];
+    if (d != null) RoomPalette.used(d);
     setState(() {
       settle(room, o);
       if (collisions(room, o).isNotEmpty) _clearSpot(o);
@@ -383,6 +428,8 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   final _fingers = <int, Offset>{};
   double? _pinchFrom;
   double _twistFrom = 0, _orbitFrom = 0;
+  Offset? _midFrom;
+  double _tiltFrom = 0;
 
   void _finger(int id, Offset? at) {
     if (at == null) {
@@ -392,6 +439,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
     if (_fingers.length < 2) {
       _pinchFrom = null;
+      _midFrom = null;
+      if (_twistThing != null) {
+        _twistThing = null;
+        save();
+      }
       return;
     }
     final [a, b, ...] = _fingers.values.toList();
@@ -402,11 +454,31 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       _zoomStart = _zoom;
       _twistFrom = (b - a).direction;
       _orbitFrom = _orbit;
+      _midFrom = (a + b) / 2;
+      _tiltFrom = _tilt;
       final o = _dragging == null ? null : room.object(_dragging!);
-      if (o != null) {
+      _twistThing = null;
+      if (o != null && editing && !hangs(o)) {
+        // Holding a thing, the second finger turns it (Wilson 2026-12-07:
+        // "I need much more granular rotation").
+        _twistThing = (o.id, o.rot);
+      } else if (o != null) {
         setState(() => moveClear(room, o, _objStart.$1, _objStart.$2));
       }
       _dragging = null;
+      return;
+    }
+    if (_twistThing case (final id, final rot0)?) {
+      final o = room.object(id);
+      if (o == null) return;
+      var twist = (b - a).direction - _twistFrom;
+      if (twist > math.pi) twist -= 2 * math.pi;
+      if (twist < -math.pi) twist += 2 * math.pi;
+      // 5 degree steps, catching on the eighths.
+      var to = ((rot0 + twist * 180 / math.pi) / 5).roundToDouble() * 5;
+      final eighth = (to / 45).roundToDouble() * 45;
+      if ((to - eighth).abs() <= 5) to = eighth;
+      turnTo(o, to);
       return;
     }
     if (roomLevel && _pinchFrom! > 1) setZoom(_zoomStart * dist / _pinchFrom!, at: (a + b) / 2 - Offset(_size.width / 2, _size.height / 2));
@@ -415,6 +487,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     if (twist > math.pi) twist -= 2 * math.pi;
     if (twist < -math.pi) twist += 2 * math.pi;
     if (twist.abs() > 0.05) _turn(_orbitFrom - twist * 180 / math.pi - _orbit);
+    // Both fingers moving up or down together, not apart: tilt.
+    if (_midFrom case final m0? when (dist / _pinchFrom! - 1).abs() < 0.15) {
+      final dy = ((a + b) / 2 - m0).dy;
+      if (dy.abs() > 8) _tiltBy(_tiltFrom + dy * 0.2 - _tilt);
+    }
   }
 
   /// Whole-room views (the corner, the plan) can be zoomed and slid.
@@ -572,15 +649,63 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         // Then it comes to rest (OBJECT-RULES): nothing floating, off the
         // edge of what it stands on, or inside something; again only the
         // app's own guesses move.
-        final untangled = untangleGuesses(room);
+        // Anything an older app let behind a wall comes back in first.
+        final inside = bringInside(room).isNotEmpty;
+        final untangled = untangleGuesses(room) || inside;
         final settled = settleRoom(room, only: (o) => o.guess);
-        if (untangled || settled.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => save());
+        if (untangled || settled.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => save(record: false));
       }
     } else {
       room = starterRoom(st.reports, st.things, panels: _panelNames());
       starter = true;
     }
+    _history();
     _loadPanels();
+  }
+
+  // ---- undo ----
+
+  /// The room as it was before each change, newest last, and the changes
+  /// undone (Wilson 2026-12-07: "Undo also does nothing").
+  final _undo = <String>[], _redo = <String>[];
+  String _was = '';
+
+  /// What the room holds, without the save's own bookkeeping.
+  String _snapshot() => jsonEncode({...room.toJson()}..removeWhere((k, _) => k == 'rev' || k == 't' || k == 'by'));
+
+  /// Starts a fresh history from the room as it is now.
+  void _history() {
+    _undo.clear();
+    _redo.clear();
+    _was = _snapshot();
+  }
+
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  void undo() => _step(_undo, _redo);
+  void redo() => _step(_redo, _undo);
+
+  void _step(List<String> from, List<String> to) {
+    if (from.isEmpty) return;
+    _closeNotice();
+    final now = _snapshot();
+    final back = Room.fromJson(jsonDecode(from.removeLast()));
+    if (back == null) return;
+    to.add(now);
+    back
+      ..shapes = room.shapes
+      ..rev = room.rev
+      ..by = room.by
+      ..time = room.time;
+    setState(() {
+      room = back;
+      if (selected != null && room.object(selected!) == null) selected = null;
+      _slotDrag = null;
+      _dragging = null;
+      _rackTarget = null;
+    });
+    save(record: false);
   }
 
   /// Names of the panels drawn in `<root>/panels/`.
@@ -636,7 +761,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     if (editing) {
       return _zoomed(plan
           ? roomViewpoint(room, w, h, pitch: 90, whole: true)
-          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true));
+          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40 + _tilt, whole: true));
     }
     final o = f.object == null ? null : room.object(f.object!);
     if (room.closed) {
@@ -645,7 +770,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       final s = standBefore(room, o, w, h);
       return RoomCamera.eye(eye: (s.a, s.b, s.eye), yaw: s.yaw, pitch: s.pitch, focal: focal);
     }
-    if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit));
+    if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: RoomCamera.roomPitch + _tilt));
     if (f.screen) return screenViewpoint(room, o, w, h);
     if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h));
     final v = objectViewpoint(room, o, w, h);
@@ -919,7 +1044,8 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   /// that is visibly there (a bass string, not the air around it).
   final hits = RoomHits();
 
-  RoomObject? _pick(RoomCamera c, double x, double y) => hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y);
+  RoomObject? _pick(RoomCamera c, double x, double y) =>
+      (hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y)) ?? (editing ? pickOpening(room, c, x, y) : null);
 
   void _tap(Offset p) {
     final x = p.dx - _size.width / 2, y = p.dy - _size.height / 2;
@@ -1216,11 +1342,78 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
     final o = _pick(c, p.dx - _size.width / 2, p.dy - _size.height / 2);
     _dragging = o?.id;
+    _grab = null;
+    _slotDrag = null;
+    _rackTarget = null;
+    // A unit in a rack: it is the unit that moves, up and down the rails
+    // or out of the rack.
+    if (o != null && o.kind == 'rack') {
+      if (pickSlot(room, o, c, p.dx - _size.width / 2, p.dy - _size.height / 2) case final s?) {
+        _slotDrag = (o, s);
+        _slotOff = false;
+        _dragging = null;
+        setState(() {
+          selected = o.id;
+          _rackTarget = (o.id, s.u.$1, s.u.$2);
+        });
+        return;
+      }
+    }
+    if (o != null && hangs(o)) {
+      // Where on the thing the finger took hold (see _grab).
+      if (wallAt(room, c, p.dx - _size.width / 2, p.dy - _size.height / 2) case final w? when w.wall == (o.rot == 90 ? 'right' : 'left')) {
+        _grab = (w.wall, (w.wall == 'left' ? o.a : o.b) - w.along, o.z + o.h / 2 - w.z);
+      }
+    }
     if (o != null) {
       _dragStart = p;
       _objStart = (o.a, o.b);
       setState(() => selected = o.id);
     }
+  }
+
+  /// For a thing on a wall: the wall, and where on it the finger holds
+  /// it (along and up, from its centre).
+  (String, double, double)? _grab;
+
+  /// The rack unit being moved, and whether the finger has left the rack
+  /// (let go there, it comes out and stands on the floor).
+  (RoomObject, RackSlot)? _slotDrag;
+  bool _slotOff = false;
+  Offset _slotAt = Offset.zero;
+
+  /// Where rack gear would go if let go now: the rack and its units, shown
+  /// as an outline on the rack's front.
+  (String, int, int)? _rackTarget;
+
+  /// Moves the rack unit being dragged to the free units under [p].
+  void _slotMove(RoomCamera c, Offset p) {
+    final (rack, s) = _slotDrag!;
+    final at = p - Offset(_size.width / 2, _size.height / 2);
+    _slotAt = at;
+    final u = rackUnitAt(room, rack, c, at.dx, at.dy);
+    setState(() {
+      _slotOff = u == null && pickSlot(room, rack, c, at.dx, at.dy) == null && _pick(c, at.dx, at.dy)?.id != rack.id;
+      if (u == null) return;
+      if (rackSpotNear(rack, u, s.units, except: s) case final spot? when (spot.$1 - u).abs() <= 1) {
+        s.u = spot;
+        _rackTarget = (rack.id, spot.$1, spot.$2);
+      }
+    });
+  }
+
+  /// Where [o] (rack gear) would mount if let go at [p]: the free units
+  /// nearest the finger on the rack under it.
+  (String, int, int)? _mountAt(RoomCamera c, RoomObject o, Offset p) {
+    if (!mountsInRack(room, o)) return null;
+    final at = p - Offset(_size.width / 2, _size.height / 2);
+    for (final rack in room.objects) {
+      if (rack.kind != 'rack' || rack.units == null) continue;
+      final u = rackUnitAt(room, rack, c, at.dx, at.dy);
+      if (u == null) continue;
+      if (rackSpotNear(rack, u, rackUnitsOf(o)) case final spot?) return (rack.id, spot.$1, spot.$2);
+    }
+    return null;
   }
 
   void _dragUpdate(Offset p, Offset delta, {Offset? global}) {
@@ -1242,6 +1435,10 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       });
       return;
     }
+    if (_slotDrag != null) {
+      _slotMove(c, p);
+      return;
+    }
     final over = _dragging != null && global != null && _overPaletteAt(global);
     if (over != _overPalette) setState(() => _overPalette = over);
     if (_dragging == null && roomLevel && !_glide.isAnimating) {
@@ -1257,9 +1454,20 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     if (!editing || _dragging == null) return;
     final o = _dragging == null ? null : room.object(_dragging!);
     if (o == null) return;
+    // Rack gear over a rack: shown where it would mount.
+    final mount = _mountAt(c, o, p);
+    if (mount != _rackTarget) setState(() => _rackTarget = mount);
     // Over a wall, things that can hang go up on it under the finger;
     // wall things over the floor stay on the nearest wall (Wilson
     // 2026-12-06: "it doesn't let me put things up on the walls").
+    if (isOpening(o) && plan) {
+      // On the plan a door or window slides along the wall nearest the
+      // finger; it never leaves the walls.
+      final at = p - Offset(_size.width / 2, _size.height / 2);
+      final (fa, fb) = floorAt(c, at.dx, at.dy);
+      setState(() => placeOpening(room, o, wall: fb <= fa ? 'left' : 'right', along: fb <= fa ? fa : fb));
+      return;
+    }
     if (canHang(o) && !plan) {
       final at = p - Offset(_size.width / 2, _size.height / 2);
       var w = wallAt(room, c, at.dx, at.dy);
@@ -1271,9 +1479,13 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         w = fb <= fa ? (wall: 'left', along: fa, z: room.baseOf(o) + o.h / 2) : (wall: 'right', along: fb, z: room.baseOf(o) + o.h / 2);
       }
       if (w != null) {
+        // Held where it was grabbed: a window taken by its top edge does
+        // not jump to centre on the finger.
+        if (_grab == null || _grab!.$1 != w.wall) _grab = (w.wall, 0.0, 0.0);
+        final (_, ga, gz) = _grab!;
         setState(() {
           final before = (o.a, o.b, o.rot);
-          hangOn(room, o, w!.wall, w.along, w.z);
+          hangOn(room, o, w!.wall, w.along + ga, w.z + gz);
           var turn = (o.rot - before.$3) % 360;
           if (turn > 180) turn -= 360;
           carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: turn);
@@ -1307,22 +1519,153 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
   }
 
-  /// Turns [o] a quarter, and what stands on it with it.
-  void turnObject(RoomObject o) {
-    setState(() {
-      final before = (o.a, o.b, o.rot);
-      o.rot = (o.rot + 90) % 360;
-      o.guess = false;
-      settle(room, o);
-      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: 90);
-    });
+  /// Turns [o] by [deg] (a quarter by default), and what stands on it
+  /// with it. Things on a wall keep their backs to it.
+  void turnObject(RoomObject o, [double deg = 90]) {
+    turnTo(o, o.rot + deg);
     save();
   }
 
+  /// Turns [o] to [deg] without saving (a slider or a twist saves once,
+  /// at the end, so Undo takes the whole turn back).
+  void turnTo(RoomObject o, double deg) {
+    if (hangs(o)) return;
+    // A thing seated in its stand turns with the stand.
+    final h = o.on == null ? null : room.object(o.on!);
+    if (h != null && holds(room, h, o)) {
+      deg += h.rot - o.rot;
+      o = h;
+    }
+    var turn = (deg - o.rot) % 360;
+    if (turn > 180) turn -= 360;
+    if (turn.abs() < 1e-6) return;
+    // Turned into something, it stays as it was: nothing ends up inside
+    // anything (what stands on it turns with it and is checked too).
+    final problems = checkRoomReality(room).length;
+    final was = [for (final x in room.objects) (x, x.a, x.b, x.z, x.rot, x.on)];
+    var blocked = false;
+    setState(() {
+      final before = (o.a, o.b);
+      o.rot = ((o.rot + turn) % 360 * 10).roundToDouble() / 10;
+      settle(room, o, keepTurn: true);
+      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: turn);
+      if (checkRoomReality(room).length > problems) {
+        for (final (x, a, b, z, rot, on) in was) {
+          x
+            ..a = a
+            ..b = b
+            ..z = z
+            ..rot = rot
+            ..on = on;
+        }
+        blocked = true;
+      } else {
+        o.guess = false;
+      }
+    });
+    if (blocked && notice == null) _notify('No room to turn ${o.name} there: move it out a little first');
+  }
+
+  /// Moves what is picked down (-1) or up (1) a place: under the desk,
+  /// into the shelf below, back onto the top.
+  void stepPicked(int dir) {
+    final o = editing && selected != null ? room.object(selected!) : null;
+    if (o == null) return;
+    var moved = false;
+    setState(() => moved = stepLevel(room, o, dir));
+    if (moved) save();
+  }
+
+  /// Where [o] is, in words: "On Desk", "Under Desk", "In Shelf, 2 of 5".
+  String? whereIs(RoomObject o) {
+    final spots = spotsFor(room, o);
+    if (spots.length < 2) return null;
+    final i = spotIndex(o, spots);
+    if (i < 0) return null;
+    final s = spots[i];
+    if (s.on == null) return s.under == null ? 'On the floor' : 'Under ${room.object(s.under!)?.name ?? 'it'}';
+    final x = room.object(s.on!)!;
+    final n = room.levelsOf(x).length;
+    return s.level == 0 ? 'On ${x.name}' : 'In ${x.name}, ${n - s.level} of $n';
+  }
+
+  /// Gives [o] another of its family's colours: [v]'s model, same place.
+  void recolour(RoomObject o, ShapeDef v) {
+    final was = o.shape == null ? null : catalog.library.shapes[o.shape];
+    setState(() {
+      if (was != null && o.name == was.name) o.name = v.name;
+      o.shape = v.id;
+    });
+    _loadPanels();
+    save();
+  }
+
+  /// [o]'s family in the inventory (its other colours), or empty.
+  List<ShapeDef> coloursOf(RoomObject o) {
+    final d = o.shape == null ? null : catalog.library.shapes[o.shape];
+    if (d == null) return const [];
+    final key = familyKey(d);
+    final seen = <String>{};
+    final out = [
+      for (final (_, shapes) in catalog.groups)
+        for (final x in shapes)
+          if (familyKey(x) == key && seen.add(x.id)) x,
+    ];
+    return out.length > 1 ? out : const [];
+  }
+
+  /// Puts hotbar thing [i] (from 1) in the room again.
+  void _hotbar(int i) {
+    if (!editing) return;
+    final ids = RoomPalette.recent.value;
+    if (i > ids.length) return;
+    if (catalog.library.shapes[ids[i - 1]] case final d?) addShape(d);
+  }
+
+  void _turnPicked(double deg) {
+    final o = editing && selected != null ? room.object(selected!) : null;
+    if (o != null) turnObject(o, deg);
+  }
+
+  /// A thing turned with two fingers while arranging: its id and its
+  /// angle when the second finger came down.
+  (String, double)? _twistThing;
+
   void _dragEnd() {
+    if (_slotDrag case (final rack, final s)?) {
+      _slotDrag = null;
+      final c = cam;
+      setState(() {
+        _rackTarget = null;
+        if (_slotOff && c != null) {
+          // Out of the rack, onto the floor where it was let go.
+          final (a, b) = floorAt(c, _slotAt.dx, _slotAt.dy);
+          final o = unmountFromRack(room, rack, s, a, b);
+          moveClear(room, o, a, b);
+          settle(room, o);
+          selected = o.id;
+        }
+      });
+      save();
+      return;
+    }
     final o = _dragging == null ? null : room.object(_dragging!);
     _dragging = null;
     if (o == null) return;
+    if (_rackTarget case (final id, final lo, final hi)? when !_overPalette) {
+      final rack = room.object(id);
+      setState(() {
+        _rackTarget = null;
+        if (rack != null && rackFree(rack, lo, hi)) {
+          mountInRack(room, rack, o, (lo, hi));
+          selected = rack.id;
+        }
+      });
+      if (rack != null) {
+        save();
+        return;
+      }
+    }
     if (_overPalette) {
       setState(() => _overPalette = false);
       // Back where it was picked up, so Undo puts it there.
@@ -1385,8 +1728,48 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
   }
 
+  /// The devices [o] (or [id] on it) shows trouble or notes about that
+  /// you haven't seen to yet, and the level each is at.
+  Map<String, Level?> unseenAbout(RoomObject o, String? id) {
+    final ids = <String>{
+      ?id,
+      if (id == null && o.kind == 'rack') for (final s in o.slots) ?s.observes,
+    };
+    for (final h in [...ids]) {
+      ids.addAll(live.services(h));
+    }
+    return {
+      for (final d in ids)
+        if (live.level(d) case final l when (l == Level.warn || l == Level.fault) && !live.seen(d, l!) || live.notes(d).isNotEmpty) d: l,
+    };
+  }
+
+  /// "Got it": the notes and "!" for [devices] go away until something new
+  /// happens (Wilson 2026-12-07: statuses "should go away when I address
+  /// them").
+  void gotIt(Map<String, Level?> devices) {
+    if (!st.folder.exists) return;
+    try {
+      Acks.add(st.folder.root, st.host.id, devices);
+    } catch (e) {
+      _notify('Could not save that: $e');
+      return;
+    }
+    _noteCache = null;
+    setState(() {});
+  }
+
   /// Writes the room to the shared folder (a new revision).
-  void save() {
+  void save({bool record = true}) {
+    final now = _snapshot();
+    if (now != _was) {
+      if (record) {
+        _undo.add(_was);
+        if (_undo.length > 100) _undo.removeAt(0);
+        _redo.clear();
+      }
+      _was = now;
+    }
     final s = store;
     if (s == null) {
       setState(() => saveError = 'No Monitor folder yet: set it up in Setup to keep your room.');
@@ -1421,7 +1804,6 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   /// Takes [o] out of the room, with an undo. Things standing on it come
   /// off with it and go back with it.
   void removeObject(RoomObject o) {
-    final i = room.objects.indexOf(o);
     final riders = [for (final x in room.objects) if (x.on == o.id) x];
     setState(() {
       room.objects.removeWhere((x) => x.id == o.id || x.on == o.id);
@@ -1429,14 +1811,9 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
     save();
     _notify('Removed ${o.name}${riders.isEmpty ? '' : ' and what was on it'}', undo: () {
-      _closeNotice();
       if (!mounted) return;
-      setState(() {
-        room.objects.insert(i.clamp(0, room.objects.length), o);
-        room.objects.addAll(riders);
-        selected = o.id;
-      });
-      save();
+      undo();
+      setState(() => selected = room.object(o.id) == null ? null : o.id);
     });
   }
 
@@ -1454,6 +1831,9 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       h: kind == 'rack' ? rackHeightMm(12) : h,
       units: kind == 'rack' ? 12 : null,
     );
+    // Doors and windows go into a wall, where they are drawn and picked
+    // (2.10 left them mid-floor, invisible: "nothing will happen").
+    if (isOpening(o)) placeOpening(room, o);
     setState(() {
       room.objects.add(o);
       selected = o.id;
@@ -1464,6 +1844,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   /// Puts [def] at its own size in the free spot nearest the middle of the
   /// floor, selected (2.9.0 dropped it into whatever was there).
   void addShape(ShapeDef def) {
+    RoomPalette.used(def);
     final o = _newFrom(def, room.left / 2, room.right / 2);
     setState(() {
       room.objects.add(o);
@@ -1488,6 +1869,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   void switchTo(Room r) {
     setState(() {
       room = r;
+      _history();
       starter = false;
       selected = null;
       stack.removeRange(1, stack.length);
@@ -1670,6 +2052,22 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         // E opens and folds the inventory, as in creative-mode games.
         const SingleActivator(LogicalKeyboardKey.keyE): () => editing && RoomPalette.full.value ? RoomPalette.full.value = false : openInventory(),
         const SingleActivator(LogicalKeyboardKey.escape): back,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true): redo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true): redo,
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
+        // R turns what is picked 15 degrees, Shift+R back; with Alt, 1 degree.
+        // Page Down puts what is picked a place lower (under the desk, into
+        // the shelf below), Page Up a place higher.
+        const SingleActivator(LogicalKeyboardKey.pageDown): () => stepPicked(-1),
+        const SingleActivator(LogicalKeyboardKey.pageUp): () => stepPicked(1),
+        const SingleActivator(LogicalKeyboardKey.keyR): () => _turnPicked(15),
+        // 1 to 9 put the hotbar's things in again.
+        for (var i = 1; i <= 9; i++) SingleActivator(LogicalKeyboardKey(0x00000000030 + i)): () => _hotbar(i),
+        const SingleActivator(LogicalKeyboardKey.keyR, shift: true): () => _turnPicked(-15),
+        const SingleActivator(LogicalKeyboardKey.keyR, alt: true): () => _turnPicked(1),
+        const SingleActivator(LogicalKeyboardKey.keyR, alt: true, shift: true): () => _turnPicked(-1),
       },
       child: Focus(
       autofocus: true,
@@ -1725,6 +2123,8 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
               ),
             ],
             if (editing) ...[
+              IconButton(key: const ValueKey('undo'), tooltip: 'Undo (Ctrl+Z)', icon: const RoomIcon(RoomGlyph.undo), onPressed: canUndo ? undo : null),
+              IconButton(key: const ValueKey('redo'), tooltip: 'Redo (Ctrl+Shift+Z)', icon: const RoomIcon(RoomGlyph.redo), onPressed: canRedo ? redo : null),
               IconButton(
                 tooltip: plan ? 'Corner view' : 'Floor plan',
                 icon: RoomIcon(plan ? RoomGlyph.corner : RoomGlyph.plan),
@@ -1780,6 +2180,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
               onPointerMove: (e) {
                 if (e.kind == PointerDeviceKind.mouse && e.buttons & kSecondaryMouseButton != 0) {
                   _turn(-e.delta.dx * 0.25);
+                  _tiltBy(e.delta.dy * 0.2);
                   return;
                 }
                 _finger(e.pointer, e.localPosition);
@@ -1820,6 +2221,14 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                             // A closed store is dim between its lamps; a room
                             // keeps its daylight.
                             ambient: room.closed ? .36 : .7,
+                            // The status solids on things, which move.
+                            extra: editing
+                                ? null
+                                : () => GpuMesh.extra([
+                                      for (final (_, host, face, colour, glow) in statusFaces(room, live, focus: f.object, spin: spin,
+                                          turnedLeft: (x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0))
+                                        (host, face, colour, glow),
+                                    ], _gpu!.mesh?.owners ?? const []),
                             onMissed: () => WidgetsBinding.instance.addPostFrameCallback((_) {
                               if (mounted) setState(() {});
                             }),
@@ -1850,6 +2259,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                             hits: hits,
                             priceTags: priceTags,
                             crate: crate,
+                            rackTarget: editing ? _rackTarget : null,
                           ),
                   ),
                   ),
@@ -1878,13 +2288,14 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                 top: size.height * 0.36,
                 child: _ZoomButtons(
                   zoom: _zoom,
-                  moved: _pan != (0, 0) || _orbit != 0,
+                  moved: _pan != (0.0, 0.0) || _orbit != 0 || _tilt != 0,
                   onIn: () => setZoom(_zoom * 1.4),
                   onOut: () => setZoom(_zoom / 1.4),
                   onReset: () => setState(() {
                     _zoom = 1;
                     _pan = (0, 0);
                     _orbit = 0;
+                    _tilt = 0;
                     cam = viewFor(focus);
                   }),
                 ),
@@ -1906,7 +2317,13 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                   root: st.folder.exists ? st.folder.root : null,
                   onEdit: () => editObject(room.object(selected!)!),
                   onRemove: () => removeObject(room.object(selected!)!),
-                  onTurn: () => turnObject(room.object(selected!)!),
+                  onTurn: (deg) => turnObject(room.object(selected!)!, deg),
+                  onTurning: (deg) => turnTo(room.object(selected!)!, deg),
+                  onTurned: save,
+                  where: selected == null || room.object(selected!) == null ? null : whereIs(room.object(selected!)!),
+                  onStep: stepPicked,
+                  colours: selected == null || room.object(selected!) == null ? const [] : coloursOf(room.object(selected!)!),
+                  onColour: (v) => recolour(room.object(selected!)!, v),
                 ),
               ),
             if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
@@ -1982,7 +2399,13 @@ class _EditBar extends StatelessWidget {
     required this.onMore,
     required this.onEdit,
     required this.onTurn,
+    required this.onTurning,
+    required this.onTurned,
     required this.onRemove,
+    required this.onStep,
+    required this.onColour,
+    this.colours = const [],
+    this.where,
     required this.catalog,
     required this.onPick,
     required this.paletteKey,
@@ -1997,7 +2420,17 @@ class _EditBar extends StatelessWidget {
   final GlobalKey paletteKey;
   final bool putAway;
   final String? root;
-  final VoidCallback onMore, onEdit, onTurn, onRemove;
+  final VoidCallback onMore, onEdit, onRemove, onTurned;
+  final ValueChanged<double> onTurn, onTurning;
+  final ValueChanged<int> onStep;
+
+  /// The picked thing's other colours, to pick from on it.
+  final List<ShapeDef> colours;
+  final ValueChanged<ShapeDef> onColour;
+
+  /// Where the picked thing is, when it could be somewhere else here too
+  /// (on, in or under what it stands over).
+  final String? where;
   @override
   Widget build(BuildContext context) {
     final s = selected;
@@ -2018,9 +2451,58 @@ class _EditBar extends StatelessWidget {
               child: Text('${s.name}${s.guess ? ' (guessed)' : ''}\n${roomDimensions(s.w, s.d, s.h)}',
                   style: TextStyle(color: px('grey', 11), fontSize: 13)),
             ),
-            IconButton(tooltip: 'Turn', onPressed: onTurn, icon: const Icon(Icons.rotate_90_degrees_cw_outlined)),
+            if (where != null) ...[
+              IconButton(key: const ValueKey('step-down'), tooltip: 'A place lower: under, or the shelf below (Page Down)', visualDensity: VisualDensity.compact, onPressed: () => onStep(-1), icon: const Icon(Icons.keyboard_double_arrow_down, size: 20)),
+              Flexible(child: Text(where!, key: const ValueKey('where'), overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 11), fontSize: 13))),
+              IconButton(key: const ValueKey('step-up'), tooltip: 'A place higher (Page Up)', visualDensity: VisualDensity.compact, onPressed: () => onStep(1), icon: const Icon(Icons.keyboard_double_arrow_up, size: 20)),
+            ],
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
             IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
+          ]),
+        if (s != null && colours.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Wrap(key: const ValueKey('colours'), spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Colour', style: TextStyle(color: px('grey', 10), fontSize: 12)),
+              for (final v in colours)
+                Tooltip(
+                  message: variantName(v) ?? v.name,
+                  child: InkWell(
+                    key: ValueKey('colour-${v.id}'),
+                    onTap: () => onColour(v),
+                    child: Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        color: px(swatchOf(v).$1, swatchOf(v).$2),
+                        border: Border.all(color: v.id == s.shape ? px('cyan', 4) : px('grey', 7), width: v.id == s.shape ? 2 : 1),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        // Turning to the degree: 15 degree steps, or the slider for any
+        // angle (R and Shift+R on a keyboard, Alt for 1 degree; two fingers
+        // twist a thing held on a touch screen).
+        if (s != null && !hangs(s))
+          Row(key: const ValueKey('turn-row'), children: [
+            IconButton(key: const ValueKey('turn-left'), tooltip: 'Turn left 15° (Shift+R)', visualDensity: VisualDensity.compact, onPressed: () => onTurn(-15), icon: const Icon(Icons.rotate_left, size: 20)),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(trackHeight: 2, overlayShape: SliderComponentShape.noOverlay),
+                child: Slider(
+                  key: const ValueKey('turn-slider'),
+                  value: math.min(359, s.rot % 360),
+                  max: 359,
+                  divisions: 359,
+                  onChanged: onTurning,
+                  onChangeEnd: (_) => onTurned(),
+                ),
+              ),
+            ),
+            SizedBox(width: 44, child: Text('${(s.rot % 360).round()}°', textAlign: TextAlign.right, style: TextStyle(color: px('grey', 11), fontSize: 13))),
+            IconButton(key: const ValueKey('turn-right'), tooltip: 'Turn right 15° (R)', visualDensity: VisualDensity.compact, onPressed: () => onTurn(15), icon: const Icon(Icons.rotate_right, size: 20)),
           ]),
         for (final p in problems.take(3)) Text(p, style: TextStyle(color: px('amber', 3), fontSize: 12)),
       ]),
@@ -2186,6 +2668,7 @@ class _InfoCard extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
+                if (page.unseenAbout(object, id) case final todo when todo.isNotEmpty) PxButton('Got it', key: const ValueKey('got-it'), onPressed: () => page.gotIt(todo)),
                 if (id != null && (st.reports[id] != null || st.things[id] != null)) PxButton('Everything', quiet: true, onPressed: () => page._openDetails(id)),
                 PxButton('Back', quiet: true, onPressed: page.crate != null ? page.clearCrate : page.back),
                 if (open != null) PxButton(object.kind == 'cabinet' || object.kind == 'file-cabinet' ? 'Open the files' : 'Open its page', onPressed: () => page.openPage(open)),

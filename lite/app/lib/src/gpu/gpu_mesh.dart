@@ -233,6 +233,18 @@ class GpuMesh {
     }
   }
 
+  /// Triangles for things that change every frame (the status solids on
+  /// things, which pulse and turn): (the room-level thing it belongs to,
+  /// face, colour, glows), drawn with the room by [GpuRoomRenderer.render].
+  static Float32List extra(List<(RoomObject, Face, Color, bool)> faces, List<RoomObject> owners) {
+    final b = _Builder();
+    for (final (o, f, c, glow) in faces) {
+      b.owner = owners.indexOf(o) + 1;
+      b.face(f, c, glow: glow, gloss: glow ? 0 : 24);
+    }
+    return b.done();
+  }
+
   /// Adds [o]'s parts; true if it has a modelled bulb.
   static bool _object(Room room, RoomObject o, _Builder b, List<GpuLight> lights, List<(Face, int)> glass, List<double> box) {
     final shape = room.library.forObject(o.shape, o.kind);

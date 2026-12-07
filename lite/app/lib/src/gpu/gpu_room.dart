@@ -99,10 +99,13 @@ class GpuRoomRenderer {
   /// pixels. [ambient]: the light level everywhere (a closed store is dim
   /// between its lamps; a room keeps its daylight). Null if a pass failed
   /// (it is turned off; the next frame tries without it).
-  ui.Image? render(int w, int h, RoomCamera cam, ui.Size logical, {double ambient = .36}) {
+  ///
+  /// [extra]: triangles that change every frame (gpu_mesh.dart's format),
+  /// drawn with the room's opaque ones.
+  ui.Image? render(int w, int h, RoomCamera cam, ui.Size logical, {double ambient = .36, Float32List? extra}) {
     if (failed || _mesh == null) return null;
     try {
-      return _render(w, h, cam, logical, ambient);
+      return _render(w, h, cam, logical, ambient, extra);
     } catch (e) {
       final at = stage;
       debugPrint('GPU room: failed in $at: $e');
@@ -306,7 +309,7 @@ class GpuRoomRenderer {
     return (frame, (eye.$1 / 1000, eye.$2 / 1000, eye.$3 / 1000, focal));
   }
 
-  ui.Image _render(int w, int h, RoomCamera cam, ui.Size logical, double ambient) {
+  ui.Image _render(int w, int h, RoomCamera cam, ui.Size logical, double ambient, Float32List? extra) {
     final mesh = _mesh!;
     final vertices = _vertices!;
     final output = _output(w, h);
@@ -336,6 +339,8 @@ class GpuRoomRenderer {
 
     final opaque = mesh.triangles - mesh.glass;
     final lit = usePlain ? _plainPipeline : _pipeline;
+    final extraTriangles = extra == null ? 0 : extra.length ~/ (3 * gpuVertexFloats);
+    final extraView = extraTriangles == 0 ? null : _host.emplace(ByteData.sublistView(extra!));
     // 1. The lit scene, glass blended over it. 2. The same triangles
     // again, writing which object each pixel is and how far. 3. The
     // outline over the lit scene.
@@ -362,6 +367,19 @@ class GpuRoomRenderer {
           ..bindTexture(_heightTex, cover);
       }
       pass.draw(opaque * 3);
+      if (extraView != null) {
+        stage = '$stage (status)';
+        pass
+          ..bindVertexBuffer(extraView)
+          ..bindUniform(pipeline == _idPipeline ? _idFrame : (usePlain ? _plainFrame : _frameSlot), frame);
+        if (pipeline == _pipeline) {
+          pass
+            ..bindUniform(_fragSlot, fragView)
+            ..bindTexture(_atlasTex, _atlas!)
+            ..bindTexture(_heightTex, cover);
+        }
+        pass.draw(extraTriangles * 3);
+      }
       if (pipeline == _pipeline && mesh.glass > 0 && useGlass) {
         stage = 'glass';
         pass

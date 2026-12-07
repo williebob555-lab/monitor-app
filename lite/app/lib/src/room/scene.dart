@@ -13,8 +13,10 @@ import 'solid_art.dart';
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived})
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived, ({double? ms, int lost})? Function()? latency, bool Function(String id, Level level)? seen})
       : services = services ?? _none,
+        seen = seen ?? _notSeen,
+        latency = latency ?? _noLink,
         notes = notes ?? _none,
         arrived = arrived ?? _never,
         staleFor = staleFor ?? _never,
@@ -23,6 +25,17 @@ class RoomLive {
   static List<String> _none(String id) => const [];
   static Duration? _never(String id) => null;
   static double? _unknown(String id) => null;
+  static ({double? ms, int lost})? _noLink() => null;
+  static bool _notSeen(String id, Level level) => false;
+
+  /// You have already seen to [id] being at [level] ("Got it" up close):
+  /// its "!" stays away until it changes or something new fires.
+  final bool Function(String id, Level level) seen;
+
+  /// How quick the links from this device to the others that are up are:
+  /// the middle round trip (ms) and how many of them answer nothing; null
+  /// when it doesn't know (the desk radio).
+  final ({double? ms, int lost})? Function() latency;
 
   /// How long ago this device's newest readings came in, when that was
   /// seen happen (a capsule shoots up), null otherwise.
@@ -112,15 +125,20 @@ class RoomPainter extends CustomPainter {
     this.priceTags = const {},
     this.crate,
     this.drawScene = true,
+    this.rackTarget,
   });
 
   /// False when the GPU draws the room itself (lib/src/gpu): this painter
-  /// then adds only what goes over it (status signs, the problem marker,
-  /// name tags) on a clear background.
+  /// then adds only the name tags over it, on a clear background.
   final bool drawScene;
 
   /// The container picked on a poster up close: its row is framed.
   final String? crate;
+
+  /// While arranging: rack gear on its way into a rack, or a unit being
+  /// moved in one: the rack and the units it would take, outlined on the
+  /// rack's front (the free units are outlined faintly).
+  final (String, int, int)? rackTarget;
 
   final Room room;
   final RoomCamera cam;
@@ -230,16 +248,9 @@ class RoomPainter extends CustomPainter {
 
   void _paintRoom(Canvas canvas, Size size) {
     _corner = null;
-    if (!drawScene) {
-      canvas.save();
-      canvas.translate(size.width / 2, size.height / 2);
-      if (!editing && !thumb) {
-        paintSigns(canvas, room, cam, [for (final s in signsIn(room, live)) if (focus == null || focus == s.object.id) s], spin);
-      }
-      if (!editing) _alerts(canvas);
-      canvas.restore();
-      return;
-    }
+    // The GPU draws the room and the status solids on it; only the name
+    // tags (paint) go over it.
+    if (!drawScene) return;
     if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -296,6 +307,8 @@ class RoomPainter extends CustomPainter {
         _box(canvas, part, faces[i], owner, surfaces, overlays);
       }
     }
+    if (!editing && !thumb) _signs(objects, owners, hosts, surfaces);
+    if (editing && !thumb) overlays.add(() => _rackUnits(canvas));
     final scale = pixel > 0 ? 1 / pixel : 1.0;
     if (!thumb) _priceTags(owners, surfaces);
     _cables(surfaces, owners.length, scale);
@@ -337,10 +350,6 @@ class RoomPainter extends CustomPainter {
     for (final draw in overlays) {
       draw();
     }
-    if (!editing && !thumb) {
-      paintSigns(canvas, room, cam, [for (final s in signsIn(room, live)) if (focus == null || focus == s.object.id) s], spin);
-    }
-    if (!editing) _alerts(canvas);
     canvas.restore();
   }
 
@@ -588,9 +597,9 @@ class RoomPainter extends CustomPainter {
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 12), fill(px('warm', 2)));
         c.drawRect(Rect.fromLTWH(0, 0, w, 20), fill(px('grey', 8)));
         // Doors and windows on this wall.
-        for (final o in room.objects.where((o) => o.kind == 'door' || o.kind == 'window')) {
-          final onLeft = o.b < 150, onRight = o.a < 150;
-          final along = wall.side == 'left-wall' ? (onLeft ? w - o.a : null) : (onRight ? o.b : null);
+        for (final o in room.objects.where(isOpening)) {
+          final on = openingWall(o);
+          final along = wall.side == 'left-wall' ? (on == 'left' ? w - o.a : null) : (on == 'right' ? o.b : null);
           if (along == null) continue;
           final top = h - o.z - o.h;
           final r = Rect.fromLTWH(along - o.w / 2, top, o.w, o.h);
@@ -607,6 +616,8 @@ class RoomPainter extends CustomPainter {
             c.drawRect(Rect.fromLTWH(r.left + 40, r.center.dy - 10, r.width - 80, 20), fill(px('grey', 9)));
             c.drawRect(Rect.fromLTWH(r.center.dx - 10, r.top + 40, 20, r.height - 80), fill(px('grey', 9)));
           }
+          // Picked while arranging: outlined like any other thing.
+          if (editing && (o.id == selected || o.id == hover)) c.drawRect(r.deflate(10), stroke(px('cyan', o.id == selected ? 6 : 4), 20));
         }
       });
       surfaces.add(lit ? tiled(wall, 'wall:$finish:${skyAt(DateTime.now()).$1.toARGB32()}', wallPattern(finish), px('grey', 6), wallDraw) : _flat(wall, px('grey', 6), -1, wallDraw));
@@ -674,31 +685,37 @@ class RoomPainter extends CustomPainter {
     c.restore();
   }
 
-  // ---- problems: a floating, spinning "!" (Wilson 2026-12-01) ----
+  /// The units of each rack while arranging: free ones faintly outlined,
+  /// the ones gear is headed for in cyan.
+  void _rackUnits(Canvas c) {
+    for (final rack in room.objects) {
+      final n = rack.units;
+      if (rack.kind != 'rack' || n == null) continue;
+      Path quad(int lo, int hi) {
+        final q = slotQuad(room, rack, RackSlot(u: (lo, hi)))!;
+        final pts = [for (final p in q) cam.project(p)];
+        return Path()..addPolygon([for (final (x, y, _) in pts) Offset(x, y)], true);
+      }
+      final target = rackTarget != null && rackTarget!.$1 == rack.id ? rackTarget : null;
+      for (var u = 1; u <= n; u++) {
+        if (!rackFree(rack, u, u)) continue;
+        c.drawPath(quad(u, u), stroke(px('grey', 8).withValues(alpha: 0.55), 1.5));
+      }
+      if (target != null) {
+        c.drawPath(quad(target.$2, target.$3), fill(px('cyan', 3).withValues(alpha: 0.25)));
+        c.drawPath(quad(target.$2, target.$3), stroke(px('cyan', 4), 2));
+      }
+    }
+  }
 
-  void _alerts(Canvas c) {
-    for (final (o, lvl) in alertsIn(room, live)) {
-      if (focus != null && focus != o.id && !_onFocus(o)) continue;
-      final bob = math.sin(spin * 2 * math.pi) * 30;
-      final (x, y, _) = cam.project((o.a, o.b, room.baseOf(o) + o.h + 160 + bob));
-      final s = 14.0;
-      // A coin turning: the width follows the turn, never quite edge-on.
-      final k = math.max(0.18, math.cos(spin * 2 * math.pi).abs());
-      final colour = lvl == Level.fault ? px('red', 3) : px('amber', 3);
-      final ink = lvl == Level.fault ? px('red', 0) : px('amber', 0);
-      c.save();
-      c.translate(x.roundToDouble(), y.roundToDouble());
-      c.scale(k, 1);
-      final bar = Rect.fromLTWH(-s * 0.22, -s * 1.5, s * 0.44, s);
-      final dot = Rect.fromLTWH(-s * 0.22, -s * 0.36, s * 0.44, s * 0.36);
-      for (final r in [bar, dot]) {
-        c.drawRect(r.inflate(2), fill(ink));
-      }
-      for (final r in [bar, dot]) {
-        c.drawRect(r, fill(colour));
-      }
-      c.drawRect(Rect.fromLTWH(bar.left, bar.top, bar.width * 0.4, bar.height), fill(px(lvl == Level.fault ? 'red' : 'amber', 4)));
-      c.restore();
+  // ---- status, as solids on the things themselves (Wilson 2026-12-07:
+  // no floating icons; temporary ones "physical objects with size and
+  // width") ----
+
+  void _signs(Map<RoomObject, List<SceneBox>> objects, List<RoomObject> owners, Map<RoomObject, RoomObject> hosts, List<SceneSurface> surfaces) {
+    for (final (o, host, f, colour, glow) in statusFaces(room, live, focus: focus, spin: spin, hosts: hosts, turnedLeft: _turnedLeft)) {
+      final owner = owners.indexOf(o);
+      surfaces.add(_flat(f, colour, owner < 0 ? owners.indexOf(host) : owner, null, 0, glow));
     }
   }
 
@@ -1606,6 +1623,11 @@ String? crateAt(RoomLive live, RoomObject poster, double w, double h, double u, 
 /// Things in [room] with a problem worth a floating "!": a device or thing
 /// whose status is warn or fault, a rack with one in a slot, a computer or
 /// poster with a failing container.
+bool _seenNow(RoomLive live, String id) {
+  final l = live.level(id);
+  return l != null && live.seen(id, l);
+}
+
 List<(RoomObject, Level)> alertsIn(Room room, RoomLive live) {
   Level? worst(Iterable<Level?> ls) {
     Level? w;
@@ -1619,10 +1641,14 @@ List<(RoomObject, Level)> alertsIn(Room room, RoomLive live) {
   final out = <(RoomObject, Level)>[];
   for (final o in room.objects) {
     final hosts = o.kind == 'rack' ? [for (final s in o.slots) if (s.observes != null) s.observes!] : [?live.running(o.ids)];
-    final own = o.kind == 'rack' ? hosts.map(live.level) : [live.levelOfAll(o.ids)];
+    // What you have already seen to says nothing more.
+    Level? fresh(String id, Level? l) => l == null || live.seen(id, l) ? null : l;
+    final own = o.kind == 'rack'
+        ? [for (final h in hosts) fresh(h, live.level(h))]
+        : [if (hosts.isEmpty || !hosts.every((h) => _seenNow(live, h))) live.levelOfAll(o.ids)];
     // A poster speaks for its computer's containers; the computer itself
     // has its own "!" on its own object.
-    final services = [for (final h in hosts) ...live.services(h).map(live.level)];
+    final services = [for (final h in hosts) for (final c in live.services(h)) fresh(c, live.level(c))];
     final l = worst([if (o.kind != 'poster') ...own, ...services]);
     if (l != null) out.add((o, l));
   }
@@ -1661,4 +1687,79 @@ class RoomHits {
     final o = h.near(x, y);
     return o >= 0 && o < _owners.length ? _owners[o] : null;
   }
+}
+
+
+/// The status solids on the things themselves (Wilson 2026-12-07: no
+/// floating icons; temporary ones are physical objects with size and
+/// depth): each face as (the thing it is on, the room-level thing a tap on
+/// it means, the face, its colour, whether it glows). [hosts] maps gear in
+/// open-frame racks to its rack (worked out here when not given).
+/// [turnedLeft] says which side faces are a step lighter.
+List<(RoomObject, RoomObject, Face, Color, bool)> statusFaces(Room room, RoomLive live,
+    {String? focus, double spin = 0, Map<RoomObject, RoomObject>? hosts, required bool Function(Face f) turnedLeft}) {
+  hosts ??= {
+    for (final rack in room.objects)
+      if (rack.kind == 'rack')
+        for (final g in rackGear(room, rack)) g: rack,
+  };
+  bool onFocus(RoomObject o) {
+    if (focus == null) return true;
+    String? cur = o.on;
+    var n = 0;
+    while (cur != null && n++ < 8) {
+      if (cur == focus) return true;
+      cur = room.object(cur)?.on;
+    }
+    // The thing the focused object stands on stays lit too.
+    return room.object(focus)?.on == o.id;
+  }
+
+  // A device in a rack: the unit itself, when the rack draws one.
+  final units = <(String, String), RoomObject>{
+    for (final g in hosts.keys)
+      if (g.observes != null && g.extra['in-rack'] is String) (g.extra['in-rack'] as String, g.observes!): g,
+  };
+  // A unit the rack draws on its own front: a stand-in for it, as wide
+  // as its panel and as tall as its units, its face on the rack's.
+  final standIns = <RoomObject, RoomObject>{};
+  RoomObject onto(Sign s) {
+    if (units[(s.object.id, s.device)] case final g?) return g;
+    final rack = s.object;
+    final slot = rack.kind == 'rack' ? rack.slots.where((x) => x.observes == s.device).firstOrNull : null;
+    final q = slot == null ? null : slotQuad(room, rack, slot);
+    if (q == null) return rack;
+    final (bl, br, tl) = (q[3], q[2], q[0]);
+    final (fa, fb) = rack.front;
+    const d = 30.0;
+    final o = RoomObject(
+        id: '${rack.id}/stand-in/${s.device}', kind: 'unit', name: '', a: (bl.$1 + br.$1) / 2 - fa * d / 2, b: (bl.$2 + br.$2) / 2 - fb * d / 2,
+        z: bl.$3, w: math.sqrt(math.pow(br.$1 - bl.$1, 2) + math.pow(br.$2 - bl.$2, 2)), d: d, h: tl.$3 - bl.$3, rot: rack.rot);
+    standIns[o] = rack;
+    return o;
+  }
+
+  final solids = [
+    ...signSolids(room, [
+      for (final s in signsIn(room, live))
+        if (focus == null || focus == s.object.id || onFocus(s.object))
+          // A unit the rack draws already shows its charge on its own
+          // display.
+          if (!(s.kind == SignKind.ups && s.object.kind == 'rack' && units[(s.object.id, s.device)] == null)) s,
+    ], spin, onto: onto),
+    for (final (o, lvl) in alertsIn(room, live))
+      if (focus == null || focus == o.id || onFocus(o))
+        for (final x in alertSolids(room, o, lvl, spin)) (o, x),
+  ];
+  return [
+    for (final (o, x) in solids)
+      for (final f in x.box.faces())
+        (
+          o,
+          standIns[o] ?? hosts[o] ?? o,
+          f,
+          px(x.ramp, x.step + (x.glow ? 0 : switch (f.side) { 'top' => 1, 'bottom' => -2, _ => turnedLeft(f) ? 0 : -1 })),
+          x.glow,
+        ),
+  ];
 }
