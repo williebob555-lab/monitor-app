@@ -268,6 +268,21 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     return ((t.$1 + a).clamp(0.0, room.left) - t.$1, (t.$2 + b).clamp(0.0, room.right) - t.$2);
   }
 
+  /// How far the corner view is tilted from its usual angle, degrees (up
+  /// is more from above): two fingers dragged up or down together, or the
+  /// right mouse button dragged up or down (Wilson 2026-12-07: "I want to
+  /// be able to tilt the 2.5D camera up or down").
+  double _tilt = 0;
+  static const minTilt = -17.0, maxTilt = 33.0;
+
+  void _tiltBy(double degrees) {
+    if (!roomLevel || plan || inside || _glide.isAnimating || stack.length != 1) return;
+    setState(() {
+      _tilt = (_tilt + degrees).clamp(minTilt, maxTilt);
+      cam = viewFor(focus);
+    });
+  }
+
   /// Turns the corner view by [degrees].
   void _turn(double degrees) {
     if (!roomLevel || plan || inside || _glide.isAnimating || stack.length != 1) return;
@@ -405,6 +420,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   final _fingers = <int, Offset>{};
   double? _pinchFrom;
   double _twistFrom = 0, _orbitFrom = 0;
+  Offset? _midFrom;
+  double _tiltFrom = 0;
 
   void _finger(int id, Offset? at) {
     if (at == null) {
@@ -414,6 +431,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     }
     if (_fingers.length < 2) {
       _pinchFrom = null;
+      _midFrom = null;
       return;
     }
     final [a, b, ...] = _fingers.values.toList();
@@ -424,6 +442,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       _zoomStart = _zoom;
       _twistFrom = (b - a).direction;
       _orbitFrom = _orbit;
+      _midFrom = (a + b) / 2;
+      _tiltFrom = _tilt;
       final o = _dragging == null ? null : room.object(_dragging!);
       if (o != null) {
         setState(() => moveClear(room, o, _objStart.$1, _objStart.$2));
@@ -437,6 +457,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     if (twist > math.pi) twist -= 2 * math.pi;
     if (twist < -math.pi) twist += 2 * math.pi;
     if (twist.abs() > 0.05) _turn(_orbitFrom - twist * 180 / math.pi - _orbit);
+    // Both fingers moving up or down together, not apart: tilt.
+    if (_midFrom case final m0? when (dist / _pinchFrom! - 1).abs() < 0.15) {
+      final dy = ((a + b) / 2 - m0).dy;
+      if (dy.abs() > 8) _tiltBy(_tiltFrom + dy * 0.2 - _tilt);
+    }
   }
 
   /// Whole-room views (the corner, the plan) can be zoomed and slid.
@@ -652,7 +677,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     if (editing) {
       return _zoomed(plan
           ? roomViewpoint(room, w, h, pitch: 90, whole: true)
-          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40, whole: true));
+          : roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: 40 + _tilt, whole: true));
     }
     final o = f.object == null ? null : room.object(f.object!);
     if (room.closed) {
@@ -661,7 +686,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       final s = standBefore(room, o, w, h);
       return RoomCamera.eye(eye: (s.a, s.b, s.eye), yaw: s.yaw, pitch: s.pitch, focal: focal);
     }
-    if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit));
+    if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: RoomCamera.roomPitch + _tilt));
     if (f.screen) return screenViewpoint(room, o, w, h);
     if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h));
     final v = objectViewpoint(room, o, w, h);
@@ -1690,6 +1715,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
               onPointerMove: (e) {
                 if (e.kind == PointerDeviceKind.mouse && e.buttons & kSecondaryMouseButton != 0) {
                   _turn(-e.delta.dx * 0.25);
+                  _tiltBy(e.delta.dy * 0.2);
                   return;
                 }
                 _finger(e.pointer, e.localPosition);
@@ -1769,13 +1795,14 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 top: size.height * 0.36,
                 child: _ZoomButtons(
                   zoom: _zoom,
-                  moved: _pan != (0.0, 0.0) || _orbit != 0,
+                  moved: _pan != (0.0, 0.0) || _orbit != 0 || _tilt != 0,
                   onIn: () => setZoom(_zoom * 1.4),
                   onOut: () => setZoom(_zoom / 1.4),
                   onReset: () => setState(() {
                     _zoom = 1;
                     _pan = (0, 0);
                     _orbit = 0;
+                    _tilt = 0;
                     cam = viewFor(focus);
                   }),
                 ),

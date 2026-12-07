@@ -592,6 +592,20 @@ List<RoomObject> collisions(Room room, RoomObject o) {
 bool moveClear(Room room, RoomObject o, double a, double b) {
   final (a0, b0) = (o.a, o.b);
   (a, b) = insideWalls(room, o, a, b);
+  // Over a stand made for it: it goes in, lifted over the stand's frame
+  // (a bass dragged onto its stand is not stopped by the stand's feet).
+  for (final x in room.objects) {
+    if (x.id == o.id || !holds(room, x, o) || !_insidePoly(x.footprint(), a, b)) continue;
+    o.a = a;
+    o.b = b;
+    final was = o.on;
+    o.on = x.id;
+    final clear = collisions(room, o).every((y) => y.id == x.id);
+    o.on = was;
+    if (clear) return true;
+    o.a = a0;
+    o.b = b0;
+  }
   if (collisions(room, o).isNotEmpty) {
     o.a = a;
     o.b = b;
@@ -687,15 +701,20 @@ RoomObject? surfaceUnder(Room room, RoomObject o) {
   if (const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(o.kind)) return null;
   // Furniture stands on the floor: a shelf dragged across the desk is on
   // its way to a wall, not climbing onto the desk.
-  if (_floorOnly.contains(o.kind) || o.h >= 900) return null;
+  if (_floorOnly.contains(o.kind)) return null;
   final mine = {o.id, for (final r in riders(room, o)) r.id};
   RoomObject? best;
   var top = -1.0;
   for (final x in room.objects) {
     if (mine.contains(x.id) || const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(x.kind)) continue;
     if (room.library.forObject(x.shape, x.kind).surfaces.isEmpty) continue;
-    // It has to fit: smaller than what it stands on.
-    if (o.w * o.d >= x.w * x.d) continue;
+    final held = holds(room, x, o);
+    // Something tall only goes in a holder made for it (a bass in its
+    // stand), never on a desk (Wilson 2026-12-07: "I can't even put the
+    // bass on the bass stand").
+    if (o.h >= 900 && !held) continue;
+    // It has to fit: smaller than what it stands on, or held by it.
+    if (!held && o.w * o.d >= x.w * x.d) continue;
     if (!_insidePoly(x.footprint(), o.a, o.b)) continue;
     final h = room.baseOf(x) + room.topOf(x);
     if (h > top) {
@@ -709,11 +728,37 @@ RoomObject? surfaceUnder(Room room, RoomObject o) {
 /// Sets [o] on whatever is under it now (or the floor), keeping it where
 /// it is on the plan. Says whether that changed.
 bool landOn(Room room, RoomObject o) {
-  final under = surfaceUnder(room, o)?.id;
+  final x = surfaceUnder(room, o);
+  final under = x?.id;
+  if (x != null && holds(room, x, o)) seatIn(room, x, o);
   if (under == o.on) return false;
   o.on = under;
   o.z = 0;
   return true;
+}
+
+/// Whether [holder] is a stand or cradle made for [o]: its shape is tagged
+/// a holder (stand, cradle, hanger, clip) and names what it holds the way
+/// [o]'s shape names itself (a bass stand tagged `bass` holds a bass).
+bool holds(Room room, RoomObject holder, RoomObject o) {
+  final h = room.library.forObject(holder.shape, holder.kind);
+  if (!h.tags.any(const {'holder', 'cradle', 'stand'}.contains) && !holder.kind.endsWith('-stand')) return false;
+  if (holder.kind == '${o.kind}-stand') return true;
+  final mine = {o.kind, ...room.library.forObject(o.shape, o.kind).tags};
+  return h.tags.any((t) => !const {'holder', 'cradle', 'stand'}.contains(t) && mine.contains(t));
+}
+
+/// Sits [o] in [holder]'s cradle: centred on it and facing the same way,
+/// the way it rests in a real stand.
+void seatIn(Room room, RoomObject holder, RoomObject o) {
+  final def = room.library.forObject(holder.shape, holder.kind);
+  final snap = def.snaps.where((x) => x.kind == 'surface').fold<ShapeSnap?>(null, (b, x) => b == null || x.at.$3 > b.at.$3 ? x : b);
+  final (fx, fy) = snap == null ? (0.0, 0.0) : (snap.at.$1 * holder.w / def.size.$1, snap.at.$2 * holder.d / def.size.$2);
+  final (fa, fb) = holder.front;
+  final (xa, xb) = holder.across;
+  o.a = holder.a + xa * fx + fa * fy;
+  o.b = holder.b + xb * fx + fb * fy;
+  o.rot = holder.rot;
 }
 
 /// Moves things the app placed by guess (never ones you placed) out of

@@ -563,7 +563,7 @@ void main() {
 
     // At the whole-room zoom too, one finger slides the view and never
     // turns it (Wilson 2026-12-06: "I need panning, not rotating").
-    final yaw = page(tester).cam!.yaw, t1 = page(tester).cam!.target;
+    final yaw = page(tester).cam!.yaw, t1 = page(tester).cam!.target, pitch0 = page(tester).cam!.pitch;
     await tester.dragFrom(centre, const Offset(80, 30));
     await tester.pump();
     expect(page(tester).cam!.yaw, yaw);
@@ -577,10 +577,22 @@ void main() {
     await g2.up();
     await tester.pump();
     expect(page(tester).cam!.yaw, isNot(yaw));
+    // Two fingers dragged up together tilt it (Wilson 2026-12-07).
+    final pitch = page(tester).cam!.pitch;
+    final h1 = await tester.startGesture(centre - const Offset(60, 0));
+    final h2 = await tester.startGesture(centre + const Offset(60, 0));
+    for (var i = 1; i <= 4; i++) {
+      await h1.moveTo(centre - Offset(60, 20.0 * i));
+      await h2.moveTo(centre + Offset(60, -20.0 * i));
+    }
+    await h1.up();
+    await h2.up();
+    await tester.pump();
+    expect(page(tester).cam!.pitch, isNot(closeTo(pitch, 1)));
     // Whole room puts it all back.
     await tester.tap(find.byTooltip('Whole room'));
     await tester.pump();
-    expect((page(tester).cam!.yaw, page(tester).cam!.target), (yaw, t1));
+    expect((page(tester).cam!.yaw, page(tester).cam!.target, page(tester).cam!.pitch), (yaw, t1, pitch0));
   });
 
   testWidgets('editing: remove a thing with one tap, and undo it', (tester) async {
