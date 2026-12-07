@@ -228,17 +228,22 @@ void main() {
             final mid = [for (var k = 0; k < 3; k++) c.map((p) => [p.$1, p.$2, p.$3][k]).reduce((x, y) => x + y) / c.length];
             final n = f.normal;
             final at = [mid[0] + n.$1 * 20, mid[1] + n.$2 * 20, mid[2] + n.$3 * 20];
+            // Coloured light, so the store gets its colour from its lamps
+            // rather than from boosted paint: warm spots, cool LED strips
+            // in the cases, amber pendants.
             final (deg, power, range, tint) = shape.tags.contains('spotlight')
-                ? (24.0, 2.4, 7000.0, [1.0, .96, .86])
+                ? (24.0, 3.0, 7000.0, [1.0, .84, .6])
                 : shape.tags.contains('led strip')
-                    ? (80.0, .32, 1400.0, [.92, .97, 1.0])
-                    : (65.0, 1.6, 8000.0, [1.0, .96, .86]);
+                    ? (80.0, .45, 1400.0, [.7, .86, 1.0])
+                    : (65.0, 1.8, 8000.0, [1.0, .76, .5]);
             lights.add({'at': at, 'dir': [n.$1, n.$2, n.$3], 'cone': math.cos(deg * math.pi / 180), 'power': power, 'range': range, 'tint': tint});
             continue;
           }
           final col = px(ramp, step + tone(f, part, fine));
           final art = d != null && d.startsWith('panel:') ? Textures.shapePixels(d.substring(6)) : null;
-          final gloss = shine(ramp, d);
+          // Every painted or lacquered surface catches a soft, broad glint
+          // that slides across it as you move; metal and glass sharper.
+          final gloss = math.max(shine(ramp, d), 10.0);
           if (art != null && art.width > 0) {
             face(f, col, gloss: gloss, paint: (1, (f.width, f.height), atlas.add(d!, art.width, art.height, art.rgba)));
           } else if (d == 'wood') {

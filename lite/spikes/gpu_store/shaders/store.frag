@@ -140,6 +140,12 @@ vec4 shade() {
   if (dbg < -0.5) {
     return vec4(albedo, 1.0);
   }
+  // Sky and bounce: faces looking up get a cool cast, faces looking down
+  // a warm one from the floor, side faces in between. Plus a fixed key
+  // light from high at the entrance, so each side of a box has its own
+  // shade.
+  vec3 sky = mix(vec3(1.02, 0.92, 0.84), vec3(0.88, 0.95, 1.08), n.z * 0.5 + 0.5);
+  float key = max(dot(n, normalize(vec3(0.45, 0.89, 1.1))), 0.0);
   float amb = frag_info.settings.x * under;
   vec3 light = vec3(0.0);
   // The glint: a lamp's mirror image on metal or glass, where the half-way
@@ -171,7 +177,8 @@ vec4 shade() {
       if (nh > 0.0) spec += pow(nh, v_shine) * e / max(lam, 0.05) * frag_info.light_tint[i].rgb;
     }
   }
-  vec3 mult = vec3(amb);
+  light += vec3(1.0, 0.95, 0.86) * key * 0.28 * under;
+  vec3 mult = amb * sky;
   float lum = (light.r + light.g + light.b) / 3.0;
   if (lum > 0.0) {
     // Dither cell: a power of two in mm, one to two art pixels here.
@@ -191,13 +198,13 @@ vec4 shade() {
     float peak = max(albedo.r, max(albedo.g, albedo.b));
     float most = max(light.r, max(light.g, light.b));
     if (peak > 0.0 && most > 0.0) q = min(q, max(0.0, (0.96 / peak - amb) / most));
-    mult = amb + light * q;
+    mult = amb * sky + light * q;
   }
   vec3 c = clamp(albedo * mult, 0.0, 1.0);
   float sl = (spec.r + spec.g + spec.b) / 3.0;
   if (sl > 0.12) {
     // Two hard steps toward the light's colour, no dither: a crisp spot.
-    float f = sl > 0.4 ? 0.7 : 0.38;
+    float f = (sl > 0.4 ? 0.7 : 0.38) * (v_shine < 20.0 ? 0.45 : 1.0);
     c = mix(c, min(vec3(1.0), spec / sl), f);
   }
   return vec4(c, 1.0);

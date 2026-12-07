@@ -557,8 +557,9 @@ class _Store {
     }
 
     final n = math.min(48, _lights.length);
-    // The CPU store's lighting: ambient .7, 6 bands, lit faces up to 1.3 x.
-    v4(set, .7, 6, n.toDouble(), 1.3);
+    // Ambient low enough that the lamps' colour shows; 6 bands; lit faces
+    // up to 1.45 x.
+    v4(set, .5, 6, n.toDouble(), 1.45);
     for (var i = 0; i < n; i++) {
       final l = _lights[i];
       List<double> f(String k) => [for (final x in l[k] as List) (x as num).toDouble()];
