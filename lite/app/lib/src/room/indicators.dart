@@ -20,7 +20,15 @@ import 'scene.dart';
 ///   the last few hours (its words are on the readout up close).
 ///
 /// Signs never act: tapping one is tapping the thing.
-enum SignKind { ups, jar, zzz, smoke, note }
+///
+/// Second batch (Wilson 2026-12-06): `fan`, a fan turning over a busy
+/// computer, faster the busier it is; `heat`, shimmer rising off a hot
+/// one (CPU at 70 °C or more, or 85 % busy); `packets`, dots streaming
+/// off a device moving real traffic (none under 16 KB/s, more the more
+/// it moves); `capsule`, a pneumatic-post capsule shooting up from a
+/// device for a moment when its new readings have just come in through
+/// Syncthing.
+enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule }
 
 class Sign {
   const Sign(this.object, this.device, this.kind, {this.value, this.on = false, this.text, this.slot = 0});
@@ -39,7 +47,7 @@ class Sign {
   /// rack's signs out.
   final int slot;
 
-  bool get moves => kind == SignKind.zzz || kind == SignKind.smoke || (kind == SignKind.ups && on);
+  bool get moves => kind != SignKind.jar && kind != SignKind.note && (kind != SignKind.ups || on);
 }
 
 double? _num(Object? v) => v is num ? v.toDouble() : null;
@@ -70,6 +78,12 @@ List<Sign> signsIn(Room room, RoomLive live) {
       if (_num(live.value(id, 'disk.pct')) case final disk? when !const {'phone', 'tablet'}.contains(o.kind)) {
         out.add(Sign(o, id, SignKind.jar, value: disk.clamp(0, 100), slot: i));
       }
+      final cpu = _num(live.value(id, 'cpu.pct')), temp = _num(live.value(id, 'temp.cpu'));
+      if (cpu != null && cpu >= 25) out.add(Sign(o, id, SignKind.fan, value: cpu.clamp(0, 100), slot: i));
+      if ((temp != null && temp >= 70) || (cpu != null && cpu >= 85)) out.add(Sign(o, id, SignKind.heat, value: temp, slot: i));
+      final rx = _num(live.value(id, 'net.rxBps')) ?? 0, tx = _num(live.value(id, 'net.txBps')) ?? 0;
+      if (rx + tx >= 16 * 1024) out.add(Sign(o, id, SignKind.packets, value: rx + tx, slot: i));
+      if (live.arrived(id) case final ago? when ago < capsuleFor) out.add(Sign(o, id, SignKind.capsule, value: ago.inMilliseconds / capsuleFor.inMilliseconds, slot: i));
       for (final n in live.notes(id).take(2)) {
         out.add(Sign(o, id, SignKind.note, text: n, slot: i));
       }
@@ -77,6 +91,9 @@ List<Sign> signsIn(Room room, RoomLive live) {
   }
   return out;
 }
+
+/// How long a capsule takes to shoot up after new readings arrive.
+const capsuleFor = Duration(milliseconds: 2400);
 
 /// Paints [signs] on the art grid (one unit = [u] art px), [t] the
 /// animation turn from 0 to 1. Called after the scene, centred canvas.
@@ -103,6 +120,14 @@ void paintSigns(Canvas c, Room room, RoomCamera cam, List<Sign> signs, double t,
         _smoke(c, ox, oy, u, t);
       case SignKind.note:
         _note(c, ox, oy - 4 * u, u, s.text!.hashCode);
+      case SignKind.fan:
+        _fan(c, ox, oy - 6 * u, u, t, s.value!);
+      case SignKind.heat:
+        _heat(c, (x).roundToDouble(), oy, u, t);
+      case SignKind.packets:
+        _packets(c, ox, oy, u, t, s.value!);
+      case SignKind.capsule:
+        _capsule(c, (x).roundToDouble(), oy, u, s.value!);
     }
   }
 }
@@ -190,4 +215,59 @@ void _note(Canvas c, double x, double y, double u, int seed) {
   }
   // The folded corner.
   _rect(c, l + 8 * u, top + 8 * u, 2 * u, 2 * u, px('amber', 2));
+}
+
+/// A fan in its square frame, the blades turning faster the busier.
+void _fan(Canvas c, double x, double y, double u, double t, double busy) {
+  _rect(c, x - 6 * u, y - 6 * u, 12 * u, 12 * u, px('grey', 0));
+  _rect(c, x - 5 * u, y - 5 * u, 10 * u, 10 * u, px('grey', 5));
+  _rect(c, x - 4 * u, y - 4 * u, 8 * u, 8 * u, px('grey', 1));
+  // 2 to 6 turns per loop, as busy as it is: four blades as squares
+  // stepped round the hub.
+  final turns = (2 + busy / 25).floor();
+  final a = t * turns * 2 * math.pi;
+  for (var i = 0; i < 4; i++) {
+    final b = a + i * math.pi / 2;
+    for (var r = 1; r <= 3; r++) {
+      _rect(c, (x + math.cos(b + r * 0.25) * r * u - u / 2).roundToDouble(), (y + math.sin(b + r * 0.25) * r * u - u / 2).roundToDouble(), u, u, px('grey', 9));
+    }
+  }
+  _rect(c, x - u / 2, y - u / 2, u, u, px('grey', 11));
+}
+
+/// Heat shimmer: wavy, faint warm strokes rising off the top.
+void _heat(Canvas c, double x, double y, double u, double t) {
+  for (var i = 0; i < 3; i++) {
+    final cx = x + (i - 1) * 5 * u;
+    for (var k = 0; k < 6; k++) {
+      final p = ((t * 2 + k / 6 + i / 3) % 1);
+      final wx = cx + math.sin((p * 2 + i) * math.pi * 2) * 1.5 * u;
+      final wy = y - 2 * u - p * 22 * u;
+      _rect(c, wx.roundToDouble(), wy.roundToDouble(), 1.5 * u, 2 * u, px('amber', 3).withValues(alpha: 0.85 * (1 - p)));
+    }
+  }
+}
+
+/// Dots streaming up and out: one stream per order of magnitude of
+/// traffic from 16 KB/s.
+void _packets(Canvas c, double x, double y, double u, double t, double bps) {
+  final streams = (math.log(bps / (16 * 1024)) / math.ln10 + 1).floor().clamp(1, 4);
+  for (var sIdx = 0; sIdx < streams; sIdx++) {
+    final dir = sIdx.isEven ? 1.0 : -1.0;
+    for (var k = 0; k < 4; k++) {
+      final p = (t * 2 + k / 4 + sIdx * 0.13) % 1;
+      final dx = dir * (3 + sIdx * 2) * u * p * 4, dy = -p * 18 * u - sIdx * 2 * u;
+      _rect(c, (x + dx).roundToDouble(), (y - 3 * u + dy).roundToDouble(), u, u, sIdx.isEven ? px('cyan', 4) : px('green', 4));
+    }
+  }
+}
+
+/// A capsule shooting up a short glass tube: readings just came in.
+void _capsule(Canvas c, double x, double y, double u, double p) {
+  final tubeTop = y - 30 * u;
+  _rect(c, x - 3 * u, tubeTop, 6 * u, 26 * u, px('grey', 8).withValues(alpha: 0.35 * (1 - p)));
+  final cy = y - 6 * u - p * 26 * u;
+  _rect(c, x - 3 * u, cy - 5 * u, 6 * u, 7 * u, px('grey', 0));
+  _rect(c, x - 2 * u, cy - 4 * u, 4 * u, 5 * u, px('green', 3));
+  _rect(c, x - 2 * u, cy - 4 * u, 4 * u, u, px('grey', 10));
 }
