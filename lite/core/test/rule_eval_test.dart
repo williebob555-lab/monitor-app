@@ -36,6 +36,13 @@ void main() {
     final a = RuleEngine('${dir.path}/a.json'), b = RuleEngine('${dir.path}/b.json');
     final fired = <Firing>[];
     final laptopLast = t0;
+    // Both have been running (watching) since before the laptop went quiet.
+    for (var m = -15; m <= 0; m++) {
+      final now = t0.add(Duration(minutes: m));
+      final reports = {'laptop': rep('laptop', 'windows', now), 'a': rep('a', 'linux', now), 'b': rep('b', 'linux', now)};
+      a.evaluate(root: root, me: 'a', rules: set(r), reports: reports, now: now);
+      b.evaluate(root: root, me: 'b', rules: set(r), reports: reports, now: now);
+    }
     for (var m = 1; m <= 40; m++) {
       final now = t0.add(Duration(minutes: m));
       final reports = {'laptop': rep('laptop', 'windows', laptopLast), 'a': rep('a', 'linux', now), 'b': rep('b', 'linux', now)};
@@ -54,6 +61,55 @@ void main() {
     final now = t0.add(const Duration(minutes: 50));
     final reports = {'laptop': rep('laptop', 'windows', laptopLast), 'b': rep('b', 'linux', now)};
     expect(RuleEngine('${dir.path}/fresh.json').evaluate(root: root, me: 'b', rules: set(r), reports: reports, now: now), isEmpty);
+  });
+
+  test('a computer back from 42 h asleep does not call the others offline from its old copies', () {
+    final r = rule({'id': 'alpha-offline', 'when': {'type': 'offline', 'for': 1800}, 'scope': {'devices': ['alpha']}});
+    final e = RuleEngine('${dir.path}/laptop.json');
+    // The laptop runs normally, then sleeps.
+    for (var m = 0; m <= 30; m++) {
+      final now = t0.add(Duration(minutes: m));
+      e.evaluate(root: root, me: 'laptop', rules: set(r), reports: {'laptop': rep('laptop', 'windows', now), 'alpha': rep('alpha', 'linux', now), 'phone': rep('phone', 'android', now)}, now: now);
+    }
+    final slept = t0.add(const Duration(minutes: 30));
+    final woke = slept.add(const Duration(hours: 42));
+    final fired = <Firing>[];
+    // On waking, its copies of the others are 42 h old until Syncthing catches up a few minutes later.
+    for (var m = 0; m <= 60; m++) {
+      final now = woke.add(Duration(minutes: m));
+      final synced = m >= 3;
+      fired.addAll(e.evaluate(root: root, me: 'laptop', rules: set(r), now: now, reports: {
+        'laptop': rep('laptop', 'windows', now),
+        'alpha': rep('alpha', 'linux', synced ? now : slept),
+        'phone': rep('phone', 'android', synced ? now : slept),
+      }));
+    }
+    expect(fired, isEmpty);
+    expect(firedLines(root, 'alpha-offline'), isEmpty);
+
+    // A restart of the agent (state kept, short gap) does not reset the watch:
+    // alpha really stopping is still reported 30 min after it went quiet.
+    final quiet = woke.add(const Duration(minutes: 60));
+    final e2 = RuleEngine('${dir.path}/laptop.json');
+    for (var m = 1; m <= 35; m++) {
+      final now = quiet.add(Duration(minutes: m));
+      fired.addAll(e2.evaluate(root: root, me: 'laptop', rules: set(r), now: now, reports: {
+        'laptop': rep('laptop', 'windows', now), 'alpha': rep('alpha', 'linux', quiet), 'phone': rep('phone', 'android', now)}));
+    }
+    expect(fired, hasLength(1));
+    expect(fired.single.time, quiet.add(const Duration(minutes: 30)));
+  });
+
+  test('a computer that hears from nobody does not call everyone offline', () {
+    final r = rule({'id': 'any-offline', 'when': {'type': 'offline', 'for': 600}});
+    final e = RuleEngine('${dir.path}/cut.json');
+    final fired = <Firing>[];
+    for (var m = 0; m <= 60; m++) {
+      final now = t0.add(Duration(minutes: m));
+      fired.addAll(e.evaluate(root: root, me: 'laptop', rules: set(r), now: now, reports: {
+        'laptop': rep('laptop', 'windows', now), 'alpha': rep('alpha', 'linux', t0), 'beta': rep('beta', 'linux', t0)}));
+    }
+    expect(fired, isEmpty);
   });
 
   test('offline does not fire while the dual-boot twin is up', () {

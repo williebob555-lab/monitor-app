@@ -1,0 +1,81 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:monitor_core/monitor_core.dart';
+import 'package:monitor_lite/src/home_glance.dart';
+import 'package:monitor_lite/src/room/scene.dart';
+import 'package:monitor_lite/src/room/up_close.dart';
+import 'package:monitor_lite/src/theme.dart';
+
+Report _thing(String id, List<Reading> readings, {String type = 'ups'}) =>
+    Report(id: id, name: id, kind: 'thing', time: DateTime.now(), node: NodeDecl(id: id, type: type, parent: 'alpha'), readings: readings);
+
+void main() {
+  test('a UPS up close shows power, charge, runtime (estimated) and load; unknowns are left out', () {
+    final r = _thing('ups', [
+      Reading(key: 'ups.status', value: 'battery', src: 'measured'),
+      Reading(key: 'ups.charge', value: 64.0, src: 'measured'),
+      Reading(key: 'ups.runtime', value: 22.0, src: 'estimated'),
+      Reading(key: 'ups.load', value: null, src: 'unknown', note: 'not reported'),
+    ]);
+    final out = readoutsOf(r, const {});
+    expect([for (final x in out) x.label], ['POWER', 'CHARGE', 'RUNTIME']);
+    expect(out[0].value, 'BATTERY');
+    expect(out[0].level, Level.warn);
+    expect(out[2].estimated, isTrue);
+  });
+
+  test('a container up close: state with health, CPU, memory, and whether its page answers', () {
+    final r = _thing('ctr-a-pihole', type: 'container', [
+      Reading(key: 'ct.state', value: 'running'),
+      Reading(key: 'ct.health', value: 'unhealthy', level: 'fault'),
+      Reading(key: 'ct.cpu', value: 0.3),
+      Reading(key: 'ct.mem', value: 19.6),
+      Reading(key: 'ct.http', value: 404),
+    ]);
+    final out = {for (final x in readoutsOf(r, const {})) x.label: x};
+    expect(out['STATE']!.value, 'RUNNING · UNHEALTHY');
+    expect(out['STATE']!.level, Level.fault);
+    expect(out['MEMORY']!.value, '20 MB');
+    expect(out['PAGE']!.value, 'HTTP 404');
+  });
+
+  test("a container's loopback page opens at its computer's tailnet address, never at this device's loopback", () {
+    Report c(String url) => _thing('ctr-a-filebrowser', type: 'container', [Reading(key: 'ct.url', value: url)]);
+    expect(openableAt(c('http://127.0.0.1:8080'), hostIp: '100.101.108.97').toString(), 'http://100.101.108.97:8080');
+    expect(openableAt(c('http://127.0.0.1:8080')), isNull);
+    expect(openableAt(c('http://files.lan:8080')).toString(), 'http://files.lan:8080');
+  });
+
+  test('a tap on a poster lands on the crate drawn there', () {
+    final ids = ['ctr-a-caddy', 'ctr-a-files', 'ctr-a-pihole'];
+    final live = RoomLive(level: (_) => Level.ok, value: (_, _) => null, name: (_) => null, services: (h) => h == 'alpha' ? ids : const []);
+    final poster = RoomObject(id: 'p', kind: 'poster', name: 'Alpha', a: 0, b: 0, w: 600, d: 20, h: 900, observes: 'alpha');
+    final (:top, :rh, :rows, :more) = posterRows(600, 900, ids.length);
+    expect(rows, 3);
+    expect(more, 0);
+    for (var i = 0; i < 3; i++) {
+      expect(crateAt(live, poster, 600, 900, 300, top + (i + 0.5) * rh), ids[i]);
+    }
+    // The header and past the last row are not crates.
+    expect(crateAt(live, poster, 600, 900, 300, top - 5), isNull);
+    expect(crateAt(live, poster, 600, 900, 300, top + 3.5 * rh), isNull);
+  });
+
+  testWidgets('over the room, the glance shows only what needs attention', (tester) async {
+    final now = DateTime.now();
+    Map<String, Thing> ups(String status) => {
+          'ups': Thing(
+              Report(id: 'ups', name: 'UPS', kind: 'thing', time: now, node: NodeDecl(id: 'ups', type: 'ups', parent: 'alpha'), readings: [
+                Reading(key: 'ups.status', value: status, src: 'measured'),
+                Reading(key: 'ups.charge', value: 90.0, src: 'measured'),
+              ]),
+              'alpha'),
+        };
+    Future<void> show(String status) => tester.pumpWidget(MaterialApp(
+        theme: buildTheme(), home: Scaffold(body: HomeGlance(ups(status), onlyTrouble: true, onOpen: (_) {}, now: now))));
+    await show('mains');
+    expect(find.text('On mains'), findsNothing);
+    await show('battery');
+    expect(find.text('On battery'), findsOneWidget);
+  });
+}

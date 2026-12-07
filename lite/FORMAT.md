@@ -343,6 +343,9 @@ when something should happen, about which devices or things, and what to do.
     in `*` (`container.*`).
   - `unusual`: any `unusual.*` reading appears.
   - `offline`: the device's reports stop for `for` seconds (default 600).
+    Judged only by a computer that has itself been running and hearing from
+    others for those `for` seconds: a computer back from sleep or cut off
+    waits rather than reading its old copies of the others as offline.
 - `scope` (optional; missing or empty means everything): `devices` (ids),
   `things` (ids), `types` (`android`, `windows`, `linux`, `thing:<kind>`).
 - `then` (at least one): `notify` (optional `text`, else the reason;

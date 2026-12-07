@@ -20,6 +20,13 @@ class RoomPalette extends StatefulWidget {
   /// True while a picture dragged from the palette is over the room: the
   /// thing itself is in the room then, so the picture steps aside.
   static final overRoom = ValueNotifier(false);
+
+  /// True while the palette is open as the full inventory: a big grid of
+  /// everything, a few rows deep, instead of the strip (Wilson
+  /// 2026-12-06 "I also still need my creative menu of objects"). It
+  /// folds back to the strip as soon as a thing is lifted out, so the
+  /// room is in view where it is dropped.
+  static final full = ValueNotifier(false);
   final ValueChanged<ShapeDef> onTap;
   final VoidCallback onMore;
 
@@ -55,7 +62,7 @@ class _RoomPaletteState extends State<RoomPalette> {
     // Two rows where there is room (tablets, desktops); one on a phone, so
     // the room keeps most of the screen.
     final rows = MediaQuery.sizeOf(context).height >= 900 ? 2 : 1;
-    return Stack(
+    return ValueListenableBuilder(valueListenable: RoomPalette.full, builder: (context, full, _) => Stack(
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
@@ -93,16 +100,30 @@ class _RoomPaletteState extends State<RoomPalette> {
                   if (widget.onDoor != null)
                     IconButton(tooltip: 'Add a door', visualDensity: VisualDensity.compact, icon: const Icon(Icons.door_front_door_outlined, size: 18), onPressed: widget.onDoor),
                   if (widget.onWindow != null) IconButton(tooltip: 'Add a window', visualDensity: VisualDensity.compact, icon: const Icon(Icons.window_outlined, size: 18), onPressed: widget.onWindow),
+                  IconButton(
+                    tooltip: full ? 'Fold the inventory' : 'Open the full inventory',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(full ? Icons.expand_more : Icons.grid_view, size: 18),
+                    onPressed: () => RoomPalette.full.value = !full,
+                  ),
                   IconButton(tooltip: 'Make or find more', visualDensity: VisualDensity.compact, icon: const Icon(Icons.add_box_outlined, size: 18), onPressed: widget.onMore),
                 ],
               ),
             ),
             const SizedBox(height: 4),
             SizedBox(
-              height: rows * _Tile.height + (rows - 1) * 6,
+              height: full
+                  ? (MediaQuery.sizeOf(context).height * 0.5).clamp(_Tile.height, 6 * _Tile.height + 30)
+                  : rows * _Tile.height + (rows - 1) * 6,
               child: items.isEmpty
                   ? Center(
                       child: Text('Nothing matches', style: TextStyle(color: px('grey', 8), fontSize: 13)),
+                    )
+                  : full
+                  ? GridView.builder(
+                      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: _Tile.width + 6, mainAxisSpacing: 6, crossAxisSpacing: 6, mainAxisExtent: _Tile.height),
+                      itemCount: items.length,
+                      itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i]), root: widget.root, inGrid: true),
                     )
                   : GridView.builder(
                       scrollDirection: Axis.horizontal,
@@ -140,7 +161,7 @@ class _RoomPaletteState extends State<RoomPalette> {
             ),
           ),
       ],
-    );
+    ));
   }
 
   Widget _tab(String label, bool on, VoidCallback tap) => Padding(
@@ -163,8 +184,12 @@ class _RoomPaletteState extends State<RoomPalette> {
 /// One thing in the palette: its picture and its name. Dragging it up
 /// carries it into the room; sideways scrolls the palette.
 class _Tile extends StatelessWidget {
-  const _Tile(this.shape, {required this.onTap, this.root});
+  const _Tile(this.shape, {required this.onTap, this.root, this.inGrid = false});
   final ShapeDef shape;
+
+  /// In the full inventory, which scrolls up and down: a thing is lifted
+  /// by holding it a moment (a quick swipe still scrolls).
+  final bool inGrid;
   final VoidCallback onTap;
   final String? root;
   static const width = 84.0, height = 92.0;
@@ -199,20 +224,35 @@ class _Tile extends StatelessWidget {
         ],
       ),
     );
+    final feedback = Material(
+      type: MaterialType.transparency,
+      child: ValueListenableBuilder(
+        valueListenable: RoomPalette.overRoom,
+        builder: (context, over, child) => Opacity(opacity: over ? 0 : 0.85, child: child),
+        child: card(lifted: true),
+      ),
+    );
+    Offset anchor(Draggable<Object> d, BuildContext context, Offset position) => const Offset(width / 2, height / 2);
+    void lifted() => RoomPalette.full.value = false;
+    void dropped(DraggableDetails _) => RoomPalette.overRoom.value = false;
+    if (inGrid) {
+      return LongPressDraggable<ShapeDef>(
+        data: shape,
+        delay: const Duration(milliseconds: 160),
+        dragAnchorStrategy: anchor,
+        feedback: feedback,
+        onDragStarted: lifted,
+        onDragEnd: dropped,
+        child: InkWell(onTap: onTap, child: card()),
+      );
+    }
     return Draggable<ShapeDef>(
       data: shape,
       affinity: Axis.vertical,
-      dragAnchorStrategy: (d, context, position) => const Offset(width / 2, height / 2),
-      feedback: Material(
-        type: MaterialType.transparency,
-        child: ValueListenableBuilder(
-          valueListenable: RoomPalette.overRoom,
-          builder: (context, over, child) => Opacity(opacity: over ? 0 : 0.85, child: child),
-          child: card(lifted: true),
-        ),
-      ),
+      dragAnchorStrategy: anchor,
+      feedback: feedback,
       childWhenDragging: Opacity(opacity: 0.4, child: card()),
-      onDragEnd: (_) => RoomPalette.overRoom.value = false,
+      onDragEnd: dropped,
       child: InkWell(onTap: onTap, child: card()),
     );
   }
