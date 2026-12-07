@@ -144,7 +144,10 @@ vec4 shade() {
   // a warm one from the floor, side faces in between. Plus a fixed key
   // light from high at the entrance, so each side of a box has its own
   // shade.
-  vec3 sky = mix(vec3(1.02, 0.92, 0.84), vec3(0.88, 0.95, 1.08), n.z * 0.5 + 0.5);
+  // The fill is cool skylight and the lamps are warm, so a lit face and
+  // its shaded side differ in hue as well as brightness, the way a pixel
+  // artist's ramp runs from blue-violet shadows up to yellow light.
+  vec3 sky = mix(vec3(0.98, 0.88, 0.86), vec3(0.80, 0.90, 1.16), n.z * 0.35 + 0.65);
   float key = max(dot(n, normalize(vec3(0.45, 0.89, 1.1))), 0.0);
   float amb = frag_info.settings.x * under;
   vec3 light = vec3(0.0);
@@ -177,7 +180,7 @@ vec4 shade() {
       if (nh > 0.0) spec += pow(nh, v_shine) * e / max(lam, 0.05) * frag_info.light_tint[i].rgb;
     }
   }
-  light += vec3(1.0, 0.95, 0.86) * key * 0.28 * under;
+  light += vec3(1.0, 0.93, 0.80) * key * 0.30 * under;
   vec3 mult = amb * sky;
   float lum = (light.r + light.g + light.b) / 3.0;
   if (lum > 0.0) {
@@ -206,6 +209,15 @@ vec4 shade() {
     // Two hard steps toward the light's colour, no dither: a crisp spot.
     float f = (sl > 0.4 ? 0.7 : 0.38) * (v_shine < 20.0 ? 0.45 : 1.0);
     c = mix(c, min(vec3(1.0), spec / sl), f);
+  }
+  // Sheen: a face seen edge-on mirrors the bright room a little (Fresnel),
+  // so a cabinet's side or the floor ahead lightens as you walk past and
+  // turns back to its paint as you face it. One hard step, glossier
+  // surfaces more.
+  float edge_on = 1.0 - max(dot(n, eye), 0.0);
+  if (edge_on > 0.72 && v_shine > 0.5) {
+    float s = v_shine > 40.0 ? 0.22 : (v_shine > 20.0 ? 0.14 : 0.08);
+    c = mix(c, vec3(0.86, 0.93, 1.0) * (0.55 + 0.45 * under), s);
   }
   return vec4(c, 1.0);
 }
