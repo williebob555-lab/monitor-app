@@ -141,6 +141,10 @@ class Textures {
   static ui.Image? get wood => _wood;
   static ui.Image? shapeFace(String name) => _shapeFaces[name];
   static FacePixels? shapePixels(String name) => _shapePixels[name];
+
+  /// How many shape face pictures are loaded (the GPU mesh is built again
+  /// when more arrive).
+  static int get shapeFaceCount => _shapePixels.length;
   static double floorMm(String id) => floorPattern(id).$3;
   static double wallMm(String id) => wallPattern(id).$3;
 

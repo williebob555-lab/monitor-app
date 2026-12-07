@@ -111,7 +111,13 @@ class RoomPainter extends CustomPainter {
     this.thumb = false,
     this.priceTags = const {},
     this.crate,
+    this.drawScene = true,
   });
+
+  /// False when the GPU draws the room itself (lib/src/gpu): this painter
+  /// then adds only what goes over it (status signs, the problem marker,
+  /// name tags) on a clear background.
+  final bool drawScene;
 
   /// The container picked on a poster up close: its row is framed.
   final String? crate;
@@ -224,6 +230,16 @@ class RoomPainter extends CustomPainter {
 
   void _paintRoom(Canvas canvas, Size size) {
     _corner = null;
+    if (!drawScene) {
+      canvas.save();
+      canvas.translate(size.width / 2, size.height / 2);
+      if (!editing && !thumb) {
+        paintSigns(canvas, room, cam, [for (final s in signsIn(room, live)) if (focus == null || focus == s.object.id) s], spin);
+      }
+      if (!editing) _alerts(canvas);
+      canvas.restore();
+      return;
+    }
     if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -1628,6 +1644,9 @@ class RoomHits {
     _owners = owners;
     _cam = cam;
   }
+
+  /// Forgets the last picture (the GPU drew this one; pick by the boxes).
+  void clear() => _hits = null;
 
   /// Whether the last picture was taken with [cam] (else what is on screen
   /// is not known here, and the caller picks by the shapes' boxes).
