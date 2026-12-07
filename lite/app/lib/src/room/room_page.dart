@@ -433,6 +433,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     if (_fingers.length < 2) {
       _pinchFrom = null;
       _midFrom = null;
+      if (_twistThing != null) {
+        _twistThing = null;
+        save();
+      }
       return;
     }
     final [a, b, ...] = _fingers.values.toList();
@@ -446,10 +450,28 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       _midFrom = (a + b) / 2;
       _tiltFrom = _tilt;
       final o = _dragging == null ? null : room.object(_dragging!);
-      if (o != null) {
+      _twistThing = null;
+      if (o != null && editing && !hangs(o)) {
+        // Holding a thing, the second finger turns it (Wilson 2026-12-07:
+        // "I need much more granular rotation").
+        _twistThing = (o.id, o.rot);
+      } else if (o != null) {
         setState(() => moveClear(room, o, _objStart.$1, _objStart.$2));
       }
       _dragging = null;
+      return;
+    }
+    if (_twistThing case (final id, final rot0)?) {
+      final o = room.object(id);
+      if (o == null) return;
+      var twist = (b - a).direction - _twistFrom;
+      if (twist > math.pi) twist -= 2 * math.pi;
+      if (twist < -math.pi) twist += 2 * math.pi;
+      // 5 degree steps, catching on the eighths.
+      var to = ((rot0 + twist * 180 / math.pi) / 5).roundToDouble() * 5;
+      final eighth = (to / 45).roundToDouble() * 45;
+      if ((to - eighth).abs() <= 5) to = eighth;
+      turnTo(o, to);
       return;
     }
     if (roomLevel && _pinchFrom! > 1) setZoom(_zoomStart * dist / _pinchFrom!, at: (a + b) / 2 - Offset(_size.width / 2, _size.height / 2));
@@ -1364,17 +1386,61 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     });
   }
 
-  /// Turns [o] a quarter, and what stands on it with it.
-  void turnObject(RoomObject o) {
-    setState(() {
-      final before = (o.a, o.b, o.rot);
-      o.rot = (o.rot + 90) % 360;
-      o.guess = false;
-      settle(room, o);
-      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: 90);
-    });
+  /// Turns [o] by [deg] (a quarter by default), and what stands on it
+  /// with it. Things on a wall keep their backs to it.
+  void turnObject(RoomObject o, [double deg = 90]) {
+    turnTo(o, o.rot + deg);
     save();
   }
+
+  /// Turns [o] to [deg] without saving (a slider or a twist saves once,
+  /// at the end, so Undo takes the whole turn back).
+  void turnTo(RoomObject o, double deg) {
+    if (hangs(o)) return;
+    // A thing seated in its stand turns with the stand.
+    final h = o.on == null ? null : room.object(o.on!);
+    if (h != null && holds(room, h, o)) {
+      deg += h.rot - o.rot;
+      o = h;
+    }
+    var turn = (deg - o.rot) % 360;
+    if (turn > 180) turn -= 360;
+    if (turn.abs() < 1e-6) return;
+    // Turned into something, it stays as it was: nothing ends up inside
+    // anything (what stands on it turns with it and is checked too).
+    final problems = checkRoomReality(room).length;
+    final was = [for (final x in room.objects) (x, x.a, x.b, x.z, x.rot, x.on)];
+    var blocked = false;
+    setState(() {
+      final before = (o.a, o.b);
+      o.rot = ((o.rot + turn) % 360 * 10).roundToDouble() / 10;
+      settle(room, o, keepTurn: true);
+      carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: turn);
+      if (checkRoomReality(room).length > problems) {
+        for (final (x, a, b, z, rot, on) in was) {
+          x
+            ..a = a
+            ..b = b
+            ..z = z
+            ..rot = rot
+            ..on = on;
+        }
+        blocked = true;
+      } else {
+        o.guess = false;
+      }
+    });
+    if (blocked && notice == null) _notify('No room to turn ${o.name} there: move it out a little first');
+  }
+
+  void _turnPicked(double deg) {
+    final o = editing && selected != null ? room.object(selected!) : null;
+    if (o != null) turnObject(o, deg);
+  }
+
+  /// A thing turned with two fingers while arranging: its id and its
+  /// angle when the second finger came down.
+  (String, double)? _twistThing;
 
   void _dragEnd() {
     if (_slotDrag case (final rack, final s)?) {
@@ -1790,6 +1856,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         const SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true): redo,
         const SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true): redo,
         const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
+        // R turns what is picked 15 degrees, Shift+R back; with Alt, 1 degree.
+        const SingleActivator(LogicalKeyboardKey.keyR): () => _turnPicked(15),
+        const SingleActivator(LogicalKeyboardKey.keyR, shift: true): () => _turnPicked(-15),
+        const SingleActivator(LogicalKeyboardKey.keyR, alt: true): () => _turnPicked(1),
+        const SingleActivator(LogicalKeyboardKey.keyR, alt: true, shift: true): () => _turnPicked(-1),
       },
       child: Focus(
       autofocus: true,
@@ -2006,7 +2077,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                   root: st.folder.exists ? st.folder.root : null,
                   onEdit: () => editObject(room.object(selected!)!),
                   onRemove: () => removeObject(room.object(selected!)!),
-                  onTurn: () => turnObject(room.object(selected!)!),
+                  onTurn: (deg) => turnObject(room.object(selected!)!, deg),
+                  onTurning: (deg) => turnTo(room.object(selected!)!, deg),
+                  onTurned: save,
                 ),
               ),
             if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
@@ -2082,6 +2155,8 @@ class _EditBar extends StatelessWidget {
     required this.onMore,
     required this.onEdit,
     required this.onTurn,
+    required this.onTurning,
+    required this.onTurned,
     required this.onRemove,
     required this.catalog,
     required this.onPick,
@@ -2097,7 +2172,8 @@ class _EditBar extends StatelessWidget {
   final GlobalKey paletteKey;
   final bool putAway;
   final String? root;
-  final VoidCallback onMore, onEdit, onTurn, onRemove;
+  final VoidCallback onMore, onEdit, onRemove, onTurned;
+  final ValueChanged<double> onTurn, onTurning;
   @override
   Widget build(BuildContext context) {
     final s = selected;
@@ -2118,9 +2194,30 @@ class _EditBar extends StatelessWidget {
               child: Text('${s.name}${s.guess ? ' (guessed)' : ''}\n${roomDimensions(s.w, s.d, s.h)}',
                   style: TextStyle(color: px('grey', 11), fontSize: 13)),
             ),
-            IconButton(tooltip: 'Turn', onPressed: onTurn, icon: const Icon(Icons.rotate_90_degrees_cw_outlined)),
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
             IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
+          ]),
+        // Turning to the degree: 15 degree steps, or the slider for any
+        // angle (R and Shift+R on a keyboard, Alt for 1 degree; two fingers
+        // twist a thing held on a touch screen).
+        if (s != null && !hangs(s))
+          Row(key: const ValueKey('turn-row'), children: [
+            IconButton(key: const ValueKey('turn-left'), tooltip: 'Turn left 15° (Shift+R)', visualDensity: VisualDensity.compact, onPressed: () => onTurn(-15), icon: const Icon(Icons.rotate_left, size: 20)),
+            Expanded(
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(trackHeight: 2, overlayShape: SliderComponentShape.noOverlay),
+                child: Slider(
+                  key: const ValueKey('turn-slider'),
+                  value: math.min(359, s.rot % 360),
+                  max: 359,
+                  divisions: 359,
+                  onChanged: onTurning,
+                  onChangeEnd: (_) => onTurned(),
+                ),
+              ),
+            ),
+            SizedBox(width: 44, child: Text('${(s.rot % 360).round()}°', textAlign: TextAlign.right, style: TextStyle(color: px('grey', 11), fontSize: 13))),
+            IconButton(key: const ValueKey('turn-right'), tooltip: 'Turn right 15° (R)', visualDensity: VisualDensity.compact, onPressed: () => onTurn(15), icon: const Icon(Icons.rotate_right, size: 20)),
           ]),
         for (final p in problems.take(3)) Text(p, style: TextStyle(color: px('amber', 3), fontSize: 12)),
       ]),

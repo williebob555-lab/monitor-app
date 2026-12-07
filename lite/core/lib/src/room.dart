@@ -947,7 +947,7 @@ bool _overlap(List<(double, double)> p, List<(double, double)> q) {
 /// one (its back flush, facing out), else in the corner when near both,
 /// and keeps its footprint inside the room. Things standing on something
 /// and doors/windows are left alone. Positions snap to 10 mm.
-void settle(Room room, RoomObject o, {double reach = 150}) {
+void settle(Room room, RoomObject o, {double reach = 150, bool keepTurn = false}) {
   double snap(double v) => (v / 10).roundToDouble() * 10;
   if (o.on != null || o.extra['mount'] == 'wall') {
     o.a = snap(o.a);
@@ -962,19 +962,22 @@ void settle(Room room, RoomObject o, {double reach = 150}) {
   if (o.kind != 'corner-desk') {
     // Back to the nearer wall it is close to, turned to face out of it.
     if (nearLeft && (!nearRight || o.b - halfB() <= o.a - halfA())) {
-      if (!facing(0) && !facing(45)) o.rot = 0;
+      if (!keepTurn && !facing(0) && !facing(45)) o.rot = 0;
       o.b = halfB();
     } else if (nearRight) {
-      if (!facing(90) && !facing(45)) o.rot = 90;
+      if (!keepTurn && !facing(90) && !facing(45)) o.rot = 90;
       o.a = halfA();
     }
-  } else if (nearLeft && nearRight) {
+  } else if (nearLeft && nearRight && !keepTurn) {
     o.rot = 0;
     o.a = halfA();
     o.b = halfB();
   }
-  o.a = snap(o.a.clamp(halfA(), math.max(halfA(), room.left - halfA())));
-  o.b = snap(o.b.clamp(halfB(), math.max(halfB(), room.right - halfB())));
+  // Snapped to 10 mm, then kept inside: a thing turned to an odd angle is
+  // not a whole number of centimetres across, and must not poke through.
+  double tidy(double v) => (v * 1000).roundToDouble() / 1000;
+  o.a = tidy(snap(o.a).clamp(halfA(), math.max(halfA(), room.left - halfA())).toDouble());
+  o.b = tidy(snap(o.b).clamp(halfB(), math.max(halfB(), room.right - halfB())).toDouble());
 }
 
 /// Rooms: `model/rooms/<id>/room.json`.

@@ -767,7 +767,8 @@ void main() {
       // ignore: invalid_use_of_protected_member
       s.setState(() => s.selected = id);
       await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('Turn'));
+      if (find.byKey(const ValueKey('turn-right')).evaluate().isEmpty) continue; // on a wall
+      await tester.tap(find.byKey(const ValueKey('turn-right')));
       await tester.pump();
       keepsRules(tester);
     }
@@ -914,5 +915,55 @@ void main() {
     await tester.pump();
     final d = room().objects.lastWhere((o) => o.kind == 'door');
     expect((openingWall(d), d.z), ('left', 0.0));
+  });
+
+  testWidgets('editing: turning to the degree with R, Alt+R, the slider, or two fingers on a thing held; Undo takes a turn back whole', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    final s = page(tester);
+    final rack = s.room.object('rack-right')!;
+    final r0 = rack.rot;
+    // ignore: invalid_use_of_protected_member
+    s.setState(() => s.selected = rack.id);
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.pump();
+    double rot() => page(tester).room.object('rack-right')!.rot;
+    expect(rot(), (r0 + 15) % 360);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.pump();
+    expect(rot(), (r0 + 16) % 360);
+    expect(find.text('${((r0 + 16) % 360).round()}°'), findsOneWidget);
+    // The slider, dragged, is one step in the history.
+    final undoBefore = page(tester).canUndo;
+    await tester.drag(find.byKey(const ValueKey('turn-slider')), const Offset(-60, 0));
+    await tester.pump();
+    final slid = rot();
+    expect(slid, isNot((r0 + 16) % 360));
+    expect(undoBefore, isTrue);
+    page(tester).undo();
+    await tester.pump();
+    expect(rot(), (r0 + 16) % 360);
+    keepsRules(tester);
+    // Two fingers: the first holds the rack, the second twists it.
+    final c = at(tester, (page(tester).room.object('rack-right')!.a, page(tester).room.object('rack-right')!.b, rack.h));
+    final g1 = await tester.startGesture(c, pointer: 1);
+    await g1.moveBy(const Offset(0, 25));
+    await tester.pump();
+    final g2 = await tester.startGesture(c + const Offset(80, 0), pointer: 2);
+    await tester.pump();
+    await g2.moveTo(c + const Offset(0, 80)); // a quarter turn around the first finger
+    await tester.pump();
+    await g2.up();
+    await g1.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    final twisted = rot();
+    expect((twisted - (r0 + 16) % 360).abs(), greaterThan(20));
+    expect(twisted % 5, 0);
+    keepsRules(tester);
   });
 }
