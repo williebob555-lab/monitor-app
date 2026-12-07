@@ -23,6 +23,7 @@ import 'pixels.dart';
 import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
+import 'acks.dart';
 import 'up_close.dart';
 
 const _musicPlacements = <(String, String, double, double, String?)>[
@@ -71,6 +72,7 @@ RoomLive liveFrom(AppState st) => RoomLive(
       notes: (id) => _notes(st, id),
       arrived: (id) => _arrived(st, id),
       latency: () => linkOf(st.reports[st.host.id], (id) => st.statusOf(id)?.fresh == true),
+      seen: (id, level) => Acks.levelSeen(st.folder.exists ? st.folder.root : null, id, level),
     );
 
 /// How quick [r]'s links to the devices that are up ([up]) are: the
@@ -129,6 +131,8 @@ List<String> _notes(AppState st, String id) {
         for (final line in firedLines(st.folder.root, rule)) {
           final t = line['t'], subject = line['subject'];
           if (t is! num || subject is! String) continue;
+          // Seen to with "Got it": put away.
+          if (Acks.noteSeen(st.folder.root, subject, t)) continue;
           if (now.difference(DateTime.fromMillisecondsSinceEpoch((t * 1000).round())) > _noteFor) continue;
           final words = line['notify'] ?? line['why'] ?? line['name'];
           final ago = now.difference(DateTime.fromMillisecondsSinceEpoch((t * 1000).round()));
@@ -1277,6 +1281,37 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     }
   }
 
+  /// The devices [o] (or [id] on it) shows trouble or notes about that
+  /// you haven't seen to yet, and the level each is at.
+  Map<String, Level?> unseenAbout(RoomObject o, String? id) {
+    final ids = <String>{
+      ?id,
+      if (id == null && o.kind == 'rack') for (final s in o.slots) ?s.observes,
+    };
+    for (final h in [...ids]) {
+      ids.addAll(live.services(h));
+    }
+    return {
+      for (final d in ids)
+        if (live.level(d) case final l when (l == Level.warn || l == Level.fault) && !live.seen(d, l!) || live.notes(d).isNotEmpty) d: l,
+    };
+  }
+
+  /// "Got it": the notes and "!" for [devices] go away until something new
+  /// happens (Wilson 2026-12-07: statuses "should go away when I address
+  /// them").
+  void gotIt(Map<String, Level?> devices) {
+    if (!st.folder.exists) return;
+    try {
+      Acks.add(st.folder.root, st.host.id, devices);
+    } catch (e) {
+      _notify('Could not save that: $e');
+      return;
+    }
+    _noteCache = null;
+    setState(() {});
+  }
+
   /// Writes the room to the shared folder (a new revision).
   void save() {
     final s = store;
@@ -2042,6 +2077,7 @@ class _InfoCard extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: [
+                if (page.unseenAbout(object, id) case final todo when todo.isNotEmpty) PxButton('Got it', key: const ValueKey('got-it'), onPressed: () => page.gotIt(todo)),
                 if (id != null && (st.reports[id] != null || st.things[id] != null)) PxButton('Everything', quiet: true, onPressed: () => page._openDetails(id)),
                 PxButton('Back', quiet: true, onPressed: page.crate != null ? page.clearCrate : page.back),
                 if (open != null) PxButton(object.kind == 'cabinet' || object.kind == 'file-cabinet' ? 'Open the files' : 'Open its page', onPressed: () => page.openPage(open)),

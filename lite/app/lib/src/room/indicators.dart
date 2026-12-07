@@ -1,9 +1,7 @@
 import 'dart:math' as math;
 
-import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
-import 'pixels.dart';
 import 'scene.dart';
 
 /// The living status signs on things in the room (Wilson 2026-12-01 and
@@ -127,249 +125,172 @@ const slowLink = 150.0;
 /// How long a capsule takes to shoot up after new readings arrive.
 const capsuleFor = Duration(milliseconds: 2400);
 
-/// Paints [signs] on the art grid (one unit = [u] art px), [t] the
-/// animation turn from 0 to 1. Called after the scene, centred canvas.
-void paintSigns(Canvas c, Room room, RoomCamera cam, List<Sign> signs, double t, {double u = 2}) {
-  // Per object, signs side by side over its top, a rack's per unit.
-  final perObject = <RoomObject, int>{};
+/// A piece of a sign as a solid in the scene: real size, hidden behind
+/// what stands in front of it, outlined like everything else (Wilson
+/// 2026-12-07: "If there are any temporary status indicators they should
+/// essentially be physical objects with size and width", and no floating
+/// icons).
+typedef SignSolid = ({SceneBox box, String ramp, int step, bool glow});
+
+/// The solids [signs] are made of now ([t] the animation turn, 0 to 1),
+/// each on the thing it is about: [onto] gives the thing for a sign (a
+/// rack's unit for a device in a rack).
+List<(RoomObject, SignSolid)> signSolids(Room room, List<Sign> signs, double t, {RoomObject Function(Sign s)? onto}) {
+  final out = <(RoomObject, SignSolid)>[];
+  final leds = <RoomObject, int>{}, notes = <RoomObject, int>{};
   for (final s in signs) {
-    final n = perObject[s.object] = (perObject[s.object] ?? 0) + 1;
-    final top = room.baseOf(s.object) + s.object.h;
-    final (x, y, _) = cam.project((s.object.a, s.object.b, top));
-    // Spread: +1, -1, +2, -2 ... steps of 16 units from the centre,
-    // which stays clear for the floating "!".
-    final k = n;
-    final dx = (k.isOdd ? (k + 1) ~/ 2 : -(k ~/ 2)) * 16 * u;
-    final ox = (x + dx + (s.slot * 3 * u)).roundToDouble(), oy = y.roundToDouble();
+    final o = onto?.call(s) ?? s.object;
+    final g = _Frame(room, o);
+    void add(SceneBox b, String ramp, int step, {bool glow = false}) => out.add((o, (box: b, ramp: ramp, step: step, glow: glow)));
+    // A status light on its face: a row of them from the right.
+    void led(String ramp, int step, {bool on = true}) {
+      final i = leds[o] = (leds[o] ?? 0) + 1;
+      final b = g.led(i);
+      if (b != null) add(b, on ? ramp : 'grey', on ? step : 1, glow: on);
+    }
+
     switch (s.kind) {
       case SignKind.ups:
-        _ups(c, ox, oy - 10 * u, u, s.value!, s.on, t);
+        // Five cells across its front, lit as far as its charge; on
+        // battery the last one blinks.
+        final cells = (s.value! / 20).ceil().clamp(0, 5);
+        final colour = s.value! < 35 ? 'red' : s.on ? 'amber' : 'green';
+        for (var i = 0; i < 5; i++) {
+          final lit = i < cells && !(s.on && i == cells - 1 && t < 0.5);
+          final b = g.front(-50 + i * 25.0, g.o.h / 2 - 6, 18, 12, depth: 3);
+          add(b, lit ? colour : 'grey', lit ? 3 : 1, glow: lit);
+        }
       case SignKind.jar:
-        _jar(c, ox, oy, u, s.value!);
+        // A real glass jar standing at the back corner of its top, filled
+        // as far as its disk is.
+        if (g.o.w < 140 || g.o.d < 140 || const {'laptop', 'phone', 'tablet', 'unit'}.contains(g.o.kind)) {
+          led(s.value! >= 95 ? 'red' : s.value! >= 85 ? 'amber' : 'blue', 4);
+          break;
+        }
+        const d = 70.0, tall = 100.0;
+        final fill = (tall * s.value! / 100).clamp(6.0, tall);
+        final colour = s.value! >= 95 ? 'red' : s.value! >= 85 ? 'amber' : 'blue';
+        final (x, y) = (-g.o.w / 2 + 55, -g.o.d / 2 + 55);
+        add(g.top(x, y, d, d, fill, prim: 'cylinder'), colour, 3);
+        if (fill < tall) add(g.top(x, y, d, d, tall - fill, up: fill, prim: 'cylinder'), 'grey', 9);
+        add(g.top(x, y, d * 0.8, d * 0.8, 14, up: tall, prim: 'cylinder'), 'amber', 2); // the lid
       case SignKind.zzz:
-        _zzz(c, ox, oy, u, t);
+        // Asleep: a light breathing slowly.
+        led('blue', t < 0.5 ? 3 : 5);
       case SignKind.smoke:
-        _smoke(c, ox, oy, u, t);
+        // Puffs of smoke out of its top, rising and growing.
+        for (var i = 0; i < 3; i++) {
+          final p = (t + i / 3) % 1;
+          final size = 40 + p * 70;
+          add(g.top(math.sin((p + i) * math.pi) * 40, 0, size, size, size, up: 20 + p * 420), 'grey', p < 0.5 ? 6 : 5);
+        }
       case SignKind.note:
-        _note(c, ox, oy - 4 * u, u, s.text!.hashCode);
+        // A sticky note stuck flat on its front, up near the top.
+        final i = notes[o] = (notes[o] ?? 0) + 1;
+        final size = math.min(90.0, math.min(g.o.w * 0.4, g.o.h * 0.6));
+        if (size < 30 || g.o.h < 60) {
+          add(g.top(-g.o.w / 4 + (i - 1) * 30, 0, math.min(70.0, g.o.w * 0.4), math.min(70.0, g.o.d * 0.5), 2), 'amber', 4);
+        } else {
+          add(g.front(-g.o.w / 2 + size / 2 + 15 + (i - 1) * (size * 0.35), g.o.h - size - 20 - (i - 1) * 12, size, size, depth: 2), 'amber', 4);
+        }
       case SignKind.fan:
-        _fan(c, ox, oy - 6 * u, u, t, s.value!);
+        // Busy: an activity light, blinking faster the busier it is.
+        final rate = 2 + (s.value! / 100 * 6).round();
+        led('green', 4, on: (t * rate).floor().isEven);
       case SignKind.heat:
-        _heat(c, (x).roundToDouble(), oy, u, t);
+        led('red', t < 0.5 ? 3 : 4);
       case SignKind.packets:
-        _packets(c, ox, oy, u, t, s.value!);
+        // Traffic: a network light flickering.
+        led('cyan', 4, on: (t * 12).floor() % 3 != 0);
       case SignKind.capsule:
-        _capsule(c, (x).roundToDouble(), oy, u, s.value!);
+        // New readings in: a capsule shooting up out of its top.
+        add(g.top(0, 0, 40, 40, 80, up: s.value! * 520, prim: 'cylinder'), 'cyan', 4);
       case SignKind.battery:
-        _battery(c, ox, oy - 6 * u, u, s.value!, s.on, t);
+        // Its own battery, as a bar on its screen (or front).
+        final length = (g.o.w * 0.6 * s.value! / 100).clamp(12.0, g.o.w * 0.6);
+        final colour = s.on ? 'green' : 'red';
+        if (!(!s.on && t < 0.5)) add(g.top(-g.o.w * 0.3 + length / 2, 0, length, math.min(24.0, g.o.d * 0.3), 3), colour, 3, glow: true);
       case SignKind.radio:
-        _radio(c, ox, oy - 8 * u, u, t, s.value, s.on);
+        // The desk radio's light: green when the links are quick, amber
+        // when slow, flickering red when one that is up can't be reached.
+        final ms = s.value;
+        if (s.on) {
+          led('red', 3, on: (t * 14).floor() % 4 != 0);
+        } else {
+          led(ms != null && ms <= 80 ? 'green' : 'amber', 4);
+        }
       case SignKind.wilt:
-        _wilt(c, (x).roundToDouble(), oy, u, t);
+        // Brown leaves dropping off the plant to the floor.
+        for (var i = 0; i < 3; i++) {
+          final p = (t + i / 3) % 1;
+          final down = room.baseOf(g.o) + g.o.h * (1 - p);
+          add(g.at((i - 1) * g.o.w * 0.3 + math.sin(p * 9 + i) * 30, g.o.d * 0.3, 34, 34, 8, z: down - room.baseOf(g.o)), 'amber', p < 0.5 ? 2 : 1);
+        }
     }
   }
+  return out;
 }
 
-void _rect(Canvas c, double x, double y, double w, double h, Color colour) => c.drawRect(Rect.fromLTWH(x, y, w, h), fill(colour));
+/// The "!" for something in trouble, as a solid: a red (or amber) "!"
+/// standing on its top, turning slowly, never hanging in the air.
+List<SignSolid> alertSolids(Room room, RoomObject o, Level level, double t) {
+  final g = _Frame(room, o);
+  final turn = t * 360;
+  final ramp = level == Level.fault ? 'red' : 'amber';
+  SceneBox part(double up, double h, double w) => SceneBox(
+      object: o, part: 'sign', a: o.a, b: o.b, z: g.base + o.h + up, w: w, d: 24, h: h, rot: (o.rot + turn) % 360);
+  return [
+    (box: part(0, 16, 70), ramp: 'grey', step: 2, glow: false), // its foot
+    (box: part(16, 46, 46), ramp: ramp, step: 3, glow: true),
+    (box: part(62, 22, 10), ramp: 'grey', step: 2, glow: false), // the pin the bar is on
+    (box: part(84, 160, 46), ramp: ramp, step: 3, glow: true),
+  ];
+}
 
-/// A battery on its side, 14 x 7 units, centred on ([x], [y]).
-void _ups(Canvas c, double x, double y, double u, double charge, bool onBattery, double t) {
-  final l = x - 7 * u, top = y - 3.5 * u;
-  _rect(c, l - u, top - u, 16 * u, 9 * u, px('grey', 0)); // ink outline
-  _rect(c, l, top, 14 * u, 7 * u, px('grey', 9));
-  _rect(c, l + 14 * u, top + 2 * u, 1.5 * u, 3 * u, px('grey', 9)); // the nub
-  _rect(c, l + u, top + u, 12 * u, 5 * u, px('grey', 1));
-  final cells = (charge / 20).ceil().clamp(0, 5);
-  final low = charge < 35;
-  for (var i = 0; i < cells; i++) {
-    final last = i == cells - 1;
-    // On battery the last cell blinks: it is draining.
-    if (onBattery && last && t < 0.5) continue;
-    final colour = low ? px('red', 3) : onBattery ? px('amber', 3) : px('green', 3);
-    _rect(c, l + u + i * 2.4 * u + 0.2 * u, top + u, 2 * u, 5 * u, colour);
+/// Places on a thing: its front face, its top, as solids in the room.
+class _Frame {
+  _Frame(Room room, this.o) : base = room.baseOf(o) {
+    final r = o.rot * math.pi / 180;
+    f = (math.sin(r), math.cos(r));
+    x = (-f.$2, f.$1);
   }
-  if (!onBattery) {
-    // A bolt over it: mains power.
-    final bx = x - u, by = top - 6 * u;
-    final bolt = px('amber', 4);
-    _rect(c, bx + u, by, u, u, bolt);
-    _rect(c, bx, by + u, 2 * u, u, bolt);
-    _rect(c, bx - u, by + 2 * u, 3 * u, u, bolt);
-    _rect(c, bx, by + 3 * u, u, u, bolt);
-    _rect(c, bx - u, by + 4 * u, u, u, bolt);
-  }
-}
+  final RoomObject o;
+  final double base;
+  late final (double, double) f, x;
 
-/// A glass jar standing at ([x], [y]), 9 x 12 units, filled to [pct].
-void _jar(Canvas c, double x, double y, double u, double pct) {
-  final l = x - 4.5 * u, top = y - 12 * u;
-  _rect(c, l - u, top + u, 11 * u, 12 * u, px('grey', 0));
-  _rect(c, l + u, top - u, 7 * u, 3 * u, px('grey', 0));
-  _rect(c, l + 1.5 * u, top - 0.0, 6 * u, 2 * u, px('amber', 2)); // a screw lid
-  _rect(c, l + 1.5 * u, top + 0.5 * u, 6 * u, 0.5 * u, px('amber', 3));
-  _rect(c, l, top + 2 * u, 9 * u, 10 * u, px('grey', 8)); // glass
-  _rect(c, l + u, top + 3 * u, 7 * u, 8 * u, px('grey', 2));
-  final h = (8 * u * pct / 100).roundToDouble();
-  final colour = pct >= 95 ? px('red', 3) : pct >= 85 ? px('amber', 3) : px('blue', 4);
-  _rect(c, l + u, top + 11 * u - h, 7 * u, h, colour);
-  // A glint down the glass.
-  _rect(c, l + 1.5 * u, top + 3.5 * u, u, 5 * u, px('grey', 11).withValues(alpha: 0.7));
-}
+  /// A box [w] x [d] x [h] with its bottom centre [across] mm to the right
+  /// of the middle, [forward] mm toward its front, [z] mm up from its
+  /// bottom.
+  SceneBox at(double across, double forward, double w, double d, double h, {double z = 0, String prim = 'box'}) => SceneBox(
+      object: o,
+      part: 'sign',
+      a: o.a + x.$1 * across + f.$1 * forward,
+      b: o.b + x.$2 * across + f.$2 * forward,
+      z: base + z,
+      w: w,
+      d: d,
+      h: h,
+      rot: o.rot,
+      prim: prim,
+      sides: 10);
 
-/// Three Z's drifting up and fading, one after another.
-void _zzz(Canvas c, double x, double y, double u, double t) {
-  for (var i = 0; i < 3; i++) {
-    final p = (t + i / 3) % 1;
-    final dot = (u * (0.8 + p * 0.9)).roundToDouble().clamp(1.0, 4 * u);
-    final colour = Color.lerp(px('blue', 5), px('grey', 3), p)!;
-    final zx = x + (p * 10 * u) + 2 * u, zy = y - 6 * u - p * 22 * u;
-    pixelText(c, 'Z', zx.roundToDouble(), zy.roundToDouble(), dot, colour, font: font3x5);
-  }
-}
+  /// On its front face, standing out [depth] mm, its bottom [up] mm up.
+  SceneBox front(double across, double up, double w, double h, {double depth = 2}) => at(across, o.d / 2 + depth / 2, w, depth, h, z: up);
 
-/// Puffs of smoke rising and spreading.
-void _smoke(Canvas c, double x, double y, double u, double t) {
-  for (var i = 0; i < 4; i++) {
-    final p = (t + i / 4) % 1;
-    final r = (2 + p * 4) * u;
-    final px0 = x + math.sin((p + i) * math.pi) * 4 * u, py0 = y - 4 * u - p * 26 * u;
-    final colour = Color.lerp(px('grey', 6), px('grey', 3), p)!.withValues(alpha: 1 - p * 0.6);
-    // A chunky round puff: a plus of squares.
-    _rect(c, (px0 - r).roundToDouble(), (py0 - r / 2).roundToDouble(), (2 * r).roundToDouble(), r.roundToDouble(), colour);
-    _rect(c, (px0 - r / 2).roundToDouble(), (py0 - r).roundToDouble(), r.roundToDouble(), (2 * r).roundToDouble(), colour);
-  }
-}
+  /// Standing on its top.
+  SceneBox top(double across, double forward, double w, double d, double h, {double up = 0, String prim = 'box'}) =>
+      at(across, forward, w, d, h, z: o.h + up, prim: prim);
 
-/// A sticky note, 10 x 10 units, tilted a little by its words' hash.
-void _note(Canvas c, double x, double y, double u, int seed) {
-  final l = x - 5 * u, top = y - 10 * u;
-  _rect(c, l - u, top - u, 12 * u, 12 * u, px('grey', 0));
-  _rect(c, l, top, 10 * u, 10 * u, px('amber', 4));
-  _rect(c, l, top, 10 * u, 2 * u, px('amber', 3)); // the sticky strip
-  // Scribbled lines.
-  for (var i = 0; i < 3; i++) {
-    final w = (5 + (seed >> (i * 3)) % 3) * u;
-    _rect(c, l + 1.5 * u, top + (3.5 + i * 2) * u, w, u, px('grey', 3));
-  }
-  // The folded corner.
-  _rect(c, l + 8 * u, top + 8 * u, 2 * u, 2 * u, px('amber', 2));
-}
-
-/// A fan in its square frame, the blades turning faster the busier.
-void _fan(Canvas c, double x, double y, double u, double t, double busy) {
-  _rect(c, x - 6 * u, y - 6 * u, 12 * u, 12 * u, px('grey', 0));
-  _rect(c, x - 5 * u, y - 5 * u, 10 * u, 10 * u, px('grey', 5));
-  _rect(c, x - 4 * u, y - 4 * u, 8 * u, 8 * u, px('grey', 1));
-  // 2 to 6 turns per loop, as busy as it is: four blades as squares
-  // stepped round the hub.
-  final turns = (2 + busy / 25).floor();
-  final a = t * turns * 2 * math.pi;
-  for (var i = 0; i < 4; i++) {
-    final b = a + i * math.pi / 2;
-    for (var r = 1; r <= 3; r++) {
-      _rect(c, (x + math.cos(b + r * 0.25) * r * u - u / 2).roundToDouble(), (y + math.sin(b + r * 0.25) * r * u - u / 2).roundToDouble(), u, u, px('grey', 9));
+  /// The [i]th status light (from 1), right to left near the top of its
+  /// front; on the top near the front edge for flat things.
+  SceneBox? led(int i) {
+    const size = 18.0;
+    if (o.h < 60) {
+      if (o.w < size * (i + 1)) return null;
+      return top(o.w / 2 - 20 - (i - 1) * 26, o.d / 2 - 16, size, size, 3);
     }
-  }
-  _rect(c, x - u / 2, y - u / 2, u, u, px('grey', 11));
-}
-
-/// Heat shimmer: wavy, faint warm strokes rising off the top.
-void _heat(Canvas c, double x, double y, double u, double t) {
-  for (var i = 0; i < 3; i++) {
-    final cx = x + (i - 1) * 5 * u;
-    for (var k = 0; k < 6; k++) {
-      final p = ((t * 2 + k / 6 + i / 3) % 1);
-      final wx = cx + math.sin((p * 2 + i) * math.pi * 2) * 1.5 * u;
-      final wy = y - 2 * u - p * 22 * u;
-      _rect(c, wx.roundToDouble(), wy.roundToDouble(), 1.5 * u, 2 * u, px('amber', 3).withValues(alpha: 0.85 * (1 - p)));
-    }
-  }
-}
-
-/// Dots streaming up and out: one stream per order of magnitude of
-/// traffic from 16 KB/s.
-void _packets(Canvas c, double x, double y, double u, double t, double bps) {
-  final streams = (math.log(bps / (16 * 1024)) / math.ln10 + 1).floor().clamp(1, 4);
-  for (var sIdx = 0; sIdx < streams; sIdx++) {
-    final dir = sIdx.isEven ? 1.0 : -1.0;
-    for (var k = 0; k < 4; k++) {
-      final p = (t * 2 + k / 4 + sIdx * 0.13) % 1;
-      final dx = dir * (3 + sIdx * 2) * u * p * 4, dy = -p * 18 * u - sIdx * 2 * u;
-      _rect(c, (x + dx).roundToDouble(), (y - 3 * u + dy).roundToDouble(), u, u, sIdx.isEven ? px('cyan', 4) : px('green', 4));
-    }
-  }
-}
-
-/// A capsule shooting up a short glass tube: readings just came in.
-void _capsule(Canvas c, double x, double y, double u, double p) {
-  final tubeTop = y - 30 * u;
-  _rect(c, x - 3 * u, tubeTop, 6 * u, 26 * u, px('grey', 8).withValues(alpha: 0.35 * (1 - p)));
-  final cy = y - 6 * u - p * 26 * u;
-  _rect(c, x - 3 * u, cy - 5 * u, 6 * u, 7 * u, px('grey', 0));
-  _rect(c, x - 2 * u, cy - 4 * u, 4 * u, 5 * u, px('green', 3));
-  _rect(c, x - 2 * u, cy - 4 * u, 4 * u, u, px('grey', 10));
-}
-
-/// A small upright battery, 6 x 10 units: its charge, a bolt while
-/// charging, a blinking red cell when low.
-void _battery(Canvas c, double x, double y, double u, double pct, bool charging, double t) {
-  final l = x - 3 * u, top = y - 5 * u;
-  _rect(c, l - u, top - u, 8 * u, 12 * u, px('grey', 0));
-  _rect(c, l + 1.5 * u, top - 2 * u, 3 * u, 1.5 * u, px('grey', 9)); // the nub
-  _rect(c, l, top, 6 * u, 10 * u, px('grey', 9));
-  _rect(c, l + u, top + u, 4 * u, 8 * u, px('grey', 1));
-  final low = pct < 20 && !charging;
-  if (!(low && t < 0.5)) {
-    final h = math.max(2 * u, (8 * u * pct / 100).roundToDouble());
-    _rect(c, l + u, top + 9 * u - h, 4 * u, h, low ? px('red', 3) : charging ? px('green', 3) : px('blue', 4));
-  }
-  if (charging) {
-    // The bolt beside it climbs a little while it charges.
-    final bx = x + 6 * u, by = top + 1 * u - (t * 2 * u).roundToDouble();
-    final bolt = px('amber', 4);
-    _rect(c, bx + u, by, u, u, bolt);
-    _rect(c, bx, by + u, 2 * u, u, bolt);
-    _rect(c, bx - u, by + 2 * u, 3 * u, u, bolt);
-    _rect(c, bx, by + 3 * u, u, u, bolt);
-    _rect(c, bx - u, by + 4 * u, u, u, bolt);
-  }
-}
-
-/// Sound waves off a speaker: three steps of arc for a quick link, fewer
-/// as it slows, pulsing outward; grey static hissing over them when a
-/// device that is up can't be reached or the link is slow.
-void _radio(Canvas c, double x, double y, double u, double t, double? ms, bool hiss) {
-  final waves = ms == null ? 0 : ms <= 30 ? 3 : ms <= 80 ? 2 : 1;
-  final wave = px('blue', 5);
-  for (var i = 0; i < waves; i++) {
-    // Each arc a chunky ")" of squares, the outer ones fainter, and the
-    // pulse running outward.
-    final r = (3 + i * 3) * u;
-    final pulse = ((t * 3).floor() % 3) == i;
-    final colour = (pulse ? px('blue', 6) : wave).withValues(alpha: 1 - i * 0.2);
-    // Solid: one square per unit of height, so the arc has no gaps.
-    for (var dy = -(r * 0.7 / u).floor() * u; dy <= r * 0.7; dy += u) {
-      final dx = math.sqrt(math.max(0, r * r - dy * dy));
-      _rect(c, (x + dx).roundToDouble(), (y + dy).roundToDouble(), u, u, colour);
-    }
-  }
-  if (hiss) {
-    // Static: a scatter of grey specks that changes every frame step.
-    final rnd = math.Random((t * 12).floor());
-    for (var i = 0; i < 10; i++) {
-      final sx = x + (rnd.nextDouble() * 12 - 1) * u, sy = y + (rnd.nextDouble() * 10 - 5) * u;
-      _rect(c, sx.roundToDouble(), sy.roundToDouble(), u, u, px('grey', rnd.nextBool() ? 8 : 5));
-    }
-  }
-}
-
-/// Brown leaves dropping off a plant, swaying as they fall.
-void _wilt(Canvas c, double x, double y, double u, double t) {
-  for (var i = 0; i < 3; i++) {
-    final p = (t + i / 3) % 1;
-    final lx = x + (i - 1) * 6 * u + math.sin(p * math.pi * 3 + i) * 3 * u, ly = y + 2 * u + p * 24 * u;
-    final colour = Color.lerp(px('amber', 2), px('grey', 3), p)!;
-    _rect(c, lx.roundToDouble(), ly.roundToDouble(), 2 * u, u, colour);
-    _rect(c, (lx + u).roundToDouble(), (ly + u).roundToDouble(), u, u, colour);
+    final across = o.w / 2 - 25 - (i - 1) * 26;
+    if (across < -o.w / 2 + size) return null;
+    return front(across, math.max(10, o.h - 45), size, size, depth: 4);
   }
 }

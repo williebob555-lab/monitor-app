@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
@@ -40,6 +41,15 @@ class RoomPalette extends StatefulWidget {
 }
 
 class _RoomPaletteState extends State<RoomPalette> {
+  final _strip = ScrollController(), _tabs = ScrollController();
+
+  @override
+  void dispose() {
+    _strip.dispose();
+    _tabs.dispose();
+    super.dispose();
+  }
+
   /// The group shown, or null for everything.
   String? group;
   String query = '';
@@ -89,13 +99,16 @@ class _RoomPaletteState extends State<RoomPalette> {
                             decoration: const InputDecoration(isDense: true, hintText: 'Find a thing', border: InputBorder.none),
                             onChanged: (v) => setState(() => query = v),
                           )
-                        : ListView(
+                        : SideWheel(
+                            controller: _tabs,
+                            child: ListView(
+                            controller: _tabs,
                             scrollDirection: Axis.horizontal,
                             children: [
                               _tab('All', group == null, () => setState(() => group = null)),
                               for (final (name, _) in widget.catalog.groups) _tab(name, group == name, () => setState(() => group = name)),
                             ],
-                          ),
+                          )),
                   ),
                   if (widget.onDoor != null)
                     IconButton(tooltip: 'Add a door', visualDensity: VisualDensity.compact, icon: const Icon(Icons.door_front_door_outlined, size: 18), onPressed: widget.onDoor),
@@ -125,11 +138,15 @@ class _RoomPaletteState extends State<RoomPalette> {
                       itemCount: items.length,
                       itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i]), root: widget.root, inGrid: true),
                     )
-                  : GridView.builder(
-                      scrollDirection: Axis.horizontal,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: 6, crossAxisSpacing: 6, mainAxisExtent: _Tile.width),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i]), root: widget.root),
+                  : SideWheel(
+                      controller: _strip,
+                      child: GridView.builder(
+                        controller: _strip,
+                        scrollDirection: Axis.horizontal,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: 6, crossAxisSpacing: 6, mainAxisExtent: _Tile.width),
+                        itemCount: items.length,
+                        itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i]), root: widget.root),
+                      ),
                     ),
             ),
           ],
@@ -293,4 +310,31 @@ class ShapeThumb extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A sideways list that a mouse wheel or trackpad scrolls too, with a
+/// scrollbar to drag (Wilson 2026-12-07: "there's no way to scroll on
+/// computer").
+class SideWheel extends StatelessWidget {
+  const SideWheel({super.key, required this.controller, required this.child});
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerSignal: (e) {
+          if (e is! PointerScrollEvent || !controller.hasClients) return;
+          final p = controller.position;
+          // Up/down on a wheel moves it along; a trackpad's sideways
+          // swipe already does.
+          final by = e.scrollDelta.dy.abs() > e.scrollDelta.dx.abs() ? e.scrollDelta.dy : e.scrollDelta.dx;
+          if (by == 0) return;
+          GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+            controller.jumpTo((p.pixels + by).clamp(p.minScrollExtent, p.maxScrollExtent));
+          });
+        },
+        // A mouse drag on a tile carries it into the room, so the mouse
+        // scrolls with the wheel and the bar instead.
+        child: Scrollbar(controller: controller, thumbVisibility: true, interactive: true, child: child),
+      );
 }
