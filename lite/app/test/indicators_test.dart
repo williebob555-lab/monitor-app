@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/src/room/indicators.dart';
+import 'package:monitor_lite/src/room/room_page.dart';
 import 'package:monitor_lite/src/room/scene.dart';
 
 void main() {
@@ -63,5 +64,61 @@ void main() {
     );
     final kinds = {for (final s in signsIn(room, live)) '${s.device}/${s.kind.name}'};
     expect(kinds, {'a/fan', 'a/heat', 'a/packets', 'b/heat', 'b/capsule'});
+  });
+
+  test('third batch: a charging or low battery, a desk radio for link speed that hisses, a plant that wilts on a fault', () {
+    final room = Room(id: 'r', name: 'R', left: 3000, right: 3000, height: 2500)
+      ..objects.addAll([
+        thing('pixel', 'phone', observes: 'pixel'),
+        thing('tab', 'tablet', observes: 'tab'),
+        thing('lap', 'laptop', observes: 'lap'),
+        thing('spk', 'speaker'),
+        thing('fern', 'desk-plant'),
+        thing('nas', 'computer', observes: 'beta'),
+      ]);
+    final values = <String, Map<String, Object?>>{
+      'pixel': {'battery.pct': 55.0, 'battery.charging': true},
+      'tab': {'battery.pct': 12.0, 'battery.charging': false},
+      'lap': {'battery.pct': 80.0, 'battery.charging': false},
+    };
+    var level = Level.ok;
+    var link = (ms: 12.0 as double?, lost: 0);
+    RoomLive live() => RoomLive(
+          level: (id) => id == 'beta' ? level : Level.ok,
+          value: (id, key) => values[id]?[key],
+          name: (_) => null,
+          latency: () => link,
+        );
+    String said(Sign s) => '${s.object.id}/${s.kind.name}';
+    var signs = signsIn(room, live());
+    expect(signs.map(said).toSet(), {'pixel/battery', 'tab/battery', 'spk/radio'});
+    expect(signs.firstWhere((s) => s.object.id == 'pixel').on, isTrue);
+    expect(signs.firstWhere((s) => s.kind == SignKind.radio).on, isFalse);
+    // A device that is up answers nothing: the radio hisses. A fault:
+    // the plant drops leaves.
+    link = (ms: 40.0, lost: 1);
+    level = Level.fault;
+    signs = signsIn(room, live());
+    expect(signs.firstWhere((s) => s.kind == SignKind.radio).on, isTrue);
+    expect(signs.map(said), contains('fern/wilt'));
+    // Slow is a hiss too.
+    link = (ms: 400.0, lost: 0);
+    expect(signsIn(room, live()).firstWhere((s) => s.kind == SignKind.radio).on, isTrue);
+  });
+
+  test('the radio hears links only to devices that are up', () {
+    final r = Report.tryParse({
+      'v': 1, 'id': 'me', 'name': 'me', 'kind': 'computer', 't': 1,
+      'peers': {
+        'a': {'tcp': 'open', 'ping': 20},
+        'b': {'tcp': 'open', 'tcpMs': 60},
+        'c': {'tcp': 'timeout'},
+        'asleep': {'tcp': 'timeout'},
+      },
+    })!;
+    final l = linkOf(r, (id) => id != 'asleep')!;
+    expect(l.ms, 60);
+    expect(l.lost, 1);
+    expect(linkOf(r, (_) => false), isNull);
   });
 }
