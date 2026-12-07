@@ -124,10 +124,16 @@ class RoomPainter extends CustomPainter {
     this.thumb = false,
     this.priceTags = const {},
     this.crate,
+    this.rackTarget,
   });
 
   /// The container picked on a poster up close: its row is framed.
   final String? crate;
+
+  /// While arranging: rack gear on its way into a rack, or a unit being
+  /// moved in one: the rack and the units it would take, outlined on the
+  /// rack's front (the free units are outlined faintly).
+  final (String, int, int)? rackTarget;
 
   final Room room;
   final RoomCamera cam;
@@ -283,6 +289,7 @@ class RoomPainter extends CustomPainter {
       }
     }
     if (!editing && !thumb) _signs(objects, owners, hosts, surfaces);
+    if (editing && !thumb) overlays.add(() => _rackUnits(canvas));
     final scale = pixel > 0 ? 1 / pixel : 1.0;
     if (!thumb) _priceTags(owners, surfaces);
     _cables(surfaces, owners.length, scale);
@@ -614,6 +621,29 @@ class RoomPainter extends CustomPainter {
     c.clipRect(Rect.fromLTWH(0, 0, f.width, f.height));
     draw(c, f.width, f.height);
     c.restore();
+  }
+
+  /// The units of each rack while arranging: free ones faintly outlined,
+  /// the ones gear is headed for in cyan.
+  void _rackUnits(Canvas c) {
+    for (final rack in room.objects) {
+      final n = rack.units;
+      if (rack.kind != 'rack' || n == null) continue;
+      Path quad(int lo, int hi) {
+        final q = slotQuad(room, rack, RackSlot(u: (lo, hi)))!;
+        final pts = [for (final p in q) cam.project(p)];
+        return Path()..addPolygon([for (final (x, y, _) in pts) Offset(x, y)], true);
+      }
+      final target = rackTarget != null && rackTarget!.$1 == rack.id ? rackTarget : null;
+      for (var u = 1; u <= n; u++) {
+        if (!rackFree(rack, u, u)) continue;
+        c.drawPath(quad(u, u), stroke(px('grey', 8).withValues(alpha: 0.55), 1.5));
+      }
+      if (target != null) {
+        c.drawPath(quad(target.$2, target.$3), fill(px('cyan', 3).withValues(alpha: 0.25)));
+        c.drawPath(quad(target.$2, target.$3), stroke(px('cyan', 4), 2));
+      }
+    }
   }
 
   // ---- status, as solids on the things themselves (Wilson 2026-12-07:

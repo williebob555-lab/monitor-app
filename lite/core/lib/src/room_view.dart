@@ -1290,3 +1290,77 @@ double shineOf(String color, [String? decor]) {
   if (metal.contains(color)) return 24;
   return 0;
 }
+
+// ---- mounting gear in a rack (Wilson 2026-12-07: "I also can't find a
+// good way to put equipment on rackmounts or rearrange their mounting") ----
+
+/// Whether [o] goes in a 19-inch rack: its shape is rack gear
+/// ([isRackGear]), or a rack panel's width with a front panel.
+bool mountsInRack(Room room, RoomObject o) {
+  if (o.kind == 'rack') return false;
+  if (o.extra['rack-unit'] is Map) return true;
+  final d = room.library.forObject(o.shape, o.kind);
+  return isRackGear(d) || (o.w >= 400 && o.w <= 483 && room.library.forRackSlot(product: o.shape) != null);
+}
+
+/// How many units [o] takes in a rack.
+int rackUnitsOf(RoomObject o) => switch (o.extra['rack-unit']) {
+      {'units': final int n} when n > 0 => n,
+      _ => math.max(1, (o.h / rackUnitMm - 0.05).ceil()),
+    };
+
+/// The unit of [rack]'s front under screen point ([x], [y]), or null.
+int? rackUnitAt(Room room, RoomObject rack, RoomCamera cam, double x, double y) {
+  final n = rack.units;
+  if (n == null) return null;
+  for (var u = 1; u <= n; u++) {
+    final q = slotQuad(room, rack, RackSlot(u: (u, u)));
+    if (q != null && _inside([for (final c in q) cam.project(c)], x, y)) return u;
+  }
+  return null;
+}
+
+/// Whether units [lo] to [hi] of [rack]'s front are free (but for [except]).
+bool rackFree(RoomObject rack, int lo, int hi, {RackSlot? except, String face = 'front'}) {
+  if (lo < 1 || hi > (rack.units ?? 0)) return false;
+  return rack.slots.every((s) => identical(s, except) || s.face != face || s.u.$2 < lo || s.u.$1 > hi);
+}
+
+/// The units [count] tall nearest to [at] (its bottom unit) that are
+/// free on [rack]'s front, or null when none are.
+(int, int)? rackSpotNear(RoomObject rack, int at, int count, {RackSlot? except}) {
+  final n = rack.units ?? 0;
+  for (var d = 0; d < n; d++) {
+    for (final lo in [at - d, at + d]) {
+      if (rackFree(rack, lo, lo + count - 1, except: except)) return (lo, lo + count - 1);
+    }
+  }
+  return null;
+}
+
+/// Mounts [o] in [rack] at units [u]: it becomes one of the rack's slots,
+/// keeping its name, what it observes and its model.
+RackSlot mountInRack(Room room, RoomObject rack, RoomObject o, (int, int) u) {
+  final was = o.extra['rack-unit'];
+  final s = RackSlot(
+      u: u, name: o.name, observes: o.observes, product: o.shape,
+      panel: was is Map ? was['panel'] as String? : null);
+  rack.slots.add(s);
+  room.objects.removeWhere((x) => x.id == o.id);
+  return s;
+}
+
+/// Takes [s] out of [rack] and stands it on the floor at ([a], [b]) as a
+/// thing of its own.
+RoomObject unmountFromRack(Room room, RoomObject rack, RackSlot s, double a, double b) {
+  final d = rackGearShape(room.library, s) ?? (s.product == null ? null : room.library.shapes[s.product]);
+  rack.slots.remove(s);
+  final o = RoomObject(
+      id: roomObjectId(room, d?.kind ?? 'box'), kind: d?.kind ?? 'box', name: s.name ?? d?.name ?? 'Rack unit', a: a, b: b,
+      w: d?.size.$1 ?? 482.6, d: d?.size.$2 ?? 300, h: d?.size.$3 ?? s.units * rackUnitMm, rot: rack.rot, observes: s.observes, shape: d?.id,
+      // Out of the rack it is still rack gear: it remembers its height in
+      // units and its panel art, so it can go back in as it was.
+      extra: {'rack-unit': {'units': s.units, if (s.panel != null) 'panel': s.panel}});
+  room.objects.add(o);
+  return o;
+}

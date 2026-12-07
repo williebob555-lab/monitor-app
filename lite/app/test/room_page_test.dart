@@ -795,4 +795,43 @@ void main() {
     expect(RoomPalette.full.value, isTrue);
     RoomPalette.full.value = false;
   });
+
+  testWidgets('editing: a rack unit drags up the rails to free units, out onto the floor, and back in', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    Room room() => page(tester).room;
+    final id = room().objects.firstWhere((o) => o.kind == 'rack' && o.slots.isNotEmpty).id;
+    RoomObject rack() => room().object(id)!;
+    final first = rack().slots.first;
+    final (u0, name, observes, units) = (first.u, first.name, first.observes, first.units);
+    RackSlot unit() => rack().slots.firstWhere((x) => x.observes == observes);
+    P3 mid(List<P3> q) => ((q[0].$1 + q[2].$1) / 2, (q[0].$2 + q[2].$2) / 2, (q[0].$3 + q[2].$3) / 2);
+    Future<void> drag(Offset from, Offset to) async {
+      final g = await tester.startGesture(from);
+      await g.moveBy(const Offset(0, 30));
+      await g.moveTo(to);
+      await g.up();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // Up near the top of the rails, where the rack is free.
+    final up = rackSpotNear(rack(), rack().units! - units, units, except: first)!;
+    final to = at(tester, mid(slotQuad(room(), rack(), RackSlot(u: up))!));
+    await drag(at(tester, mid(slotQuad(room(), rack(), first)!)), to);
+    expect(unit().u, isNot(u0));
+    expect(rackFree(rack(), unit().u.$1, unit().u.$2, except: unit()), isTrue);
+    // Out to the middle of the floor, it stands there on its own.
+    await drag(at(tester, mid(slotQuad(room(), rack(), unit())!)), at(tester, (room().left / 2, room().right / 2, 0)));
+    expect(rack().slots.where((x) => x.observes == observes), isEmpty);
+    final out = room().objects.firstWhere((o) => o.observes == observes);
+    expect((out.name, mountsInRack(room(), out), rackUnitsOf(out), out.on), (name, true, units, null));
+    keepsRules(tester);
+    // And back onto the rack's front, it mounts again where it was let go.
+    await drag(at(tester, (out.a, out.b, out.h / 2)), to);
+    expect(room().object(out.id), isNull);
+    expect((unit().name, unit().units), (name, units));
+    expect((unit().u.$1 - up.$1).abs(), lessThanOrEqualTo(1));
+  });
 }

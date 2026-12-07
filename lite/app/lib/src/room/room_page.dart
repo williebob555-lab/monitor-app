@@ -1139,11 +1139,67 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     }
     final o = _pick(c, p.dx - _size.width / 2, p.dy - _size.height / 2);
     _dragging = o?.id;
+    _slotDrag = null;
+    _rackTarget = null;
+    // A unit in a rack: it is the unit that moves, up and down the rails
+    // or out of the rack.
+    if (o != null && o.kind == 'rack') {
+      if (pickSlot(room, o, c, p.dx - _size.width / 2, p.dy - _size.height / 2) case final s?) {
+        _slotDrag = (o, s);
+        _slotOff = false;
+        _dragging = null;
+        setState(() {
+          selected = o.id;
+          _rackTarget = (o.id, s.u.$1, s.u.$2);
+        });
+        return;
+      }
+    }
     if (o != null) {
       _dragStart = p;
       _objStart = (o.a, o.b);
       setState(() => selected = o.id);
     }
+  }
+
+  /// The rack unit being moved, and whether the finger has left the rack
+  /// (let go there, it comes out and stands on the floor).
+  (RoomObject, RackSlot)? _slotDrag;
+  bool _slotOff = false;
+  Offset _slotAt = Offset.zero;
+
+  /// Where rack gear would go if let go now: the rack and its units, shown
+  /// as an outline on the rack's front.
+  (String, int, int)? _rackTarget;
+
+  /// Moves the rack unit being dragged to the free units under [p].
+  void _slotMove(RoomCamera c, Offset p) {
+    final (rack, s) = _slotDrag!;
+    final at = p - Offset(_size.width / 2, _size.height / 2);
+    _slotAt = at;
+    final u = rackUnitAt(room, rack, c, at.dx, at.dy);
+    setState(() {
+      _slotOff = u == null && pickSlot(room, rack, c, at.dx, at.dy) == null && _pick(c, at.dx, at.dy)?.id != rack.id;
+      if (u == null) return;
+      if (rackSpotNear(rack, u, s.units, except: s) case final spot? when (spot.$1 - u).abs() <= 1) {
+        s.u = spot;
+        _rackTarget = (rack.id, spot.$1, spot.$2);
+      }
+    });
+  }
+
+  /// Where [o] (rack gear) would mount if let go at [p]: the free units
+  /// nearest the finger on the rack under it.
+  (String, int, int)? _mountAt(RoomCamera c, RoomObject o, Offset p) {
+    if (!mountsInRack(room, o)) return null;
+    final at = p - Offset(_size.width / 2, _size.height / 2);
+    for (final rack in room.objects) {
+      if (rack.kind != 'rack' || rack.units == null) continue;
+      final u = rackUnitAt(room, rack, c, at.dx, at.dy);
+      if (u == null) continue;
+      if (rackSpotNear(rack, u, rackUnitsOf(o)) case final spot?) return (rack.id, spot.$1, spot.$2);
+    }
+    return null;
   }
 
   void _dragUpdate(Offset p, Offset delta, {Offset? global}) {
@@ -1163,6 +1219,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       });
       return;
     }
+    if (_slotDrag != null) {
+      _slotMove(c, p);
+      return;
+    }
     final over = _dragging != null && global != null && _overPaletteAt(global);
     if (over != _overPalette) setState(() => _overPalette = over);
     if (_dragging == null && roomLevel && !_glide.isAnimating) {
@@ -1178,6 +1238,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     if (!editing || _dragging == null) return;
     final o = _dragging == null ? null : room.object(_dragging!);
     if (o == null) return;
+    // Rack gear over a rack: shown where it would mount.
+    final mount = _mountAt(c, o, p);
+    if (mount != _rackTarget) setState(() => _rackTarget = mount);
     // Over a wall, things that can hang go up on it under the finger;
     // wall things over the floor stay on the nearest wall (Wilson
     // 2026-12-06: "it doesn't let me put things up on the walls").
@@ -1241,9 +1304,40 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   void _dragEnd() {
+    if (_slotDrag case (final rack, final s)?) {
+      _slotDrag = null;
+      final c = cam;
+      setState(() {
+        _rackTarget = null;
+        if (_slotOff && c != null) {
+          // Out of the rack, onto the floor where it was let go.
+          final (a, b) = floorAt(c, _slotAt.dx, _slotAt.dy);
+          final o = unmountFromRack(room, rack, s, a, b);
+          moveClear(room, o, a, b);
+          settle(room, o);
+          selected = o.id;
+        }
+      });
+      save();
+      return;
+    }
     final o = _dragging == null ? null : room.object(_dragging!);
     _dragging = null;
     if (o == null) return;
+    if (_rackTarget case (final id, final lo, final hi)? when !_overPalette) {
+      final rack = room.object(id);
+      setState(() {
+        _rackTarget = null;
+        if (rack != null && rackFree(rack, lo, hi)) {
+          mountInRack(room, rack, o, (lo, hi));
+          selected = rack.id;
+        }
+      });
+      if (rack != null) {
+        save();
+        return;
+      }
+    }
     if (_overPalette) {
       setState(() => _overPalette = false);
       // Back where it was picked up, so Undo puts it there.
@@ -1768,6 +1862,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                             hits: hits,
                             priceTags: priceTags,
                             crate: crate,
+                            rackTarget: editing ? _rackTarget : null,
                           ),
                   ),
                 ),

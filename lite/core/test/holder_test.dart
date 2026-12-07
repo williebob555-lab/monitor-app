@@ -44,4 +44,38 @@ void main() {
       expect(collisions(room, a), isEmpty);
     }
   });
+
+  test('a microphone dragged onto a mic stand goes into its clip, up at the clip\'s height', () {
+    final room = Room(id: 'r', name: 'R', left: 3600, right: 3600)..shapes = lib;
+    final micShape = lib.shapes.values.firstWhere((s) => s.kind == 'microphone');
+    final stand = RoomObject(id: 'stand', kind: 'mic-stand', name: 'Stand', shape: 'tripod-mic-stand', a: 1800, b: 1800, w: 600, d: 600, h: 1200);
+    final mic = RoomObject(id: 'mic', kind: 'microphone', name: 'Mic', shape: micShape.id, a: 1000, b: 1000, w: micShape.size.$1, d: micShape.size.$2, h: micShape.size.$3);
+    room.objects.addAll([stand, mic]);
+    expect(holds(room, stand, mic), isTrue);
+    moveClear(room, mic, 1800, 1800);
+    landOn(room, mic);
+    expect(mic.on, 'stand');
+    expect(room.baseOf(mic), greaterThan(900));
+  });
+
+  test('rack gear mounts at whole units, moves between free units, and comes back out as a thing of its own', () {
+    final room = Room(id: 'r', name: 'R', left: 3600, right: 3600)..shapes = lib;
+    final rack = RoomObject(id: 'rack', kind: 'rack', name: 'Rack', a: 800, b: 400, w: 600, d: 600, h: 640, units: 12, slots: [RackSlot(u: (1, 2), name: 'UPS')]);
+    final gear = lib.shapes.values.firstWhere((s) => isRackGear(s) && s.size.$1 > 400);
+    final o = RoomObject(id: 'g', kind: gear.kind, name: gear.name, a: 2000, b: 2000, w: gear.size.$1, d: gear.size.$2, h: gear.size.$3, shape: gear.id, observes: 'motu');
+    room.objects.addAll([rack, o]);
+    expect(mountsInRack(room, o), isTrue);
+    final n = rackUnitsOf(o);
+    // Asked for U1, which the UPS uses: the nearest free units instead.
+    final spot = rackSpotNear(rack, 1, n)!;
+    expect(spot.$1, 3);
+    final s = mountInRack(room, rack, o, spot);
+    expect(room.object('g'), isNull);
+    expect((s.observes, s.product, s.units), ('motu', gear.id, n));
+    expect(rackFree(rack, 3, 3), isFalse);
+    expect(rackFree(rack, 3, 3, except: s), isTrue);
+    final back = unmountFromRack(room, rack, s, 1500, 1500);
+    expect(rack.slots, hasLength(1));
+    expect((back.shape, back.observes), (gear.id, 'motu'));
+  });
 }
