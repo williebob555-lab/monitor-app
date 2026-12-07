@@ -35708,7 +35708,7 @@
           "size": [305, 305, 38],
           "color": "stain",
           "faces": {
-            "all": "wood"
+            "edge": "wood"
           }
         },
         {
@@ -35949,7 +35949,10 @@
           "shape": "box",
           "at": [300, 0, 161],
           "size": [600.5, 480, 19],
-          "color": "ply"
+          "color": "ply",
+          "faces": {
+            "edge": "wood"
+          }
         },
         {
           "id": "back",
@@ -36004,7 +36007,10 @@
           "shape": "box",
           "at": [116.5, 123.3, 0],
           "size": [233.4, 233.4, 161],
-          "color": "ply"
+          "color": "ply",
+          "faces": {
+            "edge": "wood"
+          }
         }
       ],
       "snaps": [
@@ -36696,21 +36702,30 @@
           "shape": "box",
           "at": [-272.5, 0, 0],
           "size": [19, 536.8, 756],
-          "color": "ply"
+          "color": "ply",
+          "faces": {
+            "edge": "wood"
+          }
         },
         {
           "id": "side-right",
           "shape": "box",
           "at": [272.5, 0, 0],
           "size": [19, 536.8, 756],
-          "color": "ply"
+          "color": "ply",
+          "faces": {
+            "edge": "wood"
+          }
         },
         {
           "id": "back",
           "shape": "box",
           "at": [0, -258.9, 19],
           "size": [525.9, 19, 718],
-          "color": "ply"
+          "color": "ply",
+          "faces": {
+            "edge": "wood"
+          }
         },
         {
           "id": "floor",
@@ -36750,14 +36765,20 @@
           "shape": "box",
           "at": [-272.5, -150, 756],
           "size": [19, 236.8, 131],
-          "color": "ply"
+          "color": "ply",
+          "faces": {
+            "edge": "wood"
+          }
         },
         {
           "id": "box-right",
           "shape": "box",
           "at": [272.5, -150, 756],
           "size": [19, 236.8, 131],
-          "color": "ply"
+          "color": "ply",
+          "faces": {
+            "edge": "wood"
+          }
         },
         {
           "id": "box-front",

@@ -104,7 +104,10 @@
     480.0,
     19.0
    ],
-   "color": "ply"
+   "color": "ply",
+   "faces": {
+    "edge": "wood"
+   }
   },
   {
    "id": "back",
@@ -207,7 +210,10 @@
     233.44,
     161.0
    ],
-   "color": "ply"
+   "color": "ply",
+   "faces": {
+    "edge": "wood"
+   }
   }
  ],
  "x-pixel-meshes": [

@@ -145,6 +145,9 @@ def check_closed(m, name):
 
 
 def mesh_part(m, id, color, meshes, parts, **kw):
+    """A mesh part. Its surfaces are 'edge' faces, so it is grained like
+    the boxes beside it unless told otherwise."""
+    kw.setdefault('faces', {'edge': 'wood'})
     check_closed(m, id)
     at, size, entry = m.attach(id)
     parts.append(part(id, 'box', at, size, color, **kw))
@@ -174,7 +177,7 @@ def desk():
     parts.append(box_part('return-top', INSIDE, FRONT, TOP_Z, X1, Y1, H, STAIN, faces={'top': 'wood', 'left': 'wood', 'front': 'wood'}))
     m = Mesh()
     prism_z(m, [(INSIDE - CHAMFER, FRONT), (INSIDE, FRONT), (INSIDE, FRONT + CHAMFER)], TOP_Z, H)
-    mesh_part(m, 'corner-chamfer', STAIN, meshes, parts, faces={'all': 'wood'})
+    mesh_part(m, 'corner-chamfer', STAIN, meshes, parts)
     leg_h = TOP_Z
     inset = 40.0
     # Slab legs: plywood on edge, front to back at the left end, across
