@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'dart:ui' show Size;
 import 'package:monitor_lite/src/room/pixel_profiles.dart';
 import 'package:monitor_lite/src/room/scene.dart';
 import 'package:monitor_lite/src/room/solid_art.dart';
@@ -324,6 +325,16 @@ void main() {
       // A bluish palette grey keeps its channel order (blue >= green >= red).
       final t = gradePixel(0xff000000 | v << 16 | (v + 2).clamp(0, 255) << 8 | (v + 6).clamp(0, 255));
       expect((t >> 16 & 255) <= (t >> 8 & 255) && (t >> 8 & 255) <= (t & 255), isTrue, reason: v.toRadixString(16));
+    }
+  });
+
+  test('an art pixel is a whole number of device pixels at any screen', () {
+    for (final dpr in [1.0, 2.0, 2.625, 2.75, 3.0, 3.5]) {
+      for (final side in [360.0, 412.0, 600.0, 800.0, 1280.0]) {
+        final n = RoomPainter.snapPixel(RoomPainter.pixelFor(Size(side, side)), dpr) * dpr;
+        expect((n - n.round()).abs(), lessThan(1e-9), reason: 'dpr $dpr, $side px');
+        expect(n, greaterThanOrEqualTo(1));
+      }
     }
   });
 }
