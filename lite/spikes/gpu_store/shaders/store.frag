@@ -189,7 +189,9 @@ vec4 shade() {
     float cell = exp2(ceil(log2(max(foot, 1.0)))) * 0.001;
     vec3 a = abs(n);
     vec2 uv = a.z > max(a.x, a.y) ? v_world.xy : (a.x > a.y ? v_world.yz : v_world.xz);
-    float th = bayer(floor(uv / cell));
+    // Hard bands, no dither: a speckled transition reads as noise on
+    // dark paint (Wilson 2026-12-06).
+    float th = 0.5;
     float steps = frag_info.settings.y;
     float f = lum * steps;
     float lo = floor(f);
