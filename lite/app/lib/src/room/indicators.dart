@@ -28,7 +28,15 @@ import 'scene.dart';
 /// it moves); `capsule`, a pneumatic-post capsule shooting up from a
 /// device for a moment when its new readings have just come in through
 /// Syncthing.
-enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule }
+///
+/// Third batch: `battery`, a phone, tablet or laptop's own battery, shown
+/// while it charges (a bolt) or runs low (an empty red cell); `radio`,
+/// sound waves off a speaker for how quick the links between your devices
+/// are (three clear waves when quick, fewer as it slows) with static
+/// hissing when a device that is up can't be reached or the round trip
+/// is slow; `wilt`, leaves dropping off a plant while something in the
+/// room is in fault.
+enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt }
 
 class Sign {
   const Sign(this.object, this.device, this.kind, {this.value, this.on = false, this.text, this.slot = 0});
@@ -39,7 +47,7 @@ class Sign {
   /// The UPS's charge or the disk's fullness, 0 to 100.
   final double? value;
 
-  /// The UPS is on battery.
+  /// The UPS is on battery; a battery is charging; the radio hisses.
   final bool on;
   final String? text;
 
@@ -47,7 +55,11 @@ class Sign {
   /// rack's signs out.
   final int slot;
 
-  bool get moves => kind != SignKind.jar && kind != SignKind.note && (kind != SignKind.ups || on);
+  bool get moves => switch (kind) {
+        SignKind.jar || SignKind.note => false,
+        SignKind.ups || SignKind.battery => on,
+        _ => true,
+      };
 }
 
 double? _num(Object? v) => v is num ? v.toDouble() : null;
@@ -84,13 +96,33 @@ List<Sign> signsIn(Room room, RoomLive live) {
       final rx = _num(live.value(id, 'net.rxBps')) ?? 0, tx = _num(live.value(id, 'net.txBps')) ?? 0;
       if (rx + tx >= 16 * 1024) out.add(Sign(o, id, SignKind.packets, value: rx + tx, slot: i));
       if (live.arrived(id) case final ago? when ago < capsuleFor) out.add(Sign(o, id, SignKind.capsule, value: ago.inMilliseconds / capsuleFor.inMilliseconds, slot: i));
+      if (const {'phone', 'tablet', 'laptop'}.contains(o.kind)) {
+        final pct = _num(live.value(id, 'battery.pct'));
+        final charging = live.value(id, 'battery.charging') == true;
+        if (pct != null && (charging || pct < 20)) out.add(Sign(o, id, SignKind.battery, value: pct.clamp(0, 100), on: charging, slot: i));
+      }
       for (final n in live.notes(id).take(2)) {
         out.add(Sign(o, id, SignKind.note, text: n, slot: i));
       }
     }
   }
+  // The room's own signs, about everything rather than one device.
+  final faults = seen.where((id) => live.level(id) == Level.fault).length;
+  final link = live.latency();
+  var radio = false;
+  for (final o in room.objects) {
+    final what = '${o.kind} ${o.shape ?? ''}';
+    if (faults > 0 && what.contains('plant')) out.add(Sign(o, '', SignKind.wilt, value: faults.toDouble()));
+    if (!radio && link != null && (what.contains('radio') || o.kind == 'speaker' || o.kind == 'studio-monitor')) {
+      radio = true;
+      out.add(Sign(o, '', SignKind.radio, value: link.ms, on: link.lost > 0 || (link.ms ?? 0) > slowLink, text: link.ms == null ? null : '${link.ms!.round()} ms'));
+    }
+  }
   return out;
 }
+
+/// A round trip (ms) past which the radio hisses.
+const slowLink = 150.0;
 
 /// How long a capsule takes to shoot up after new readings arrive.
 const capsuleFor = Duration(milliseconds: 2400);
@@ -128,6 +160,12 @@ void paintSigns(Canvas c, Room room, RoomCamera cam, List<Sign> signs, double t,
         _packets(c, ox, oy, u, t, s.value!);
       case SignKind.capsule:
         _capsule(c, (x).roundToDouble(), oy, u, s.value!);
+      case SignKind.battery:
+        _battery(c, ox, oy - 6 * u, u, s.value!, s.on, t);
+      case SignKind.radio:
+        _radio(c, ox, oy - 8 * u, u, t, s.value, s.on);
+      case SignKind.wilt:
+        _wilt(c, (x).roundToDouble(), oy, u, t);
     }
   }
 }
@@ -270,4 +308,68 @@ void _capsule(Canvas c, double x, double y, double u, double p) {
   _rect(c, x - 3 * u, cy - 5 * u, 6 * u, 7 * u, px('grey', 0));
   _rect(c, x - 2 * u, cy - 4 * u, 4 * u, 5 * u, px('green', 3));
   _rect(c, x - 2 * u, cy - 4 * u, 4 * u, u, px('grey', 10));
+}
+
+/// A small upright battery, 6 x 10 units: its charge, a bolt while
+/// charging, a blinking red cell when low.
+void _battery(Canvas c, double x, double y, double u, double pct, bool charging, double t) {
+  final l = x - 3 * u, top = y - 5 * u;
+  _rect(c, l - u, top - u, 8 * u, 12 * u, px('grey', 0));
+  _rect(c, l + 1.5 * u, top - 2 * u, 3 * u, 1.5 * u, px('grey', 9)); // the nub
+  _rect(c, l, top, 6 * u, 10 * u, px('grey', 9));
+  _rect(c, l + u, top + u, 4 * u, 8 * u, px('grey', 1));
+  final low = pct < 20 && !charging;
+  if (!(low && t < 0.5)) {
+    final h = math.max(2 * u, (8 * u * pct / 100).roundToDouble());
+    _rect(c, l + u, top + 9 * u - h, 4 * u, h, low ? px('red', 3) : charging ? px('green', 3) : px('blue', 4));
+  }
+  if (charging) {
+    // The bolt beside it climbs a little while it charges.
+    final bx = x + 6 * u, by = top + 1 * u - (t * 2 * u).roundToDouble();
+    final bolt = px('amber', 4);
+    _rect(c, bx + u, by, u, u, bolt);
+    _rect(c, bx, by + u, 2 * u, u, bolt);
+    _rect(c, bx - u, by + 2 * u, 3 * u, u, bolt);
+    _rect(c, bx, by + 3 * u, u, u, bolt);
+    _rect(c, bx - u, by + 4 * u, u, u, bolt);
+  }
+}
+
+/// Sound waves off a speaker: three steps of arc for a quick link, fewer
+/// as it slows, pulsing outward; grey static hissing over them when a
+/// device that is up can't be reached or the link is slow.
+void _radio(Canvas c, double x, double y, double u, double t, double? ms, bool hiss) {
+  final waves = ms == null ? 0 : ms <= 30 ? 3 : ms <= 80 ? 2 : 1;
+  final wave = px('blue', 5);
+  for (var i = 0; i < waves; i++) {
+    // Each arc a chunky ")" of squares, the outer ones fainter, and the
+    // pulse running outward.
+    final r = (3 + i * 3) * u;
+    final pulse = ((t * 3).floor() % 3) == i;
+    final colour = (pulse ? px('blue', 6) : wave).withValues(alpha: 1 - i * 0.2);
+    // Solid: one square per unit of height, so the arc has no gaps.
+    for (var dy = -(r * 0.7 / u).floor() * u; dy <= r * 0.7; dy += u) {
+      final dx = math.sqrt(math.max(0, r * r - dy * dy));
+      _rect(c, (x + dx).roundToDouble(), (y + dy).roundToDouble(), u, u, colour);
+    }
+  }
+  if (hiss) {
+    // Static: a scatter of grey specks that changes every frame step.
+    final rnd = math.Random((t * 12).floor());
+    for (var i = 0; i < 10; i++) {
+      final sx = x + (rnd.nextDouble() * 12 - 1) * u, sy = y + (rnd.nextDouble() * 10 - 5) * u;
+      _rect(c, sx.roundToDouble(), sy.roundToDouble(), u, u, px('grey', rnd.nextBool() ? 8 : 5));
+    }
+  }
+}
+
+/// Brown leaves dropping off a plant, swaying as they fall.
+void _wilt(Canvas c, double x, double y, double u, double t) {
+  for (var i = 0; i < 3; i++) {
+    final p = (t + i / 3) % 1;
+    final lx = x + (i - 1) * 6 * u + math.sin(p * math.pi * 3 + i) * 3 * u, ly = y + 2 * u + p * 24 * u;
+    final colour = Color.lerp(px('amber', 2), px('grey', 3), p)!;
+    _rect(c, lx.roundToDouble(), ly.roundToDouble(), 2 * u, u, colour);
+    _rect(c, (lx + u).roundToDouble(), (ly + u).roundToDouble(), u, u, colour);
+  }
 }

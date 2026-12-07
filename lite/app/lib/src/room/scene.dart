@@ -13,8 +13,9 @@ import 'solid_art.dart';
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived})
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived, ({double? ms, int lost})? Function()? latency})
       : services = services ?? _none,
+        latency = latency ?? _noLink,
         notes = notes ?? _none,
         arrived = arrived ?? _never,
         staleFor = staleFor ?? _never,
@@ -23,6 +24,12 @@ class RoomLive {
   static List<String> _none(String id) => const [];
   static Duration? _never(String id) => null;
   static double? _unknown(String id) => null;
+  static ({double? ms, int lost})? _noLink() => null;
+
+  /// How quick the links from this device to the others that are up are:
+  /// the middle round trip (ms) and how many of them answer nothing; null
+  /// when it doesn't know (the desk radio).
+  final ({double? ms, int lost})? Function() latency;
 
   /// How long ago this device's newest readings came in, when that was
   /// seen happen (a capsule shoots up), null otherwise.
