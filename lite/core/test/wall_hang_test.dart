@@ -52,4 +52,33 @@ void main() {
     // Furniture never goes up.
     expect(canHang(RoomObject(id: 'd', kind: 'desk', name: 'Desk', a: 0, b: 0, w: 1200, d: 600, h: 740)), isFalse);
   });
+
+  test('things saved behind a wall come back inside on load, with what is on them; doors stay in the wall', () {
+    final r = room();
+    final desk = RoomObject(id: 'desk', kind: 'desk', name: 'Desk', a: -500, b: 1500, w: 1200, d: 600, h: 740);
+    final lamp = RoomObject(id: 'lamp', kind: 'lamp', name: 'Lamp', a: -500, b: 1500, w: 200, d: 200, h: 400, on: 'desk');
+    final door = RoomObject(id: 'door', kind: 'door', name: 'Door', a: 1000, b: 0, w: 900, d: 60, h: 2000);
+    r.objects.addAll([desk, lamp, door]);
+    expect(bringInside(r).map((o) => o.id), ['desk']);
+    expect(desk.a, 600);
+    expect((lamp.a, lamp.b), (desk.a, desk.b));
+    expect((door.a, door.b), (1000.0, 0.0));
+    expect(bringInside(r), isEmpty);
+  });
+
+  test('a door or window left out in the room goes into a wall, beside the openings already there', () {
+    final r = room();
+    final win1 = RoomObject(id: 'w1', kind: 'window', name: 'Window', a: 20, b: 750, w: 1200, d: 40, h: 1200, rot: 90, z: 900);
+    final win2 = RoomObject(id: 'w2', kind: 'window', name: 'Window', a: 1800, b: 1500, w: 1200, d: 40, h: 1200);
+    final door = RoomObject(id: 'd', kind: 'door', name: 'Door', a: 1800, b: 1500, w: 850, d: 40, h: 2050);
+    // Added three times mid-floor, because nothing showed: one comes in.
+    final again = [for (var i = 3; i < 5; i++) RoomObject(id: 'w$i', kind: 'window', name: 'Window', a: 1800, b: 1500, w: 1200, d: 40, h: 1200)];
+    r.objects.addAll([win1, win2, door, ...again]);
+    expect(bringInside(r).map((o) => o.id), ['w2', 'd']);
+    expect(r.objects.map((o) => o.id), ['w1', 'w2', 'd']);
+    expect((openingWall(win2), win2.z, win2.b), ('right', 900.0, 2180.0)); // mid the free stretch past the first window
+    expect((openingWall(door), door.z, door.a), ('left', 0.0, 1800.0));
+    expect(openingOn(r, 'right', 2300, 1500)?.id, 'w2');
+    expect(openingOn(r, 'right', 2300, 500), isNull);
+  });
 }

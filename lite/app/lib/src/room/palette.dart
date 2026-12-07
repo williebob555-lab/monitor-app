@@ -1,6 +1,8 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'inventory_sort.dart';
 import 'pixels.dart';
 import 'scene.dart';
 import 'shapes.dart';
@@ -27,6 +29,13 @@ class RoomPalette extends StatefulWidget {
   /// folds back to the strip as soon as a thing is lifted out, so the
   /// room is in view where it is dropped.
   static final full = ValueNotifier(false);
+
+  /// The hotbar: the things last put in a room, newest first (ids), up to
+  /// nine; keys 1 to 9 put them in again.
+  static final recent = ValueNotifier<List<String>>(const []);
+
+  /// Notes that [d] was just put in a room, for the hotbar.
+  static void used(ShapeDef d) => recent.value = [d.id, ...recent.value.where((x) => x != d.id)].take(9).toList();
   final ValueChanged<ShapeDef> onTap;
   final VoidCallback onMore;
 
@@ -40,19 +49,38 @@ class RoomPalette extends StatefulWidget {
 }
 
 class _RoomPaletteState extends State<RoomPalette> {
-  /// The group shown, or null for everything.
+  final _strip = ScrollController(), _tabs = ScrollController();
+
+  @override
+  void dispose() {
+    _strip.dispose();
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  /// The tab shown (one of [inventoryTabs]), or null for everything.
   String? group;
   String query = '';
   bool searching = false;
 
-  List<ShapeDef> get shown {
+  /// Every thing once, latest definition winning.
+  List<ShapeDef> get _all {
+    final byId = <String, ShapeDef>{};
+    for (final (_, shapes) in widget.catalog.groups) {
+      for (final s in shapes) {
+        byId[s.id] = s;
+      }
+    }
+    return byId.values.toList();
+  }
+
+  /// The families shown: one tile per thing, its colours on the tile.
+  List<List<ShapeDef>> get shown {
     final q = query.trim().toLowerCase();
-    final seen = <String>{};
+    bool match(ShapeDef s) => q.isEmpty || s.name.toLowerCase().contains(q) || s.kind.contains(q) || (s.maker ?? '').toLowerCase().contains(q) || categoryOf(s).toLowerCase().contains(q);
     return [
-      for (final (name, shapes) in widget.catalog.groups)
-        if (group == null || group == name)
-          for (final s in shapes)
-            if (seen.add(s.id) && (q.isEmpty || s.name.toLowerCase().contains(q) || s.kind.contains(q) || (s.maker ?? '').toLowerCase().contains(q))) s,
+      for (final f in families(_all.where((s) => group == null || categoryOf(s) == group)))
+        if (f.any(match)) f,
     ];
   }
 
@@ -68,6 +96,7 @@ class _RoomPaletteState extends State<RoomPalette> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            _Hotbar(catalog: widget.catalog, root: widget.root, onTap: widget.onTap),
             SizedBox(
               height: 34,
               child: Row(
@@ -89,13 +118,18 @@ class _RoomPaletteState extends State<RoomPalette> {
                             decoration: const InputDecoration(isDense: true, hintText: 'Find a thing', border: InputBorder.none),
                             onChanged: (v) => setState(() => query = v),
                           )
-                        : ListView(
+                        : SideWheel(
+                            controller: _tabs,
+                            child: ListView(
+                            key: const ValueKey('inventory-tabs'),
+                            controller: _tabs,
                             scrollDirection: Axis.horizontal,
                             children: [
                               _tab('All', group == null, () => setState(() => group = null)),
-                              for (final (name, _) in widget.catalog.groups) _tab(name, group == name, () => setState(() => group = name)),
+                              for (final name in inventoryTabs)
+                                if (_all.any((s) => categoryOf(s) == name)) _tab(name, group == name, () => setState(() => group = name)),
                             ],
-                          ),
+                          )),
                   ),
                   if (widget.onDoor != null)
                     IconButton(tooltip: 'Add a door', visualDensity: VisualDensity.compact, icon: const Icon(Icons.door_front_door_outlined, size: 18), onPressed: widget.onDoor),
@@ -123,13 +157,17 @@ class _RoomPaletteState extends State<RoomPalette> {
                   ? GridView.builder(
                       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: _Tile.width + 6, mainAxisSpacing: 6, crossAxisSpacing: 6, mainAxisExtent: _Tile.height),
                       itemCount: items.length,
-                      itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i]), root: widget.root, inGrid: true),
+                      itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i].first), root: widget.root, inGrid: true),
                     )
-                  : GridView.builder(
-                      scrollDirection: Axis.horizontal,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: 6, crossAxisSpacing: 6, mainAxisExtent: _Tile.width),
-                      itemCount: items.length,
-                      itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i]), root: widget.root),
+                  : SideWheel(
+                      controller: _strip,
+                      child: GridView.builder(
+                        controller: _strip,
+                        scrollDirection: Axis.horizontal,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: rows, mainAxisSpacing: 6, crossAxisSpacing: 6, mainAxisExtent: _Tile.width),
+                        itemCount: items.length,
+                        itemBuilder: (context, i) => _Tile(items[i], onTap: () => widget.onTap(items[i].first), root: widget.root),
+                      ),
                     ),
             ),
           ],
@@ -184,8 +222,11 @@ class _RoomPaletteState extends State<RoomPalette> {
 /// One thing in the palette: its picture and its name. Dragging it up
 /// carries it into the room; sideways scrolls the palette.
 class _Tile extends StatelessWidget {
-  const _Tile(this.shape, {required this.onTap, this.root, this.inGrid = false});
-  final ShapeDef shape;
+  const _Tile(this.family, {required this.onTap, this.root, this.inGrid = false});
+
+  /// The thing and its other colours; the first stands for them.
+  final List<ShapeDef> family;
+  ShapeDef get shape => family.first;
 
   /// In the full inventory, which scrolls up and down: a thing is lifted
   /// by holding it a moment (a quick swipe still scrolls).
@@ -211,10 +252,24 @@ class _Tile extends StatelessWidget {
               child: ShapeThumb(shape, root: root),
             ),
           ),
+          if (family.length > 1)
+            // Its colours, picked once it is in the room.
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                for (final v in family.take(6))
+                  Container(
+                    width: 7,
+                    height: 7,
+                    margin: const EdgeInsets.symmetric(horizontal: 1),
+                    decoration: BoxDecoration(color: px(swatchOf(v).$1, swatchOf(v).$2), border: Border.all(color: px('grey', 8), width: 0.5)),
+                  ),
+              ]),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(3, 0, 3, 4),
             child: Text(
-              shape.name,
+              familyName(shape),
               maxLines: 2,
               textAlign: TextAlign.center,
               overflow: TextOverflow.ellipsis,
@@ -243,7 +298,15 @@ class _Tile extends StatelessWidget {
         feedback: feedback,
         onDragStarted: lifted,
         onDragEnd: dropped,
-        child: InkWell(onTap: onTap, child: card()),
+        // Tapped in the full grid, it goes in and the grid folds so it is
+        // in view.
+        child: InkWell(
+          onTap: () {
+            onTap();
+            lifted();
+          },
+          child: card(),
+        ),
       );
     }
     return Draggable<ShapeDef>(
@@ -293,4 +356,76 @@ class ShapeThumb extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A sideways list that a mouse wheel or trackpad scrolls too, with a
+/// scrollbar to drag (Wilson 2026-12-07: "there's no way to scroll on
+/// computer").
+class SideWheel extends StatelessWidget {
+  const SideWheel({super.key, required this.controller, required this.child});
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+        onPointerSignal: (e) {
+          if (e is! PointerScrollEvent || !controller.hasClients) return;
+          final p = controller.position;
+          // Up/down on a wheel moves it along; a trackpad's sideways
+          // swipe already does.
+          final by = e.scrollDelta.dy.abs() > e.scrollDelta.dx.abs() ? e.scrollDelta.dy : e.scrollDelta.dx;
+          if (by == 0) return;
+          GestureBinding.instance.pointerSignalResolver.register(e, (_) {
+            controller.jumpTo((p.pixels + by).clamp(p.minScrollExtent, p.maxScrollExtent));
+          });
+        },
+        // A mouse drag on a tile carries it into the room, so the mouse
+        // scrolls with the wheel and the bar instead.
+        child: Scrollbar(controller: controller, thumbVisibility: true, interactive: true, child: child),
+      );
+}
+
+/// The hotbar over the inventory: the things last put in a room, numbered
+/// 1 to 9 (those keys put one in again), like a creative-mode hotbar.
+class _Hotbar extends StatelessWidget {
+  const _Hotbar({required this.catalog, required this.onTap, this.root});
+  final ShapeCatalog catalog;
+  final ValueChanged<ShapeDef> onTap;
+  final String? root;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: RoomPalette.recent,
+        builder: (context, ids, _) {
+          final shapes = [for (final id in ids) ?catalog.library.shapes[id]];
+          if (shapes.isEmpty) return const SizedBox.shrink();
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: SizedBox(
+              height: 44,
+              child: Row(children: [
+                for (final (i, s) in shapes.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: Tooltip(
+                      message: '${s.name} (${i + 1})',
+                      child: InkWell(
+                        key: ValueKey('hotbar-${i + 1}'),
+                        onTap: () => onTap(s),
+                        child: Container(
+                          width: 44,
+                          decoration: BoxDecoration(color: px('grey', 3), border: Border.all(color: px('grey', 6))),
+                          child: Stack(children: [
+                            Positioned.fill(child: Padding(padding: const EdgeInsets.all(2), child: ShapeThumb(s, root: root))),
+                            Positioned(left: 2, top: 0, child: Text('${i + 1}', style: TextStyle(color: px('grey', 10), fontSize: 9))),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  ),
+              ]),
+            ),
+          );
+        },
+      );
 }
