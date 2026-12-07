@@ -211,7 +211,27 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   double _zoom = 1;
   (double, double) _pan = (0, 0);
   double _zoomStart = 1;
-  static const minZoom = 0.7, maxZoom = 6.0;
+  static const minZoom = 0.5, maxZoom = 6.0;
+
+  /// How far the corner view turns either way: two fingers twisting, or
+  /// the right mouse button (Wilson 2026-12-06: "It locks my camera so
+  /// much"); one finger slides the view instead.
+  static const maxOrbit = 30.0;
+
+  /// A slide of the view kept over the room, so it can't be lost.
+  (double, double) _panInside(double a, double b) {
+    final t = roomViewpoint(room, _size.width, _size.height, yaw: RoomCamera.cornerYaw + _orbit).target;
+    return ((t.$1 + a).clamp(0.0, room.left) - t.$1, (t.$2 + b).clamp(0.0, room.right) - t.$2);
+  }
+
+  /// Turns the corner view by [degrees].
+  void _turn(double degrees) {
+    if (!roomLevel || plan || inside || _glide.isAnimating || stack.length != 1) return;
+    setState(() {
+      _orbit = (_orbit + degrees).clamp(-maxOrbit, maxOrbit);
+      cam = viewFor(focus);
+    });
+  }
 
   RoomCamera _zoomed(RoomCamera v) =>
       RoomCamera(target: (v.target.$1 + _pan.$1, v.target.$2 + _pan.$2, v.target.$3), yaw: v.yaw, pitch: v.pitch, zoom: v.zoom * _zoom);
@@ -227,11 +247,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     final (da, db) = floorDelta(c, at.dx * k, at.dy * k);
     setState(() {
       _zoom = nz;
-      if (_zoom <= 1.0001) {
-        _pan = (0, 0);
-      } else {
-        _pan = (_pan.$1 - da, _pan.$2 - db);
-      }
+      _pan = _panInside(_pan.$1 - da, _pan.$2 - db);
       cam = viewFor(focus);
     });
   }
@@ -344,6 +360,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   /// Fingers on the glass, for pinching.
   final _fingers = <int, Offset>{};
   double? _pinchFrom;
+  double _twistFrom = 0, _orbitFrom = 0;
 
   void _finger(int id, Offset? at) {
     if (at == null) {
@@ -361,6 +378,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       // A second finger: whatever the first was dragging stays put.
       _pinchFrom = dist;
       _zoomStart = _zoom;
+      _twistFrom = (b - a).direction;
+      _orbitFrom = _orbit;
       final o = _dragging == null ? null : room.object(_dragging!);
       if (o != null) {
         setState(() => moveClear(room, o, _objStart.$1, _objStart.$2));
@@ -369,6 +388,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       return;
     }
     if (roomLevel && _pinchFrom! > 1) setZoom(_zoomStart * dist / _pinchFrom!, at: (a + b) / 2 - Offset(_size.width / 2, _size.height / 2));
+    // Twisting two fingers turns the corner view.
+    var twist = (b - a).direction - _twistFrom;
+    if (twist > math.pi) twist -= 2 * math.pi;
+    if (twist < -math.pi) twist += 2 * math.pi;
+    if (twist.abs() > 0.05) _turn(_orbitFrom - twist * 180 / math.pi - _orbit);
   }
 
   /// Whole-room views (the corner, the plan) can be zoomed and slid.
@@ -960,7 +984,6 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     if (editing) return;
     setState(() {
       editing = true;
-      _orbit = 0;
       stack.removeRange(1, stack.length);
     });
     _retarget();
@@ -1066,36 +1089,59 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         _standHere(c);
         stack.removeRange(1, stack.length);
         _walkYaw = (_walkYaw + delta.dx * 0.22) % 360;
-        _walkPitch = (_walkPitch + delta.dy * 0.18).clamp(-40.0, 60.0);
+        _walkPitch = (_walkPitch - delta.dy * 0.18).clamp(-40.0, 60.0);
         cam = viewFor(focus);
       });
       return;
     }
     final over = _dragging != null && global != null && _overPaletteAt(global);
     if (over != _overPalette) setState(() => _overPalette = over);
-    if (_dragging == null && roomLevel && _zoom > 1.0001 && !_glide.isAnimating) {
-      // Zoomed in: the finger slides the view along the floor.
+    if (_dragging == null && roomLevel && !_glide.isAnimating) {
+      // One finger slides the view along the floor, at any zoom (Wilson
+      // 2026-12-06: "I need panning, not rotating (with one finger)").
       final (da, db) = floorDelta(c, delta.dx, delta.dy);
       setState(() {
-        _pan = (_pan.$1 - da, _pan.$2 - db);
+        _pan = _panInside(_pan.$1 - da, _pan.$2 - db);
         cam = viewFor(focus);
       });
       return;
     }
-    if (!editing || (_dragging == null && !plan)) {
-      // Turn the corner view a little; never far enough to lose the walls.
-      if (stack.length == 1 && !_glide.isAnimating && !plan) {
-        setState(() {
-          // Gently, and only as far as both walls stay in view (2.9.0
-          // turned 35 degrees and lost a wall).
-          _orbit = (_orbit - delta.dx * 0.15).clamp(-22.0, 22.0);
-          cam = viewFor(focus);
-        });
-      }
-      return;
-    }
+    if (!editing || _dragging == null) return;
     final o = _dragging == null ? null : room.object(_dragging!);
     if (o == null) return;
+    // Over a wall, things that can hang go up on it under the finger;
+    // wall things over the floor stay on the nearest wall (Wilson
+    // 2026-12-06: "it doesn't let me put things up on the walls").
+    if (canHang(o) && !plan) {
+      final at = p - Offset(_size.width / 2, _size.height / 2);
+      var w = wallAt(room, c, at.dx, at.dy);
+      // Something standing goes up only when lifted clear above itself, so
+      // a screen slid along the desk doesn't jump onto the wall behind it.
+      if (w != null && !hangs(o) && w.z < room.baseOf(o) + o.h + 100) w = null;
+      if (w == null && wallKinds.contains(o.kind)) {
+        final (fa, fb) = floorAt(c, at.dx, at.dy);
+        w = fb <= fa ? (wall: 'left', along: fa, z: room.baseOf(o) + o.h / 2) : (wall: 'right', along: fb, z: room.baseOf(o) + o.h / 2);
+      }
+      if (w != null) {
+        setState(() {
+          final before = (o.a, o.b, o.rot);
+          hangOn(room, o, w!.wall, w.along, w.z);
+          var turn = (o.rot - before.$3) % 360;
+          if (turn > 180) turn -= 360;
+          carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: turn);
+          _objStart = (o.a, o.b);
+          _dragStart = p;
+        });
+        return;
+      }
+      if (hangs(o)) {
+        // Off the wall and back down to the floor, from where the finger is.
+        final (fa, fb) = floorAt(c, at.dx, at.dy);
+        unhang(o);
+        _objStart = (fa, fb);
+        _dragStart = p;
+      }
+    }
     // Slide along the floor under the finger, from any angle.
     final d = p - _dragStart;
     final (da, db) = floorDelta(c, d.dx, d.dy);
@@ -1166,12 +1212,29 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   String? notice;
   Timer? _noticeTimer;
 
-  void _notify(String text) {
+  /// What the note's Undo does, while it shows.
+  VoidCallback? _noticeUndo;
+
+  /// A note at the top, clear of every control: it goes by itself after a
+  /// few seconds, or at a tap (Wilson 2026-12-06: the Removed notes
+  /// couldn't be closed, covered the controls, and wanted a swipe down).
+  void _notify(String text, {VoidCallback? undo}) {
     _noticeTimer?.cancel();
-    setState(() => notice = text);
-    _noticeTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => notice = null);
+    setState(() {
+      notice = text;
+      _noticeUndo = undo;
     });
+    _noticeTimer = Timer(Duration(seconds: undo == null ? 4 : 6), _closeNotice);
+  }
+
+  void _closeNotice() {
+    _noticeTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        notice = null;
+        _noticeUndo = null;
+      });
+    }
   }
 
   /// Writes the room to the shared folder (a new revision).
@@ -1217,23 +1280,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       selected = null;
     });
     save();
-    final m = ScaffoldMessenger.maybeOf(context);
-    m?.hideCurrentSnackBar();
-    m?.showSnackBar(SnackBar(
-      content: Text('Removed ${o.name}${riders.isEmpty ? '' : ' and what was on it'}'),
-      action: SnackBarAction(
-        label: 'Undo',
-        onPressed: () {
-          if (!mounted) return;
-          setState(() {
-            room.objects.insert(i.clamp(0, room.objects.length), o);
-            room.objects.addAll(riders);
-            selected = o.id;
-          });
-          save();
-        },
-      ),
-    ));
+    _notify('Removed ${o.name}${riders.isEmpty ? '' : ' and what was on it'}', undo: () {
+      _closeNotice();
+      if (!mounted) return;
+      setState(() {
+        room.objects.insert(i.clamp(0, room.objects.length), o);
+        room.objects.addAll(riders);
+        selected = o.id;
+      });
+      save();
+    });
   }
 
   /// Puts a new [kind] in the middle of the floor, selected, ready to drag.
@@ -1497,7 +1553,6 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 onPressed: () {
                   setState(() {
                     editing = true;
-                    _orbit = 0;
                     stack.removeRange(1, stack.length);
                   });
                   _retarget();
@@ -1557,7 +1612,13 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
               onAcceptWithDetails: (_) => _incomingDrop(),
               builder: (context, _, _) => Listener(
               onPointerDown: (e) => _finger(e.pointer, e.localPosition),
-              onPointerMove: (e) => _finger(e.pointer, e.localPosition),
+              onPointerMove: (e) {
+                if (e.kind == PointerDeviceKind.mouse && e.buttons & kSecondaryMouseButton != 0) {
+                  _turn(-e.delta.dx * 0.25);
+                  return;
+                }
+                _finger(e.pointer, e.localPosition);
+              },
               onPointerUp: (e) => _finger(e.pointer, null),
               onPointerCancel: (e) => _finger(e.pointer, null),
               onPointerHover: (e) => _hoverAt(e.localPosition),
@@ -1623,7 +1684,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 if (saveError case final error?)
                   Padding(padding: const EdgeInsets.only(top: 4), child: _Note(error, C.fault)),
                 if (notice case final n?)
-                  Padding(padding: const EdgeInsets.only(top: 4), child: _Note(n, px('green', 3))),
+                  Padding(padding: const EdgeInsets.only(top: 4), child: _Note(n, px('green', 3), onClose: _closeNotice, undo: _noticeUndo)),
               ])),
             // On the right edge, half way down: clear of the notes at the top
             // and the editing tray at the bottom.
@@ -1633,9 +1694,15 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 top: size.height * 0.36,
                 child: _ZoomButtons(
                   zoom: _zoom,
+                  moved: _pan != (0, 0) || _orbit != 0,
                   onIn: () => setZoom(_zoom * 1.4),
                   onOut: () => setZoom(_zoom / 1.4),
-                  onReset: () => setZoom(1),
+                  onReset: () => setState(() {
+                    _zoom = 1;
+                    _pan = (0, 0);
+                    _orbit = 0;
+                    cam = viewFor(focus);
+                  }),
                 ),
               ),
             if (editing)
@@ -1679,14 +1746,26 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
 }
 
 class _Note extends StatelessWidget {
-  const _Note(this.text, this.colour);
+  const _Note(this.text, this.colour, {this.onClose, this.undo});
   final String text;
   final Color colour;
+
+  /// Tapping the note (or its x) puts it away.
+  final VoidCallback? onClose;
+  final VoidCallback? undo;
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(10),
-        decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: colour)),
-        child: Text(text, style: TextStyle(color: px('grey', 11), fontSize: 13)),
+  Widget build(BuildContext context) => GestureDetector(
+        key: onClose == null ? null : const ValueKey('room-note'),
+        onTap: onClose,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(10, onClose == null ? 10 : 4, 4, onClose == null ? 10 : 4),
+          decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: colour)),
+          child: Row(children: [
+            Expanded(child: Text(text, style: TextStyle(color: px('grey', 11), fontSize: 13))),
+            if (undo != null) Padding(padding: const EdgeInsets.only(left: 6), child: PxButton('Undo', onPressed: undo)),
+            if (onClose != null) IconButton(tooltip: 'Close', visualDensity: VisualDensity.compact, icon: Icon(Icons.close, size: 16, color: px('grey', 9)), onPressed: onClose),
+          ]),
+        ),
       );
 }
 
@@ -1767,8 +1846,11 @@ class _EditBar extends StatelessWidget {
 
 /// Zoom in, out, and back to the whole room.
 class _ZoomButtons extends StatelessWidget {
-  const _ZoomButtons({required this.zoom, required this.onIn, required this.onOut, required this.onReset});
+  const _ZoomButtons({required this.zoom, this.moved = false, required this.onIn, required this.onOut, required this.onReset});
   final double zoom;
+
+  /// The view has been slid or turned.
+  final bool moved;
   final VoidCallback onIn, onOut, onReset;
 
   @override
@@ -1781,7 +1863,7 @@ class _ZoomButtons extends StatelessWidget {
     return Column(mainAxisSize: MainAxisSize.min, children: [
       b('Zoom in', Icons.add, zoom < _RoomZoom.max - 1e-3 ? onIn : null),
       b('Zoom out', Icons.remove, zoom > _RoomZoom.min + 1e-3 ? onOut : null),
-      if ((zoom - 1).abs() > 1e-3) b('Whole room', Icons.fit_screen_outlined, onReset),
+      if ((zoom - 1).abs() > 1e-3 || moved) b('Whole room', Icons.fit_screen_outlined, onReset),
     ]);
   }
 }

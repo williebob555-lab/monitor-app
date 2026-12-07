@@ -213,7 +213,8 @@ void main() {
     expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
     expect(find.text('On mains'), findsNothing);
 
-    // On battery, the banner comes up over the room.
+    // On battery, no bar over the room either: the UPS gauge in the rack
+    // says so (Wilson 2026-12-06: no giant bar for the UPS).
     final st = fixture(tester, upsStatus: 'battery');
     await tester.pumpWidget(MonitorApp(st));
     await tester.pump();
@@ -221,15 +222,7 @@ void main() {
     expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
     expect(find.byTooltip('Setup and updates'), findsOneWidget);
-    expect(find.text('On battery'), findsOneWidget);
-    expect(find.text('100%'), findsOneWidget);
-
-    await tester.tap(find.text('On battery'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<DevicePage>(find.byType(DevicePage)).id, 'usb-0764-0601-port15');
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
+    expect(find.text('On battery'), findsNothing);
     await tester.tap(find.byTooltip('Devices and network map'));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
@@ -567,6 +560,27 @@ void main() {
     await tester.pump();
     expect(page(tester).cam!.zoom, closeTo(z0, 1e-6));
     expect(find.byTooltip('Whole room'), findsNothing);
+
+    // At the whole-room zoom too, one finger slides the view and never
+    // turns it (Wilson 2026-12-06: "I need panning, not rotating").
+    final yaw = page(tester).cam!.yaw, t1 = page(tester).cam!.target;
+    await tester.dragFrom(centre, const Offset(80, 30));
+    await tester.pump();
+    expect(page(tester).cam!.yaw, yaw);
+    expect(page(tester).cam!.target, isNot(t1));
+    // Two fingers twisting turn it.
+    final g1 = await tester.startGesture(centre - const Offset(60, 0));
+    final g2 = await tester.startGesture(centre + const Offset(60, 0));
+    await g1.moveTo(centre - const Offset(52, 30));
+    await g2.moveTo(centre + const Offset(52, 30));
+    await g1.up();
+    await g2.up();
+    await tester.pump();
+    expect(page(tester).cam!.yaw, isNot(yaw));
+    // Whole room puts it all back.
+    await tester.tap(find.byTooltip('Whole room'));
+    await tester.pump();
+    expect((page(tester).cam!.yaw, page(tester).cam!.target), (yaw, t1));
   });
 
   testWidgets('editing: remove a thing with one tap, and undo it', (tester) async {
@@ -592,6 +606,19 @@ void main() {
     await tester.pump();
     expect(page(tester).room.object('desk')!.a, desk.a);
     expect(page(tester).room.objects.length, n);
+    // The note is at the top, out of the way of the controls, and goes at a
+    // tap or by itself (Wilson 2026-12-06: it couldn't be closed).
+    expect(find.textContaining('Removed'), findsNothing);
+    page(tester).removeObject(page(tester).room.object('desk')!);
+    await tester.pump();
+    expect(find.textContaining('Removed'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const ValueKey('room-note'))).top, lessThan(tester.getSize(find.byType(MaterialApp)).height / 3));
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    expect(find.textContaining('Removed'), findsNothing);
+    page(tester).removeObject(page(tester).room.object('rack-right')!);
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.textContaining('Removed'), findsNothing);
   });
 
   testWidgets('editing: a thing dragged into another stops against it instead of passing into it', (tester) async {
