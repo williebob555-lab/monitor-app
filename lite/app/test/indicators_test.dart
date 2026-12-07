@@ -47,4 +47,21 @@ void main() {
     final calm = RoomLive(level: (_) => Level.ok, value: (id, key) => key == 'ups.onBattery' ? false : values[id]?[key], name: (_) => null);
     expect(signsIn(room, calm).any((s) => s.moves), isFalse);
   });
+
+  test('busy, hot and talking: fan, shimmer and packet dots from CPU, temperature and traffic; a capsule when readings just arrived', () {
+    final room = Room(id: 'r', name: 'R', left: 3000, right: 3000, height: 2500)
+      ..objects.addAll([thing('a', 'computer', observes: 'a'), thing('b', 'computer', observes: 'b')]);
+    final values = <String, Map<String, Object?>>{
+      'a': {'cpu.pct': 90.0, 'temp.cpu': 62.0, 'net.rxBps': 200000, 'net.txBps': 5000},
+      'b': {'cpu.pct': 3.0, 'temp.cpu': 75.0, 'net.rxBps': 4000, 'net.txBps': 4000},
+    };
+    final live = RoomLive(
+      level: (_) => Level.ok,
+      value: (id, key) => values[id]?[key],
+      name: (_) => null,
+      arrived: (id) => id == 'b' ? const Duration(milliseconds: 300) : const Duration(seconds: 30),
+    );
+    final kinds = {for (final s in signsIn(room, live)) '${s.device}/${s.kind.name}'};
+    expect(kinds, {'a/fan', 'a/heat', 'a/packets', 'b/heat', 'b/capsule'});
+  });
 }

@@ -136,6 +136,7 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Room up close: readings readout on the thing, its own settings as buttons, the floating "!" opens the problem, poster crates open their container, the file cabinet opens its files page, UPS banner only when it needs attention, the old device page behind "Everything".
 - [x] Creative inventory: full grid of things (button in the room, or E), lift one out and it folds away.
 - [x] Status signs, first batch: UPS gauge, disk jars, Zzz, smoke, alert sticky notes.
+- [x] Status signs, second batch: fans, heat shimmer, packet dots, arrival capsule, daylight windows.
 - [ ] Status indicators from real readings (rack LEDs and fans, heat shimmer, packet dots, Syncthing mail tube, daylight window; thermometer, outage calendar, desk radio, charging dock, plant).
 - [ ] VCR replay: the room as a taped replay with a timeline; objects show the readings of that moment.
 - [ ] Confirm the brass instrument makes and models, case and finish variants, desktop chassis, monitor models, and audio peripherals before matching the remaining shapes to owned equipment.

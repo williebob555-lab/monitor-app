@@ -69,7 +69,25 @@ RoomLive liveFrom(AppState st) => RoomLive(
       },
       restarts: (id) => _restarts(st, id),
       notes: (id) => _notes(st, id),
+      arrived: (id) => _arrived(st, id),
     );
+
+/// When each device's newest readings were seen arrive, by the time in
+/// them: the first look only learns it (no capsule for what was already
+/// there when the room opened).
+final _seen = <String, (DateTime, DateTime?)>{};
+Duration? _arrived(AppState st, String id) {
+  final t = (st.reports[id] ?? st.things[id]?.report)?.time;
+  if (t == null) return null;
+  final was = _seen[id];
+  if (was == null) {
+    _seen[id] = (t, null);
+    return null;
+  }
+  if (was.$1 != t) _seen[id] = (t, DateTime.now());
+  final at = _seen[id]!.$2;
+  return at == null ? null : DateTime.now().difference(at);
+}
 
 /// What alerts said about each device in the last [_noteFor], newest
 /// first, read from the rules' firing logs at most once a minute (the
