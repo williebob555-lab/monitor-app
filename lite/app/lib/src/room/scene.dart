@@ -537,9 +537,9 @@ class RoomPainter extends CustomPainter {
         c.drawRect(Rect.fromLTWH(0, h - 90, w, 12), fill(px('warm', 2)));
         c.drawRect(Rect.fromLTWH(0, 0, w, 20), fill(px('grey', 8)));
         // Doors and windows on this wall.
-        for (final o in room.objects.where((o) => o.kind == 'door' || o.kind == 'window')) {
-          final onLeft = o.b < 150, onRight = o.a < 150;
-          final along = wall.side == 'left-wall' ? (onLeft ? w - o.a : null) : (onRight ? o.b : null);
+        for (final o in room.objects.where(isOpening)) {
+          final on = openingWall(o);
+          final along = wall.side == 'left-wall' ? (on == 'left' ? w - o.a : null) : (on == 'right' ? o.b : null);
           if (along == null) continue;
           final top = h - o.z - o.h;
           final r = Rect.fromLTWH(along - o.w / 2, top, o.w, o.h);
@@ -556,6 +556,8 @@ class RoomPainter extends CustomPainter {
             c.drawRect(Rect.fromLTWH(r.left + 40, r.center.dy - 10, r.width - 80, 20), fill(px('grey', 9)));
             c.drawRect(Rect.fromLTWH(r.center.dx - 10, r.top + 40, 20, r.height - 80), fill(px('grey', 9)));
           }
+          // Picked while arranging: outlined like any other thing.
+          if (editing && (o.id == selected || o.id == hover)) c.drawRect(r.deflate(10), stroke(px('cyan', o.id == selected ? 6 : 4), 20));
         }
       });
       surfaces.add(lit ? tiled(wall, 'wall:$finish:${skyAt(DateTime.now()).$1.toARGB32()}', wallPattern(finish), px('grey', 6), wallDraw) : _flat(wall, px('grey', 6), -1, wallDraw));

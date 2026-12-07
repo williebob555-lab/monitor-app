@@ -239,6 +239,13 @@ class RoomCamera {
   return best;
 }
 
+/// The door or window under screen point ([x], [y]), seen through the
+/// room (things in front of it are picked first by the caller).
+RoomObject? pickOpening(Room room, RoomCamera cam, double x, double y) {
+  final w = wallAt(room, cam, x, y);
+  return w == null ? null : openingOn(room, w.wall, w.along, w.z);
+}
+
 /// Which surface of the room shell is under ([x], [y]): 'floor',
 /// 'left-wall', 'right-wall', or null.
 String? pickSurface(Room room, RoomCamera cam, double x, double y) {

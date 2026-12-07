@@ -514,7 +514,7 @@ bool hangs(RoomObject o) => wallKinds.contains(o.kind) || o.extra['mount'] == 'w
 /// Whether [o] can be put up on a wall: wall kinds, and things light and
 /// small enough to mount (a speaker, a shelf of boxes, a screen), never
 /// furniture.
-bool canHang(RoomObject o) => o.kind != 'door' && o.kind != 'rug' && (wallKinds.contains(o.kind) || (!_floorOnly.contains(o.kind) && o.kind != 'rack' && o.h <= 900 && o.w <= 1400));
+bool canHang(RoomObject o) => o.kind != 'rug' && (wallKinds.contains(o.kind) || (!_floorOnly.contains(o.kind) && o.kind != 'rack' && o.h <= 900 && o.w <= 1400));
 
 /// Puts [o] up on [wall] ('left': the wall along a at b = 0; 'right': the
 /// wall along b at a = 0), its middle [along] mm along it and [mid] mm up,
@@ -527,7 +527,8 @@ void hangOn(Room room, RoomObject o, String wall, double along, double mid) {
   if (!wallKinds.contains(o.kind)) o.extra['mount'] = 'wall';
   final length = left ? room.left : room.right;
   final at = snap(along.clamp(o.w / 2, math.max(o.w / 2, length - o.w / 2)));
-  o.z = snap((mid - o.h / 2).clamp(0.0, math.max(0.0, room.height - o.h)));
+  // A door stands on the floor; it only slides along its wall.
+  o.z = o.kind == 'door' ? 0 : snap((mid - o.h / 2).clamp(0.0, math.max(0.0, room.height - o.h)));
   if (left) {
     o.a = at;
     o.b = o.d / 2;
@@ -550,6 +551,92 @@ void unhang(RoomObject o) {
   final f = o.footprint();
   final ha = f.map((p) => (p.$1 - o.a).abs()).reduce(math.max), hb = f.map((p) => (p.$2 - o.b).abs()).reduce(math.max);
   return (a.clamp(ha, math.max(ha, room.left - ha)), b.clamp(hb, math.max(hb, room.right - hb)));
+}
+
+/// Moves everything that stands on the floor or hangs on a wall but has
+/// got behind a wall (saved by an older app) back inside, with what stands
+/// on it (Wilson 2026-12-07: "if something manages to get put behind a
+/// wall ... I can't grab it to bring it back"). Doors and windows sit in
+/// the wall and stay. Returns what moved.
+List<RoomObject> bringInside(Room room) {
+  final moved = <RoomObject>[];
+  // Doors and windows added over and over at the same spot out in the
+  // room, because nothing showed (Wilson's room had five windows on one
+  // spot mid-floor): one of each is kept.
+  final seen = <String>{};
+  room.objects.removeWhere((o) {
+    if (!isOpening(o) || !room.walled || openingWall(o) != null) return false;
+    return !seen.add('${o.kind} ${o.a} ${o.b} ${o.w} ${o.h}');
+  });
+  for (final o in [...room.objects]) {
+    if (isOpening(o)) {
+      // A door or window out in the room (2.10 put them mid-floor, where
+      // nothing drew them) goes onto a wall.
+      if (room.walled && openingWall(o) == null) {
+        placeOpening(room, o);
+        moved.add(o);
+      }
+      continue;
+    }
+    if (o.on != null) continue;
+    final (a, b) = insideWalls(room, o, o.a, o.b);
+    if ((a - o.a).abs() < 0.5 && (b - o.b).abs() < 0.5) continue;
+    final (da, db) = (a - o.a, b - o.b);
+    o.a = a;
+    o.b = b;
+    carryRiders(room, o, da, db);
+    moved.add(o);
+  }
+  return moved;
+}
+
+/// Doors and windows: openings in a wall, drawn as part of it.
+bool isOpening(RoomObject o) => o.kind == 'door' || o.kind == 'window';
+
+/// The wall a door or window is in ('left' or 'right'), or null when it is
+/// out in the room.
+String? openingWall(RoomObject o) => switch ((o.b < 150, o.a < 150)) {
+      (true, true) => o.rot == 90 ? 'right' : 'left',
+      (true, false) => 'left',
+      (false, true) => 'right',
+      _ => null,
+    };
+
+/// Puts door or window [o] in a wall: a window on the right wall with its
+/// sill at 900 mm, a door on the left wall, each in the middle of the
+/// longest free stretch of that wall, or [wall] at [along] when given.
+void placeOpening(Room room, RoomObject o, {String? wall, double? along}) {
+  final w = wall ?? (o.kind == 'window' ? 'right' : 'left');
+  final length = w == 'left' ? room.left : room.right;
+  var at = along;
+  if (at == null) {
+    // The longest stretch of this wall that no other opening uses.
+    final spans = [
+      for (final x in room.objects)
+        if (x.id != o.id && isOpening(x) && openingWall(x) == w) ((w == 'left' ? x.a : x.b) - x.w / 2, (w == 'left' ? x.a : x.b) + x.w / 2)
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    var from = 0.0, best = (0.0, length);
+    var bestLen = -1.0;
+    for (final (lo, hi) in [...spans, (length, length)]) {
+      if (lo - from > bestLen) {
+        bestLen = lo - from;
+        best = (from, lo);
+      }
+      from = math.max(from, hi);
+    }
+    at = (best.$1 + best.$2) / 2;
+  }
+  hangOn(room, o, w, at, o.kind == 'window' ? 900 + o.h / 2 : o.h / 2);
+}
+
+/// The door or window under ([along], [z]) on [wall], if any.
+RoomObject? openingOn(Room room, String wall, double along, double z) {
+  for (final o in room.objects.reversed) {
+    if (!isOpening(o) || openingWall(o) != wall) continue;
+    final at = wall == 'left' ? o.a : o.b;
+    if ((along - at).abs() <= o.w / 2 && z >= o.z && z <= o.z + o.h) return o;
+  }
+  return null;
 }
 
 /// Flat things (rugs) and things on walls never block anything.

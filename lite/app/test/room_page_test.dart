@@ -834,4 +834,85 @@ void main() {
     expect((unit().name, unit().units), (name, units));
     expect((unit().u.$1 - up.$1).abs(), lessThanOrEqualTo(1));
   });
+
+  testWidgets('editing: every change can be undone and redone, with the buttons or Ctrl+Z and Ctrl+Shift+Z', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    Room room() => page(tester).room;
+    IconButton button(String k) => tester.widget<IconButton>(find.byKey(ValueKey(k)));
+    expect(button('undo').onPressed, isNull);
+    final rack = room().object('rack-right')!;
+    final b0 = rack.b;
+    final g = await tester.startGesture(at(tester, (rack.a, rack.b, rack.h)));
+    await g.moveBy(const Offset(0, 30));
+    await g.moveBy(const Offset(-60, -40));
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    final b1 = room().object('rack-right')!.b;
+    expect(b1, isNot(closeTo(b0, 1)));
+    // Turn it too: two changes to step back through.
+    page(tester).turnObject(room().object('rack-right')!);
+    await tester.pump();
+    final rot1 = room().object('rack-right')!.rot;
+    await tester.tap(find.byKey(const ValueKey('undo')));
+    await tester.pump();
+    expect(room().object('rack-right')!.rot, isNot(rot1));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(room().object('rack-right')!.b, closeTo(b0, 1));
+    expect(button('undo').onPressed, isNull);
+    // Redo brings the move back.
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(room().object('rack-right')!.b, closeTo(b1, 1));
+    await tester.tap(find.byKey(const ValueKey('redo')));
+    await tester.pump();
+    expect(room().object('rack-right')!.rot, rot1);
+    // And the undone room is the one saved.
+    expect(RoomStore(st.folder.root, st.host.id).list()!.first.object('rack-right')!.rot, rot1);
+  });
+
+  testWidgets('editing: a window added goes into a wall, is picked there, and slides along it', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    Room room() => page(tester).room;
+    page(tester).addObject('window');
+    await tester.pump();
+    final w = room().objects.lastWhere((o) => o.kind == 'window');
+    expect((openingWall(w), w.z), ('right', 900.0));
+    expect(page(tester).selected, w.id);
+    // Tapped off it and back on, it is picked from the wall.
+    page(tester).setState(() => page(tester).selected = null);
+    final mid = at(tester, (w.a, w.b, w.z + w.h / 2));
+    await tester.tapAt(mid);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(page(tester).selected, w.id);
+    // Dragged sideways it slides along the right wall, never off it.
+    final b0 = w.b;
+    final to = at(tester, (w.a, w.b - 600, w.z + w.h / 2));
+    final g = await tester.startGesture(mid);
+    await g.moveBy(const Offset(0, 30));
+    await g.moveTo(to);
+    await g.up();
+    await tester.pump(const Duration(milliseconds: 400));
+    final moved = room().object(w.id)!;
+    expect(openingWall(moved), 'right');
+    expect(moved.b, lessThan(b0 - 300));
+    expect(moved.z, closeTo(900, 60));
+    // A door stands on the floor in the left wall.
+    page(tester).addObject('door');
+    await tester.pump();
+    final d = room().objects.lastWhere((o) => o.kind == 'door');
+    expect((openingWall(d), d.z), ('left', 0.0));
+  });
 }

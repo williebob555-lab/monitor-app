@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
@@ -613,15 +614,63 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         // Then it comes to rest (OBJECT-RULES): nothing floating, off the
         // edge of what it stands on, or inside something; again only the
         // app's own guesses move.
-        final untangled = untangleGuesses(room);
+        // Anything an older app let behind a wall comes back in first.
+        final inside = bringInside(room).isNotEmpty;
+        final untangled = untangleGuesses(room) || inside;
         final settled = settleRoom(room, only: (o) => o.guess);
-        if (untangled || settled.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => save());
+        if (untangled || settled.isNotEmpty) WidgetsBinding.instance.addPostFrameCallback((_) => save(record: false));
       }
     } else {
       room = starterRoom(st.reports, st.things, panels: _panelNames());
       starter = true;
     }
+    _history();
     _loadPanels();
+  }
+
+  // ---- undo ----
+
+  /// The room as it was before each change, newest last, and the changes
+  /// undone (Wilson 2026-12-07: "Undo also does nothing").
+  final _undo = <String>[], _redo = <String>[];
+  String _was = '';
+
+  /// What the room holds, without the save's own bookkeeping.
+  String _snapshot() => jsonEncode({...room.toJson()}..removeWhere((k, _) => k == 'rev' || k == 't' || k == 'by'));
+
+  /// Starts a fresh history from the room as it is now.
+  void _history() {
+    _undo.clear();
+    _redo.clear();
+    _was = _snapshot();
+  }
+
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+
+  void undo() => _step(_undo, _redo);
+  void redo() => _step(_redo, _undo);
+
+  void _step(List<String> from, List<String> to) {
+    if (from.isEmpty) return;
+    _closeNotice();
+    final now = _snapshot();
+    final back = Room.fromJson(jsonDecode(from.removeLast()));
+    if (back == null) return;
+    to.add(now);
+    back
+      ..shapes = room.shapes
+      ..rev = room.rev
+      ..by = room.by
+      ..time = room.time;
+    setState(() {
+      room = back;
+      if (selected != null && room.object(selected!) == null) selected = null;
+      _slotDrag = null;
+      _dragging = null;
+      _rackTarget = null;
+    });
+    save(record: false);
   }
 
   /// Names of the panels drawn in `<root>/panels/`.
@@ -892,7 +941,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   /// that is visibly there (a bass string, not the air around it).
   final hits = RoomHits();
 
-  RoomObject? _pick(RoomCamera c, double x, double y) => hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y);
+  RoomObject? _pick(RoomCamera c, double x, double y) =>
+      (hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y)) ?? (editing ? pickOpening(room, c, x, y) : null);
 
   void _tap(Offset p) {
     final x = p.dx - _size.width / 2, y = p.dy - _size.height / 2;
@@ -1139,6 +1189,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     }
     final o = _pick(c, p.dx - _size.width / 2, p.dy - _size.height / 2);
     _dragging = o?.id;
+    _grab = null;
     _slotDrag = null;
     _rackTarget = null;
     // A unit in a rack: it is the unit that moves, up and down the rails
@@ -1155,12 +1206,22 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         return;
       }
     }
+    if (o != null && hangs(o)) {
+      // Where on the thing the finger took hold (see _grab).
+      if (wallAt(room, c, p.dx - _size.width / 2, p.dy - _size.height / 2) case final w? when w.wall == (o.rot == 90 ? 'right' : 'left')) {
+        _grab = (w.wall, (w.wall == 'left' ? o.a : o.b) - w.along, o.z + o.h / 2 - w.z);
+      }
+    }
     if (o != null) {
       _dragStart = p;
       _objStart = (o.a, o.b);
       setState(() => selected = o.id);
     }
   }
+
+  /// For a thing on a wall: the wall, and where on it the finger holds
+  /// it (along and up, from its centre).
+  (String, double, double)? _grab;
 
   /// The rack unit being moved, and whether the finger has left the rack
   /// (let go there, it comes out and stands on the floor).
@@ -1244,6 +1305,14 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     // Over a wall, things that can hang go up on it under the finger;
     // wall things over the floor stay on the nearest wall (Wilson
     // 2026-12-06: "it doesn't let me put things up on the walls").
+    if (isOpening(o) && plan) {
+      // On the plan a door or window slides along the wall nearest the
+      // finger; it never leaves the walls.
+      final at = p - Offset(_size.width / 2, _size.height / 2);
+      final (fa, fb) = floorAt(c, at.dx, at.dy);
+      setState(() => placeOpening(room, o, wall: fb <= fa ? 'left' : 'right', along: fb <= fa ? fa : fb));
+      return;
+    }
     if (canHang(o) && !plan) {
       final at = p - Offset(_size.width / 2, _size.height / 2);
       var w = wallAt(room, c, at.dx, at.dy);
@@ -1255,9 +1324,13 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         w = fb <= fa ? (wall: 'left', along: fa, z: room.baseOf(o) + o.h / 2) : (wall: 'right', along: fb, z: room.baseOf(o) + o.h / 2);
       }
       if (w != null) {
+        // Held where it was grabbed: a window taken by its top edge does
+        // not jump to centre on the finger.
+        if (_grab == null || _grab!.$1 != w.wall) _grab = (w.wall, 0.0, 0.0);
+        final (_, ga, gz) = _grab!;
         setState(() {
           final before = (o.a, o.b, o.rot);
-          hangOn(room, o, w!.wall, w.along, w.z);
+          hangOn(room, o, w!.wall, w.along + ga, w.z + gz);
           var turn = (o.rot - before.$3) % 360;
           if (turn > 180) turn -= 360;
           carryRiders(room, o, o.a - before.$1, o.b - before.$2, turn: turn);
@@ -1432,7 +1505,16 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   /// Writes the room to the shared folder (a new revision).
-  void save() {
+  void save({bool record = true}) {
+    final now = _snapshot();
+    if (now != _was) {
+      if (record) {
+        _undo.add(_was);
+        if (_undo.length > 100) _undo.removeAt(0);
+        _redo.clear();
+      }
+      _was = now;
+    }
     final s = store;
     if (s == null) {
       setState(() => saveError = 'No Monitor folder yet: set it up in Setup to keep your room.');
@@ -1467,7 +1549,6 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   /// Takes [o] out of the room, with an undo. Things standing on it come
   /// off with it and go back with it.
   void removeObject(RoomObject o) {
-    final i = room.objects.indexOf(o);
     final riders = [for (final x in room.objects) if (x.on == o.id) x];
     setState(() {
       room.objects.removeWhere((x) => x.id == o.id || x.on == o.id);
@@ -1475,14 +1556,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     });
     save();
     _notify('Removed ${o.name}${riders.isEmpty ? '' : ' and what was on it'}', undo: () {
-      _closeNotice();
       if (!mounted) return;
-      setState(() {
-        room.objects.insert(i.clamp(0, room.objects.length), o);
-        room.objects.addAll(riders);
-        selected = o.id;
-      });
-      save();
+      undo();
+      setState(() => selected = room.object(o.id) == null ? null : o.id);
     });
   }
 
@@ -1500,6 +1576,9 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       h: kind == 'rack' ? rackHeightMm(12) : h,
       units: kind == 'rack' ? 12 : null,
     );
+    // Doors and windows go into a wall, where they are drawn and picked
+    // (2.10 left them mid-floor, invisible: "nothing will happen").
+    if (isOpening(o)) placeOpening(room, o);
     setState(() {
       room.objects.add(o);
       selected = o.id;
@@ -1534,6 +1613,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   void switchTo(Room r) {
     setState(() {
       room = r;
+      _history();
       starter = false;
       selected = null;
       stack.removeRange(1, stack.length);
@@ -1705,6 +1785,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
         // E opens and folds the inventory, as in creative-mode games.
         const SingleActivator(LogicalKeyboardKey.keyE): () => editing && RoomPalette.full.value ? RoomPalette.full.value = false : openInventory(),
         const SingleActivator(LogicalKeyboardKey.escape): back,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true, shift: true): redo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true, shift: true): redo,
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): redo,
       },
       child: Focus(
       autofocus: true,
@@ -1754,6 +1839,8 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
               ),
             ],
             if (editing) ...[
+              IconButton(key: const ValueKey('undo'), tooltip: 'Undo (Ctrl+Z)', icon: const RoomIcon(RoomGlyph.undo), onPressed: canUndo ? undo : null),
+              IconButton(key: const ValueKey('redo'), tooltip: 'Redo (Ctrl+Shift+Z)', icon: const RoomIcon(RoomGlyph.redo), onPressed: canRedo ? redo : null),
               IconButton(
                 tooltip: plan ? 'Corner view' : 'Floor plan',
                 icon: RoomIcon(plan ? RoomGlyph.corner : RoomGlyph.plan),
