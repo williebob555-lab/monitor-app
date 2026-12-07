@@ -1056,4 +1056,55 @@ void main() {
     expect(page(tester).room.objects.last.kind, 'guitar');
     keepsRules(tester);
   });
+
+  testWidgets('replay: the room as history says it was, a tape counter, a timeline to wind, readings then up close', (tester) async {
+    final st = fixture(tester);
+    // Two hours of alpha's history (one line a minute), the UPS on battery
+    // and busy 90 minutes ago; the laptop wrote nothing then.
+    final now = DateTime.now().toUtc();
+    final f = SyncFolder(st.folder.root);
+    final dir = Directory('${f.deviceDir('alpha')}/history/detail')..createSync(recursive: true);
+    final ups = Directory('${f.thingDir('alpha', 'usb-0764-0601-port15')}/history/detail')..createSync(recursive: true);
+    for (var m = 0; m <= 120; m++) {
+      final t = now.subtract(Duration(minutes: 120 - m));
+      final busy = m >= 25 && m <= 35;
+      File('${dir.path}/${detailName(t)}').writeAsStringSync('${jsonEncode({'t': t.millisecondsSinceEpoch ~/ 1000, 'cpu': busy ? 91.0 : 5.0, 'mem': 40.0, 'disk': 55.0, 'p': {}})}\n', mode: FileMode.append);
+      File('${ups.path}/${detailName(t)}').writeAsStringSync('${jsonEncode({'t': t.millisecondsSinceEpoch ~/ 1000, 'ups.charge': busy ? 80 : 100, 'ups.onBattery': busy ? 1 : 0})}\n', mode: FileMode.append);
+    }
+    await open(tester, st);
+    final s = page(tester);
+    expect(s.live.value('alpha', 'cpu.pct'), 23.0);
+    await tester.tap(find.byKey(const ValueKey('replay')));
+    await tester.pump();
+    expect(s.replay, isNotNull);
+    expect(find.byKey(const ValueKey('tape-time')), findsOneWidget);
+    expect(find.byKey(const ValueKey('replay-timeline')), findsOneWidget);
+    // An hour back: alpha idle, the laptop not writing.
+    expect(s.live.value('alpha', 'cpu.pct'), 5.0);
+    expect(s.live.level('laptop'), Level.inactive);
+    // Wound to 90 minutes ago: busy, and the UPS on battery.
+    final then = now.subtract(const Duration(minutes: 90));
+    s.windTo(then, -0.8);
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(s.wind, lessThan(0));
+    expect(find.text('◀◀ REW'), findsOneWidget);
+    expect(s.replay!.t, then);
+    expect(s.live.value('alpha', 'cpu.pct'), 91.0);
+    expect(s.live.value('usb-0764-0601-port15', 'ups.onBattery'), true);
+    expect(s.live.level('usb-0764-0601-port15'), Level.warn);
+    expect(s.replay!.readouts('alpha').map((r) => '${r.label} ${r.value}'), containsAll(['CPU 91%', 'MEMORY 40%']));
+    // Let go: the tape settles to play.
+    await tester.pump(const Duration(seconds: 1));
+    expect(s.wind, 0);
+    expect(find.text('▶ PLAY'), findsOneWidget);
+    // Dragging the timeline winds it too.
+    await tester.drag(find.byKey(const ValueKey('replay-timeline')), const Offset(200, 0));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(s.replay!.t.isAfter(then), isTrue);
+    // Back to now.
+    await tester.tap(find.byKey(const ValueKey('stop-replay')));
+    await tester.pump();
+    expect(s.replay, isNull);
+    expect(s.live.value('alpha', 'cpu.pct'), 23.0);
+  });
 }
