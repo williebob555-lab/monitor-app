@@ -504,8 +504,56 @@ class Room implements Versioned {
 
 const _under = {'desk', 'corner-desk', 'table'};
 
+/// Kinds that always hang on a wall.
+const wallKinds = {'door', 'window', 'poster', 'picture', 'clock', 'hanger'};
+
+/// Whether [o] hangs on a wall: a wall kind, or something put up on one
+/// (Wilson 2026-12-06: "it doesn't let me put things up on the walls").
+bool hangs(RoomObject o) => wallKinds.contains(o.kind) || o.extra['mount'] == 'wall';
+
+/// Whether [o] can be put up on a wall: wall kinds, and things light and
+/// small enough to mount (a speaker, a shelf of boxes, a screen), never
+/// furniture.
+bool canHang(RoomObject o) => o.kind != 'door' && o.kind != 'rug' && (wallKinds.contains(o.kind) || (!_floorOnly.contains(o.kind) && o.kind != 'rack' && o.h <= 900 && o.w <= 1400));
+
+/// Puts [o] up on [wall] ('left': the wall along a at b = 0; 'right': the
+/// wall along b at a = 0), its middle [along] mm along it and [mid] mm up,
+/// back flat against it, wholly on the wall.
+void hangOn(Room room, RoomObject o, String wall, double along, double mid) {
+  double snap(double v) => (v / 10).roundToDouble() * 10;
+  final left = wall == 'left';
+  o.rot = left ? 0 : 90;
+  o.on = null;
+  if (!wallKinds.contains(o.kind)) o.extra['mount'] = 'wall';
+  final length = left ? room.left : room.right;
+  final at = snap(along.clamp(o.w / 2, math.max(o.w / 2, length - o.w / 2)));
+  o.z = snap((mid - o.h / 2).clamp(0.0, math.max(0.0, room.height - o.h)));
+  if (left) {
+    o.a = at;
+    o.b = o.d / 2;
+  } else {
+    o.a = o.d / 2;
+    o.b = at;
+  }
+}
+
+/// Takes [o] down off its wall onto the floor (wall kinds stay hung).
+void unhang(RoomObject o) {
+  if (wallKinds.contains(o.kind) || o.extra.remove('mount') == null) return;
+  o.z = 0;
+}
+
+/// ([a], [b]) moved so all of [o] stays inside [room]'s walls (Wilson
+/// 2026-12-06: "I have no need for things to go behind the walls").
+(double, double) insideWalls(Room room, RoomObject o, double a, double b) {
+  if (!room.walled) return (a, b);
+  final f = o.footprint();
+  final ha = f.map((p) => (p.$1 - o.a).abs()).reduce(math.max), hb = f.map((p) => (p.$2 - o.b).abs()).reduce(math.max);
+  return (a.clamp(ha, math.max(ha, room.left - ha)), b.clamp(hb, math.max(hb, room.right - hb)));
+}
+
 /// Flat things (rugs) and things on walls never block anything.
-bool _blocks(Room room, RoomObject o) => o.on == null && !const {'door', 'window', 'rug', 'poster', 'picture', 'clock'}.contains(o.kind) && o.h > 20;
+bool _blocks(Room room, RoomObject o) => o.on == null && !hangs(o) && o.kind != 'rug' && o.h > 20;
 
 /// Things that never get in the way: flat on the floor or hung on a wall.
 bool _passive(RoomObject o) => const {'door', 'window', 'rug', 'poster', 'picture', 'clock'}.contains(o.kind) || o.h <= 5;
@@ -543,6 +591,7 @@ List<RoomObject> collisions(Room room, RoomObject o) {
 /// moves freely until it is clear.
 bool moveClear(Room room, RoomObject o, double a, double b) {
   final (a0, b0) = (o.a, o.b);
+  (a, b) = insideWalls(room, o, a, b);
   if (collisions(room, o).isNotEmpty) {
     o.a = a;
     o.b = b;
@@ -634,6 +683,7 @@ const _floorOnly = {'rack', 'shelf', 'desk', 'corner-desk', 'table', 'file-cabin
 /// top, a shelf, a rack's top) under its centre that it fits on, or null
 /// for the floor. Never itself or anything standing on it.
 RoomObject? surfaceUnder(Room room, RoomObject o) {
+  if (hangs(o)) return null;
   if (const {'door', 'window', 'poster', 'picture', 'clock', 'rug'}.contains(o.kind)) return null;
   // Furniture stands on the floor: a shelf dragged across the desk is on
   // its way to a wall, not climbing onto the desk.
@@ -767,7 +817,7 @@ bool _overlap(List<(double, double)> p, List<(double, double)> q) {
 /// and doors/windows are left alone. Positions snap to 10 mm.
 void settle(Room room, RoomObject o, {double reach = 150}) {
   double snap(double v) => (v / 10).roundToDouble() * 10;
-  if (o.on != null) {
+  if (o.on != null || o.extra['mount'] == 'wall') {
     o.a = snap(o.a);
     o.b = snap(o.b);
     return;

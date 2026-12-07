@@ -202,6 +202,43 @@ class RoomCamera {
   return (t.$1 + da, t.$2 + db);
 }
 
+/// The wall under screen point ([x], [y]) (px from the screen centre) on
+/// an overhead room view, when a wall is the first thing the eye meets
+/// there: which wall ('left': along a at b = 0; 'right': along b at a = 0),
+/// how far along it and how high (mm). Null over the floor, outside the
+/// room, or in first person.
+({String wall, double along, double z})? wallAt(Room room, RoomCamera cam, double x, double y) {
+  if (cam.perspective || !room.walled) return null;
+  final (fa, fb) = cam.forward;
+  final ph = cam.pitch * math.pi / 180;
+  final s = math.sin(ph), c = math.cos(ph);
+  // The point on screen at depth 0, and the way the eye looks.
+  final u = x / cam.zoom, v = -y / cam.zoom;
+  final t0 = cam.target;
+  final p = (t0.$1 + fb * u + fa * s * v, t0.$2 - fa * u + fb * s * v, t0.$3 + c * v);
+  final f = (fa * c, fb * c, -s);
+  ({String wall, double along, double z})? best;
+  var bestT = double.infinity;
+  void wall(String name, double pp, double ff, double alongP, double alongF, double length) {
+    if (ff.abs() < 1e-9) return;
+    final t = -pp / ff;
+    final along = alongP + alongF * t, z = p.$3 + f.$3 * t;
+    if (along < 0 || along > length || z < 0 || z > room.height || t >= bestT) return;
+    bestT = t;
+    best = (wall: name, along: along, z: z);
+  }
+
+  wall('left', p.$2, f.$2, p.$1, f.$1, room.left);
+  wall('right', p.$1, f.$1, p.$2, f.$2, room.right);
+  // The floor in front of the walls wins.
+  if (f.$3.abs() > 1e-9) {
+    final t = -p.$3 / f.$3;
+    final a = p.$1 + f.$1 * t, b = p.$2 + f.$2 * t;
+    if (t < bestT && a >= 0 && b >= 0 && a <= room.left && b <= room.right) return null;
+  }
+  return best;
+}
+
 /// Which surface of the room shell is under ([x], [y]): 'floor',
 /// 'left-wall', 'right-wall', or null.
 String? pickSurface(Room room, RoomCamera cam, double x, double y) {

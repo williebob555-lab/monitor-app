@@ -71,7 +71,7 @@ List<RealityProblem> checkRoomReality(Room room, {Iterable<Report> reports = con
         out.add(RealityProblem('racks', o.id, line));
       }
     }
-    if (_onWalls.contains(o.kind)) {
+    if (hangs(o)) {
       // Hung on a wall: its back against one.
       if (!room.walled) continue;
       final f = o.footprint();
@@ -198,7 +198,7 @@ List<String> settleRoom(Room room, {bool Function(RoomObject o)? only}) {
   final said = <String>[];
   bool mine(RoomObject o) => only == null || only(o);
   for (final o in room.objects) {
-    if (_onWalls.contains(o.kind) || !mine(o)) continue;
+    if (hangs(o) || !mine(o)) continue;
     if (o.z.abs() > 1) {
       said.add('${o.name} dropped ${o.z.round()} mm onto ${o.on == null ? 'the floor' : room.object(o.on!)?.name ?? 'its surface'}.');
       o.z = 0;
