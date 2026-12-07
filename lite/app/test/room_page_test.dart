@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
@@ -15,6 +16,7 @@ import 'package:monitor_lite/src/map_view.dart' show NetworkMap;
 import 'package:monitor_lite/src/room/panel_art.dart';
 import 'package:monitor_lite/src/room/palette.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
+import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_lite/src/room/scene.dart';
 import 'package:monitor_lite/src/setup_page.dart';
 import 'package:monitor_lite/src/state.dart';
@@ -42,7 +44,7 @@ class _Host extends Fake implements LocalHost {
 
 /// A desktop with a UPS, a server and a phone, written as real device files
 /// in a temporary Monitor folder and read back the way the app reads them.
-AppState fixture(WidgetTester tester, {bool android = false, bool withCables = false}) {
+AppState fixture(WidgetTester tester, {String upsStatus = 'mains', bool android = false, bool withCables = false}) {
   final root = Directory.systemTemp.createTempSync('room-page');
   addTearDown(() => root.deleteSync(recursive: true));
   final now = DateTime.now().toUtc();
@@ -76,7 +78,7 @@ AppState fixture(WidgetTester tester, {bool android = false, bool withCables = f
       ],
     },
     'readings': [
-      {'key': 'ups.status', 'value': 'mains', 'src': 'measured'},
+      {'key': 'ups.status', 'value': upsStatus, 'src': 'measured'},
       {'key': 'ups.charge', 'value': 100, 'unit': '%', 'src': 'measured'},
     ],
   }));
@@ -204,22 +206,23 @@ void main() {
   testWidgets('launch opens the room with UPS status and a way back from the device list', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 740));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    final st = fixture(tester);
+    // On mains the UPS says so on its own screen; no banner over the room.
+    final calm = fixture(tester);
+    await tester.pumpWidget(MonitorApp(calm));
+    await tester.pump();
+    expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
+    expect(find.text('On mains'), findsNothing);
+
+    // On battery, no bar over the room either: the UPS gauge in the rack
+    // says so (Wilson 2026-12-06: no giant bar for the UPS).
+    final st = fixture(tester, upsStatus: 'battery');
     await tester.pumpWidget(MonitorApp(st));
     await tester.pump();
 
     expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
     expect(find.byTooltip('Setup and updates'), findsOneWidget);
-    expect(find.text('On mains'), findsOneWidget);
-    expect(find.text('100%'), findsOneWidget);
-
-    await tester.tap(find.text('On mains'));
-    await tester.pumpAndSettle();
-    expect(tester.widget<DevicePage>(find.byType(DevicePage)).id, 'usb-0764-0601-port15');
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
+    expect(find.text('On battery'), findsNothing);
     await tester.tap(find.byTooltip('Devices and network map'));
     await tester.pumpAndSettle();
     expect(find.byType(HomePage), findsOneWidget);
@@ -287,7 +290,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(page(tester).focus.slot?.observes, 'usb-0764-0601-port15');
     expect(find.text('CPS UPS OR500'), findsOneWidget);
-    expect(find.text('Details'), findsOneWidget);
+    // Its readings are up close, on its readout, not on another page.
+    expect(find.text('CHARGE'), findsOneWidget);
+    expect(find.text('MAINS'), findsOneWidget);
+    expect(find.text('Everything'), findsOneWidget);
 
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
@@ -314,7 +320,7 @@ void main() {
     expect(page(tester).focus.screen, isTrue);
     // No tailnet address in its file: no Terminal, and the reason shown.
     expect(find.textContaining('has not published a tailnet address'), findsOneWidget);
-    expect(find.widgetWithText(TextButton, 'Terminal'), findsNothing);
+    expect(find.widgetWithText(PxButton, 'Terminal'), findsNothing);
     // With one, the Terminal button is offered.
     final f = File('${st.folder.deviceDir('alpha')}/now.json');
     final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
@@ -322,7 +328,7 @@ void main() {
     st.reports = st.folder.readReports();
     st.notifyListeners(); // the app does this when files change
     await tester.pump();
-    expect(find.widgetWithText(TextButton, 'Terminal'), findsOneWidget);
+    expect(find.widgetWithText(PxButton, 'Terminal'), findsOneWidget);
     expect(page(tester).remoteFor(mon).$1!.ip, '100.101.2.3');
 
     final sceneOrigin = tester.getTopLeft(find.byKey(RoomPage.sceneKey));
@@ -336,7 +342,7 @@ void main() {
     expect(s.terminal, isNull);
 
     // No Desktop for wc-alpha by default (only wc-desktop has one).
-    expect(find.widgetWithText(TextButton, 'Desktop'), findsNothing);
+    expect(find.widgetWithText(PxButton, 'Desktop'), findsNothing);
     File('${st.folder.root}/model/remote.json')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync('{"desktops": ["wc-alpha"]}');
@@ -356,21 +362,21 @@ void main() {
       return true;
     };
     // Guacamole not running yet: says so, opens nothing.
-    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.tap(find.widgetWithText(PxButton, 'Desktop'));
     await tester.pump();
     expect(probed.single.toString(), 'http://100.101.2.9:8085/guacamole/');
     expect(find.textContaining('isn\'t set up yet'), findsOneWidget);
     expect(launched, isEmpty);
     // Running: asks first, then opens the browser at that computer's connection.
     answers = true;
-    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.tap(find.widgetWithText(PxButton, 'Desktop'));
     await tester.pumpAndSettle();
     expect(find.text('Open wc-alpha\'s desktop?'), findsOneWidget);
     expect(find.text('100.101.2.9:8085', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(launched, isEmpty);
-    await tester.tap(find.widgetWithText(TextButton, 'Desktop'));
+    await tester.tap(find.widgetWithText(PxButton, 'Desktop'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open in browser'));
     await tester.pumpAndSettle();
@@ -554,6 +560,27 @@ void main() {
     await tester.pump();
     expect(page(tester).cam!.zoom, closeTo(z0, 1e-6));
     expect(find.byTooltip('Whole room'), findsNothing);
+
+    // At the whole-room zoom too, one finger slides the view and never
+    // turns it (Wilson 2026-12-06: "I need panning, not rotating").
+    final yaw = page(tester).cam!.yaw, t1 = page(tester).cam!.target;
+    await tester.dragFrom(centre, const Offset(80, 30));
+    await tester.pump();
+    expect(page(tester).cam!.yaw, yaw);
+    expect(page(tester).cam!.target, isNot(t1));
+    // Two fingers twisting turn it.
+    final g1 = await tester.startGesture(centre - const Offset(60, 0));
+    final g2 = await tester.startGesture(centre + const Offset(60, 0));
+    await g1.moveTo(centre - const Offset(52, 30));
+    await g2.moveTo(centre + const Offset(52, 30));
+    await g1.up();
+    await g2.up();
+    await tester.pump();
+    expect(page(tester).cam!.yaw, isNot(yaw));
+    // Whole room puts it all back.
+    await tester.tap(find.byTooltip('Whole room'));
+    await tester.pump();
+    expect((page(tester).cam!.yaw, page(tester).cam!.target), (yaw, t1));
   });
 
   testWidgets('editing: remove a thing with one tap, and undo it', (tester) async {
@@ -579,6 +606,19 @@ void main() {
     await tester.pump();
     expect(page(tester).room.object('desk')!.a, desk.a);
     expect(page(tester).room.objects.length, n);
+    // The note is at the top, out of the way of the controls, and goes at a
+    // tap or by itself (Wilson 2026-12-06: it couldn't be closed).
+    expect(find.textContaining('Removed'), findsNothing);
+    page(tester).removeObject(page(tester).room.object('desk')!);
+    await tester.pump();
+    expect(find.textContaining('Removed'), findsOneWidget);
+    expect(tester.getRect(find.byKey(const ValueKey('room-note'))).top, lessThan(tester.getSize(find.byType(MaterialApp)).height / 3));
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pump();
+    expect(find.textContaining('Removed'), findsNothing);
+    page(tester).removeObject(page(tester).room.object('rack-right')!);
+    await tester.pump(const Duration(seconds: 7));
+    expect(find.textContaining('Removed'), findsNothing);
   });
 
   testWidgets('editing: a thing dragged into another stops against it instead of passing into it', (tester) async {
@@ -719,5 +759,28 @@ void main() {
       await tester.pump();
       keepsRules(tester);
     }
+  });
+
+  testWidgets('E opens the creative inventory: editing, with the full grid of things; E folds it, Escape leaves', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pumpAndSettle();
+    expect(page(tester).editing, isTrue);
+    expect(RoomPalette.full.value, isTrue);
+    expect(find.byType(RoomPalette), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyE);
+    await tester.pumpAndSettle();
+    expect(RoomPalette.full.value, isFalse);
+    expect(page(tester).editing, isTrue);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(page(tester).editing, isFalse);
+    // The button in the room does the same as E.
+    await tester.tap(find.byKey(const ValueKey('open-inventory')));
+    await tester.pumpAndSettle();
+    expect(page(tester).editing, isTrue);
+    expect(RoomPalette.full.value, isTrue);
+    RoomPalette.full.value = false;
   });
 }

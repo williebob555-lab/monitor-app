@@ -56,13 +56,9 @@ class RoomHome extends StatelessWidget {
             onPressed: () => _openSetup(context, state),
           ),
         ],
-        roomReadouts: HomeGlance(
-          state.things,
-          includeDisks: false,
-          onOpen: (id) => Navigator.of(context).push<void>(
-            MaterialPageRoute(builder: (_) => DevicePage(state, id)),
-          ),
-        ),
+        // No bar over the room: the UPS shows on its own gauge in the rack
+        // (Wilson 2026-12-06: "I don't need a giant bar at the top for my
+        // UPS").
       );
     },
   );

@@ -6,20 +6,31 @@ import 'package:monitor_core/monitor_core.dart';
 
 import 'panel_art.dart';
 import 'pixel_profiles.dart';
+import 'indicators.dart';
 import 'pixels.dart';
 import 'solid_art.dart';
 
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts})
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived})
       : services = services ?? _none,
+        notes = notes ?? _none,
+        arrived = arrived ?? _never,
         staleFor = staleFor ?? _never,
         restarts = restarts ?? _unknown;
 
   static List<String> _none(String id) => const [];
   static Duration? _never(String id) => null;
   static double? _unknown(String id) => null;
+
+  /// How long ago this device's newest readings came in, when that was
+  /// seen happen (a capsule shoots up), null otherwise.
+  final Duration? Function(String id) arrived;
+
+  /// What the alerts that fired about a device lately said, newest
+  /// first (its sticky notes).
+  final List<String> Function(String id) notes;
 
   /// How long ago a device or thing last reported, when that is too long
   /// ago to trust (stale is not down); null while it is fresh.
@@ -99,7 +110,11 @@ class RoomPainter extends CustomPainter {
     this.hits,
     this.thumb = false,
     this.priceTags = const {},
+    this.crate,
   });
+
+  /// The container picked on a poster up close: its row is framed.
+  final String? crate;
 
   final Room room;
   final RoomCamera cam;
@@ -292,6 +307,9 @@ class RoomPainter extends CustomPainter {
     this.hits?.update(hits, [for (final o in owners) hosts[o] ?? o], cam);
     for (final draw in overlays) {
       draw();
+    }
+    if (!editing && !thumb) {
+      paintSigns(canvas, room, cam, [for (final s in signsIn(room, live)) if (focus == null || focus == s.object.id) s], spin);
     }
     if (!editing) _alerts(canvas);
     canvas.restore();
@@ -514,13 +532,16 @@ class RoomPainter extends CustomPainter {
             c.drawRect(Rect.fromLTWH(r.right - 120, r.center.dy, 50, 20), fill(px('grey', 9)));
           } else {
             c.drawRect(r, fill(px('grey', 9)));
-            c.drawRect(r.deflate(40), fill(px('blue', 4)));
+            // The sky outside follows the real time of day.
+            final (sky, glow) = skyAt(DateTime.now());
+            c.drawRect(r.deflate(40), fill(sky));
+            c.drawRect(Rect.fromLTWH(r.left + 40, r.bottom - 40 - (r.height - 80) * 0.25, r.width - 80, (r.height - 80) * 0.25), fill(glow));
             c.drawRect(Rect.fromLTWH(r.left + 40, r.center.dy - 10, r.width - 80, 20), fill(px('grey', 9)));
             c.drawRect(Rect.fromLTWH(r.center.dx - 10, r.top + 40, 20, r.height - 80), fill(px('grey', 9)));
           }
         }
       });
-      surfaces.add(lit ? tiled(wall, 'wall:$finish', wallPattern(finish), px('grey', 6), wallDraw) : _flat(wall, px('grey', 6), -1, wallDraw));
+      surfaces.add(lit ? tiled(wall, 'wall:$finish:${skyAt(DateTime.now()).$1.toARGB32()}', wallPattern(finish), px('grey', 6), wallDraw) : _flat(wall, px('grey', 6), -1, wallDraw));
     }
     // A closed room's other walls and ceiling: only those facing the
     // camera, so from above they never block the view in.
@@ -1096,12 +1117,7 @@ class RoomPainter extends CustomPainter {
     if (crates.isEmpty) return;
 
     // The rows.
-    final top = head.bottom + paper.height * 0.02;
-    final space = paper.bottom - top - paper.height * 0.02;
-    final shown = math.min(crates.length, math.max(1, (space / (paper.width * 0.12)).floor()));
-    final more = crates.length - shown;
-    final rows = more > 0 ? shown - 1 : shown;
-    final rh = math.min(space / math.max(rows + (more > 0 ? 1 : 0), 3), paper.width * 0.24);
+    final (:top, :rh, :rows, :more) = posterRows(w, h, crates.length);
     final cw = paper.width * 0.3;
     final tx = paper.left + paper.width * 0.04 + cw + paper.width * 0.04;
     final tw = paper.right - paper.width * 0.03 - tx;
@@ -1115,6 +1131,12 @@ class RoomPainter extends CustomPainter {
     for (var i = 0; i < rows; i++) {
       final (id, k) = crates[i];
       final y = top + i * rh;
+      if (id == crate) {
+        // A two-pixel cyan frame round the picked row.
+        final f = math.max(2.0, w * 0.006);
+        final row = Rect.fromLTWH(paper.left + f, y + f, paper.width - 2 * f, rh - 2 * f);
+        c.drawRect(row, Paint()..style = PaintingStyle.stroke..strokeWidth = f..color = px('cyan', 4)..isAntiAlias = false);
+      }
       final stale = k.state == CrateState.stale;
       final (ramp, step) = switch (k.state) {
         CrateState.unhealthy => ('red', 3),
@@ -1472,6 +1494,46 @@ class RoomPainter extends CustomPainter {
 }
 
 P3 _plus(P3 a, P3 b) => (a.$1 + b.$1, a.$2 + b.$2, a.$3 + b.$3);
+
+/// The sky through a window at [now] (local time): its colour and the
+/// colour low down near the horizon. Night navy, dawn and dusk warm,
+/// daytime blue.
+(Color, Color) skyAt(DateTime now) {
+  final h = now.toLocal().hour + now.toLocal().minute / 60;
+  if (h < 5.5 || h >= 21) return (px('blue', 1), px('blue', 2));
+  if (h < 7.5) return (px('blue', 3), px('amber', 3));
+  if (h < 17.5) return (px('blue', 4), px('blue', 5));
+  return (px('violet', 2), px('amber', 3));
+}
+
+/// Where a poster's crate rows sit on its [w] x [h] mm face, for
+/// [count] containers: the first row's top and the row height (mm), how
+/// many crates get a row of their own, and how many more there are (a
+/// last row says "+N MORE"). The poster drawing and tapping a crate both
+/// use this, so a tap lands on the crate that is drawn there.
+({double top, double rh, int rows, int more}) posterRows(double w, double h, int count) {
+  final m = math.max(10.0, w * 0.04);
+  final paper = Rect.fromLTWH(m, m, w - 2 * m, h - 2 * m);
+  final top = paper.top + paper.height * 0.145 + paper.height * 0.02;
+  final space = paper.bottom - top - paper.height * 0.02;
+  final shown = math.min(count, math.max(1, (space / (paper.width * 0.12)).floor()));
+  final more = count - shown;
+  final rows = more > 0 ? shown - 1 : shown;
+  final rh = math.min(space / math.max(rows + (more > 0 ? 1 : 0), 3), paper.width * 0.24);
+  return (top: top, rh: rh, rows: rows, more: more);
+}
+
+/// The container whose crate row is at ([u], [v]) mm on [poster]'s face
+/// ([w] x [h]), or null.
+String? crateAt(RoomLive live, RoomObject poster, double w, double h, double u, double v) {
+  final host = poster.observes == null ? null : live.running([poster.observes!]);
+  if (host == null) return null;
+  final ids = live.services(host);
+  final (:top, :rh, :rows, more: _) = posterRows(w, h, ids.length);
+  if (u < 0 || u > w || v < top) return null;
+  final i = ((v - top) / rh).floor();
+  return i >= 0 && i < rows ? ids[i] : null;
+}
 
 /// Things in [room] with a problem worth a floating "!": a device or thing
 /// whose status is warn or fault, a rack with one in a slot, a computer or
