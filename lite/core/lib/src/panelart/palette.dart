@@ -22,6 +22,9 @@ const Map<String, List<int>> ramps = {
   'red': [0x4a0e10, 0x8f1a1e, 0xd42f35, 0xf47b7f, 0xfbc4c6],
   'violet': [0x231842, 0x3f2b78, 0x6a4fc0, 0x9a82e6, 0xd2c6f7],
   'pink': [0x4a1036, 0x8c2468, 0xd1479e, 0xf28cc8],
+  // Wood: dark walnut stain to pale birch plywood, in steps fine enough
+  // that a top lit two steps up still reads as the same wood.
+  'brown': [0x1c110a, 0x2e1b0f, 0x432816, 0x5a371e, 0x744828, 0x925d34, 0xb07a48, 0xcd9a62, 0xe6bd85, 0xf6dcae],
 };
 
 /// Named colours the part sprites use, so every port looks the same.
