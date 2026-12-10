@@ -1,0 +1,118 @@
+{
+ "v": 1,
+ "id": "geeekpi-dp-0100",
+ "name": "GeeekPi DP-0100 · 9 in rack touch monitor",
+ "kind": "monitor",
+ "size": [
+  250.0,
+  34.5,
+  132.0
+ ],
+ "basis": "spec",
+ "maker": "GeeekPi (DeskPi)",
+ "model": "DP-0100 9 in 1280x720 3U",
+ "sources": [
+  {
+   "url": "https://wiki.deskpi.com/rackmate/accessories/dp-0100-9-inch-touch-lcd/",
+   "what": "overall 249.97 x 132 x 34.5 mm, display area 219 x 111 mm, active area 198.912 x 111.888 mm, 2.4 mm plate, rear HDMI, two USB-C (5 V and touch), 3.5 mm audio, OSD buttons",
+   "seen": "2026-12-07"
+  },
+  {
+   "what": "construction",
+   "seen": "2026-12-07",
+   "note": "Estimated: the body behind the plate is drawn as the display area by the depth left after the plate; the screen centred on it; screws in the standard 6.35 and 127 mm holes (the wiki hole numbers disagree). Assumed this is the model Wilson owns (his words: GeekPi 9 in rack mounted monitor)."
+  }
+ ],
+ "palette": {
+  "plate": "grey.1",
+  "shell": "grey.2",
+  "glass": "grey.0"
+ },
+ "tags": [
+  "monitor",
+  "10-inch rack",
+  "3u",
+  "touch screen"
+ ],
+ "snaps": [
+  {
+   "id": "rack-ears",
+   "kind": "rack",
+   "at": [
+    0,
+    14.85,
+    0
+   ]
+  }
+ ],
+ "x-rack": {
+  "screws": [
+   [
+    -118.26,
+    6.35
+   ],
+   [
+    118.26,
+    6.35
+   ],
+   [
+    -118.26,
+    127.0
+   ],
+   [
+    118.26,
+    127.0
+   ]
+  ]
+ },
+ "parts": [
+  {
+   "id": "body",
+   "shape": "box",
+   "at": [
+    0.0,
+    -1.2,
+    10.5
+   ],
+   "size": [
+    219.0,
+    32.1,
+    111.0
+   ],
+   "color": "shell"
+  },
+  {
+   "id": "plate",
+   "shape": "panel",
+   "at": [
+    0,
+    16.05,
+    0
+   ],
+   "size": [
+    250.0,
+    2.4,
+    132.0
+   ],
+   "color": "plate"
+  },
+  {
+   "id": "screen",
+   "shape": "panel",
+   "at": [
+    0,
+    17.55,
+    10.06
+   ],
+   "size": [
+    198.91,
+    0.6,
+    111.89
+   ],
+   "color": "glass",
+   "faces": {
+    "front": "screen"
+   }
+  }
+ ]
+}

@@ -2214,6 +2214,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                         : GpuRoomPainter(
                             renderer: _gpu!,
                             cam: cam!,
+                            dpr: _dpr,
                             // About 240 art pixels across the short side
                             // standing inside (the GPU store's chunky look);
                             // the room's own density otherwise.
