@@ -307,6 +307,8 @@ void main() {
   });
 
   testWidgets('a monitor shows its computer, and tapping it again goes to the screen', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 790));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final st = fixture(tester, android: true);
     await open(tester, st);
     final s = page(tester);
@@ -319,21 +321,20 @@ void main() {
     await tester.tapAt(at(tester, screen.centre));
     await tester.pumpAndSettle();
     expect(page(tester).focus.screen, isTrue);
-    // No tailnet address in its file: no Terminal, and the reason shown.
+    // The desktop icon stays available, and its window says why SSH cannot connect.
+    await tester.tap(find.text('Terminal'));
+    await tester.pumpAndSettle();
     expect(find.textContaining('has not published a tailnet address'), findsOneWidget);
-    expect(find.widgetWithText(PxButton, 'Terminal'), findsNothing);
-    // With one, the Terminal button is offered.
+    expect(find.text('Connect'), findsOneWidget);
     final f = File('${st.folder.deviceDir('alpha')}/now.json');
     final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
     f.writeAsStringSync(jsonEncode({...j, 'ts': {'ip': '100.101.2.3'}}));
     st.reports = st.folder.readReports();
     st.notifyListeners(); // the app does this when files change
     await tester.pump();
-    expect(find.widgetWithText(PxButton, 'Terminal'), findsOneWidget);
     expect(page(tester).remoteFor(mon).$1!.ip, '100.101.2.3');
 
-    final sceneOrigin = tester.getTopLeft(find.byKey(RoomPage.sceneKey));
-    await tester.tapAt(sceneOrigin + s.glassRect(mon)!.center);
+    await tester.tap(find.text('Connect'));
     await tester.pumpAndSettle();
     expect(find.text('Open a terminal on wc-alpha?'), findsOneWidget);
     expect(s.terminal, isNull);
@@ -343,7 +344,11 @@ void main() {
     expect(s.terminal, isNull);
 
     // No Desktop for wc-alpha by default (only wc-desktop has one).
-    expect(find.widgetWithText(PxButton, 'Desktop'), findsNothing);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remote Desktop'));
+    await tester.pumpAndSettle();
+    expect(find.text('Remote Desktop is unavailable for this computer.'), findsOneWidget);
     File('${st.folder.root}/model/remote.json')
       ..parent.createSync(recursive: true)
       ..writeAsStringSync('{"desktops": ["wc-alpha"]}');
@@ -363,26 +368,30 @@ void main() {
       return true;
     };
     // Guacamole not running yet: says so, opens nothing.
-    await tester.tap(find.widgetWithText(PxButton, 'Desktop'));
+    await tester.tap(find.text('Open connection'));
     await tester.pump();
     expect(probed.single.toString(), 'http://100.101.2.9:8085/guacamole/');
     expect(find.textContaining('isn\'t set up yet'), findsOneWidget);
     expect(launched, isEmpty);
     // Running: asks first, then opens the browser at that computer's connection.
     answers = true;
-    await tester.tap(find.widgetWithText(PxButton, 'Desktop'));
+    await tester.tap(find.text('Open connection'));
     await tester.pumpAndSettle();
     expect(find.text('Open wc-alpha\'s desktop?'), findsOneWidget);
     expect(find.text('100.101.2.9:8085', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(launched, isEmpty);
-    await tester.tap(find.widgetWithText(PxButton, 'Desktop'));
+    await tester.tap(find.text('Open connection'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Open in browser'));
     await tester.pumpAndSettle();
     expect(launched.single.toString(), startsWith('http://100.101.2.9:8085/guacamole/#/client/'));
     expect(find.text('Opened in the browser.'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to room'));
+    await tester.pumpAndSettle();
+    expect(s.focus.screen, isFalse);
+    expect(find.text('Screen of wc-alpha'), findsOneWidget);
   });
 
   testWidgets('declared physical cables are provided to the room painter only while arranging', (tester) async {

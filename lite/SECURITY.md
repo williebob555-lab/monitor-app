@@ -147,3 +147,7 @@ shown as text and never run. Discover request ids must be letters, digits,
   itself, and ask for allowed controls.
 - Model, project and event files are trusted as data from the devices in
   the folder. They are validated for shape and paths, not for truth.
+
+### Goodwill scrape
+
+The button reuses tailnet-only SSH, the configured target list, a published or previously verified host key, and an explicit user confirmation. The app sends one fixed command with a category chosen from its own list. The separate host adapter accepts one category, limits the job to one page and 100 seconds, and returns at most 128 KiB. Listing URLs are restricted to ShopGoodwill item links. Deal Sorter copies only the auction data and review prompt, and the user chooses whether to paste it into ChatGPT.

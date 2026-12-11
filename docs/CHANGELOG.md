@@ -397,3 +397,5 @@ This file records completed user-visible, operational, architectural, packaging,
 - The Studio-5 includes five continuous 3D strings, separate bridge saddles, rounded knobs, a bottom output jack, and a bottom strap button. The POD Go, reference Fender combo, and reference handheld microphone have updated surface artwork.
 - The black Pixel 9 Pro XL and Galaxy Tab S9 FE+ have updated rear hardware and face textures. Their camera details stay on the rear when the live display is visible.
 - The original M-Audio Studiophile BX5a is available in the shape catalog with modeled drivers and separate front and rear artwork.
+
+- **Room monitor desktop.** Open Terminal, Remote Desktop, Goodwill Auctions, Deal Sorter, System and Files from a teal 640×480 desktop. Goodwill Auctions can run Claude's scraper through SSH on a configured computer, and Deal Sorter prepares the returned listings for review in ChatGPT.

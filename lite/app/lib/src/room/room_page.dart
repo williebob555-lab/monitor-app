@@ -19,10 +19,12 @@ import '../remote/session.dart';
 import '../remote/terminal.dart';
 import '../state.dart';
 import '../theme.dart';
+import 'desktop_auctions.dart';
 import 'editor.dart';
 import 'finish_picker.dart';
 import 'indicators.dart';
 import 'inventory_sort.dart';
+import 'monitor_desktop.dart';
 import 'panel_art.dart';
 import 'palette.dart';
 import 'pixels.dart';
@@ -803,7 +805,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   (RemoteTarget, OpenRequest)? terminal;
 
   /// Why the last session ended or didn't open, shown on the info card.
-  String? remoteNote;
+  String? remoteNote, desktopNote;
 
   /// The computer [monitor] shows, as a session target, or why not.
   (RemoteTarget?, String?) remoteFor(RoomObject monitor) {
@@ -867,18 +869,18 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     final root = st.folder.exists ? st.folder.root : null;
     final no = t == null ? why : whyNoDesktop(t.name, desktopNames(root));
     if (no != null) {
-      setState(() => remoteNote = no);
+      setState(() => desktopNote = no);
       return;
     }
     final host = st.reports.values.where((r) => r.name == guacamoleHost).firstOrNull;
     final (base, bad) = guacamoleBase(setting: guacamoleSetting(root), hostIp: host?.tailscaleIp);
     if (base == null) {
-      setState(() => remoteNote = bad);
+      setState(() => desktopNote = bad);
       return;
     }
-    setState(() => remoteNote = 'Looking for Guacamole on $guacamoleHost…');
+    setState(() => desktopNote = 'Looking for Guacamole on $guacamoleHost…');
     if (!await probeGuacamole(base)) {
-      if (mounted) setState(() => remoteNote = desktopNotSetUp('${base.host}:${base.port}'));
+      if (mounted) setState(() => desktopNote = desktopNotSetUp('${base.host}:${base.port}'));
       return;
     }
     if (!mounted) return;
@@ -915,11 +917,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       ),
     );
     if (ok != true || !mounted) {
-      if (mounted) setState(() => remoteNote = null);
+      if (mounted) setState(() => desktopNote = null);
       return;
     }
     final opened = await launch(guacamoleClientUrl(base, t!.name));
-    if (mounted) setState(() => remoteNote = opened ? 'Opened in the browser.' : 'The browser did not open ${base.host}:${base.port}.');
+    if (mounted) setState(() => desktopNote = opened ? 'Opened in the browser.' : 'The browser did not open ${base.host}:${base.port}.');
   }
 
   void closeTerminal([String? why]) {
@@ -930,7 +932,69 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
   }
 
-  /// The monitor's glass on screen (logical px), for the session to fill.
+  Widget _monitorDesktop(RoomObject monitor) {
+    final id = monitor.shows == null ? null : live.running([
+      monitor.shows!, ...?room.objectFor(monitor.shows!)?.ids,
+    ]);
+    final status = id == null ? null : st.statusOf(id);
+    final report = id == null ? null : st.reports[id];
+    final (target, reason) = remoteFor(monitor);
+    final root = st.folder.exists ? st.folder.root : null;
+    final allowed = remoteTargetNames(root);
+    final targets = [
+      for (final r in st.reports.values)
+        if (remoteTarget(r, allowed, up: (st.statusOf(r.id)?.level ?? Level.inactive) != Level.inactive)
+            case final RemoteTarget t when t.up)
+          t,
+    ]..sort((a, b) => a.name.compareTo(b.name));
+    final files = <(String, Uri)>[
+      for (final t in st.things.values)
+        if (RegExp(r'file[-_ ]?browser|quantum', caseSensitive: false).hasMatch(t.report.name))
+          if (openableAt(t.report, hostIp: st.reports[t.host]?.tailscaleIp) case final uri?)
+            (t.report.name, uri),
+    ];
+    final session = terminal;
+    return MonitorDesktop(
+      key: ValueKey('monitor-desktop-${monitor.id}'),
+      exit: () {
+        if (terminal != null) closeTerminal();
+        back();
+      },
+      terminal: session == null ? null : RemoteTerminal(
+        key: ValueKey('terminal-${session.$1.id}'),
+        target: session.$1,
+        user: session.$2.user,
+        signIn: session.$2.signIn,
+        pins: hostPins,
+        onClosed: (reason) {
+          if (terminal != null) closeTerminal(reason);
+        },
+      ),
+      endTerminal: () {
+        if (terminal != null) closeTerminal();
+      },
+      startTerminal: target == null ? null : () => openTerminal(monitor),
+      openRemoteDesktop: () => openDesktop(monitor),
+      remoteNote: remoteNote,
+      desktopNote: desktopNote,
+      sshReason: reason,
+      desktopAvailable: hasDesktop(monitor),
+      scrape: (host, category) => runAuctionScrape(
+        context, host, category, keys: remoteKeys, pins: hostPins,
+        phone: st.host.kind == 'android',
+      ),
+      scrapeTargets: targets,
+      systemName: report?.name,
+      systemStatus: status == null ? null : '${status.title}. ${_plain(status.detail)}',
+      readings: report == null ? const [] : readoutsOf(report, st.names, away: st.away),
+      openSystem: report == null ? null : () => _openDetails(id),
+      syncedFolder: root,
+      fileServices: files,
+      openLink: launch,
+    );
+  }
+
+  /// The focused monitor's glass in room-view coordinates.
   Rect? glassRect(RoomObject monitor) {
     final c = cam;
     if (c == null) return null;
@@ -1094,7 +1158,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       }
     }
     if (f.screen && cur != null && (glassRect(cur)?.contains(p) ?? false)) {
-      if (terminal == null) openTerminal(cur);
+
       return;
     }
     if (cur != null && cur.kind == 'rack' && !f.screen) {
@@ -2327,21 +2391,19 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                   onColour: (v) => recolour(room.object(selected!)!, v),
                 ),
               ),
-            if (terminal != null && o != null && f.screen && !_glide.isAnimating && glassRect(o) != null)
-              Positioned.fromRect(
-                rect: glassRect(o)!,
-                child: RemoteTerminal(
-                  key: ValueKey('terminal-${terminal!.$1.id}'),
-                  target: terminal!.$1,
-                  user: terminal!.$2.user,
-                  signIn: terminal!.$2.signIn,
-                  pins: hostPins,
-                  onClosed: (reason) {
-                    if (terminal != null) closeTerminal(reason);
-                  },
+            if (!editing && o != null && f.screen && !_glide.isAnimating)
+              Positioned.fill(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 640, maxHeight: 480),
+                      child: AspectRatio(aspectRatio: 4 / 3, child: _monitorDesktop(o)),
+                    ),
+                  ),
                 ),
               )
-            else if (!editing && o != null)
+            else if (!editing && o != null && !f.screen)
               Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
           ]);
         });
@@ -2592,8 +2654,6 @@ class _InfoCard extends StatelessWidget {
       if (object.kind == 'rack' && slot == null) '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
       if (poster && status != null) 'Tap a crate to look at that container.',
       if (id != null) for (final n in page.live.notes(id).take(3)) 'Note: $n',
-      if (focus.screen && page.remoteNote != null) page.remoteNote!,
-      if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (object.ownership == 'buy') page.priceLine(object),
       if (object.ownership == 'virtual') 'Virtual: here for the look, not real gear.',
       if (id == null && _devicey(object) && object.ownership == 'owned' && !page.room.closed) 'Not linked to a device. Link it under Edit.',
@@ -2675,8 +2735,6 @@ class _InfoCard extends StatelessWidget {
                 if (open != null) PxButton(object.kind == 'cabinet' || object.kind == 'file-cabinet' ? 'Open the files' : 'Open its page', onPressed: () => page.openPage(open)),
                 if (object.ownership == 'buy' && page.room.closed) PxButton('Take home', onPressed: () => page.takeHome(object)),
                 if (object.ownership == 'buy') PxButton('I own this', onPressed: () => page.markOwned(object)),
-                if (focus.screen && page.remoteFor(object).$1 != null) PxButton('Terminal', onPressed: () => page.openTerminal(object)),
-                if (focus.screen && page.hasDesktop(object)) PxButton('Desktop', onPressed: () => page.openDesktop(object)),
               ],
             ),
           ),
