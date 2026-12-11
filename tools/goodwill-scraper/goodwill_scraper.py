@@ -142,7 +142,9 @@ def _wait_for_listings(page: Page) -> None:
 
 def list_categories(page: Page) -> list[dict]:
     page.goto(f"{BASE}/home", wait_until="domcontentloaded", timeout=SITE_TIMEOUT_MS)
-    page.wait_for_selector("li.nav-item-category", state="attached", timeout=SITE_TIMEOUT_MS)
+    # The menu renders empty first and fills in a moment later: wait for real links.
+    page.wait_for_selector("li.nav-item-category a[href^='categories/']", state="attached",
+                           timeout=SITE_TIMEOUT_MS)
     return page.evaluate(CATEGORIES_JS)
 
 
