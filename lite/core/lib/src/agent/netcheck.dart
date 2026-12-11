@@ -39,7 +39,10 @@ class NetCheck {
     return [
       if (gw != null)
         Reading(key: 'net.gateway', label: 'Router', value: g == null ? 'no answer' : 'answers', group: 'Network', src: 'measured',
-            note: g == null ? gw : '$gw, ${ms(g.$2)}', level: g == null ? 'warn' : null),
+            note: g == null ? (net != null ? '$gw ignores the check; the internet works through it' : gw) : '$gw, ${ms(g.$2)}',
+            // Many routers (campus, hotel, some ISPs) ignore TCP on 53, 80
+            // and 443: silent is only a problem when nothing gets past it.
+            level: g == null && net == null ? 'warn' : null),
       Reading(key: 'net.dns', label: 'DNS (this network\'s)', value: dns == null ? 'no answer' : 'answers', group: 'Network', src: 'measured',
           note: dns == null ? (resolvers.isEmpty ? 'system lookup' : resolvers.join(', ')) : '${dns.$3}, ${ms(dns.$2)}',
           level: dns == null ? 'warn' : null),
