@@ -89,6 +89,48 @@ List<String> logbookOf(PatternsFile? f, {int max = 3}) {
   return [for (final p in list.take(max)) p.text];
 }
 
+/// A computer's drives up close, one cell each (roadmap row 38, Wilson
+/// 2026-12-11 "disk health ... shown on each drive in the room"): the
+/// drive's model over its health and temperature, wear on SSDs. Red when
+/// SMART says it is failing or it has uncorrectable sectors, amber when
+/// hot, worn or remapping sectors, grey when it was left asleep or its
+/// export is stale (unknown is never shown as passed).
+List<Readout> drivesOf(Iterable<Report> disks) {
+  final out = <Readout>[];
+  for (final d in disks.toList()..sort((a, b) => a.name.compareTo(b.name))) {
+    final health = _r(d, 'disk.health');
+    if (health == null) continue;
+    final label = _shortModel(d.name);
+    if (health.value == null || health.src == 'unknown') {
+      out.add(Readout(label, 'NO DATA', level: Level.inactive));
+      continue;
+    }
+    if (health.value == 'asleep') {
+      out.add(Readout(label, 'ASLEEP', level: Level.inactive));
+      continue;
+    }
+    final bits = <String>['${health.value}'.toUpperCase()];
+    if (_r(d, 'disk.temp')?.value case final num t) bits.add('${t.round()}°C');
+    if (_r(d, 'disk.wear')?.value case final num w) bits.add('WEAR ${w.round()}%');
+    final levels = [for (final x in d.readings) if (x.key.startsWith('disk.')) x.level];
+    final level = levels.contains('fault') || health.value == 'FAILING'
+        ? Level.fault
+        : (levels.contains('warn') ? Level.warn : Level.ok);
+    out.add(Readout(label, bits.join(' '), level: level));
+  }
+  return out;
+}
+
+/// "Samsung SSD 980 PRO 1TB" -> "SAMSUNG SSD 980 PRO 1TB", cut to fit a cell.
+String _shortModel(String m) {
+  final s = m.trim().toUpperCase();
+  return s.length <= 22 ? s : '${s.substring(0, 21)}…';
+}
+
+/// The drives SMART reports under [host] ([things] as AppState keeps them).
+Iterable<Report> disksOf(Iterable<Thing> things, String host) =>
+    things.where((t) => t.host == host && t.report.node?.type == 'disk').map((t) => t.report);
+
 /// The address to open a container's own page at from this device: its
 /// `ct.url`, with a loopback host swapped for [hostIp], its computer's
 /// tailnet address (127.0.0.1 on wc-alpha is not 127.0.0.1 here); null
