@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Run Claude's standalone Goodwill scraper and return one JSON page over SSH."""
+
+import argparse
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("category", choices=("guitars", "amplifiers", "computers-electronics"))
+    args = parser.parse_args()
+    here = pathlib.Path(__file__).resolve().parent
+    python = here / ".venv" / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    scraper = here / "goodwill_scraper.py"
+    if not python.is_file() or not scraper.is_file():
+        parser.exit(1, "Install monitor-goodwill beside an initialized Claude Goodwill scraper.\n")
+    with tempfile.TemporaryDirectory(prefix="monitor-goodwill-") as temp:
+        try:
+            subprocess.run(
+                [str(python), str(scraper), args.category, "--pages", "1", "--out", temp],
+                stdin=subprocess.DEVNULL, stdout=sys.stderr, check=True, timeout=100,
+            )
+        except (subprocess.SubprocessError, OSError):
+            parser.exit(1, "The Goodwill scraper did not complete.\n")
+        exports = list(pathlib.Path(temp).glob("*.json"))
+        if len(exports) != 1 or exports[0].stat().st_size > 128 * 1024:
+            parser.exit(1, "The scraper did not produce a bounded JSON report.\n")
+        sys.stdout.buffer.write(exports[0].read_bytes())
+
+
+if __name__ == "__main__":
+    main()

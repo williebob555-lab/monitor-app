@@ -527,3 +527,7 @@ Run `flutter test test/solid_art_test.dart test/shapes_page_test.dart` from `lit
 Set `SHAPE_SHEET_DETAIL=1` for a larger capture. Set `SHAPE_SHEET_PITCH` to a negative angle to inspect the bottom, and change `SHAPE_SHEET_YAW` to check the rear. Judge each new model with the same room painter, at room distance and close up.
 
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.
+
+### Room monitor desktop
+
+From lite/app, run flutter test test/monitor_desktop_test.dart test/room_page_test.dart. The tests exercise the 640×480 desktop, window and taskbar controls, a scraper-shaped report, clipboard handoff, live readout, and the existing SSH and Remote Desktop launch flows at phone width. These tests use the Windows Flutter host runner. Real ShopGoodwill, a configured Guacamole service and installed-device testing use separate environments.

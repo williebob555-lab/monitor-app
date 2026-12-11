@@ -774,3 +774,7 @@ With the shared planning contract available, an explicit save writes a project r
 Use published views to fix the silhouette and visible hardware before detailing a product. Keep part dimensions and placement in millimetres. Use authored pixel faces for identifying details and material textures, and draw a shared outer outline for compound shapes with a continuous surface.
 
 Render the scene on one high-definition pixel grid. Keep one piece of geometry through the zoom and filter surface detail gradually as it becomes smaller. Existing visual extensions carry contours, rods and closed meshes. Resolve visibility per pixel among those surfaces, and reuse the same painter for authoring previews and the room. Review the silhouette, contact shadows, material clusters and legibility at room distance and in close-ups, including on a phone and tablet.
+
+### Room monitor desktop and one-shot auction retrieval
+
+Put the six tools on the focused room monitor. Reuse SSH for a user-confirmed, single-page Goodwill run against a configured computer. The result lives in the open desktop and can be handed to ChatGPT by the user through the clipboard. Operational setup is in [the Goodwill adapter guide](../lite/packaging/goodwill/README.md).

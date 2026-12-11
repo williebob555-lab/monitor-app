@@ -18,7 +18,7 @@ class OpenRequest {
 /// has none, docs/REMOTE-SCREEN.md): "Open a terminal on wc-alpha?" with
 /// the user name, the key it signs in with and, for this device's own key,
 /// the one line to add on the computer. Null when cancelled.
-Future<OpenRequest?> confirmOpen(BuildContext context, RemoteTarget t, {required RemoteKeys keys, required HostPins pins, bool phone = false}) async {
+Future<OpenRequest?> confirmOpen(BuildContext context, RemoteTarget t, {required RemoteKeys keys, required HostPins pins, bool phone = false, String? title, String? description, String actionLabel = 'Open'}) async {
   final user = TextEditingController(text: pins.userFor(t.id) ?? (phone ? '' : (Platform.environment['USER'] ?? Platform.environment['USERNAME'] ?? '')));
   final pass = TextEditingController();
   SignInKey? shared;
@@ -36,7 +36,7 @@ Future<OpenRequest?> confirmOpen(BuildContext context, RemoteTarget t, {required
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Open a terminal on ${t.name}?'),
+      title: Text(title ?? 'Open a terminal on ${t.name}?'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -63,7 +63,7 @@ Future<OpenRequest?> confirmOpen(BuildContext context, RemoteTarget t, {required
             ),
             const SizedBox(height: 10),
             Text(
-              'The session closes after ${remoteIdle.inMinutes} minutes without input or when you leave the app.',
+              description ?? 'The session closes after ${remoteIdle.inMinutes} minutes without input or when you leave the app.',
             ),
             const SizedBox(height: 12),
             TextField(
@@ -112,7 +112,7 @@ Future<OpenRequest?> confirmOpen(BuildContext context, RemoteTarget t, {required
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Open'),
+          child: Text(actionLabel),
         ),
       ],
     ),

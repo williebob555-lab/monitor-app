@@ -443,3 +443,7 @@ Windows and Linux peers run as a system service. `Program.cs` parses `NodeOption
 - Local-AI model/runtime selection and resource budgets.
 - Advanced retention rollups.
 - Final rendering technology and game-like polish.
+
+## Room monitor desktop (Monitor App 2.x)
+
+Focusing a room monitor opens a responsive 4:3 desktop. System uses the linked computer's existing report and freshness assessment. Terminal and Remote Desktop use the room's SSH and Guacamole launchers. Files exposes the configured sync folder and any reported File Browser service. The Goodwill adapter runs one category through a fixed SSH command and holds its report in the open desktop. Deal Sorter can copy that report with a review prompt.

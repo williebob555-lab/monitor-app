@@ -153,3 +153,7 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Record the confirmed visual system direction and the approved Studio-5 image in the collaboration handoff for Claude.
 - [x] Add the original M-Audio BX5a with original-model front and rear references.
 - [ ] Rebuild the trombone from Wilson's photo of the bell-down instrument with a rotary valve and nested F-attachment tubing.
+
+## Monitor App 2.x
+
+- [x] Retro desktop on the room monitor, with launchers for Terminal, Remote Desktop, Goodwill Auctions, Deal Sorter, System and Files (`chatgpt/retro-monitor-desktop`).
