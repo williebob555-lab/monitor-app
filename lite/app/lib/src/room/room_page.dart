@@ -4,12 +4,16 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../device_page.dart';
+import '../gpu/gpu_mesh.dart';
+import '../gpu/gpu_painter.dart';
+import '../gpu/gpu_room.dart';
 import '../remote/open.dart';
 import '../remote/session.dart';
 import '../remote/terminal.dart';
@@ -193,7 +197,7 @@ class RoomPage extends StatefulWidget {
   State<RoomPage> createState() => RoomPageState();
 }
 
-class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, WidgetsBindingObserver {
   late Room room;
 
   /// True until the room has been written to the shared folder: it is the
@@ -506,6 +510,11 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
     });
+    // The GPU draws the room where this device can (CPU otherwise).
+    GpuRoomRenderer.load().then((r) {
+      if (mounted && r != null) setState(() => _gpu = r);
+    });
+    if (review) _review();
     loadShapes(st.folder.exists ? st.folder.root : null, st.host.id).then((c) {
       if (!mounted) return;
       setState(() => catalog = c);
@@ -519,6 +528,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     _spinTimer?.cancel();
     st.removeListener(_changed);
     _glide.dispose();
+    _walker.dispose();
     _noticeTimer?.cancel();
     super.dispose();
   }
@@ -962,6 +972,74 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
     _glide.forward(from: 0);
   }
 
+  /// Built with --dart-define=ROOM_REVIEW=true (the CI emulator check):
+  /// shows the room, then the store from its review views, logging
+  /// 'REVIEW shot N name' as each is on screen for the screenshot script.
+  static const review = bool.fromEnvironment('ROOM_REVIEW');
+
+  Future<void> _review() async {
+    Future<void> wait(int ms) => Future<void>.delayed(Duration(milliseconds: ms));
+    for (var i = 0; i < 40 && _gpu == null; i++) {
+      await wait(500);
+    }
+    await wait(6000);
+    var n = 0;
+    Future<void> shot(String name) async {
+      if (!mounted) return;
+      setState(() {});
+      await wait(2500);
+      final g = _gpu;
+      debugPrint('REVIEW shot ${n++} $name gpu=${onGpu ? 'on' : 'off'} '
+          'triangles=${g?.mesh?.triangles} dropped=${g?.dropped.join('; ') ?? 'no renderer'}');
+      await wait(3000);
+    }
+
+    await shot('app-room');
+    if (!mounted) return;
+    openStore();
+    await wait(4000);
+    for (final (name, eye, yaw, pitch) in storeViews(room)) {
+      if (!mounted) return;
+      setStandingForTest(a: eye.$1, b: eye.$2, yaw: yaw, pitch: pitch);
+      await shot('app-store-$name');
+    }
+    debugPrint('REVIEW shots done');
+  }
+
+  /// The GPU renderer (lib/src/gpu), or null where this device draws on
+  /// the CPU. Editing stays on the CPU (its grid, selection and cables).
+  GpuRoomRenderer? _gpu;
+
+  /// True while the GPU draws the room.
+  bool get onGpu => _gpu != null && !_gpu!.failed && !editing;
+
+  /// The GPU mesh matching the room as it is now: built again when
+  /// anything drawn changes (a thing moved, a price, a screen on or off).
+  void _gpuMesh() {
+    final g = _gpu!;
+    final tags = priceTags;
+    final lv = live;
+    bool on(RoomObject o) {
+      if (o.kind == 'lamp') return true;
+      final ids = o.ids;
+      return ids.isNotEmpty && lv.levelOfAll(ids) != Level.inactive;
+    }
+
+    final key = StringBuffer(GpuMesh.signature(room))
+      ..write('|${identityHashCode(catalog)}|${Textures.shapeFaceCount}');
+    for (final MapEntry(key: id, value: tag) in tags.entries) {
+      key.write('|$id=${tag.$1}/${tag.$2}');
+    }
+    for (final o in room.objects) {
+      if (o.ids.isNotEmpty && on(o)) key.write('|on:${o.id}');
+    }
+    final k = key.toString();
+    if (g.meshKey == k) return;
+    final clock = Stopwatch()..start();
+    g.setMesh(GpuMesh.build(room, isOn: on, priceTags: tags), k);
+    debugPrint('GPU room: mesh ${g.mesh!.triangles} triangles, ${g.mesh!.lights.length} lamps, ${clock.elapsedMilliseconds} ms');
+  }
+
   /// What was drawn on screen at the last paint: taps land on the thing
   /// that is visibly there (a bass string, not the air around it).
   final hits = RoomHits();
@@ -1051,34 +1129,97 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
   }
 
   /// First person: a tap on a thing walks up to it; on the floor, walks
-  /// there (stopping short of anything in the way); on a wall or the
-  /// ceiling, turns to look that way.
+  /// there at walking pace, looking the same way (stopping short of
+  /// anything in the way), as the GPU store test does (Wilson 2026-12-07:
+  /// its controls are right, the old store camera's were not).
   void _tapInside(RoomCamera c, double x, double y) {
     final o = _pick(c, x, y);
     if (o != null) {
       if (focus.object == o.id) return;
+      _walkGoal = null;
       _standHere(c);
       stack.removeRange(1, stack.length);
       glideTo(RoomFocus.object(o.id));
       return;
     }
-    final ray = c.rayAt(x, y);
     final spot = floorUnder(c, x, y);
+    if (spot == null) return;
     setState(() {
       _standHere(c);
-      if (spot != null) {
-        final (a, b) = walkTarget(room, (c.eye.$1, c.eye.$2), spot);
-        _walkA = a;
-        _walkB = b;
-        // Face the way you walked, looking ahead (not at your feet).
-        if ((a - c.eye.$1).abs() + (b - c.eye.$2).abs() > 100) _walkYaw = math.atan2(b - c.eye.$2, a - c.eye.$1) * 180 / math.pi % 360;
-        _walkPitch = 6;
-      } else {
-        _walkYaw = math.atan2(ray.$2, ray.$1) * 180 / math.pi % 360;
-      }
       stack.removeRange(1, stack.length);
+      cam = viewFor(focus);
     });
-    _glideWalk();
+    _walkGoal = walkTarget(room, (c.eye.$1, c.eye.$2), spot);
+    _startWalking();
+  }
+
+  static final _walkKeys = {
+    LogicalKeyboardKey.keyW, LogicalKeyboardKey.keyA, LogicalKeyboardKey.keyS, LogicalKeyboardKey.keyD,
+    LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight,
+  };
+
+  /// Where a tap on the floor is walking to.
+  (double, double)? _walkGoal;
+  late final Ticker _walker = createTicker(_walkTick);
+  Duration? _walkLast;
+
+  /// Walking pace, mm a second.
+  static const walkSpeed = 1400.0;
+
+  void _startWalking() {
+    if (_walker.isActive) return;
+    _walkLast = null;
+    _walker.start();
+  }
+
+  void _stopWalking() {
+    _walker.stop();
+    _walkLast = null;
+  }
+
+  /// One step of walking: toward the tapped spot, or by the keys held
+  /// (which win), sliding along whatever is in the way.
+  void _walkTick(Duration now) {
+    final dt = _walkLast == null ? 1 / 60 : math.min(.05, (now - _walkLast!).inMicroseconds / 1e6);
+    _walkLast = now;
+    final c = cam;
+    if (!inside || c == null || !mounted) return _stopWalking();
+    if (_glide.isAnimating) return;
+    final keys = HardwareKeyboard.instance.logicalKeysPressed;
+    bool down(LogicalKeyboardKey a, LogicalKeyboardKey b) => keys.contains(a) || keys.contains(b);
+    final ws = (down(LogicalKeyboardKey.keyW, LogicalKeyboardKey.arrowUp) ? 1.0 : 0.0) - (down(LogicalKeyboardKey.keyS, LogicalKeyboardKey.arrowDown) ? 1.0 : 0.0);
+    final ad = (down(LogicalKeyboardKey.keyD, LogicalKeyboardKey.arrowRight) ? 1.0 : 0.0) - (down(LogicalKeyboardKey.keyA, LogicalKeyboardKey.arrowLeft) ? 1.0 : 0.0);
+    final goal = _walkGoal;
+    if (ws == 0 && ad == 0 && goal == null) return _stopWalking();
+    _standHere(c);
+    if (stack.length > 1) stack.removeRange(1, stack.length);
+    var a = _walkA, b = _walkB;
+    bool free(double x, double y) => standable(room, x, y) || !standable(room, a, b);
+    final step = walkSpeed * dt;
+    if (ws != 0 || ad != 0) {
+      _walkGoal = null;
+      final y = _walkYaw * math.pi / 180;
+      final len = math.sqrt(ws * ws + ad * ad);
+      final da = (math.cos(y) * ws + math.sin(y) * ad) / len * step;
+      final db = (math.sin(y) * ws - math.cos(y) * ad) / len * step;
+      if (free(a + da, b)) a += da;
+      if (free(a, b + db)) b += db;
+    } else if (goal != null) {
+      final ea = goal.$1 - a, eb = goal.$2 - b, d = math.sqrt(ea * ea + eb * eb);
+      if (d <= step) {
+        a = goal.$1;
+        b = goal.$2;
+        _walkGoal = null;
+      } else {
+        a += ea / d * step;
+        b += eb / d * step;
+      }
+    }
+    setState(() {
+      _walkA = a;
+      _walkB = b;
+      cam = viewFor(focus);
+    });
   }
 
   /// Makes where the camera is now the place the person stands (after
@@ -1104,19 +1245,6 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       _walkB = b;
       cam = viewFor(focus);
     });
-  }
-
-  /// Glides to the standing view, slower for a longer walk.
-  void _glideWalk() {
-    final from = cam;
-    final to = viewFor(focus);
-    final dist = from == null ? 0.0 : math.sqrt(math.pow(from.target.$1 - to.target.$1, 2) + math.pow(from.target.$2 - to.target.$2, 2));
-    _glide.duration = Duration(milliseconds: (500 + dist * .35).clamp(500, 1600).round());
-    setState(() {
-      _from = from ?? to;
-      _to = to;
-    });
-    _glide.forward(from: 0).whenComplete(() => _glide.duration = const Duration(milliseconds: 650));
   }
 
   RoomLive get live => liveFrom(st);
@@ -1299,8 +1427,10 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       setState(() {
         _standHere(c);
         stack.removeRange(1, stack.length);
-        _walkYaw = (_walkYaw + delta.dx * 0.22) % 360;
-        _walkPitch = (_walkPitch - delta.dy * 0.18).clamp(-40.0, 60.0);
+        // The GPU store test's rates: about a third of a degree a pixel
+        // across, a quarter up and down.
+        _walkYaw = (_walkYaw + delta.dx * 0.344) % 360;
+        _walkPitch = (_walkPitch - delta.dy * 0.229).clamp(-50.0, 60.0);
         cam = viewFor(focus);
       });
       return;
@@ -1903,6 +2033,17 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
 
   @override
   Widget build(BuildContext context) {
+    if (onGpu) {
+      try {
+        _gpuMesh();
+        // Taps pick by the shapes' boxes: the GPU keeps no list of what
+        // it drew where.
+        hits.clear();
+      } catch (e, s) {
+        debugPrint('GPU room: mesh failed: $e\n$s');
+        _gpu!.failed = true;
+      }
+    }
     final f = focus;
     final o = f.object == null ? null : room.object(f.object!);
     final problems = editing ? room.check() : const <String>[];
@@ -1930,6 +2071,12 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
       },
       child: Focus(
       autofocus: true,
+      // W A S D or the arrow keys walk, standing inside (the GPU store's
+      // controls, Wilson 2026-12-07).
+      onKeyEvent: (_, e) {
+        if (inside && e is KeyDownEvent && _walkKeys.contains(e.logicalKey)) _startWalking();
+        return KeyEventResult.ignored;
+      },
       child: PopScope(
       canPop: stack.length <= 1 && !editing && terminal == null,
       onPopInvokedWithResult: (popped, _) {
@@ -2062,10 +2209,37 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                 child: RepaintBoundary(
                   key: _sceneBox,
                   child: CustomPaint(
+                    painter: cam == null || !onGpu
+                        ? null
+                        : GpuRoomPainter(
+                            renderer: _gpu!,
+                            cam: cam!,
+                            dpr: _dpr,
+                            // About 240 art pixels across the short side
+                            // standing inside (the GPU store's chunky look);
+                            // the room's own density otherwise.
+                            pixel: inside ? size.shortestSide / 240 : RoomPainter.pixelFor(size, close: !editing && f.object != null),
+                            // A closed store is dim between its lamps; a room
+                            // keeps its daylight.
+                            ambient: room.closed ? .36 : .7,
+                            // The status solids on things, which move.
+                            extra: editing
+                                ? null
+                                : () => GpuMesh.extra([
+                                      for (final (_, host, face, colour, glow) in statusFaces(room, live, focus: f.object, spin: spin,
+                                          turnedLeft: (x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0))
+                                        (host, face, colour, glow),
+                                    ], _gpu!.mesh?.owners ?? const []),
+                            onMissed: () => WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (mounted) setState(() {});
+                            }),
+                          ),
+                    child: CustomPaint(
                     key: RoomPage.sceneKey,
                     painter: cam == null
                         ? null
                         : RoomPainter(
+                            drawScene: !onGpu,
                             room: room,
                             cam: cam!,
                             live: live,
@@ -2088,6 +2262,7 @@ class RoomPageState extends State<RoomPage> with SingleTickerProviderStateMixin,
                             crate: crate,
                             rackTarget: editing ? _rackTarget : null,
                           ),
+                  ),
                   ),
                 ),
               ),
