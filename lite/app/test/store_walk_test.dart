@@ -144,19 +144,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(page().focus.object, 'electric-3');
     await save('red-guitar-and-its-tag');
+    final shopProblems = page().room.check();
+    expect(shopProblems, isEmpty, reason: shopProblems.join('\n'));
     await tester.tap(find.text('Take home'));
     await tester.pumpAndSettle();
-    final home = RoomStore(root.path, 'laptop').list().firstWhere((r) => r.id != storeId);
+    final rooms = RoomStore(root.path, 'laptop');
+    final home = rooms.list().firstWhere((r) => r.id != storeId);
     final carried = home.objects.where((o) => o.shape == 'store-electric-red').single;
     expect(carried.ownership, 'buy', reason: 'still tagged at home, to try it out');
     expect(collisions(home, carried), isEmpty);
-    await tester.tap(find.text('I own this'));
+    // It left the store, and the view went home and up to it.
+    expect(rooms.get(storeId)!.object('electric-3'), isNull, reason: 'off the store wall');
+    expect(page().room.id, home.id);
+    expect(page().focus.object, carried.id);
+    expect(find.textContaining('is home now'), findsOneWidget);
+    await save('carried-home');
+    // Undo puts it back on the store wall and takes it out of the room.
+    await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(page().room.object('electric-3')!.ownership, 'owned');
-    expect(page().priceTags.containsKey('electric-3'), isFalse);
-
-    // Everything in the store passes the room's own rules.
-    final problems = page().room.check();
-    expect(problems, isEmpty, reason: problems.join('\n'));
+    expect(rooms.get(storeId)!.object('electric-3'), isNotNull);
+    expect(rooms.get(home.id)!.objects.where((o) => o.shape == 'store-electric-red'), isEmpty);
   });
 }

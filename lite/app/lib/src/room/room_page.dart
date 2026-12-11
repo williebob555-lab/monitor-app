@@ -595,9 +595,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     return 'Could buy. ${t.label} at ${t.shop}${age == null ? '' : ', seen ${age == 'today' ? 'today' : '$age ago'}'} ($how).';
   }
 
-  /// Puts a copy of [o] in the main room, standing clear on the floor near
-  /// the middle, still wearing its price tag: see how it looks at home
-  /// before buying it.
+  /// Carries [o] home (Wilson 2026-12-03: take items home to the room):
+  /// it leaves the store (its spot on the shelf or floor is empty), stands
+  /// in the main room on a clear bit of floor near the middle, still
+  /// wearing its price tag, and the view goes home and walks up to it, so
+  /// you see where it went. The note offers to put it back.
   void takeHome(RoomObject o) {
     final s = store;
     final home = spaces().where((r) => r.walled && !r.closed).firstOrNull;
@@ -605,19 +607,52 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       setState(() => saveError = 'No room of yours to take it to yet.');
       return;
     }
+    final shop = room;
     final j = o.toJson()
       ..['id'] = roomObjectId(home, o.shape ?? o.kind)
       ..['at'] = [home.left / 2, home.right / 2]
-      ..remove('on');
-    final c = RoomObject.fromJson(j)!;
+      ..remove('on')
+      ..remove('z');
+    final c = RoomObject.fromJson(j)!..z = 0;
     home.objects.add(c);
-    settle(home, c);
+    // A clear spot: rings out from the middle until it touches nothing.
+    final (a0, b0) = (c.a, c.b);
+    var clear = collisions(home, c).isEmpty;
+    for (var r = 200.0; r <= 3000 && !clear; r += 200) {
+      for (var k = 0; k < 12 && !clear; k++) {
+        final t = k * math.pi / 6;
+        c.a = (a0 + math.cos(t) * r).clamp(c.w / 2, home.left - c.w / 2);
+        c.b = (b0 + math.sin(t) * r).clamp(c.d / 2, home.right - c.d / 2);
+        clear = collisions(home, c).isEmpty;
+      }
+    }
+    settle(home, c, reach: 0);
+    // Off the store's shelf, and anything standing on it with it.
+    final carried = {o.id, for (final x in shop.objects) if (x.on == o.id) x.id};
+    final left = [for (final x in shop.objects) if (carried.contains(x.id)) x];
+    shop.objects.removeWhere((x) => carried.contains(x.id));
     try {
-      s.put(home);
+      s.put(shop);
+      final saved = s.put(home);
+      switchTo(saved);
+      final placed = saved.object(c.id);
+      if (placed != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && cam != null) glideTo(RoomFocus.object(placed.id));
+        });
+      }
+      _notify('${o.name} is home now, price tag and all.', undo: () {
+        // Back on its shelf in the store, and out of the room.
+        final shopNow = s.get(shop.id) ?? shop;
+        shopNow.objects.addAll(left);
+        s.put(shopNow);
+        final homeNow = s.get(home.id) ?? saved;
+        homeNow.objects.removeWhere((x) => x.id == c.id);
+        switchTo(s.put(homeNow));
+      });
       setState(() => saveError = null);
-      _notify('${o.name} is in ${home.name} now, price tag and all.');
     } catch (e) {
-      setState(() => saveError = 'Could not save ${home.name}: $e');
+      setState(() => saveError = 'Could not carry it home: $e');
     }
   }
 
