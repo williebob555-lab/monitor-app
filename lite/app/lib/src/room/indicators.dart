@@ -50,8 +50,22 @@ import 'scene.dart';
 /// the device stands in its slot with its screen lit and a light beside
 /// the gauge; `net`, a light on the router for each network check the
 /// devices make (router, DNS, internet, Pi-hole): green when every device
-/// that checks gets an answer, amber when some don't, red when none do.
-enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo, calendar, dock, net }
+/// that checks gets an answer, amber when some don't, red when none do;
+/// `drive`, a drive-bay light on a computer for each drive it reports
+/// health for (SMART): green when it passes, amber when hot (60 °C or
+/// more) or worn (90 % or more), red and blinking when failing, dark when
+/// asleep or not known.
+enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo, calendar, dock, net, drive }
+
+/// A drive's health as a light: 0 passes, 1 hot or worn, 2 failing, null
+/// asleep or not known.
+int? driveState(RoomLive live, String disk) {
+  final h = live.value(disk, 'disk.health');
+  if (h is! String || h == 'asleep') return null;
+  if (h.toUpperCase() != 'PASSED') return 2;
+  final temp = _num(live.value(disk, 'disk.temp')), wear = _num(live.value(disk, 'disk.wear'));
+  return (temp != null && temp >= 60) || (wear != null && wear >= 90) ? 1 : 0;
+}
 
 /// The router's lights, left to right, and the reading each one shows.
 const netChecks = [('ROUTER', 'net.gateway'), ('DNS', 'net.dns'), ('INTERNET', 'net.internet'), ('PI-HOLE', 'net.pihole')];
@@ -136,7 +150,7 @@ class Sign {
 
   bool get moves => switch (kind) {
         SignKind.jar || SignKind.note => false,
-        SignKind.net => value == 2,
+        SignKind.net || SignKind.drive => value == 2,
         SignKind.calendar => month!.days.contains(2),
         SignKind.ups || SignKind.battery || SignKind.thermo || SignKind.dock => on,
         _ => true,
@@ -181,6 +195,9 @@ List<Sign> signsIn(Room room, RoomLive live) {
         final pct = _num(live.value(id, 'battery.pct'));
         final charging = live.value(id, 'battery.charging') == true;
         if (pct != null && (charging || pct < 20)) out.add(Sign(o, id, SignKind.battery, value: pct.clamp(0, 100), on: charging, slot: i));
+      }
+      for (final d in live.disks(id)) {
+        out.add(Sign(o, id, SignKind.drive, value: driveState(live, d)?.toDouble(), text: d, slot: i));
       }
       for (final n in live.notes(id).take(2)) {
         out.add(Sign(o, id, SignKind.note, text: n, slot: i));
@@ -421,6 +438,18 @@ List<(RoomObject, SignSolid)> signSolids(Room room, List<Sign> signs, double t, 
           // The phone or tablet itself, upright on the pad against the back.
           add(g.at(x, -28, 78, 9, 148, z: 39), 'grey', 1);
           add(g.at(x, -28 + 5, 70, 1, 134, z: 46), 'blue', 3, glow: true);
+        }
+      case SignKind.drive:
+        // A drive-bay light among its status lights.
+        switch (s.value) {
+          case 0:
+            led('green', 3);
+          case 1:
+            led('amber', 3);
+          case 2:
+            led('red', 3, on: t < 0.5);
+          default:
+            led('grey', 1, on: false);
         }
       case SignKind.net:
         // One light along the front edge of its top per check, left to

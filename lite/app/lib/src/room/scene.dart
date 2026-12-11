@@ -13,8 +13,9 @@ import 'solid_art.dart';
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived, ({double? ms, int lost})? Function()? latency, bool Function(String id, Level level)? seen, List<Outage> Function()? outages, List<String> Function()? mobiles})
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived, ({double? ms, int lost})? Function()? latency, bool Function(String id, Level level)? seen, List<Outage> Function()? outages, List<String> Function()? mobiles, List<String> Function(String id)? disks})
       : services = services ?? _none,
+        disks = disks ?? _none,
         outages = outages ?? _noOutages,
         mobiles = mobiles ?? _noMobiles,
         seen = seen ?? _notSeen,
@@ -31,6 +32,10 @@ class RoomLive {
   static bool _notSeen(String id, Level level) => false;
   static List<Outage> _noOutages() => const [];
   static List<String> _noMobiles() => const [];
+
+  /// The drives a computer reports health for (its `disk` things, from
+  /// the SMART export), by id: a drive-bay light each.
+  final List<String> Function(String id) disks;
 
   /// The phones and tablets (Android devices), by name: the charging
   /// dock's slots.

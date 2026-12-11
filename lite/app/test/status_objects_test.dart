@@ -204,8 +204,11 @@ void main() {
         'ebad35097c54': {'temp.cpu': 51.0, 'net.gateway': 'answers', 'net.dns': 'no answer', 'net.internet': 'reachable'},
         'pixel': {'battery.pct': 64.0, 'battery.charging': true},
         'tablet': {'battery.pct': 14.0, 'battery.charging': false},
+        'disk-a': {'disk.health': 'passed', 'disk.temp': 36},
+        'disk-b': {'disk.health': 'passed', 'disk.temp': 63},
+        'disk-c': {'disk.health': 'FAILING'},
       };
-      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop', outages: _outages, mobiles: () => ['pixel', 'tablet'], latency: () => (ms: Platform.environment['STATUS_HISS'] != null ? 240.0 : 34.0, lost: Platform.environment['STATUS_HISS'] != null ? 1 : 0));
+      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop', outages: _outages, mobiles: () => ['pixel', 'tablet'], disks: (id) => id == 'd8fea3c0a082' ? ['disk-a', 'disk-b', 'disk-c'] : const [], latency: () => (ms: Platform.environment['STATUS_HISS'] != null ? 240.0 : 34.0, lost: Platform.environment['STATUS_HISS'] != null ? 1 : 0));
     }
     const dpr = 2.0, w = 640.0, h = 560.0;
     tester.view.physicalSize = const Size(w * dpr, h * dpr);
@@ -216,7 +219,7 @@ void main() {
     final only = Platform.environment['STATUS_ONLY'];
     final views = <(String, RoomCamera)>[('room', whole)];
     for (final o in room.objects) {
-      if (!const {'thermometer', 'calendar', 'radio', 'charging-dock', 'router'}.contains(o.kind)) continue;
+      if (!const {'thermometer', 'calendar', 'radio', 'charging-dock', 'router', 'tower'}.contains(o.kind)) continue;
       if (only != null && only != o.kind) continue;
       final front = objectViewpoint(room, o, w, h);
       views.addAll([

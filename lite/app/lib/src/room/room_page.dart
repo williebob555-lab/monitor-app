@@ -81,6 +81,7 @@ RoomLive liveFrom(AppState st) => RoomLive(
       latency: () => linkOf(st.reports[st.host.id], (id) => st.statusOf(id)?.fresh == true),
       seen: (id, level) => Acks.levelSeen(st.folder.exists ? st.folder.root : null, id, level),
       outages: () => _outages(st),
+      disks: (id) => [for (final t in st.things.values) if (t.host == id && t.report.node?.type == 'disk') t.id]..sort(),
       mobiles: () => [for (final r in st.reports.values) if (r.kind == 'android') r.id]..sort((a, b) => (st.names[a] ?? a).compareTo(st.names[b] ?? b)),
     );
 
