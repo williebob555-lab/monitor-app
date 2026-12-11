@@ -64,6 +64,15 @@ void main() {
     expect(checkModelStandard(ok), isEmpty);
     final off = gear({'snaps': [{'id': 'rack-ears', 'kind': 'rack', 'at': [0, 100, 0]}], 'x-rack': {'screws': [[-232.55, 22.0 + 4], [232.55, 38.1]]}});
     expect(checkModelStandard(off).map((p) => p.rule), contains('rack-holes'));
+
+    // 10-inch gear (the GeeekPi monitor's rack): its own width and hole span.
+    final ears = {'snaps': [{'id': 'rack-ears', 'kind': 'rack', 'at': [0, 100, 0]}], 'parts': [{'id': 'body', 'shape': 'box', 'at': [0, 0, 0], 'size': [220, 200, 44], 'color': 'case'}]};
+    final ten = gear({...ears, 'size': [250, 200, 44], 'tags': ['10-inch rack', '1u'], 'x-rack': {'screws': [[-118.26, 6.35], [118.26, 38.1]]}});
+    expect(checkModelStandard(ten), isEmpty);
+    final tenOn19 = gear({...ears, 'size': [250, 200, 44], 'tags': ['10-inch rack', '1u'], 'x-rack': {'screws': [[-232.55, 6.35], [232.55, 38.1]]}});
+    expect(checkModelStandard(tenOn19).map((p) => p.rule), contains('rack-holes'));
+    final tenTooWide = gear({...ears, 'tags': ['10-inch rack', '1u'], 'x-rack': {'screws': [[-118.26, 6.35], [118.26, 38.1]]}});
+    expect(checkModelStandard(tenTooWide).map((p) => p.rule), contains('rack-size'));
   });
 
   test('in the Tecmojo, the 828 and the shelf hang on the rails by their ears, screws in the rail holes, clear of the rear', () {

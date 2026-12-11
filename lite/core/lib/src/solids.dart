@@ -48,6 +48,14 @@ class ShapeSolids {
 
   bool get isEmpty => _profiles.isEmpty && _rods.isEmpty && _meshes.isEmpty;
 
+  /// Every face of [part]'s model, seen or not (null when the part has no
+  /// model and is its plain box): for renderers that cull on their own,
+  /// such as the GPU one.
+  List<Face>? allFaces(SceneBox part) {
+    final rods = _rods[part.part];
+    return _profiles[part.part]?.faces(part) ?? _meshes[part.part]?.faces(part) ?? (rods == null ? null : [for (final rod in rods) ...rod.faces(part)]);
+  }
+
   List<Face> faces(SceneBox part, RoomCamera camera) {
     final rods = _rods[part.part];
     final faces =

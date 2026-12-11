@@ -14,10 +14,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/scene.dart';
+import 'package:monitor_lite/src/room/solid_art.dart';
 
 void main() {
   final out = Platform.environment['RACK_SHOT'];
   testWidgets('the Tecmojo benchmark assembly', skip: out == null, (tester) async {
+    pixelGrade = Platform.environment['PIXEL_GRADE'] != '0';
     await tester.runAsync(Textures.loadAll);
     await tester.runAsync(Textures.loadShapeFaces);
     final lib = ShapeLibrary({
@@ -64,7 +66,7 @@ void main() {
                 textDirection: TextDirection.ltr,
                 child: CustomPaint(
                     size: const Size(w, h),
-                    painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, editing: false, tags: false, shell: name == '1-room', dpr: dpr, pixel: RoomPainter.pixelFor(const Size(w, h), close: name != '1-room'))))));
+                    painter: RoomPainter(room: room, cam: cam, live: live, panels: const {}, editing: false, tags: false, shell: name == '1-room', dpr: dpr, pixel: RoomPainter.pixelFor(const Size(w, h), close: Platform.environment['RACK_CLOSE'] == '1' && name != '1-room'))))));
         await tester.pump();
         await tester.runAsync(() async {
           final b = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;

@@ -37,7 +37,7 @@ const shapeBases = ['measured', 'spec', 'estimated', 'guess'];
 
 /// Face names a part's `faces` may use. `side` is a cylinder's round side;
 /// `all` every face.
-const shapeSides = {'front', 'back', 'left', 'right', 'top', 'bottom', 'side', 'all'};
+const shapeSides = {'front', 'back', 'left', 'right', 'top', 'bottom', 'side', 'all', 'edge'};
 
 /// What can be drawn on a face. `panel:<name>` draws panel art from
 /// `panels/<name>/` (the panel pipeline); the rest are drawn by the room
