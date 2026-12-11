@@ -27,6 +27,15 @@ List<Readout> statusReadouts(Room room, RoomLive live, RoomObject o) {
         Readout('DAYS WITH OUTAGES', '$days', level: days == 0 ? Level.ok : Level.warn),
         if (longest != null) Readout('LONGEST', _length(longest)),
       ];
+    case 'radio':
+      final link = live.latency();
+      if (link == null) return const [];
+      final slow = (link.ms ?? 0) > slowLink;
+      return [
+        if (link.ms case final ms?) Readout('ROUND TRIP', '${ms.round()} MS', level: slow ? Level.warn : Level.ok),
+        Readout('CAN\'T REACH', '${link.lost}', level: link.lost > 0 ? Level.fault : Level.ok),
+        Readout('VOLUME', '${radioBars(link.ms, lost: link.lost > 0)} OF 5'),
+      ];
   }
   return const [];
 }
@@ -79,6 +88,8 @@ int? calendarDayAt(Room room, RoomObject calendar, RoomCamera cam, double x, dou
 
 /// The words under a status object's readout when it has nothing to show.
 String? statusNote(Room room, RoomLive live, RoomObject o) => switch (o.kind) {
+      'radio' when live.latency() == null => 'No other device is up to measure the links to.',
+      'radio' => 'The needle is the middle round trip from this device to the others that are up. It hisses when one of them can\'t be reached or it gets slow.',
       'calendar' => 'Red days had an outage. Tap a day to see what went down.',
       'thermometer' when temperatures(devicesIn(room, live), live).isEmpty => 'No device in the room reports a temperature right now.',
       'thermometer' => 'The column stands at the hottest one. The scale is red from 80 °C.',

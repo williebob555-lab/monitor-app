@@ -29,7 +29,7 @@ RoomObject _put(ShapeLibrary lib, String id, String shape, double a, double b, {
 }
 
 /// A room with two computers and the status objects, and readings for them.
-(Room, RoomLive) _scene(ShapeLibrary lib, {Map<String, Map<String, Object?>>? values, List<Outage>? outages}) {
+(Room, RoomLive) _scene(ShapeLibrary lib, {Map<String, Map<String, Object?>>? values, List<Outage>? outages, ({double? ms, int lost})? link = (ms: 34, lost: 0)}) {
   final room = Room(id: 'r', name: 'R', left: 3600, right: 3600, height: 2500)
     ..shapes = lib
     ..objects.addAll([
@@ -37,12 +37,13 @@ RoomObject _put(ShapeLibrary lib, String id, String shape, double a, double b, {
       RoomObject(id: 'laptop', kind: 'laptop', name: 'Laptop', a: 600, b: 900, w: 330, d: 300, h: 20, observes: 'laptop'),
       _put(lib, 'thermometer', 'wall-thermometer', 1975, 20, z: 1250),
       _put(lib, 'calendar', 'wall-calendar', 2600, 12, z: 1150),
+      _put(lib, 'radio', 'desk-radio', 2000, 200, z: 764),
     ]);
   final v = values ?? {
     'alpha': {'temp.cpu': 74.0},
     'laptop': {'temp.cpu': 51.0},
   };
-  final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id, outages: () => outages ?? _outages());
+  final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id, outages: () => outages ?? _outages(), latency: () => link);
   return (room, live);
 }
 
@@ -126,6 +127,30 @@ void main() {
     expect(statusNote(room, live, room.objects.firstWhere((o) => o.kind == 'thermometer')), contains('No device'));
   });
 
+  test('the desk radio: the needle at the round trip, bars for how quick, hissing when a device that is up cannot be reached', () {
+    final lib = _lib();
+    var (room, live) = _scene(lib);
+    final radio = room.objects.firstWhere((o) => o.kind == 'radio');
+    var sign = signsIn(room, live).singleWhere((s) => s.kind == SignKind.radio);
+    expect((sign.object.id, sign.value, sign.on), ('radio', 34, false));
+    expect(radioBars(34), 4);
+    expect(radioBars(8), 5);
+    expect(radioBars(400), 1);
+    double needle() => [for (final (o, x) in signSolids(room, [sign], 0.2)) if (o.id == 'radio' && x.ramp == 'grey' && x.step == 1) x.box.a].single;
+    final quick = needle();
+    (room, live) = _scene(lib, link: (ms: 240, lost: 1));
+    sign = signsIn(room, live).singleWhere((s) => s.kind == SignKind.radio);
+    expect(sign.on && sign.moves, isTrue);
+    // Slower: the needle moves right as you face it (toward -a at rot 0).
+    expect(needle(), lessThan(quick));
+    expect(statusReadouts(room, live, radio).map((r) => r.value), ['240 MS', '1', '2 OF 5']);
+    expect(statusFaces(room, live, spin: 0.2, turnedLeft: (_) => false).where((x) => x.$1.id == 'radio'), isNotEmpty);
+    // A speaker carries the radio's light only when there is no radio.
+    (room, live) = _scene(lib);
+    room.objects.insert(0, RoomObject(id: 'spk', kind: 'speaker', name: 'S', a: 300, b: 300, w: 180, d: 250, h: 300));
+    expect(signsIn(room, live).singleWhere((s) => s.kind == SignKind.radio).object.id, 'radio');
+  });
+
   final out = Platform.environment['STATUS_SHOT'];
   testWidgets('review pictures of the status objects', skip: out == null, (tester) async {
     await tester.runAsync(Textures.loadAll);
@@ -137,13 +162,14 @@ void main() {
       // On the side wall by the window, clear of the door and the panels.
       final thermo = _put(lib, 'thermometer', 'wall-thermometer', 20, 2750, z: 1250, rot: 90);
       final calendar = _put(lib, 'calendar', 'wall-calendar', 12, 3200, z: 1150, rot: 90);
-      real.objects.addAll([thermo, calendar]);
+      final radio = _put(lib, 'radio', 'desk-radio', 1700, 180, z: 764);
+      real.objects.addAll([thermo, calendar, radio]);
       room = real;
       final v = {
         'd8fea3c0a082': {'temp.cpu': 74.0},
         'ebad35097c54': {'temp.cpu': 51.0},
       };
-      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop', outages: _outages);
+      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop', outages: _outages, latency: () => (ms: Platform.environment['STATUS_HISS'] != null ? 240.0 : 34.0, lost: Platform.environment['STATUS_HISS'] != null ? 1 : 0));
     }
     const dpr = 2.0, w = 640.0, h = 560.0;
     tester.view.physicalSize = const Size(w * dpr, h * dpr);

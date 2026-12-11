@@ -32,7 +32,8 @@ import 'scene.dart';
 /// sound waves off a speaker for how quick the links between your devices
 /// are (three clear waves when quick, fewer as it slows) with static
 /// hissing when a device that is up can't be reached or the round trip
-/// is slow; `wilt`, leaves dropping off a plant while something in the
+/// is slow (a desk radio, kind `radio`, plays it on a real dial and bars);
+/// `wilt`, leaves dropping off a plant while something in the
 /// room is in fault.
 ///
 /// Status objects (Wilson 2026-12-06, "status ones are good"), things you
@@ -156,9 +157,11 @@ List<Sign> signsIn(Room room, RoomLive live) {
   // The room's own signs, about everything rather than one device.
   final faults = seen.where((id) => live.level(id) == Level.fault).length;
   final link = live.latency();
+  // The desk radio speaks for the links; a speaker does when there is none.
   var radio = false;
+  final radios = [...room.objects.where((o) => o.kind == 'radio'), ...room.objects.where((o) => o.kind != 'radio')];
   final hottest = temperatures(seen, live).firstOrNull;
-  for (final o in room.objects) {
+  for (final o in radios) {
     final what = '${o.kind} ${o.shape ?? ''}';
     if (o.kind == 'calendar') out.add(Sign(o, '', SignKind.calendar, month: monthPage(live.outages(), DateTime.now())));
     if (o.kind == 'thermometer' && hottest != null) {
@@ -193,6 +196,15 @@ const thermoLow = 20.0, thermoHigh = 100.0, thermoFoot = 130.0, thermoMmPerC = 5
 
 /// The bulb glows from [hotGlow] °C and pulses from [hotPulse] °C.
 const hotGlow = 70.0, hotPulse = 85.0;
+
+/// How many of the desk radio's five bars play for a round trip of [ms]:
+/// all five to 20 ms, one fewer at each step to 300 ms; none when it
+/// doesn't know; at most two while it hisses ([lost]).
+int radioBars(double? ms, {bool lost = false}) {
+  if (ms == null) return 0;
+  final n = ms <= 20 ? 5 : ms <= 50 ? 4 : ms <= 100 ? 3 : ms <= 300 ? 2 : 1;
+  return lost ? math.min(n, 2) : n;
+}
 
 /// A round trip (ms) past which the radio hisses.
 const slowLink = 150.0;
@@ -285,6 +297,27 @@ List<(RoomObject, SignSolid)> signSolids(Room room, List<Sign> signs, double t, 
         final length = (g.o.w * 0.6 * s.value! / 100).clamp(12.0, g.o.w * 0.6);
         final colour = s.on ? 'green' : 'red';
         if (!(!s.on && t < 0.5)) add(g.top(-g.o.w * 0.3 + length / 2, 0, length, math.min(24.0, g.o.d * 0.3), 3), colour, 3, glow: true);
+      case SignKind.radio when g.o.kind == 'radio':
+        // A real desk radio: the needle on its dial sits at the round trip
+        // (left quick, right slow), the bars under it are how loud it
+        // plays (all five when the links are quick), and when a device
+        // that is up can't be reached it hisses: the needle shakes, the
+        // bars flicker and the antenna tip blinks red.
+        final ms = s.value;
+        final sx = g.o.w / 300, sz = g.o.h / 430, out = 62 * g.o.d / 140;
+        double jitter(int k) => s.on ? math.sin(t * math.pi * 2 * (7 + k) + k) : 0;
+        if (ms != null) {
+          final frac = ((math.log(math.max(ms, 1)) / math.ln10 - 0.7) / 2).clamp(0.0, 1.0) + jitter(1) * 0.04;
+          add(g.at((28 + frac * 104) * sx, out + 2, 5 * sx, 4, 44 * sz, z: 112 * sz), 'grey', 1);
+        }
+        final loud = radioBars(ms, lost: s.on);
+        for (var i = 0; i < 5; i++) {
+          final hiss = s.on && ((t * 9 + i * 0.37) * 3).floor().isOdd;
+          final lit = hiss || i < loud;
+          final colour = hiss ? 'grey' : i < 3 ? 'green' : i < 4 ? 'amber' : 'red';
+          add(g.at((38 + i * 21) * sx, out + 2, 15 * sx, 4, (8 + i * 3.5) * sz, z: 68 * sz), lit ? colour : 'grey', lit ? (hiss ? 12 : 3) : 3, glow: lit && !hiss);
+        }
+        if (s.on && t < 0.5) add(g.at(125 * sx, -50 * g.o.d / 140, 14 * sx, 14, 12 * sz, z: 420 * sz, prim: 'cylinder'), 'red', 3, glow: true);
       case SignKind.radio:
         // The desk radio's light: green when the links are quick, amber
         // when slow, flickering red when one that is up can't be reached.
