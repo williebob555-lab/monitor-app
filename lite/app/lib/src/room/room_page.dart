@@ -657,6 +657,85 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   }
 
   /// Marks [o] as his: the tag comes off.
+  /// Puts a price typed in by hand on [o]'s tag (and on every thing in
+  /// the store of the same product): [price] dollars at [shop], seen now.
+  /// Written to the shared product file, so every device's tag shows it.
+  void setPrice(RoomObject o, String shop, double price, {String? url}) {
+    final id = o.product;
+    if (id == null || !st.folder.exists) return;
+    try {
+      final ps = ProductStore(st.folder.root, st.host.id);
+      final p = ps.get(id) ?? products[id] ?? Product(id: id, name: o.name);
+      enterPrice(p, shop, price, url: url, now: DateTime.now());
+      final saved = ps.put(p);
+      setState(() {
+        products = {...products, id: saved};
+        saveError = null;
+      });
+      final t = PriceTag.of(saved);
+      _notify('${o.name}: ${t.label} at ${t.shop} on its tag.');
+    } catch (e) {
+      setState(() => saveError = 'Could not save the price: $e');
+    }
+  }
+
+  /// Asks for a price for [o]: open the thing on Amazon, eBay or Walmart,
+  /// then type what it costs there.
+  Future<void> askPrice(RoomObject o) async {
+    final p = o.product == null ? null : products[o.product];
+    final query = shopQuery(p, o.name);
+    final t = PriceTag.of(p);
+    var shop = t.shop?.toLowerCase() ?? 'amazon';
+    final amount = TextEditingController(text: t.price == null ? '' : t.price!.toStringAsFixed(2));
+    final picked = await showDialog<(String, double)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) {
+          double? value() {
+            final v = double.tryParse(amount.text.replaceAll(RegExp(r'[\$,\s]'), ''));
+            return v != null && v > 0 ? v : null;
+          }
+
+          return AlertDialog(
+            title: Text('Price of ${o.name}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Look it up, then type what it costs there.', style: TextStyle(color: px('grey', 10), fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final e in approvedShops.entries)
+                    PxButton(e.value, key: ValueKey('shop-${e.key}'), on: shop == e.key, onPressed: () {
+                      set(() => shop = e.key);
+                      launchUrl(shopSearch(e.key, query), mode: LaunchMode.externalApplication).catchError((_) => false);
+                    }),
+                ]),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('price-amount'),
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: 'Price at ${approvedShops[shop]} (\$)'),
+                  onChanged: (_) => set(() {}),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+              TextButton(
+                key: const ValueKey('price-save'),
+                onPressed: value() == null ? null : () => Navigator.of(context).pop((shop, value()!)),
+                child: const Text('Put it on the tag'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (picked != null && mounted) setPrice(o, picked.$1, picked.$2);
+  }
+
   void markOwned(RoomObject o) {
     setState(() => o.own = 'owned');
     save();
@@ -2717,6 +2796,7 @@ class _InfoCard extends StatelessWidget {
                 PxButton('Back', quiet: true, onPressed: page.crate != null ? page.clearCrate : page.back),
                 if (open != null) PxButton(object.kind == 'cabinet' || object.kind == 'file-cabinet' ? 'Open the files' : 'Open its page', onPressed: () => page.openPage(open)),
                 if (object.ownership == 'buy' && page.room.closed) PxButton('Take home', onPressed: () => page.takeHome(object)),
+                if (object.ownership == 'buy') PxButton('Price', key: const ValueKey('price'), onPressed: () => page.askPrice(object)),
                 if (object.ownership == 'buy') PxButton('I own this', onPressed: () => page.markOwned(object)),
                 if (focus.screen && page.remoteFor(object).$1 != null) PxButton('Terminal', onPressed: () => page.openTerminal(object)),
                 if (focus.screen && page.hasDesktop(object)) PxButton('Desktop', onPressed: () => page.openDesktop(object)),

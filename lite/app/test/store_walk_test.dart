@@ -157,6 +157,22 @@ void main() {
     await tester.pumpAndSettle();
     expect(page().focus.object, 'electric-3');
     await save('red-guitar-and-its-tag');
+    // Price: look it up at a shop, type what it costs there; the tag
+    // (on every red electric, one product) shows it with the shop and day.
+    await tester.tap(find.byKey(const ValueKey('price')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-walmart')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('price-amount')), r'$455');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('price-save')));
+    await tester.pumpAndSettle();
+    expect(page().priceTags['electric-3'], (r'$455', 'WALMART TODAY'), reason: 'cheaper than the Amazon offer');
+    expect(page().priceTags['electric-7'], (r'$455', 'WALMART TODAY'), reason: 'same guitar, same product');
+    expect(page().priceLine(red), contains('entered by hand'));
+    final file = ProductStore(root.path, 'laptop').get('store-electric-red')!;
+    expect(file.offers.where((o) => o.seller == 'Walmart' && o.price == 455), hasLength(1));
+    await save('priced-by-hand');
     final shopProblems = page().room.check();
     expect(shopProblems, isEmpty, reason: shopProblems.join('\n'));
     await tester.tap(find.text('Take home'));
