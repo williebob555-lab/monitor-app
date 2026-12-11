@@ -147,6 +147,29 @@ String _shortModel(String m) {
 Iterable<Report> disksOf(Iterable<Thing> things, String host) =>
     things.where((t) => t.host == host && t.report.node?.type == 'disk').map((t) => t.report);
 
+/// How often a device reports, up close (Wilson 2026-12-11 "collection
+/// rate: fast while you're looking, slow otherwise"): the rate it says it
+/// keeps (`next`), LIVE while someone has the app open, and, when the
+/// reports that came in while this screen was open ([recent], oldest
+/// first) arrived much slower than that, the rate it really kept (a phone
+/// in Doze stretches 5 minutes to 9; the tablet did on 2026-12-11).
+List<Readout> rateOf(Report r, {List<Report> recent = const []}) {
+  if (r.isThing) return const [];
+  String every(int s) => s < 120 ? '${s.round()} S' : '${(s / 60).round()} MIN';
+  final live = r.watchedBy.isNotEmpty;
+  final said = 'EVERY ${every(r.nextSeconds)}${live ? ' · LIVE' : ''}';
+  final gaps = <int>[
+    for (var i = 1; i < recent.length; i++) recent[i].time.difference(recent[i - 1].time).inSeconds,
+  ]..sort();
+  if (gaps.length >= 2) {
+    final real = gaps[gaps.length ~/ 2];
+    if (real > r.nextSeconds * 1.5 + 15) {
+      return [Readout('UPDATES', '$said (REALLY ${every(real)})', level: Level.warn)];
+    }
+  }
+  return [Readout('UPDATES', said)];
+}
+
 /// The address to open a container's own page at from this device: its
 /// `ct.url`, with a loopback host swapped for [hostIp], its computer's
 /// tailnet address (127.0.0.1 on wc-alpha is not 127.0.0.1 here); null

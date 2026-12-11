@@ -146,4 +146,19 @@ void main() {
     final things = [Thing(ok, 'alpha'), Thing(bad, 'beta'), Thing(_thing('ups', const []), 'alpha')];
     expect(disksOf(things, 'alpha').map((r) => r.id), ['disk-nvme-1']);
   });
+
+  test('how often a device reports: what it says, LIVE while watched, and the real rate when it is much slower', () {
+    Report at(int s, {int next = 300, List<String> watch = const []}) => Report.tryParse({
+          'v': 1, 'id': 'tab', 'name': 'tab', 'kind': 'android', 't': 1797000000 + s, 'next': next, if (watch.isNotEmpty) 'watch': watch,
+        })!;
+    expect(rateOf(at(0)).single.value, 'EVERY 5 MIN');
+    expect(rateOf(at(0, next: 10, watch: ['Wilsons-Laptop'])).single.value, 'EVERY 10 S · LIVE');
+    // The tablet on 2026-12-11: said 5 minutes, came every ~9.
+    final slow = [at(0), at(534), at(1069), at(1604)];
+    expect(rateOf(slow.last, recent: slow).single.value, 'EVERY 5 MIN (REALLY 9 MIN)');
+    expect(rateOf(slow.last, recent: slow).single.level, Level.warn);
+    // A little late is normal.
+    final ok = [at(0), at(320), at(650)];
+    expect(rateOf(ok.last, recent: ok).single.level, Level.ok);
+  });
 }
