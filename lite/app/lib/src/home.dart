@@ -40,6 +40,8 @@ class RoomHome extends StatelessWidget {
       return RoomPage(
         state,
         key: ValueKey(state.folder.root),
+        onSettings: () => _openSetup(context, state),
+        onNetwork: () => Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => HomePage(state))),
         roomActions: [
           IconButton(
             tooltip: 'Devices and network map',
