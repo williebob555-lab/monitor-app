@@ -261,7 +261,13 @@ class RoomPainter extends CustomPainter {
     _corner = null;
     // The GPU draws the room and the status solids on it; only the name
     // tags (paint) go over it.
-    if (!drawScene) return;
+    if (!drawScene) {
+      canvas.save();
+      canvas.translate(size.width / 2, size.height / 2);
+      _liveScreens(canvas, size);
+      canvas.restore();
+      return;
+    }
     if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -1498,6 +1504,24 @@ class RoomPainter extends CustomPainter {
 
   // ---- monitors ----
 
+  /// On the GPU, which draws the room but not what changes on it: each
+  /// linked monitor's glass with its computer's live summary (name, CPU,
+  /// memory and disk bars), where nothing stands in front of it.
+  void _liveScreens(Canvas c, Size size) {
+    for (final o in room.objects) {
+      if (o.kind != 'monitor' || o.shows == null || !_inView(o, size)) continue;
+      for (final b in boxesOf(room, o)) {
+        for (final f in b.visibleFaces(cam)) {
+          if (b.decorOn(f.side) != 'screen') continue;
+          final pts = [for (final p in f.corners) cam.project(p)];
+          final mid = (pts.fold(0.0, (s, p) => s + p.$1) / pts.length, pts.fold(0.0, (s, p) => s + p.$2) / pts.length);
+          if (pick(room, cam, mid.$1, mid.$2)?.id != o.id) continue;
+          _face(c, f, (c, w, h) => _screen(c, o, w, h));
+        }
+      }
+    }
+  }
+
   void _screen(Canvas c, RoomObject o, double w, double h) {
     const bezel = 14.0;
     c.drawRect(Rect.fromLTWH(0, 0, w, h), fill(px('grey', 1)));
@@ -1529,6 +1553,13 @@ class RoomPainter extends CustomPainter {
       final pct = v.clamp(0, 100) / 100;
       c.drawRect(Rect.fromLTWH(bx, y, (bw * pct / dot).roundToDouble() * dot, 7 * dot), fill(pct > 0.9 ? px('amber', 3) : px('cyan', 3)));
       y += 10 * dot;
+    }
+    // Its first alert, in amber, cut to the glass.
+    final notes = live.notes(id);
+    if (notes.isNotEmpty && y + 7 * dot <= glass.bottom) {
+      final fit = math.max(4, ((glass.width / dot - 6) / 6).floor());
+      final t = '! ${notes.first}';
+      line(t.length > fit ? '${t.substring(0, fit - 1)}~' : t, px('amber', 4));
     }
     _led(c, w - 40, h - 14, 10, 5, lvl);
   }
