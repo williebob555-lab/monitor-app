@@ -212,9 +212,18 @@ Moving and turning are the room editor's drag and Turn.
    inbox; good shapes go into `model/shapes/`, a file with problems is
    moved to `shapes/inbox/rejected/` with `<name>.problems.txt` (its good
    shapes are still taken in).
-4. **Made in the app**: room editor -> More things -> Make one. The file is
-   checked as you type and the preview turns under your finger once it is
-   valid. "Describe it" asks the local model (below).
+4. **Built in the app** (the maker, `lite/app/lib/src/room/maker.dart`,
+   logic in core `maker.dart`): room editor -> the full list -> Build one.
+   Snap boxes, rounded boxes, cylinders and wedges against the picked part
+   (on top, left, right, front, back), drag the Wide/Deep/Tall and
+   Across/Back/Up strips to size and place it (parts on top and beside
+   follow a resize), pick a palette colour per part, a name, what it is
+   (its inventory tab) and owned or virtual. Saved as an ordinary shape
+   (`made-<name>`, tags `made` + `owned|virtual`, a surface on its highest
+   wide flat top) in `model/shapes/` and put in the room; a made thing
+   picked in the room has a Rebuild button that opens it again.
+   The code button next to it opens the file itself, checked as you type;
+   "Describe it" asks the local model (below).
 5. **The local model** (an `ai/requests` request of kind `shape`, answered
    by wc-alpha or wc-beta's Ollama, docs in lite/core/lib/src/ai.dart). The
    prompt is `shapePrompt` (this format, the decorations, the palette and

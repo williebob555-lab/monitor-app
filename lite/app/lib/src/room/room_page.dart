@@ -23,6 +23,7 @@ import 'editor.dart';
 import 'finish_picker.dart';
 import 'indicators.dart';
 import 'inventory_sort.dart';
+import 'maker.dart';
 import 'panel_art.dart';
 import 'palette.dart';
 import 'pixels.dart';
@@ -406,7 +407,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         h: def.size.$3,
         shape: def.id == def.kind ? null : def.id,
         units: def.kind == 'rack' ? rackModelUnits(def) : null,
-      );
+      )..own = def.tags.contains('made') ? (def.tags.contains('owned') ? 'owned' : 'virtual') : null;
 
   /// Moves [o] to the nearest free spot of floor, looking outward from
   /// where it is in rings of 100 mm.
@@ -1786,6 +1787,35 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     setState(() {});
   }
 
+  /// The made shape [o] is, if it was made in the maker.
+  ShapeDef? _made(RoomObject o) {
+    final d = o.shape == null ? null : catalog.library.shapes[o.shape];
+    return d != null && d.tags.contains('made') ? d : null;
+  }
+
+  /// Opens [o]'s made shape in the maker; every thing of that shape in the
+  /// room takes its new size, standing where it stood.
+  Future<void> rebuild(RoomObject o) async {
+    final was = _made(o);
+    if (was == null) return;
+    final s = await makeThing(context, root: st.folder.exists ? st.folder.root : null, me: st.host.id, from: was);
+    if (s == null || !mounted) return;
+    setState(() {
+      for (final x in room.objects) {
+        if (x.shape != s.id) continue;
+        x
+          ..w = s.size.$1
+          ..d = s.size.$2
+          ..h = s.size.$3
+          ..kind = s.kind;
+        if (x.name == was.name) x.name = s.name;
+        x.own = s.tags.contains('owned') ? 'owned' : 'virtual';
+      }
+    });
+    _loadPanels();
+    save();
+  }
+
   Future<void> editObject(RoomObject o) async {
     final changed = await editRoomObject(context, room, o, names: _names());
     if (changed == null) return;
@@ -2317,6 +2347,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                   putAway: _overPalette,
                   root: st.folder.exists ? st.folder.root : null,
                   onEdit: () => editObject(room.object(selected!)!),
+                  onRebuild: selected != null && room.object(selected!) != null && _made(room.object(selected!)!) != null ? () => rebuild(room.object(selected!)!) : null,
                   onRemove: () => removeObject(room.object(selected!)!),
                   onTurn: (deg) => turnObject(room.object(selected!)!, deg),
                   onTurning: (deg) => turnTo(room.object(selected!)!, deg),
@@ -2412,8 +2443,12 @@ class _EditBar extends StatelessWidget {
     required this.paletteKey,
     this.putAway = false,
     this.root,
+    this.onRebuild,
   });
   final RoomObject? selected;
+
+  /// For a thing made in the maker: open it there again.
+  final VoidCallback? onRebuild;
   final List<String> problems;
   final ValueChanged<String> onAdd;
   final ShapeCatalog catalog;
@@ -2457,6 +2492,7 @@ class _EditBar extends StatelessWidget {
               Flexible(child: Text(where!, key: const ValueKey('where'), overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 11), fontSize: 13))),
               IconButton(key: const ValueKey('step-up'), tooltip: 'A place higher (Page Up)', visualDensity: VisualDensity.compact, onPressed: () => onStep(1), icon: const Icon(Icons.keyboard_double_arrow_up, size: 20)),
             ],
+            if (onRebuild != null) IconButton(key: const ValueKey('rebuild'), tooltip: 'Rebuild in the maker', onPressed: onRebuild, icon: const Icon(Icons.view_in_ar_outlined)),
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
             IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
           ]),
