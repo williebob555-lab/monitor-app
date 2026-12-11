@@ -11,7 +11,7 @@ adb install -r "$out/monitor-app-review.apk"
 adb logcat -c
 adb shell monkey -p app.monitor.selfhosted -c android.intent.category.LAUNCHER 1
 sleep 15; adb exec-out screencap -p > "$out/app-start.png"
-for i in 0 1 2 3 4 5 6 7 8; do
+for i in 0 1 2 3 4 5 6 7 8 9 10 11; do
   for _ in $(seq 1 60); do
     line=$(adb logcat -d | grep -m1 "REVIEW shot $i ")
     [ -n "$line" ] && break

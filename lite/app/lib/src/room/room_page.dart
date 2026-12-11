@@ -995,6 +995,16 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
 
     await shot('app-room');
+    // The room turned both ways and closer: the light must hold from
+    // every side, and the glints and sheen move with the view.
+    _turn(-25);
+    await shot('app-room-turned-left');
+    _turn(50);
+    await shot('app-room-turned-right');
+    _turn(-25);
+    setZoom(_zoom * 2.2);
+    await shot('app-room-close');
+    setZoom(_zoom / 2.2);
     if (!mounted) return;
     openStore();
     await wait(4000);
