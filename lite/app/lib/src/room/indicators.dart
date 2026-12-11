@@ -48,8 +48,32 @@ import 'scene.dart';
 /// each phone or tablet: a gauge in front of the slot as full as its
 /// battery (green, amber under 50 %, red under 20 %), and while it charges
 /// the device stands in its slot with its screen lit and a light beside
-/// the gauge.
-enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo, calendar, dock }
+/// the gauge; `net`, a light on the router for each network check the
+/// devices make (router, DNS, internet, Pi-hole): green when every device
+/// that checks gets an answer, amber when some don't, red when none do.
+enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo, calendar, dock, net }
+
+/// The router's lights, left to right, and the reading each one shows.
+const netChecks = [('ROUTER', 'net.gateway'), ('DNS', 'net.dns'), ('INTERNET', 'net.internet'), ('PI-HOLE', 'net.pihole')];
+
+/// How the devices in [ids] that make network check [key] get on: how
+/// many asked and how many got no answer; null when none asks. A router
+/// that ignores the check counts only where the internet failed too (some
+/// routers answer nothing on purpose); Pi-hole is fine when it answers
+/// anywhere (it serves from one server at a time).
+({int asked, int failed})? netCheck(Iterable<String> ids, RoomLive live, String key) {
+  var asked = 0, failed = 0;
+  for (final id in ids) {
+    final v = live.value(id, key);
+    if (v is! String) continue;
+    asked++;
+    final bad = v == 'no answer' || v == 'no' || v == 'stopped';
+    if (bad && (key != 'net.gateway' || live.value(id, 'net.internet') == 'no')) failed++;
+  }
+  if (asked == 0) return null;
+  if (key == 'net.pihole') return (asked: asked, failed: failed < asked ? 0 : failed);
+  return (asked: asked, failed: failed);
+}
 
 /// The charging dock's slots: how many, and where each one's middle is
 /// across (mm from the dock's middle, as you face it).
@@ -112,6 +136,7 @@ class Sign {
 
   bool get moves => switch (kind) {
         SignKind.jar || SignKind.note => false,
+        SignKind.net => value == 2,
         SignKind.calendar => month!.days.contains(2),
         SignKind.ups || SignKind.battery || SignKind.thermo || SignKind.dock => on,
         _ => true,
@@ -177,6 +202,13 @@ List<Sign> signsIn(Room room, RoomLive live) {
         final pct = _num(live.value(id, 'battery.pct'));
         if (pct == null) continue;
         out.add(Sign(o, id, SignKind.dock, value: pct.clamp(0, 100), on: live.value(id, 'battery.charging') == true, slot: i));
+      }
+    }
+    if (o.kind == 'router') {
+      for (final (i, (_, key)) in netChecks.indexed) {
+        if (netCheck({...seen, ...live.mobiles()}, live, key) case final c?) {
+          out.add(Sign(o, '', SignKind.net, value: c.failed == 0 ? 0 : c.failed < c.asked ? 1 : 2, slot: i));
+        }
       }
     }
     if (o.kind == 'thermometer' && hottest != null) {
@@ -390,6 +422,13 @@ List<(RoomObject, SignSolid)> signSolids(Room room, List<Sign> signs, double t, 
           add(g.at(x, -28, 78, 9, 148, z: 39), 'grey', 1);
           add(g.at(x, -28 + 5, 70, 1, 134, z: 46), 'blue', 3, glow: true);
         }
+      case SignKind.net:
+        // One light along the front edge of its top per check, left to
+        // right in [netChecks] order; red ones blink.
+        const size = 22.0;
+        final across = -g.o.w / 2 + 30 + s.slot * 34.0;
+        final (ramp, step) = switch (s.value) { 0 => ('green', 3), 1 => ('amber', 3), _ => ('red', t < 0.5 ? 3 : 1) };
+        add(g.top(across, g.o.d / 2 - 20, size, size, 4), ramp, step, glow: true);
       case SignKind.wilt:
         // Brown leaves dropping off the plant to the floor.
         for (var i = 0; i < 3; i++) {

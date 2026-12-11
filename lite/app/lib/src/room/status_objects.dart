@@ -36,6 +36,14 @@ List<Readout> statusReadouts(Room room, RoomLive live, RoomObject o) {
         Readout('CAN\'T REACH', '${link.lost}', level: link.lost > 0 ? Level.fault : Level.ok),
         Readout('VOLUME', '${radioBars(link.ms, lost: link.lost > 0)} OF 5'),
       ];
+    case 'router':
+      final ids = {...devicesIn(room, live), ...live.mobiles()};
+      return [
+        for (final (label, key) in netChecks)
+          if (netCheck(ids, live, key) case final c?)
+            Readout(label, c.failed == 0 ? 'OK' : '${c.failed} OF ${c.asked} FAIL',
+                level: c.failed == 0 ? Level.ok : c.failed < c.asked ? Level.warn : Level.fault),
+      ];
     case 'charging-dock':
       return [
         for (final id in live.mobiles())
@@ -99,6 +107,7 @@ String? statusNote(Room room, RoomLive live, RoomObject o) => switch (o.kind) {
       'radio' => 'The needle is the middle round trip from this device to the others that are up. It hisses when one of them can\'t be reached or it gets slow.',
       'charging-dock' when live.mobiles().isEmpty => 'No phone or tablet writes to the shared folder yet.',
       'charging-dock' => 'A slot for each phone or tablet: its gauge is its battery. While one charges it stands in its slot.',
+      'router' => 'A light for each check your devices make: green when they all get an answer, amber when some don\'t, red when none do.',
       'calendar' => 'Red days had an outage. Tap a day to see what went down.',
       'thermometer' when temperatures(devicesIn(room, live), live).isEmpty => 'No device in the room reports a temperature right now.',
       'thermometer' => 'The column stands at the hottest one. The scale is red from 80 °C.',

@@ -39,11 +39,12 @@ RoomObject _put(ShapeLibrary lib, String id, String shape, double a, double b, {
       _put(lib, 'calendar', 'wall-calendar', 2600, 12, z: 1150),
       _put(lib, 'radio', 'desk-radio', 2000, 200, z: 764),
       _put(lib, 'dock', 'charging-dock', 2500, 200, z: 764),
+      _put(lib, 'router', 'router', 2900, 200, z: 764),
     ]);
   final v = values ?? {
-    'alpha': {'temp.cpu': 74.0},
-    'laptop': {'temp.cpu': 51.0},
-    'pixel': {'battery.pct': 64.0, 'battery.charging': true},
+    'alpha': {'temp.cpu': 74.0, 'net.gateway': 'answers', 'net.dns': 'answers', 'net.internet': 'reachable', 'net.pihole': 'no answer'},
+    'laptop': {'temp.cpu': 51.0, 'net.gateway': 'answers', 'net.dns': 'no answer', 'net.internet': 'reachable'},
+    'pixel': {'battery.pct': 64.0, 'battery.charging': true, 'net.gateway': 'no answer', 'net.dns': 'answers', 'net.internet': 'reachable'},
     'tablet': {'battery.pct': 14.0, 'battery.charging': false},
   };
   final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id, outages: () => outages ?? _outages(), latency: () => link, mobiles: () => ['pixel', 'tablet']);
@@ -169,6 +170,19 @@ void main() {
     expect(statusFaces(room, live, spin: 0.2, turnedLeft: (_) => false).where((x) => x.$1.id == 'dock'), isNotEmpty);
   });
 
+  test('router lights: one per network check, green when all get an answer, amber when some do not, red when none do', () {
+    final lib = _lib();
+    final (room, live) = _scene(lib);
+    final router = room.objects.firstWhere((o) => o.kind == 'router');
+    final lights = signsIn(room, live).where((s) => s.kind == SignKind.net).toList();
+    // Router: the Pixel's silent router doesn't count, its internet works.
+    // DNS: the laptop gets none. Internet: all. Pi-hole: none answers.
+    expect(lights.map((s) => '${s.slot}:${s.value}'), ['0:0.0', '1:1.0', '2:0.0', '3:2.0']);
+    expect(lights.last.moves, isTrue);
+    expect(statusReadouts(room, live, router).map((r) => '${r.label} ${r.value}'), ['ROUTER OK', 'DNS 1 OF 3 FAIL', 'INTERNET OK', 'PI-HOLE 1 OF 1 FAIL']);
+    expect(statusFaces(room, live, spin: 0.2, turnedLeft: (_) => false).where((x) => x.$1.id == 'router'), isNotEmpty);
+  });
+
   final out = Platform.environment['STATUS_SHOT'];
   testWidgets('review pictures of the status objects', skip: out == null, (tester) async {
     await tester.runAsync(Textures.loadAll);
@@ -182,11 +196,12 @@ void main() {
       final calendar = _put(lib, 'calendar', 'wall-calendar', 12, 3200, z: 1150, rot: 90);
       final radio = _put(lib, 'radio', 'desk-radio', 1700, 180, z: 764);
       final dock = _put(lib, 'dock', 'charging-dock', 140, 570, z: 764, rot: 90);
-      real.objects.addAll([thermo, calendar, radio, dock]);
+      final router = _put(lib, 'router', 'router', 1000, 380, z: 944);
+      real.objects.addAll([thermo, calendar, radio, dock, router]);
       room = real;
       final v = {
-        'd8fea3c0a082': {'temp.cpu': 74.0},
-        'ebad35097c54': {'temp.cpu': 51.0},
+        'd8fea3c0a082': {'temp.cpu': 74.0, 'net.gateway': 'answers', 'net.dns': 'answers', 'net.internet': 'reachable', 'net.pihole': 'no answer'},
+        'ebad35097c54': {'temp.cpu': 51.0, 'net.gateway': 'answers', 'net.dns': 'no answer', 'net.internet': 'reachable'},
         'pixel': {'battery.pct': 64.0, 'battery.charging': true},
         'tablet': {'battery.pct': 14.0, 'battery.charging': false},
       };
@@ -201,7 +216,7 @@ void main() {
     final only = Platform.environment['STATUS_ONLY'];
     final views = <(String, RoomCamera)>[('room', whole)];
     for (final o in room.objects) {
-      if (!const {'thermometer', 'calendar', 'radio', 'charging-dock'}.contains(o.kind)) continue;
+      if (!const {'thermometer', 'calendar', 'radio', 'charging-dock', 'router'}.contains(o.kind)) continue;
       if (only != null && only != o.kind) continue;
       final front = objectViewpoint(room, o, w, h);
       views.addAll([
