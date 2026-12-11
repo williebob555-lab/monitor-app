@@ -520,7 +520,7 @@ class Room implements Versioned {
 const _under = {'desk', 'corner-desk', 'table'};
 
 /// Kinds that always hang on a wall.
-const wallKinds = {'door', 'window', 'poster', 'picture', 'clock', 'hanger'};
+const wallKinds = {'door', 'window', 'poster', 'picture', 'clock', 'hanger', 'thermometer', 'calendar'};
 
 /// Whether [o] hangs on a wall: a wall kind, or something put up on one
 /// (Wilson 2026-12-06: "it doesn't let me put things up on the walls").

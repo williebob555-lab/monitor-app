@@ -18,7 +18,7 @@ const _audio = {
 };
 const _instruments = {'guitar', 'bass', 'trombone', 'euphonium', 'piano', 'synth', 'drums', 'violin', 'ukulele'};
 const _furniture = {'desk', 'corner-desk', 'table', 'shelf', 'chair', 'seat', 'bed', 'file-cabinet', 'cabinet', 'bookshelf', 'bookcase', 'display-case', 'sofa', 'beanbag', 'wardrobe'};
-const _decor = {'plant', 'rug', 'lamp', 'picture', 'poster', 'clock', 'mug', 'plush', 'bin', 'ceiling-light', 'hanger', 'wall-panel', 'door', 'window', 'books'};
+const _decor = {'plant', 'rug', 'lamp', 'picture', 'poster', 'clock', 'mug', 'plush', 'bin', 'ceiling-light', 'hanger', 'wall-panel', 'door', 'window', 'books', 'thermometer', 'calendar', 'charging-dock'};
 const _shapes = {'box', 'beam', 'truss', 'screw', 'panel', 'cylinder'};
 
 /// The tab [d] belongs in.

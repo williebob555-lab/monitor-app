@@ -1,0 +1,326 @@
+{
+ "v": 1,
+ "id": "wall-thermometer",
+ "name": "Wall thermometer",
+ "kind": "thermometer",
+ "size": [
+  160,
+  40,
+  760
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a large wooden wall thermometer (about 76 cm) so it reads across the room"
+  }
+ ],
+ "palette": {
+  "board": "warm.4",
+  "plate": "grey.12",
+  "groove": "grey.4",
+  "cap": "amber.3",
+  "tick": "grey.2",
+  "hot": "red.3"
+ },
+ "parts": [
+  {
+   "id": "board",
+   "shape": "rbox",
+   "at": [
+    0,
+    -12,
+    0
+   ],
+   "size": [
+    160,
+    16,
+    760
+   ],
+   "color": "board",
+   "r": 8
+  },
+  {
+   "id": "plate",
+   "shape": "panel",
+   "at": [
+    0,
+    -2,
+    40
+   ],
+   "size": [
+    104,
+    4,
+    680
+   ],
+   "color": "plate"
+  },
+  {
+   "id": "groove",
+   "shape": "box",
+   "at": [
+    0,
+    2,
+    130
+   ],
+   "size": [
+    18,
+    4,
+    560
+   ],
+   "color": "groove"
+  },
+  {
+   "id": "cap",
+   "shape": "cylinder",
+   "at": [
+    0,
+    3,
+    690
+   ],
+   "size": [
+    24,
+    6,
+    14
+   ],
+   "color": "cap",
+   "sides": 8
+  },
+  {
+   "id": "hook",
+   "shape": "box",
+   "at": [
+    0,
+    -12,
+    742
+   ],
+   "size": [
+    40,
+    6,
+    18
+   ],
+   "color": "cap"
+  },
+  {
+   "id": "tick-20",
+   "shape": "box",
+   "at": [
+    -27,
+    1,
+    127
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-r-20",
+   "shape": "box",
+   "at": [
+    27,
+    1,
+    127
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-30",
+   "shape": "box",
+   "at": [
+    -21,
+    1,
+    197
+   ],
+   "size": [
+    14,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-40",
+   "shape": "box",
+   "at": [
+    -27,
+    1,
+    267
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-r-40",
+   "shape": "box",
+   "at": [
+    27,
+    1,
+    267
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-50",
+   "shape": "box",
+   "at": [
+    -21,
+    1,
+    337
+   ],
+   "size": [
+    14,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-60",
+   "shape": "box",
+   "at": [
+    -27,
+    1,
+    407
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-r-60",
+   "shape": "box",
+   "at": [
+    27,
+    1,
+    407
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-70",
+   "shape": "box",
+   "at": [
+    -21,
+    1,
+    477
+   ],
+   "size": [
+    14,
+    2,
+    6
+   ],
+   "color": "tick"
+  },
+  {
+   "id": "tick-80",
+   "shape": "box",
+   "at": [
+    -27,
+    1,
+    547
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "hot"
+  },
+  {
+   "id": "tick-r-80",
+   "shape": "box",
+   "at": [
+    27,
+    1,
+    547
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "hot"
+  },
+  {
+   "id": "tick-90",
+   "shape": "box",
+   "at": [
+    -21,
+    1,
+    617
+   ],
+   "size": [
+    14,
+    2,
+    6
+   ],
+   "color": "hot"
+  },
+  {
+   "id": "tick-100",
+   "shape": "box",
+   "at": [
+    -27,
+    1,
+    687
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "hot"
+  },
+  {
+   "id": "tick-r-100",
+   "shape": "box",
+   "at": [
+    27,
+    1,
+    687
+   ],
+   "size": [
+    26,
+    2,
+    6
+   ],
+   "color": "hot"
+  }
+ ],
+ "snaps": [
+  {
+   "id": "wall",
+   "kind": "wall",
+   "at": [
+    0,
+    -20,
+    0
+   ]
+  }
+ ]
+}

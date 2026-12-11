@@ -29,6 +29,7 @@ import 'pixels.dart';
 import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
+import 'status_objects.dart';
 import 'acks.dart';
 import 'up_close.dart';
 
@@ -2543,6 +2544,7 @@ abstract final class _RoomZoom {
 /// worth a word), not furniture or decoration.
 bool _devicey(RoomObject o) => !const {
       'rack', 'desk', 'corner-desk', 'table', 'shelf', 'chair', 'rug', 'lamp', 'plant', 'picture', 'clock', 'bed', 'door', 'window', 'box', 'bin', 'beanbag', 'stand', 'bookshelf',
+      'thermometer', 'calendar', 'radio', 'charging-dock',
     }.contains(o.kind) &&
     !o.kind.contains('desk') && !o.kind.contains('plant') && !o.kind.contains('lamp');
 
@@ -2583,7 +2585,7 @@ class _InfoCard extends StatelessWidget {
     final status = id == null ? null : st.statusOf(id);
     final report = status?.report;
     final trouble = status != null && (status.level == Level.warn || status.level == Level.fault);
-    final readouts = report == null ? const <Readout>[] : readoutsOf(report, st.names, away: st.away);
+    final readouts = report == null ? statusReadouts(page.room, page.live, object) : readoutsOf(report, st.names, away: st.away);
     final open = report == null ? null : openableAt(report, hostIp: st.reports[st.things[report.id]?.host]?.tailscaleIp);
     final poster = object.kind == 'poster' && page.crate == null;
     final lines = <String>[
@@ -2596,6 +2598,7 @@ class _InfoCard extends StatelessWidget {
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (object.ownership == 'buy') page.priceLine(object),
       if (object.ownership == 'virtual') 'Virtual: here for the look, not real gear.',
+      if (report == null) ?statusNote(page.room, page.live, object),
       if (id == null && _devicey(object) && object.ownership == 'owned' && !page.room.closed) 'Not linked to a device. Link it under Edit.',
     ];
     return Container(

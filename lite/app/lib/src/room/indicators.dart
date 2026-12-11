@@ -34,7 +34,13 @@ import 'scene.dart';
 /// hissing when a device that is up can't be reached or the round trip
 /// is slow; `wilt`, leaves dropping off a plant while something in the
 /// room is in fault.
-enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt }
+///
+/// Status objects (Wilson 2026-12-06, "status ones are good"), things you
+/// hang or stand in the room that read the whole room rather than one
+/// device: `thermo`, a wall thermometer whose red column stands at the
+/// hottest device's temperature (its scale turns red from 80 °C, and the
+/// bulb glows from 70 °C and pulses from 85 °C).
+enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo }
 
 class Sign {
   const Sign(this.object, this.device, this.kind, {this.value, this.on = false, this.text, this.slot = 0});
@@ -55,7 +61,7 @@ class Sign {
 
   bool get moves => switch (kind) {
         SignKind.jar || SignKind.note => false,
-        SignKind.ups || SignKind.battery => on,
+        SignKind.ups || SignKind.battery || SignKind.thermo => on,
         _ => true,
       };
 }
@@ -108,8 +114,12 @@ List<Sign> signsIn(Room room, RoomLive live) {
   final faults = seen.where((id) => live.level(id) == Level.fault).length;
   final link = live.latency();
   var radio = false;
+  final hottest = temperatures(seen, live).firstOrNull;
   for (final o in room.objects) {
     final what = '${o.kind} ${o.shape ?? ''}';
+    if (o.kind == 'thermometer' && hottest != null) {
+      out.add(Sign(o, hottest.id, SignKind.thermo, value: hottest.c, on: hottest.c >= hotPulse, text: '${hottest.c.round()} °C'));
+    }
     if (faults > 0 && what.contains('plant')) out.add(Sign(o, '', SignKind.wilt, value: faults.toDouble()));
     if (!radio && link != null && (what.contains('radio') || o.kind == 'speaker' || o.kind == 'studio-monitor')) {
       radio = true;
@@ -118,6 +128,27 @@ List<Sign> signsIn(Room room, RoomLive live) {
   }
   return out;
 }
+
+/// Each device's temperature in [ids] that says one, hottest first.
+List<({String id, double c})> temperatures(Iterable<String> ids, RoomLive live) => [
+      for (final id in ids)
+        if (_num(live.value(id, 'temp.cpu')) case final c?) (id: id, c: c),
+    ]..sort((a, b) => b.c.compareTo(a.c));
+
+/// The devices [room] shows (things standing for a device, and each unit
+/// in a rack), for the status objects that read the whole room.
+List<String> devicesIn(Room room, RoomLive live) => {
+      for (final o in room.objects)
+        if (!const {'poster', 'monitor', 'keyboard', 'mouse'}.contains(o.kind))
+          ...(o.kind == 'rack' ? [for (final s in o.slots) ?s.observes] : [?live.running(o.ids)]),
+    }.toList();
+
+/// The wall thermometer's scale: the column's foot (mm up the thing) is
+/// [thermoLow] °C and every degree is [thermoMmPerC] mm, up to [thermoHigh].
+const thermoLow = 20.0, thermoHigh = 100.0, thermoFoot = 130.0, thermoMmPerC = 560 / 80;
+
+/// The bulb glows from [hotGlow] °C and pulses from [hotPulse] °C.
+const hotGlow = 70.0, hotPulse = 85.0;
 
 /// A round trip (ms) past which the radio hisses.
 const slowLink = 150.0;
@@ -218,6 +249,19 @@ List<(RoomObject, SignSolid)> signSolids(Room room, List<Sign> signs, double t, 
           led('red', 3, on: (t * 14).floor() % 4 != 0);
         } else {
           led(ms != null && ms <= 80 ? 'green' : 'amber', 4);
+        }
+      case SignKind.thermo:
+        // The red column up the scale, standing just proud of its groove,
+        // and the bulb at its foot.
+        final c = s.value!.clamp(thermoLow - 4, thermoHigh);
+        final up = math.max(6.0, (c - thermoLow) * thermoMmPerC);
+        add(g.at(0, 4.5, 12, 5, up, z: thermoFoot), 'red', 3);
+        // The bulb, round as you face it: three rows, narrow-wide-narrow.
+        // It glows when hot, and pulses when very hot.
+        final glow = s.value! >= hotGlow;
+        final step = s.on && t < 0.5 ? 5 : 3;
+        for (final (w, h, z) in [(30.0, 10.0, -48.0), (46.0, 28.0, -38.0), (30.0, 10.0, -10.0)]) {
+          add(g.at(0, 5, w, 14, h, z: thermoFoot + z), 'red', step, glow: glow);
         }
       case SignKind.wilt:
         // Brown leaves dropping off the plant to the floor.
