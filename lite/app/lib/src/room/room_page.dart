@@ -1184,7 +1184,12 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       stack.removeRange(1, stack.length);
       cam = viewFor(focus);
     });
-    _walkGoal = walkTarget(room, (c.eye.$1, c.eye.$2), spot);
+    // Round shelves and cases to the spot (or the nearest place to stand
+    // beside what was tapped); straight on to where the way stops when
+    // there is no way round.
+    final from = (c.eye.$1, c.eye.$2);
+    final path = walkPath(room, from, spot);
+    _walkPath = path.isNotEmpty ? path : [walkTarget(room, from, spot)];
     _startWalking();
   }
 
@@ -1193,8 +1198,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight,
   };
 
-  /// Where a tap on the floor is walking to.
-  (double, double)? _walkGoal;
+  /// Where a tap on the floor is walking to: the turns still ahead, the
+  /// last one being the spot itself.
+  List<(double, double)> _walkPath = const [];
+  (double, double)? get _walkGoal => _walkPath.isEmpty ? null : _walkPath.first;
+  set _walkGoal((double, double)? v) => _walkPath = v == null ? const [] : [v];
   late final Ticker _walker = createTicker(_walkTick);
   Duration? _walkLast;
 
@@ -1244,7 +1252,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       if (d <= step) {
         a = goal.$1;
         b = goal.$2;
-        _walkGoal = null;
+        _walkPath = _walkPath.sublist(1);
       } else {
         a += ea / d * step;
         b += eb / d * step;

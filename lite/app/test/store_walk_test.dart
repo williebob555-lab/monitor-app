@@ -129,6 +129,19 @@ void main() {
     expect(standable(page().room, stop.$1, stop.$2), isTrue);
     await save('stopped-at-the-case');
 
+    // A spot on the floor past the end of the case: the walk goes round
+    // the case and gets there, never through it.
+    page().setStandingForTest(a: glass.a + glass.w / 2 + 700, b: glass.b + glass.d / 2 + 700, yaw: 245, pitch: 25);
+    await tester.pumpAndSettle();
+    final round = (glass.a + glass.w / 2 - 700, glass.b - glass.d / 2 - 1300);
+    final start = page().cam!.eye;
+    expect(walkTarget(page().room, (start.$1, start.$2), round), isNot(round), reason: 'straight there runs into the case');
+    await tester.tapAt(screenOf((round.$1, round.$2, 0)));
+    await tester.pumpAndSettle();
+    final there = page().cam!.eye;
+    expect((there.$1 - round.$1).abs() + (there.$2 - round.$2).abs(), lessThan(5), reason: 'walked round to the spot');
+    await save('walked-round-the-case');
+
     // Could-buy things wear tags: the red electric has its Amazon price,
     // the rest say they have none yet.
     expect(page().priceTags['electric-3'], (r'$499', 'AMAZON 3D'));
