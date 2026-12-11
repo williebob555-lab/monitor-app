@@ -1,6 +1,10 @@
 include: package:flutter_lints/flutter.yaml
 
 analyzer:
+  errors:
+    # build/shaderbundles/room.shaderbundle is made by hook/build.dart
+    # during a build, after analysis runs.
+    asset_does_not_exist: ignore
   exclude:
     - build/**
     - android/**
