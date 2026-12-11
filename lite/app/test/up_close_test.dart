@@ -78,4 +78,15 @@ void main() {
     await show('battery');
     expect(find.text('On battery'), findsOneWidget);
   });
+
+  test('the logbook up close leads with when a device is on and how busy it gets', () {
+    final f = PatternsFile(DateTime.now(), const [
+      Pattern(key: 'mem.usual', group: 'Memory', text: 'Memory is usually 12 %', hours: 300),
+      Pattern(key: 'net.perDay', group: 'Network', text: 'Downloads 1 GB a day', hours: 300),
+      Pattern(key: 'cpu.busiest', group: 'Processor', text: 'CPU is busiest in the afternoon', hours: 300),
+      Pattern(key: 'on.hours', group: 'Power', text: 'On around the clock', hours: 300),
+    ]);
+    expect(logbookOf(f), ['On around the clock', 'CPU is busiest in the afternoon', 'Downloads 1 GB a day']);
+    expect(logbookOf(null), isEmpty);
+  });
 }

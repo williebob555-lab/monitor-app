@@ -6,7 +6,7 @@ import '../parts.dart';
 import '../services_panel.dart';
 import '../state.dart';
 import '../theme.dart';
-import 'pixels.dart';
+import 'pixels.dart' hide Pattern;
 
 /// One number on a thing's up-close readout: a small label over a big
 /// value, coloured by how it is doing; [estimated] values carry a "~".
@@ -59,6 +59,34 @@ List<Readout> readoutsOf(Report r, Map<String, String> names, {Set<String> away 
     if (out.length == 6) break;
   }
   return out;
+}
+
+final _patterns = <String, (DateTime, PatternsFile?)>{};
+
+/// [readPatterns] at most once a minute per folder: the up-close panel is
+/// rebuilt with every frame of the room's animation, and a device writes
+/// its patterns once an hour.
+PatternsFile? patternsAt(String dir, {DateTime? now}) {
+  final t = now ?? DateTime.now();
+  final hit = _patterns[dir];
+  if (hit != null && t.difference(hit.$1) < const Duration(minutes: 1)) return hit.$2;
+  final f = readPatterns(dir);
+  _patterns[dir] = (t, f);
+  return f;
+}
+
+/// The device's logbook up close: what it has learned about itself
+/// (`patterns.json`), most telling first, at most [max] lines (Wilson
+/// 2026-12-11: learned patterns instead of raw history, shown in the room).
+List<String> logbookOf(PatternsFile? f, {int max = 3}) {
+  if (f == null) return const [];
+  int rank(Pattern p) {
+    const order = ['on.hours', 'ct.restarts', 'cpu.busiest', 'cpu.weekend', 'cpu.steady', 'battery.', 'temp.cpu.byLoad', 'net.perDay', 'mem.usual', 'ct.mem.usual', 'ups.'];
+    final i = order.indexWhere((o) => p.key == o || (o.endsWith('.') && p.key.startsWith(o)) || p.key.startsWith('$o.'));
+    return i < 0 ? order.length : i;
+  }
+  final list = [...f.patterns]..sort((a, b) => rank(a).compareTo(rank(b)));
+  return [for (final p in list.take(max)) p.text];
 }
 
 /// The address to open a container's own page at from this device: its
