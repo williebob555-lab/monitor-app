@@ -354,6 +354,10 @@ when something should happen, about which devices or things, and what to do.
   the same request a device could send, still subject to `controls.allow`).
 - `cooldown`: seconds before the same rule fires again for the same subject
   (default 3600). `enabled`: false keeps the file but stops it.
+- `quietUntil` (optional, unix seconds, 2.12+): notifications held until
+  then. The rule still fires and is recorded (`did`: `quiet until HH:MMZ`),
+  but nobody is told. Set to an hour and lifted from a thing's readout in
+  the room (ALERTS: ON / OFF, QUIET 1 H); older versions keep the key.
 - Unknown keys are kept when the file is rewritten.
 
 A file that is not valid never runs. `RuleSet.load(folder)` returns the

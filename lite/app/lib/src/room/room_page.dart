@@ -30,6 +30,7 @@ import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
 import 'acks.dart';
+import 'alert_controls.dart';
 import 'up_close.dart';
 
 const _musicPlacements = <(String, String, double, double, String?)>[
@@ -2656,6 +2657,7 @@ class _InfoCard extends StatelessWidget {
                       style: TextStyle(color: px('grey', 10), fontSize: 13),
                     ),
                   if (report != null && !poster) ObjectControls(st, report),
+                  if (report != null && !poster) AlertControls(st, report, key: ValueKey('alerts-${report.id}')),
                 ],
               ),
             ),

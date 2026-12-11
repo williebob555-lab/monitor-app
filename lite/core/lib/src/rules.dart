@@ -89,6 +89,36 @@ class Rule {
         'cooldown': cooldown,
       };
 
+  /// Notifications held until then (`quietUntil`, unix seconds, kept in
+  /// [extra]): the rule still fires and is recorded, but tells nobody.
+  /// Set and lifted from the room (Wilson 2026-12-11, alerts managed on
+  /// the readout).
+  DateTime? get quietUntil {
+    final q = extra['quietUntil'];
+    return q is num && q > 0 ? DateTime.fromMillisecondsSinceEpoch(q.toInt() * 1000, isUtc: true) : null;
+  }
+
+  bool quietAt(DateTime now) => quietUntil?.isAfter(now) ?? false;
+
+  /// This rule with [enabled] and/or quiet until [quietUntil] (null keeps
+  /// it; [clearQuiet] lifts it).
+  Rule copyWith({bool? enabled, DateTime? quietUntil, bool clearQuiet = false}) {
+    final q = clearQuiet ? null : (quietUntil ?? this.quietUntil);
+    return Rule(
+        id: id,
+        name: name,
+        when: when,
+        scope: scope,
+        then: then,
+        cooldown: cooldown,
+        enabled: enabled ?? this.enabled,
+        extra: {
+          for (final e in extra.entries) if (e.key != 'quietUntil') e.key: e.value,
+          if (q != null) 'quietUntil': q.millisecondsSinceEpoch ~/ 1000,
+        },
+      );
+  }
+
   /// Whether [deviceOrThing] (with its [type], e.g. `android` or
   /// `thing:ups`) is in scope.
   bool covers(String id, String type, {bool isThing = false}) {
