@@ -144,7 +144,8 @@ top materials.
   stays in one style. Light and shade are added by the room view (tops
   lighter, faces turned away darker): give the colour of the material.
 * **Decorations** (`faces`: face -> decoration): `front back left right
-  top bottom side all`. Decorations: `screen` (a monitor: shows the linked
+  top bottom side all edge` (`edge` is every surface of the part's
+  `x-pixel-meshes` or `x-pixel-profiles` solid; `all` leaves those out). Decorations: `screen` (a monitor: shows the linked
   computer live), `glass` (phone/tablet/laptop screen, lit when the device
   is up), `rack` / `rack-rear` (rails and slots), `tower` (bezel, vent,
   power light), `led` (status light of the linked device), `keys`,

@@ -124,8 +124,13 @@ class RoomPainter extends CustomPainter {
     this.thumb = false,
     this.priceTags = const {},
     this.crate,
+    this.drawScene = true,
     this.rackTarget,
   });
+
+  /// False when the GPU draws the room itself (lib/src/gpu): this painter
+  /// then adds only the name tags over it, on a clear background.
+  final bool drawScene;
 
   /// The container picked on a poster up close: its row is framed.
   final String? crate;
@@ -194,12 +199,20 @@ class RoomPainter extends CustomPainter {
   /// A good [pixel] for a [size] screen: about 320 art pixels across its
   /// short side in the room, finer when walked up to a rack or screen, whose
   /// panel art is already 1 px to the mm.
-  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 900 : 320);
+  static double pixelFor(Size size, {bool close = false}) => size.shortestSide / (close ? 360 : 300);
 
   static String slotKey(RoomObject rack, RackSlot s) => '${rack.id}/${s.u.$1}/${s.face}';
 
   /// One screen pixel's width in logical px, for 1 px lines.
-  double get onePx => pixel * dpr > 1.01 ? pixel / 3 : 1 / dpr;
+  double get onePx => _pixel * dpr > 1.01 ? _pixel / 3 : 1 / dpr;
+
+  /// [pixel] snapped so one art pixel is a whole number of device pixels:
+  /// at 4.9 device px an art pixel, some art pixels came out 4 wide and
+  /// some 5, and a phone's GPU smoothed the upscale (Wilson 2026-12-07:
+  /// "zooming out is blurry, not pixellated").
+  double get _pixel => snapPixel(pixel, dpr);
+
+  static double snapPixel(double pixel, double dpr) => pixel <= 0 ? 0 : math.max(1, (pixel * dpr).round()) / dpr;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -208,17 +221,27 @@ class RoomPainter extends CustomPainter {
     // enlarges those pixels without smoothing across their boundaries.
     // [pixel] logical px to an art pixel; by default one art pixel per
     // logical px (the approved Studio-5 density).
-    final k = pixel > 0 ? 1 / pixel : 1.0;
+    final k = _pixel > 0 ? 1 / _pixel : 1.0;
     final width = math.max(1, (size.width * k).ceil()), height = math.max(1, (size.height * k).ceil());
     final recorder = ui.PictureRecorder();
-    final art = Canvas(recorder)..scale(width / size.width, height / size.height);
+    final art = Canvas(recorder)..scale(k, k);
+    final clock = Stopwatch()..start();
     _paintRoom(art, size);
+    if (sceneTiming) sceneTimes['room'] = clock.elapsedMicroseconds / 1000;
     final picture = recorder.endRecording();
     final image = picture.toImageSync(width, height);
+    if (sceneTiming) sceneTimes['image'] = clock.elapsedMicroseconds / 1000 - sceneTimes['room']!;
     try {
-      canvas.drawImageRect(
-        image, Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()),
-        Offset.zero & size, _rawPixelPaint,
+      // Upscaled through an image shader set to nearest-neighbour: phone
+      // GPUs honour a shader's filter where drawImageRect's paint filter
+      // can be dropped, and each art pixel covers exactly n x n device px.
+      final m = Matrix4.diagonal3Values(1 / k, 1 / k, 1).storage;
+      canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..isAntiAlias = false
+          ..filterQuality = FilterQuality.none
+          ..shader = ui.ImageShader(image, TileMode.clamp, TileMode.clamp, m, filterQuality: FilterQuality.none),
       );
     } finally {
       image.dispose();
@@ -232,25 +255,29 @@ class RoomPainter extends CustomPainter {
     }
   }
 
-  static final _rawPixelPaint = Paint()
-    ..isAntiAlias = false
-    ..filterQuality = FilterQuality.none;
-
   (Offset, Offset)? _corner;
 
   void _paintRoom(Canvas canvas, Size size) {
     _corner = null;
+    // The GPU draws the room and the status solids on it; only the name
+    // tags (paint) go over it.
+    if (!drawScene) return;
     if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
+    final clock = Stopwatch()..start();
     final surfaces = <SceneSurface>[];
     // Drawn after the depth pass, over it: an open-frame rack's faceplates
     // and see-through panels have holes, so they hide nothing.
     final overlays = <void Function()>[];
     // No drawing order: the depth buffer settles who is in front.
+    // Standing inside, only what the view can see is built: anything wholly
+    // behind the eye or past a screen edge is left out before its parts
+    // are made (a packed store has hundreds of things, most of them off
+    // screen at any moment).
     final objects = <RoomObject, List<SceneBox>>{
       for (final o in room.objects)
-        if (!const {'door', 'window'}.contains(o.kind)) o: boxesOf(room, o, open: _isOpen(o)),
+        if (!const {'door', 'window'}.contains(o.kind) && _inView(o, size)) o: boxesOf(room, o, open: _isOpen(o)),
     };
     // Gear mounted in open-frame racks, and its rack screws, as solids of
     // their own; a tap on them is a tap on the rack.
@@ -261,14 +288,17 @@ class RoomPainter extends CustomPainter {
         hosts[g] = rack;
       }
     }
-    final lights = thumb ? const <SceneLight>[] : _lights(objects);
+    final lights = thumb ? const <SceneLight>[] : _lights();
     if (shell && !thumb) _shell(canvas, surfaces, overlays, lit: lights.isNotEmpty);
     final owners = objects.keys.toList();
     for (final (owner, MapEntry(key: object, value: parts)) in objects.entries.indexed) {
       final shape = room.library.forObject(object.shape, object.kind);
       final profiles = PixelProfiles.of(shape);
       final fineDetail = !profiles.isEmpty || shape.tags.contains('fine detail');
-      final faces = [for (final part in parts) profiles.faces(part, cam)];
+      // A modelled part (mesh, rod, outline) far enough away to be under a
+      // few art pixels is drawn as its box: at that size the two cover
+      // the same pixels, and it saves hundreds of triangles a knob.
+      final faces = [for (final part in parts) _tiny(part, size) ? part.visibleFaces(cam) : profiles.faces(part, cam)];
       final hasLiveArtwork = parts.any((part) => part.decor.values.any((d) =>
           d != 'wood' && d != 'glass' && (!d.startsWith('panel:') || faceArt.containsKey(d.substring(6)))));
       final perforated = shape.tags.contains('perforated');
@@ -290,7 +320,7 @@ class RoomPainter extends CustomPainter {
     }
     if (!editing && !thumb) _signs(objects, owners, hosts, surfaces);
     if (editing && !thumb) overlays.add(() => _rackUnits(canvas));
-    final scale = pixel > 0 ? 1 / pixel : 1.0;
+    final scale = _pixel > 0 ? 1 / _pixel : 1.0;
     if (!thumb) _priceTags(owners, surfaces);
     _cables(surfaces, owners.length, scale);
     final edges = [
@@ -304,6 +334,8 @@ class RoomPainter extends CustomPainter {
             _ => 0xff17131f,
           },
     ];
+    if (sceneTiming) sceneTimes['build'] = clock.elapsedMicroseconds / 1000;
+    if (sceneTiming) sceneTimes['surfaces'] = surfaces.length.toDouble();
     final hits = paintScene(canvas, size, cam, surfaces,
         scale: scale,
         lighting: lights.isEmpty ? null : _lighting(lights),
@@ -330,6 +362,32 @@ class RoomPainter extends CustomPainter {
       draw();
     }
     canvas.restore();
+  }
+
+  /// Whether any of [o] can be on a [size] screen: always, except standing
+  /// inside (perspective), where a ball around it is tested against the
+  /// near plane and the four screen edges.
+  bool _inView(RoomObject o, Size size) {
+    if (!cam.perspective || thumb) return true;
+    final base = room.baseOf(o);
+    final r = math.sqrt(o.w * o.w + o.d * o.d + o.h * o.h) / 2 + 60;
+    final (x, y, depth) = cam.view((o.a, o.b, base + o.h / 2));
+    if (depth < RoomCamera.near - r) return false;
+    final f = cam.zoom, hw = size.width / 2, hh = size.height / 2;
+    final nw = math.sqrt(f * f + hw * hw), nh = math.sqrt(f * f + hh * hh);
+    if ((x * f - hw * depth) / nw > r || (-x * f - hw * depth) / nw > r) return false;
+    if ((y * f - hh * depth) / nh > r || (-y * f - hh * depth) / nh > r) return false;
+    return true;
+  }
+
+  /// A part under about three art pixels across from here.
+  bool _tiny(SceneBox part, Size size) {
+    if (!cam.perspective || thumb) return false;
+    final (_, _, depth) = cam.view((part.a, part.b, part.z + part.h / 2));
+    if (depth <= RoomCamera.near) return false;
+    final across = math.max(part.w, math.max(part.d, part.h)) * cam.zoom / depth;
+    final artPx = pixel > 0 ? pixel : 1.0;
+    return across < 3 * artPx;
   }
 
   /// Every lamp in the room as a light: each part with a `light` face
@@ -384,12 +442,25 @@ class RoomPainter extends CustomPainter {
     return _litCache[k] = RoomLighting(room, lights);
   }
 
-  List<SceneLight> _lights(Map<RoomObject, List<SceneBox>> objects) {
+  /// Lamps light the room from off screen too, so every lamp in the
+  /// room counts, seen or not (only lamps are built for this, not the
+  /// whole room).
+  List<SceneLight> _lights() {
     final out = <SceneLight>[];
+    // Every lamp in the room, in view or not (a lamp behind you still
+    // lights what is in front), and gear mounted in racks.
+    final lamps = {
+      for (final o in [
+        ...room.objects,
+        for (final rack in room.objects)
+          if (rack.kind == 'rack') ...rackGear(room, rack),
+      ])
+        if (room.library.forObject(o.shape, o.kind).parts.any((p) => p.faces.values.contains('light'))) o: boxesOf(room, o, open: _isOpen(o)),
+    };
     // The room's own sources: lamps without a modelled bulb, screens that
     // are on, daylight through windows.
     final bulbs = {
-      for (final MapEntry(key: o, value: parts) in objects.entries)
+      for (final MapEntry(key: o, value: parts) in lamps.entries)
         if (parts.any((b) => b.decor.values.contains('light'))) o.id,
     };
     out.addAll(roomLights(room, isOn: (o) {
@@ -400,7 +471,7 @@ class RoomPainter extends CustomPainter {
       final level = live.levelOfAll(ids);
       return level != Level.inactive;
     }));
-    for (final MapEntry(key: o, value: parts) in objects.entries) {
+    for (final MapEntry(key: o, value: parts) in lamps.entries) {
       final tags = room.library.forObject(o.shape, o.kind).tags;
       for (final b in parts) {
         for (final f in b.faces()) {
@@ -653,47 +724,9 @@ class RoomPainter extends CustomPainter {
   // width") ----
 
   void _signs(Map<RoomObject, List<SceneBox>> objects, List<RoomObject> owners, Map<RoomObject, RoomObject> hosts, List<SceneSurface> surfaces) {
-    // A device in a rack: the unit itself, when the rack draws one.
-    final units = <(String, String), RoomObject>{
-      for (final g in hosts.keys)
-        if (g.observes != null && g.extra['in-rack'] is String) (g.extra['in-rack'] as String, g.observes!): g,
-    };
-    // A unit the rack draws on its own front: a stand-in for it, as wide
-    // as its panel and as tall as its units, its face on the rack's.
-    final standIns = <RoomObject, RoomObject>{};
-    RoomObject onto(Sign s) {
-      if (units[(s.object.id, s.device)] case final g?) return g;
-      final rack = s.object;
-      final slot = rack.kind == 'rack' ? rack.slots.where((x) => x.observes == s.device).firstOrNull : null;
-      final q = slot == null ? null : slotQuad(room, rack, slot);
-      if (q == null) return rack;
-      final (bl, br, tl) = (q[3], q[2], q[0]);
-      final (fa, fb) = rack.front;
-      const d = 30.0;
-      final o = RoomObject(
-          id: '${rack.id}/stand-in/${s.device}', kind: 'unit', name: '', a: (bl.$1 + br.$1) / 2 - fa * d / 2, b: (bl.$2 + br.$2) / 2 - fb * d / 2,
-          z: bl.$3, w: math.sqrt(math.pow(br.$1 - bl.$1, 2) + math.pow(br.$2 - bl.$2, 2)), d: d, h: tl.$3 - bl.$3, rot: rack.rot);
-      standIns[o] = rack;
-      return o;
-    }
-    final solids = [
-      ...signSolids(room, [
-        for (final s in signsIn(room, live))
-          if (focus == null || focus == s.object.id || _onFocus(s.object))
-            // A unit the rack draws already shows its charge on its own
-            // display.
-            if (!(s.kind == SignKind.ups && s.object.kind == 'rack' && units[(s.object.id, s.device)] == null)) s,
-      ], spin, onto: onto),
-      for (final (o, lvl) in alertsIn(room, live))
-        if (focus == null || focus == o.id || _onFocus(o))
-          for (final x in alertSolids(room, o, lvl, spin)) (o, x),
-    ];
-    for (final (o, x) in solids) {
+    for (final (o, host, f, colour, glow) in statusFaces(room, live, focus: focus, spin: spin, hosts: hosts, turnedLeft: _turnedLeft)) {
       final owner = owners.indexOf(o);
-      for (final f in x.box.faces()) {
-        final shade = x.glow ? 0 : switch (f.side) { 'top' => 1, 'bottom' => -2, _ => _turnedLeft(f) ? 0 : -1 };
-        surfaces.add(_flat(f, px(x.ramp, x.step + shade), owner < 0 ? owners.indexOf(standIns[o] ?? hosts[o] ?? o) : owner, null, 0, x.glow));
-      }
+      surfaces.add(_flat(f, colour, owner < 0 ? owners.indexOf(host) : owner, null, 0, glow));
     }
   }
 
@@ -1649,6 +1682,9 @@ class RoomHits {
     _cam = cam;
   }
 
+  /// Forgets the last picture (the GPU drew this one; pick by the boxes).
+  void clear() => _hits = null;
+
   /// Whether the last picture was taken with [cam] (else what is on screen
   /// is not known here, and the caller picks by the shapes' boxes).
   bool sees(RoomCamera cam) => _hits != null && _cam != null &&
@@ -1662,4 +1698,79 @@ class RoomHits {
     final o = h.near(x, y);
     return o >= 0 && o < _owners.length ? _owners[o] : null;
   }
+}
+
+
+/// The status solids on the things themselves (Wilson 2026-12-07: no
+/// floating icons; temporary ones are physical objects with size and
+/// depth): each face as (the thing it is on, the room-level thing a tap on
+/// it means, the face, its colour, whether it glows). [hosts] maps gear in
+/// open-frame racks to its rack (worked out here when not given).
+/// [turnedLeft] says which side faces are a step lighter.
+List<(RoomObject, RoomObject, Face, Color, bool)> statusFaces(Room room, RoomLive live,
+    {String? focus, double spin = 0, Map<RoomObject, RoomObject>? hosts, required bool Function(Face f) turnedLeft}) {
+  hosts ??= {
+    for (final rack in room.objects)
+      if (rack.kind == 'rack')
+        for (final g in rackGear(room, rack)) g: rack,
+  };
+  bool onFocus(RoomObject o) {
+    if (focus == null) return true;
+    String? cur = o.on;
+    var n = 0;
+    while (cur != null && n++ < 8) {
+      if (cur == focus) return true;
+      cur = room.object(cur)?.on;
+    }
+    // The thing the focused object stands on stays lit too.
+    return room.object(focus)?.on == o.id;
+  }
+
+  // A device in a rack: the unit itself, when the rack draws one.
+  final units = <(String, String), RoomObject>{
+    for (final g in hosts.keys)
+      if (g.observes != null && g.extra['in-rack'] is String) (g.extra['in-rack'] as String, g.observes!): g,
+  };
+  // A unit the rack draws on its own front: a stand-in for it, as wide
+  // as its panel and as tall as its units, its face on the rack's.
+  final standIns = <RoomObject, RoomObject>{};
+  RoomObject onto(Sign s) {
+    if (units[(s.object.id, s.device)] case final g?) return g;
+    final rack = s.object;
+    final slot = rack.kind == 'rack' ? rack.slots.where((x) => x.observes == s.device).firstOrNull : null;
+    final q = slot == null ? null : slotQuad(room, rack, slot);
+    if (q == null) return rack;
+    final (bl, br, tl) = (q[3], q[2], q[0]);
+    final (fa, fb) = rack.front;
+    const d = 30.0;
+    final o = RoomObject(
+        id: '${rack.id}/stand-in/${s.device}', kind: 'unit', name: '', a: (bl.$1 + br.$1) / 2 - fa * d / 2, b: (bl.$2 + br.$2) / 2 - fb * d / 2,
+        z: bl.$3, w: math.sqrt(math.pow(br.$1 - bl.$1, 2) + math.pow(br.$2 - bl.$2, 2)), d: d, h: tl.$3 - bl.$3, rot: rack.rot);
+    standIns[o] = rack;
+    return o;
+  }
+
+  final solids = [
+    ...signSolids(room, [
+      for (final s in signsIn(room, live))
+        if (focus == null || focus == s.object.id || onFocus(s.object))
+          // A unit the rack draws already shows its charge on its own
+          // display.
+          if (!(s.kind == SignKind.ups && s.object.kind == 'rack' && units[(s.object.id, s.device)] == null)) s,
+    ], spin, onto: onto),
+    for (final (o, lvl) in alertsIn(room, live))
+      if (focus == null || focus == o.id || onFocus(o))
+        for (final x in alertSolids(room, o, lvl, spin)) (o, x),
+  ];
+  return [
+    for (final (o, x) in solids)
+      for (final f in x.box.faces())
+        (
+          o,
+          standIns[o] ?? hosts[o] ?? o,
+          f,
+          px(x.ramp, x.step + (x.glow ? 0 : switch (f.side) { 'top' => 1, 'bottom' => -2, _ => turnedLeft(f) ? 0 : -1 })),
+          x.glow,
+        ),
+  ];
 }

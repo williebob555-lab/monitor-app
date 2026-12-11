@@ -1,0 +1,23 @@
+name: gpu_store
+description: "Spike: the packed music store drawn on the GPU (Flutter GPU) at the pixel-art grid, with frame times on screen."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_gpu:
+    sdk: flutter
+  flutter_gpu_shaders: ^0.5.3
+  hooks: ^2.0.0
+  vector_math: ^2.1.4
+  material_ui: ^1.1.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/
+    - build/shaderbundles/store.shaderbundle

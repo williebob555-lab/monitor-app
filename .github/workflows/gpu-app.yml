@@ -1,0 +1,64 @@
+name: GPU room review
+
+# Builds Monitor App with the room review switched on and runs it on an
+# emulator: screenshots of the room and the music store drawn by the GPU
+# renderer (lite/app/lib/src/gpu), published as a pre-release for review.
+# The review build is signed with a throwaway debug key and is not for
+# phones (it would not install over the real app).
+on:
+  pull_request:
+    paths:
+      - 'lite/app/lib/src/gpu/**'
+      - 'lite/app/shaders/**'
+      - 'lite/app/lib/**'
+      - 'lite/app/tool/review_run.sh'
+      - '.github/workflows/gpu-app.yml'
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: '3.50.1'
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build the review APK
+        working-directory: lite/app
+        run: |
+          flutter pub get
+          flutter build apk --release --build-number=${{ github.run_number }} --dart-define=ROOM_REVIEW=true
+          mkdir -p ../../out && cp build/app/outputs/flutter-apk/app-release.apk ../../out/monitor-app-review.apk
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run it on an emulator (screenshots and log)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: sh lite/app/tool/review_run.sh out
+      - name: Publish the screenshots as a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=gpu-app-${{ github.run_number }}
+          gh release create "$tag" out/*.png out/review-log.txt --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
+            --title "GPU room review ${{ github.run_number }}" \
+            --notes "Screenshots only: Monitor App's room and music store drawn by the GPU renderer on a CI emulator."

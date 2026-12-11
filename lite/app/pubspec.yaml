@@ -10,6 +10,13 @@ dependencies:
   dartssh2: ^4.2.0
   flutter:
     sdk: flutter
+  # The room and store drawn on the GPU (lib/src/gpu), shaders built by
+  # hook/build.dart from room.shaderbundle.json.
+  flutter_gpu:
+    sdk: flutter
+  flutter_gpu_shaders: ^0.5.3
+  hooks: ^2.0.0
+  vector_math: ^2.1.4
   material_ui: ^1.1.0
   monitor_core:
     path: ../core
@@ -25,6 +32,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - build/shaderbundles/room.shaderbundle
     - assets/shapes/
     - assets/shape_faces/
   fonts:

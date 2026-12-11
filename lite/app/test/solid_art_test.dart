@@ -1,12 +1,17 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:monitor_core/monitor_core.dart';
+import 'dart:ui' show Size;
 import 'package:monitor_lite/src/room/pixel_profiles.dart';
 import 'package:monitor_lite/src/room/scene.dart';
 import 'package:monitor_lite/src/room/solid_art.dart';
 
 void main() {
+  // These check exact colours and depth; the pixel-art grade is checked on its own.
+  setUp(() => pixelGrade = false);
+  tearDown(() => pixelGrade = true);
   test(
     'the pixel renderer resolves overlap by depth in either input order',
     () async {
@@ -295,6 +300,41 @@ void main() {
       expect(hits.at(0, -39), -1);
       image.dispose();
       picture.dispose();
+    }
+  });
+
+  test('the pixel-art grade lifts black out of the dark and keeps colours in bands', () {
+    pixelGrade = true;
+    final black = gradePixel(0xff0b0c0e), white = gradePixel(0xfff7f8f9);
+    int lum(int c) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
+    expect(lum(black), greaterThan(3 * 30), reason: 'black paint reads as a deep shade, not a hole');
+    expect(lum(white), greaterThan(3 * 220));
+    // Colour is not pushed: a grey stays near grey.
+    final grey = gradePixel(0xff5c646e);
+    final ch = [grey >> 16 & 255, grey >> 8 & 255, grey & 255];
+    expect(ch.reduce((a, b) => a > b ? a : b) - ch.reduce((a, b) => a < b ? a : b), lessThan(30));
+  });
+
+  test('the grade never tints a grey: no green or teal specks from rounding', () {
+    for (var v = 8; v < 250; v += 1) {
+      // A true grey stays grey: only the slight cool/warm lean, never a
+      // whole step between channels.
+      final g = gradePixel(0xff000000 | v << 16 | v << 8 | v);
+      final ch = [g >> 16 & 255, g >> 8 & 255, g & 255];
+      expect(ch.reduce(math.max) - ch.reduce(math.min), lessThanOrEqualTo(10), reason: v.toRadixString(16));
+      // A bluish palette grey keeps its channel order (blue >= green >= red).
+      final t = gradePixel(0xff000000 | v << 16 | (v + 2).clamp(0, 255) << 8 | (v + 6).clamp(0, 255));
+      expect((t >> 16 & 255) <= (t >> 8 & 255) && (t >> 8 & 255) <= (t & 255), isTrue, reason: v.toRadixString(16));
+    }
+  });
+
+  test('an art pixel is a whole number of device pixels at any screen', () {
+    for (final dpr in [1.0, 2.0, 2.625, 2.75, 3.0, 3.5]) {
+      for (final side in [360.0, 412.0, 600.0, 800.0, 1280.0]) {
+        final n = RoomPainter.snapPixel(RoomPainter.pixelFor(Size(side, side)), dpr) * dpr;
+        expect((n - n.round()).abs(), lessThan(1e-9), reason: 'dpr $dpr, $side px');
+        expect(n, greaterThanOrEqualTo(1));
+      }
     }
   });
 }

@@ -33,7 +33,9 @@ class RoomHome extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: state,
     builder: (context, _) {
-      if (!state.folder.exists) return HomePage(state);
+      // The emulator review (ROOM_REVIEW) has no shared folder: the room
+      // and store anyway.
+      if (!state.folder.exists && !RoomPageState.review) return HomePage(state);
       final setupNeeded = state.reports[state.host.id] == null;
       return RoomPage(
         state,
