@@ -596,6 +596,43 @@ void main() {
     expect((page(tester).cam!.yaw, page(tester).cam!.target, page(tester).cam!.pitch), (yaw, t1, pitch0));
   });
 
+  testWidgets('places: a new place gets its own room; the laptop moves there with what stands on it, and Undo brings it home', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    final s = page(tester);
+    final home = s.room;
+    // Pick something with nothing on it to keep the count simple.
+    final lap = home.objects.firstWhere((o) => o.kind == 'laptop');
+    await s.newSpace(name: 'Dorm room', layout: 'corner', place: 'dorm');
+    await tester.pump();
+    expect(page(tester).room.place, 'dorm');
+    expect(page(tester).room.walled, isTrue);
+    expect(page(tester).places(), ['home', 'dorm']);
+    expect(page(tester).goToPlace('home'), isTrue);
+    expect(page(tester).goToPlace('nowhere'), isFalse);
+    await tester.pump();
+    expect(page(tester).room.id, home.id);
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    // ignore: invalid_use_of_protected_member
+    page(tester).setState(() => page(tester).selected = lap.id);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('move-away')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(page(tester).room.object(lap.id), isNull);
+    final rooms = RoomStore(st.folder.root, 'x');
+    final dorm = rooms.list().firstWhere((r) => r.place == 'dorm');
+    expect(dorm.objects.map((o) => o.observes), contains(lap.observes));
+    expect(rooms.get(home.id)!.object(lap.id), isNull);
+    if (lap.observes != null) expect(placeOfDevice(rooms.list(), lap.observes!), 'dorm');
+    expect(find.textContaining('to Dorm'), findsOneWidget);
+    await tester.tap(find.text('Undo'));
+    await tester.pump();
+    expect(page(tester).room.object(lap.id), isNotNull);
+    expect(rooms.get(dorm.id)!.objects, isEmpty);
+  });
+
   testWidgets('editing: remove a thing with one tap, and undo it', (tester) async {
     final st = fixture(tester);
     await open(tester, st);

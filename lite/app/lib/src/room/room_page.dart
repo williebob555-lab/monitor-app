@@ -1886,7 +1886,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   }
 
   /// Makes a new space and goes there.
-  Future<void> newSpace({String name = 'Projects', String layout = 'open', bool musicSetup = false}) async {
+  Future<void> newSpace({String name = 'Projects', String layout = 'open', bool musicSetup = false, String? place}) async {
     final s = store;
     if (s == null) {
       setState(() => saveError = 'No Monitor folder yet: set it up in Setup to keep your spaces.');
@@ -1899,7 +1899,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       unique = '$id-$n';
     }
     final r = Room(
-      id: unique, name: name, layout: layout,
+      id: unique, name: name, layout: layout, place: place ?? (room.closed ? 'home' : room.place),
       left: layout == 'open' ? 2400 : 3600,
       right: layout == 'open' ? 1800 : 3600,
       floor: musicSetup ? 'carpet-blue' : (layout == 'open' ? 'concrete' : 'planks-oak'),
@@ -1919,6 +1919,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       rack.slots.add(RackSlot(u: (10, 10), name: 'MOTU 828 (2024)', product: 'motu-828-2024'));
     }
     if (starter) save(); // keep the main room before leaving it
+    _places = null;
     switchTo(s.put(r));
   }
 
@@ -1938,19 +1939,31 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
 
   Future<void> chooseSpace() async {
     final all = spaces();
+    final places = placesOf([for (final r in all) if (!r.closed) r]);
+    Widget tile(Room r) => ListTile(
+          leading: Icon(r.closed ? Icons.storefront_outlined : (r.walled ? Icons.meeting_room_outlined : Icons.space_dashboard_outlined)),
+          title: Text(r.name),
+          subtitle: Text('${r.closed ? 'Store' : (r.walled ? 'Room' : 'Open space')}, ${r.objects.length} thing${r.objects.length == 1 ? '' : 's'}'),
+          selected: r.id == room.id,
+          onTap: () => Navigator.of(context).pop(r),
+        );
     final picked = await showModalBottomSheet<Object>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
         child: ListView(shrinkWrap: true, children: [
           const Padding(padding: EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Spaces', style: pixelTitle)),
-          for (final r in all)
-            ListTile(
-              leading: Icon(r.walled ? Icons.meeting_room_outlined : Icons.space_dashboard_outlined),
-              title: Text(r.name),
-              subtitle: Text('${r.walled ? 'Room' : 'Open space'}, ${r.objects.length} thing${r.objects.length == 1 ? '' : 's'}'),
-              selected: r.id == room.id,
-              onTap: () => Navigator.of(context).pop(r),
-            ),
+          // Grouped by place once there is more than home (Wilson's step
+          // 7: home now, the dorm later).
+          if (places.length < 2)
+            for (final r in all) tile(r)
+          else ...[
+            for (final p in places) ...[
+              Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: Text(placeName(p).toUpperCase(), key: ValueKey('place-$p'), style: pixelLabel.copyWith(color: C.muted))),
+              for (final r in all) if (!r.closed && r.place == p) tile(r),
+            ],
+            for (final r in all) if (r.closed) tile(r),
+          ],
           if (!all.any((r) => r.id == storeId))
             ListTile(
               leading: const Icon(Icons.storefront_outlined),
@@ -1959,6 +1972,13 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
               onTap: () => Navigator.of(context).pop('store'),
             ),
           ListTile(leading: const Icon(Icons.add), title: const Text('New project space'), onTap: () => Navigator.of(context).pop('new')),
+          ListTile(
+            key: const ValueKey('new-place'),
+            leading: const Icon(Icons.add_home_outlined),
+            title: const Text('New place'),
+            subtitle: const Text('A dorm, a studio, an office: its own room, and devices move there'),
+            onTap: () => Navigator.of(context).pop('place'),
+          ),
           if (_musicPlacements.every((p) => catalog.library[p.$2] != null))
             ListTile(
               leading: const Icon(Icons.music_note),
@@ -1982,6 +2002,10 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       await newSpace(name: 'Music setup', musicSetup: true);
       return;
     }
+    if (picked == 'place') {
+      await newPlace();
+      return;
+    }
     final name = TextEditingController(text: 'Projects');
     final ok = await showDialog<bool>(
       context: context,
@@ -1995,6 +2019,99 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       ),
     );
     if (ok == true && name.text.trim().isNotEmpty) await newSpace(name: name.text.trim());
+  }
+
+  /// Asks for a place's name and makes its room ("Dorm" -> a corner room
+  /// "Dorm room" in place `dorm`), and goes there.
+  Future<void> newPlace() async {
+    final name = TextEditingController(text: 'Dorm');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('New place'),
+        content: TextField(key: const ValueKey('place-name'), controller: name, autofocus: true, decoration: const InputDecoration(labelText: 'Name')),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          TextButton(key: const ValueKey('make-place'), onPressed: () => Navigator.of(context).pop(true), child: const Text('Make it')),
+        ],
+      ),
+    );
+    final n = name.text.trim();
+    if (ok != true || n.isEmpty || !mounted) return;
+    final id = placeId(n);
+    final existing = mainRoomOf(spaces(), id);
+    if (existing != null) {
+      switchTo(existing);
+      return;
+    }
+    await newSpace(name: '$n room', layout: 'corner', place: id);
+  }
+
+  /// Every place, home first (for the in-room computer's Places window).
+  List<String> places() => placesOf([for (final r in spaces()) if (!r.closed) r]);
+
+  /// Goes to [place]'s main room (its first walled room); false when it has
+  /// none.
+  bool goToPlace(String place) {
+    final r = mainRoomOf(spaces(), place);
+    if (r == null) return false;
+    if (r.id != room.id) switchTo(r);
+    return true;
+  }
+
+  /// The other places [o] could move to.
+  /// (Read from the folder at most every few seconds: the edit bar asks on
+  /// every build, and a drag rebuilds it every frame.)
+  List<String> _elsewhere() {
+    if (room.closed) return const [];
+    final now = DateTime.now();
+    if (_places == null || now.difference(_placesAt).inSeconds >= 3) {
+      _places = placesOf([for (final r in spaces()) if (!r.closed) r]);
+      _placesAt = now;
+    }
+    return [for (final p in _places!) if (p != room.place) p];
+  }
+
+  List<String>? _places;
+  DateTime _placesAt = DateTime(0);
+
+  /// Moves [o] (and what stands on it) to another place's room, asking
+  /// which when there are several; Undo puts it back.
+  Future<void> moveToPlace(RoomObject o) async {
+    final s = store;
+    final away = _elsewhere();
+    if (s == null || away.isEmpty) return;
+    final p = away.length == 1
+        ? away.single
+        : await showModalBottomSheet<String>(
+            context: context,
+            builder: (context) => SafeArea(
+              child: ListView(shrinkWrap: true, children: [
+                Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 8), child: Text('Move ${o.name} to', style: pixelTitle)),
+                for (final p in away) ListTile(title: Text(placeName(p)), onTap: () => Navigator.of(context).pop(p)),
+              ]),
+            ),
+          );
+    if (p == null || !mounted) return;
+    final to = mainRoomOf(spaces(), p);
+    if (to == null) return;
+    late List<RoomObject> moved;
+    setState(() {
+      moved = moveToRoom(room, o, to);
+      selected = null;
+    });
+    s.put(to);
+    save();
+    _notify('Moved ${o.name}${moved.length > 1 ? ' and what was on it' : ''} to ${placeName(p)}', undo: () {
+      if (!mounted) return;
+      final there = s.get(to.id);
+      if (there != null) {
+        there.objects.removeWhere((x) => moved.any((m) => m.id == x.id));
+        s.put(there);
+      }
+      undo();
+      setState(() => selected = room.object(o.id) == null ? null : o.id);
+    });
   }
 
   /// The finish picker for 'floor', 'left-wall' or 'right-wall'.
@@ -2317,6 +2434,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                   putAway: _overPalette,
                   root: st.folder.exists ? st.folder.root : null,
                   onEdit: () => editObject(room.object(selected!)!),
+                  onMoveAway: selected != null && room.object(selected!) != null && !hangs(room.object(selected!)!) && !isOpening(room.object(selected!)!) && _elsewhere().isNotEmpty ? () => moveToPlace(room.object(selected!)!) : null,
                   onRemove: () => removeObject(room.object(selected!)!),
                   onTurn: (deg) => turnObject(room.object(selected!)!, deg),
                   onTurning: (deg) => turnTo(room.object(selected!)!, deg),
@@ -2412,8 +2530,12 @@ class _EditBar extends StatelessWidget {
     required this.paletteKey,
     this.putAway = false,
     this.root,
+    this.onMoveAway,
   });
   final RoomObject? selected;
+
+  /// Moves the picked thing to another place (shown when there is one).
+  final VoidCallback? onMoveAway;
   final List<String> problems;
   final ValueChanged<String> onAdd;
   final ShapeCatalog catalog;
@@ -2457,6 +2579,7 @@ class _EditBar extends StatelessWidget {
               Flexible(child: Text(where!, key: const ValueKey('where'), overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 11), fontSize: 13))),
               IconButton(key: const ValueKey('step-up'), tooltip: 'A place higher (Page Up)', visualDensity: VisualDensity.compact, onPressed: () => onStep(1), icon: const Icon(Icons.keyboard_double_arrow_up, size: 20)),
             ],
+            if (onMoveAway != null) IconButton(key: const ValueKey('move-away'), tooltip: 'Move to another place', onPressed: onMoveAway, icon: const Icon(Icons.luggage_outlined)),
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
             IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
           ]),
