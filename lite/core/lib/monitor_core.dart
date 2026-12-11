@@ -21,6 +21,7 @@ export 'src/gaps.dart';
 export 'src/model.dart';
 export 'src/project.dart';
 export 'src/events.dart';
+export 'src/outages.dart';
 export 'src/integrity.dart';
 export 'src/unusual.dart';
 export 'src/timeline.dart';

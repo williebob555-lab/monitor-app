@@ -39,11 +39,50 @@ import 'scene.dart';
 /// hang or stand in the room that read the whole room rather than one
 /// device: `thermo`, a wall thermometer whose red column stands at the
 /// hottest device's temperature (its scale turns red from 80 °C, and the
-/// bulb glows from 70 °C and pulses from 85 °C).
-enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo }
+/// bulb glows from 70 °C and pulses from 85 °C); `calendar`, a wall
+/// calendar of this month whose days stand out as red squares where
+/// something was down (power off the mains, a device no one heard from, a
+/// container stopped), today raised in blue, or blinking red while
+/// something is down now.
+enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo, calendar }
+
+/// A calendar page: the weekday of the 1st (0 Sunday), today (1-based, 0
+/// when the page is not this month), and each day's state: 0 nothing, 1
+/// something was down, 2 something is down now.
+typedef MonthPage = ({int first, int today, List<int> days});
+
+/// This month's page from [outages], as of [now] (local).
+MonthPage monthPage(List<Outage> outages, DateTime now) {
+  final local = now.toLocal();
+  final by = outagesByDay(outages, now: local);
+  final count = DateTime(local.year, local.month + 1, 0).day;
+  return (
+    first: DateTime(local.year, local.month, 1).weekday % 7,
+    today: local.day,
+    days: [
+      for (var d = 1; d <= count; d++)
+        switch (by[(local.year, local.month, d)]) {
+          null => 0,
+          final list => d == local.day && list.any((o) => o.end == null) ? 2 : 1,
+        },
+    ],
+  );
+}
+
+/// Where day [day] (1-based) sits on a calendar page whose 1st is on
+/// weekday [first]: mm across from the middle and mm up from the bottom to
+/// the middle of its square.
+(double, double) calendarCell(int first, int day) {
+  final i = first + day - 1;
+  return ((i % 7 - 3) * calendarPitch.$1, 270 - (i ~/ 7) * calendarPitch.$2);
+}
+
+/// Day squares: their spacing and size (mm), and how far the page's face
+/// is in front of the middle.
+const calendarPitch = (52.0, 46.0), calendarSquare = (46.0, 38.0), calendarFace = -3.0;
 
 class Sign {
-  const Sign(this.object, this.device, this.kind, {this.value, this.on = false, this.text, this.slot = 0});
+  const Sign(this.object, this.device, this.kind, {this.value, this.on = false, this.text, this.slot = 0, this.month});
   final RoomObject object;
   final String device;
   final SignKind kind;
@@ -59,8 +98,12 @@ class Sign {
   /// rack's signs out.
   final int slot;
 
+  /// The calendar's page.
+  final MonthPage? month;
+
   bool get moves => switch (kind) {
         SignKind.jar || SignKind.note => false,
+        SignKind.calendar => month!.days.contains(2),
         SignKind.ups || SignKind.battery || SignKind.thermo => on,
         _ => true,
       };
@@ -117,6 +160,7 @@ List<Sign> signsIn(Room room, RoomLive live) {
   final hottest = temperatures(seen, live).firstOrNull;
   for (final o in room.objects) {
     final what = '${o.kind} ${o.shape ?? ''}';
+    if (o.kind == 'calendar') out.add(Sign(o, '', SignKind.calendar, month: monthPage(live.outages(), DateTime.now())));
     if (o.kind == 'thermometer' && hottest != null) {
       out.add(Sign(o, hottest.id, SignKind.thermo, value: hottest.c, on: hottest.c >= hotPulse, text: '${hottest.c.round()} °C'));
     }
@@ -262,6 +306,24 @@ List<(RoomObject, SignSolid)> signSolids(Room room, List<Sign> signs, double t, 
         final step = s.on && t < 0.5 ? 5 : 3;
         for (final (w, h, z) in [(30.0, 10.0, -48.0), (46.0, 28.0, -38.0), (30.0, 10.0, -10.0)]) {
           add(g.at(0, 5, w, 14, h, z: thermoFoot + z), 'red', step, glow: glow);
+        }
+      case SignKind.calendar:
+        // A square for each day, standing proud of the page: plain paper
+        // for a quiet day, red for a day something was down, today raised
+        // in blue (red and blinking while something is down now).
+        final m = s.month!;
+        for (var d = 1; d <= m.days.length; d++) {
+          final (x, z) = calendarCell(m.first, d);
+          final state = m.days[d - 1];
+          final today = d == m.today;
+          final (ramp, step, depth) = switch (state) {
+            2 => ('red', t < 0.5 ? 2 : 3, 10.0),
+            1 => ('red', 3, today ? 10.0 : 6.0),
+            _ when today => ('blue', 4, 8.0),
+            _ when d < m.today => ('grey', 9, 2.0),
+            _ => ('grey', 13, 2.0),
+          };
+          add(g.at(x, calendarFace + depth / 2, calendarSquare.$1, depth, calendarSquare.$2, z: z - calendarSquare.$2 / 2), ramp, step);
         }
       case SignKind.wilt:
         // Brown leaves dropping off the plant to the floor.

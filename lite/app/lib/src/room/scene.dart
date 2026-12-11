@@ -13,8 +13,9 @@ import 'solid_art.dart';
 /// What the scene shows live, looked up by telemetry id. The page builds it
 /// from the app state; the painter only reads it.
 class RoomLive {
-  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived, ({double? ms, int lost})? Function()? latency, bool Function(String id, Level level)? seen})
+  RoomLive({required this.level, required this.value, required this.name, this.root, List<String> Function(String id)? services, Duration? Function(String id)? staleFor, double? Function(String id)? restarts, List<String> Function(String id)? notes, Duration? Function(String id)? arrived, ({double? ms, int lost})? Function()? latency, bool Function(String id, Level level)? seen, List<Outage> Function()? outages})
       : services = services ?? _none,
+        outages = outages ?? _noOutages,
         seen = seen ?? _notSeen,
         latency = latency ?? _noLink,
         notes = notes ?? _none,
@@ -27,6 +28,11 @@ class RoomLive {
   static double? _unknown(String id) => null;
   static ({double? ms, int lost})? _noLink() => null;
   static bool _notSeen(String id, Level level) => false;
+  static List<Outage> _noOutages() => const [];
+
+  /// What was down this month and last (the outage calendar), oldest
+  /// first.
+  final List<Outage> Function() outages;
 
   /// You have already seen to [id] being at [level] ("Got it" up close):
   /// its "!" stays away until it changes or something new fires.

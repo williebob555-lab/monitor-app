@@ -29,29 +29,88 @@ RoomObject _put(ShapeLibrary lib, String id, String shape, double a, double b, {
 }
 
 /// A room with two computers and the status objects, and readings for them.
-(Room, RoomLive) _scene(ShapeLibrary lib, {Map<String, Map<String, Object?>>? values}) {
+(Room, RoomLive) _scene(ShapeLibrary lib, {Map<String, Map<String, Object?>>? values, List<Outage>? outages}) {
   final room = Room(id: 'r', name: 'R', left: 3600, right: 3600, height: 2500)
     ..shapes = lib
     ..objects.addAll([
       RoomObject(id: 'tower', kind: 'tower', name: 'Computer', a: 1300, b: 310, w: 210, d: 450, h: 460, observes: 'alpha'),
       RoomObject(id: 'laptop', kind: 'laptop', name: 'Laptop', a: 600, b: 900, w: 330, d: 300, h: 20, observes: 'laptop'),
       _put(lib, 'thermometer', 'wall-thermometer', 1975, 20, z: 1250),
+      _put(lib, 'calendar', 'wall-calendar', 2600, 12, z: 1150),
     ]);
   final v = values ?? {
     'alpha': {'temp.cpu': 74.0},
     'laptop': {'temp.cpu': 51.0},
   };
-  final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id);
+  final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id, outages: () => outages ?? _outages());
   return (room, live);
 }
 
+/// Outages this month: a power cut on the 2nd, beta offline over a
+/// night, a container stopped earlier today (as far as the month has got).
+List<Outage> _outages() {
+  final now = DateTime.now();
+  DateTime at(int day, int h, [int m = 0]) => DateTime(now.year, now.month, day.clamp(1, now.day), h, m).toUtc();
+  final e = [
+    Event(at(2, 19, 10), 'power.battery', subject: 'ups', name: 'UPS'),
+    Event(at(2, 19, 52), 'power.mains', subject: 'ups', name: 'UPS'),
+    Event(at(now.day - 4, 22), 'peer.offline', subject: 'beta', name: 'wc-beta'),
+    Event(at(now.day - 4, 22, 3), 'peer.offline', subject: 'beta', name: 'wc-beta'),
+    Event(at(now.day - 3, 7, 30), 'peer.online', subject: 'beta', name: 'wc-beta'),
+    Event(now.toUtc().subtract(const Duration(minutes: 40)), 'container.stopped', subject: 'ctr-pihole', name: 'pihole'),
+  ]..sort((a, b) => a.time.compareTo(b.time));
+  return outagesFrom(e);
+}
+
 void main() {
+  test('outages pair starts with ends, merge what several devices saw, and fall on the days they touch', () {
+    final t0 = DateTime.utc(2026, 12, 9, 22);
+    final o = outagesFrom([
+      Event(t0, 'peer.offline', subject: 'beta', name: 'wc-beta'),
+      Event(t0.add(const Duration(minutes: 3)), 'peer.offline', subject: 'beta', name: 'wc-beta'),
+      Event(t0.add(const Duration(hours: 9)), 'peer.online', subject: 'beta', name: 'wc-beta'),
+      Event(t0.add(const Duration(hours: 10)), 'power.battery', subject: 'ups', name: 'UPS'),
+      Event(t0.add(const Duration(hours: 10, seconds: 30)), 'power.mains', subject: 'ups', name: 'UPS'),
+      Event(t0.add(const Duration(hours: 11)), 'container.stopped', subject: 'c', name: 'pihole'),
+    ], now: t0.add(const Duration(hours: 12)));
+    expect(o.map((x) => '${x.what} ${x.length(t0.add(const Duration(hours: 12))).inMinutes}'), ['wc-beta offline 540', 'pihole stopped 60']);
+    expect(o.last.end, isNull);
+    final days = outagesByDay([o.first], now: t0.add(const Duration(hours: 12)));
+    final s = o.first.start.toLocal(), e = o.first.end!.toLocal();
+    expect(days.keys, contains((s.year, s.month, s.day)));
+    expect(days.keys, contains((e.year, e.month, e.day)));
+  });
+
+  test('the calendar shows this month: red days with outages, today glowing while something is down, a tap on a day says what', () {
+    final lib = _lib();
+    final (room, live) = _scene(lib);
+    final cal = room.objects.firstWhere((o) => o.kind == 'calendar');
+    final sign = signsIn(room, live).singleWhere((s) => s.kind == SignKind.calendar);
+    final now = DateTime.now();
+    expect(sign.month!.days.length, DateTime(now.year, now.month + 1, 0).day);
+    expect(sign.month!.days[now.day - 1], 2);
+    expect(sign.moves, isTrue);
+    expect(sign.month!.days.where((d) => d > 0).length, greaterThanOrEqualTo(2));
+    final solids = [for (final (o, x) in signSolids(room, [sign], 0.2)) if (o == cal) x];
+    expect(solids.length, sign.month!.days.length);
+    expect(statusReadouts(room, live, cal).first.value, '1 DOWN');
+    expect(outageLines(live, now.day).join('\n'), contains('pihole stopped'));
+    // A tap on today's square, through the camera that looks at it.
+    final cam = objectViewpoint(room, cal, 600, 600);
+    final (x, z) = calendarCell(sign.month!.first, now.day);
+    final f = (cal.a, cal.b + calendarFace + 2, room.baseOf(cal) + z);
+    final (px, py, _) = cam.project((f.$1 - x, f.$2, f.$3));
+    expect(calendarDayAt(room, cal, cam, px, py), now.day);
+    // Both renderers draw it.
+    expect(statusFaces(room, live, spin: 0.2, turnedLeft: (_) => false).where((x) => x.$1 == cal), isNotEmpty);
+  });
+
   test('the thermometer stands at the hottest device, glows from 70 °C, pulses from 85 °C, and is empty when nothing says', () {
     final lib = _lib();
     var (room, live) = _scene(lib);
     var t = signsIn(room, live).where((s) => s.kind == SignKind.thermo).single;
     expect((t.device, t.value, t.on), ('alpha', 74.0, false));
-    expect(statusReadouts(room, live, room.objects.last).map((r) => '${r.label} ${r.value} ${r.level.name}'), ['ALPHA 74 °C warn', 'LAPTOP 51 °C ok']);
+    expect(statusReadouts(room, live, room.objects.firstWhere((o) => o.kind == 'thermometer')).map((r) => '${r.label} ${r.value} ${r.level.name}'), ['ALPHA 74 °C warn', 'LAPTOP 51 °C ok']);
     // Its solids are status faces, so the GPU draws them as well as the CPU.
     final faces = statusFaces(room, live, spin: 0.2, turnedLeft: (_) => false);
     expect(faces.where((f) => f.$1.id == 'thermometer'), isNotEmpty);
@@ -64,7 +123,7 @@ void main() {
     expect(t.on && t.moves, isTrue);
     (room, live) = _scene(lib, values: {});
     expect(signsIn(room, live).where((s) => s.kind == SignKind.thermo), isEmpty);
-    expect(statusNote(room, live, room.objects.last), contains('No device'));
+    expect(statusNote(room, live, room.objects.firstWhere((o) => o.kind == 'thermometer')), contains('No device'));
   });
 
   final out = Platform.environment['STATUS_SHOT'];
@@ -77,13 +136,14 @@ void main() {
       final real = Room.fromJson(jsonDecode(File(f).readAsStringSync()))!..shapes = lib;
       // On the side wall by the window, clear of the door and the panels.
       final thermo = _put(lib, 'thermometer', 'wall-thermometer', 20, 2750, z: 1250, rot: 90);
-      real.objects.addAll([thermo]);
+      final calendar = _put(lib, 'calendar', 'wall-calendar', 12, 3200, z: 1150, rot: 90);
+      real.objects.addAll([thermo, calendar]);
       room = real;
       final v = {
         'd8fea3c0a082': {'temp.cpu': 74.0},
         'ebad35097c54': {'temp.cpu': 51.0},
       };
-      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop');
+      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop', outages: _outages);
     }
     const dpr = 2.0, w = 640.0, h = 560.0;
     tester.view.physicalSize = const Size(w * dpr, h * dpr);

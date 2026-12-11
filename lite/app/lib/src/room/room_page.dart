@@ -80,7 +80,27 @@ RoomLive liveFrom(AppState st) => RoomLive(
       arrived: (id) => _arrived(st, id),
       latency: () => linkOf(st.reports[st.host.id], (id) => st.statusOf(id)?.fresh == true),
       seen: (id, level) => Acks.levelSeen(st.folder.exists ? st.folder.root : null, id, level),
+      outages: () => _outages(st),
     );
+
+/// This month's and last month's outages from every device's events,
+/// read at most once a minute (the painter asks every frame).
+(DateTime, List<Outage>)? _outageCache;
+List<Outage> _outages(AppState st) {
+  final now = DateTime.now();
+  final hit = _outageCache;
+  if (hit != null && now.difference(hit.$1) < const Duration(minutes: 1)) return hit.$2;
+  var out = const <Outage>[];
+  if (st.folder.exists) {
+    try {
+      out = outagesFrom(readEvents(st.folder.root, DateTime(now.year, now.month - 1), now.toUtc()));
+    } catch (_) {
+      // A half-synced events file: none this minute.
+    }
+  }
+  _outageCache = (now, out);
+  return out;
+}
 
 /// How quick [r]'s links to the devices that are up ([up]) are: the
 /// middle ping (or TCP handshake) in ms, and how many of them answered
@@ -784,6 +804,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   void glideTo(RoomFocus f, {bool push = true}) {
     setState(() {
       crate = null;
+      calendarDay = null;
       if (push) stack.add(f);
       _from = cam ?? viewFor(f);
       _to = viewFor(f);
@@ -799,6 +820,10 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   /// The container whose crate was tapped on the poster in focus: the
   /// up-close readout speaks for it instead of the poster's computer.
   String? crate;
+
+  /// The day tapped on the outage calendar in focus: the readout lists
+  /// what was down that day.
+  int? calendarDay;
 
   /// The terminal open on the focused monitor's glass, if any.
   (RemoteTarget, OpenRequest)? terminal;
@@ -1086,6 +1111,13 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
     final f = focus;
     final cur = f.object == null ? null : room.object(f.object!);
+    // On the outage calendar up close, a day square says what was down.
+    if (cur != null && cur.kind == 'calendar') {
+      if (calendarDayAt(room, cur, c, x, y) case final d?) {
+        setState(() => calendarDay = calendarDay == d ? null : d);
+        return;
+      }
+    }
     // On a poster up close, a crate stands for its container.
     if (cur != null && cur.kind == 'poster' && !f.screen) {
       final id = _crateAt(cur, c, x, y);
@@ -2598,7 +2630,8 @@ class _InfoCard extends StatelessWidget {
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (object.ownership == 'buy') page.priceLine(object),
       if (object.ownership == 'virtual') 'Virtual: here for the look, not real gear.',
-      if (report == null) ?statusNote(page.room, page.live, object),
+      if (report == null && !(object.kind == 'calendar' && page.calendarDay != null)) ?statusNote(page.room, page.live, object),
+      if (object.kind == 'calendar' && page.calendarDay != null) ...outageLines(page.live, page.calendarDay!),
       if (id == null && _devicey(object) && object.ownership == 'owned' && !page.room.closed) 'Not linked to a device. Link it under Edit.',
     ];
     return Container(
