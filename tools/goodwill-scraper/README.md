@@ -27,6 +27,7 @@ run.bat                         # shows every category, type a number or a word
 run.bat guitars --pages 3       # Guitars & Basses, first 3 pages (120 items)
 run.bat amplifiers --pages all  # every page of Amplifiers & Effects
 run.bat --list                  # just print the categories
+run.bat computers-electronics   # a whole group, by its site slug
 run.bat music --show-browser    # watch it work
 ```
 

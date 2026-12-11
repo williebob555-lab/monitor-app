@@ -220,6 +220,10 @@ def pick_category(cats: list[dict], wanted: str | None) -> dict:
         exact = [c for c in cats if w in (c["slug"].lower(), c["name"].lower())]
         if exact:
             return exact[0]
+        # A whole group (e.g. computers-electronics) is not a menu link, but the
+        # site serves it at categories/<slug>; take a slug-looking value as-is.
+        if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", wanted):
+            return {"group": "(by slug)", "name": wanted, "slug": wanted}
         hits = [(i, c) for i, c in numbered if w in c["name"].lower() or w in c["slug"]
                 or w in c["group"].lower()]
         if len(hits) == 1:
