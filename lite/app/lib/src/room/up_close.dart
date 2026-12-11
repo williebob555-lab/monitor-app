@@ -61,6 +61,22 @@ List<Readout> readoutsOf(Report r, Map<String, String> names, {Set<String> away 
   return out;
 }
 
+/// Which layer of a device's network works, up close (roadmap row 11,
+/// Wilson 2026-12-11 "network diagnosis"): its router, DNS through this
+/// network, the internet, and Tailscale; empty for a device that doesn't
+/// check (older versions, things).
+List<Readout> networkOf(Report r) {
+  final out = <Readout>[];
+  Level lv(Reading x) => switch (x.level) { 'fault' => Level.fault, 'warn' => Level.warn, _ => Level.ok };
+  final g = _r(r, 'net.gateway'), d = _r(r, 'net.dns'), i = _r(r, 'net.internet'), t = _r(r, 'ts.state');
+  if (i == null || i.value == null) return out;
+  if (g?.value case final v?) out.add(Readout('ROUTER', v == 'answers' ? 'OK' : (lv(g!) == Level.ok ? 'QUIET' : 'NO ANSWER'), level: lv(g!)));
+  if (d?.value case final v?) out.add(Readout('DNS', v == 'answers' ? 'OK' : 'NO ANSWER', level: lv(d!)));
+  out.add(Readout('INTERNET', i.value == 'reachable' ? 'OK' : 'DOWN', level: i.value == 'reachable' ? Level.ok : Level.warn));
+  if (t?.value case final v?) out.add(Readout('TAILNET', '$v'.toUpperCase(), level: lv(t!)));
+  return out;
+}
+
 /// The address to open a container's own page at from this device: its
 /// `ct.url`, with a loopback host swapped for [hostIp], its computer's
 /// tailnet address (127.0.0.1 on wc-alpha is not 127.0.0.1 here); null

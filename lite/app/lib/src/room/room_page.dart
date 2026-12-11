@@ -2592,6 +2592,10 @@ class _InfoCard extends StatelessWidget {
       if (object.kind == 'rack' && slot == null) '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
       if (poster && status != null) 'Tap a crate to look at that container.',
       if (id != null) for (final n in page.live.notes(id).take(3)) 'Note: $n',
+      // The whole network's verdict (down, isolated, split, DNS, internet)
+      // on every device up close while it is not all fine.
+      if (id != null && !poster && page.crate == null && st.assessment.network.level != Level.ok)
+        'Network: ${st.assessment.network.title}. ${_plain(st.assessment.network.detail)}',
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (object.ownership == 'buy') page.priceLine(object),
@@ -2648,6 +2652,7 @@ class _InfoCard extends StatelessWidget {
                           ),
                         ),
                   if (!poster) ReadoutStrip(readouts),
+                  if (!poster && report != null && page.crate == null) ReadoutStrip(networkOf(report)),
                   for (final l in lines)
                     Text(
                       l,

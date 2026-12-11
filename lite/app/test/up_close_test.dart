@@ -78,4 +78,32 @@ void main() {
     await show('battery');
     expect(find.text('On battery'), findsOneWidget);
   });
+
+  test("a device's network up close: router, DNS, internet, tailnet; a router that ignores checks while the internet works is quiet, not a problem", () {
+    Report dev(List<Reading> rs) => Report(id: 'pixel', name: 'pixel', kind: 'android', time: DateTime.now(), readings: rs);
+    final ok = {
+      for (final x in networkOf(dev([
+        Reading(key: 'net.gateway', value: 'no answer', note: '10.172.0.1 ignores the check; the internet works through it'),
+        Reading(key: 'net.dns', value: 'answers'),
+        Reading(key: 'net.internet', value: 'reachable'),
+        Reading(key: 'ts.state', value: 'Running'),
+      ])))
+        x.label: x
+    };
+    expect(ok['ROUTER']!.value, 'QUIET');
+    expect(ok['ROUTER']!.level, Level.ok);
+    expect(ok['TAILNET']!.value, 'RUNNING');
+    final down = {
+      for (final x in networkOf(dev([
+        Reading(key: 'net.gateway', value: 'no answer', level: 'warn'),
+        Reading(key: 'net.dns', value: 'no answer', level: 'warn'),
+        Reading(key: 'net.internet', value: 'no', level: 'warn'),
+      ])))
+        x.label: x
+    };
+    expect(down['ROUTER']!.value, 'NO ANSWER');
+    expect(down['INTERNET']!.value, 'DOWN');
+    expect(down['DNS']!.level, Level.warn);
+    expect(networkOf(dev(const [])), isEmpty);
+  });
 }
