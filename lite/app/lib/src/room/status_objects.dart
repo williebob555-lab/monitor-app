@@ -36,6 +36,13 @@ List<Readout> statusReadouts(Room room, RoomLive live, RoomObject o) {
         Readout('CAN\'T REACH', '${link.lost}', level: link.lost > 0 ? Level.fault : Level.ok),
         Readout('VOLUME', '${radioBars(link.ms, lost: link.lost > 0)} OF 5'),
       ];
+    case 'charging-dock':
+      return [
+        for (final id in live.mobiles())
+          if (live.value(id, 'battery.pct') case final num pct)
+            Readout(name(id), '${pct.round()}%${live.value(id, 'battery.charging') == true ? ' CHARGING' : ''}',
+                level: pct < 20 ? Level.fault : pct < 50 ? Level.warn : Level.ok),
+      ];
   }
   return const [];
 }
@@ -90,6 +97,8 @@ int? calendarDayAt(Room room, RoomObject calendar, RoomCamera cam, double x, dou
 String? statusNote(Room room, RoomLive live, RoomObject o) => switch (o.kind) {
       'radio' when live.latency() == null => 'No other device is up to measure the links to.',
       'radio' => 'The needle is the middle round trip from this device to the others that are up. It hisses when one of them can\'t be reached or it gets slow.',
+      'charging-dock' when live.mobiles().isEmpty => 'No phone or tablet writes to the shared folder yet.',
+      'charging-dock' => 'A slot for each phone or tablet: its gauge is its battery. While one charges it stands in its slot.',
       'calendar' => 'Red days had an outage. Tap a day to see what went down.',
       'thermometer' when temperatures(devicesIn(room, live), live).isEmpty => 'No device in the room reports a temperature right now.',
       'thermometer' => 'The column stands at the hottest one. The scale is red from 80 °C.',

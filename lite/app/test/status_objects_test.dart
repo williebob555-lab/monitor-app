@@ -38,12 +38,15 @@ RoomObject _put(ShapeLibrary lib, String id, String shape, double a, double b, {
       _put(lib, 'thermometer', 'wall-thermometer', 1975, 20, z: 1250),
       _put(lib, 'calendar', 'wall-calendar', 2600, 12, z: 1150),
       _put(lib, 'radio', 'desk-radio', 2000, 200, z: 764),
+      _put(lib, 'dock', 'charging-dock', 2500, 200, z: 764),
     ]);
   final v = values ?? {
     'alpha': {'temp.cpu': 74.0},
     'laptop': {'temp.cpu': 51.0},
+    'pixel': {'battery.pct': 64.0, 'battery.charging': true},
+    'tablet': {'battery.pct': 14.0, 'battery.charging': false},
   };
-  final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id, outages: () => outages ?? _outages(), latency: () => link);
+  final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id, outages: () => outages ?? _outages(), latency: () => link, mobiles: () => ['pixel', 'tablet']);
   return (room, live);
 }
 
@@ -151,6 +154,21 @@ void main() {
     expect(signsIn(room, live).singleWhere((s) => s.kind == SignKind.radio).object.id, 'radio');
   });
 
+  test('the charging dock: a gauge per phone or tablet, the device standing in its slot while it charges', () {
+    final lib = _lib();
+    final (room, live) = _scene(lib);
+    final dock = room.objects.firstWhere((o) => o.kind == 'charging-dock');
+    final signs = signsIn(room, live).where((s) => s.kind == SignKind.dock).toList();
+    expect(signs.map((s) => '${s.device} ${s.value} ${s.on} ${s.slot}'), ['pixel 64.0 true 0', 'tablet 14.0 false 1']);
+    expect(signs.first.moves, isTrue);
+    final solids = [for (final (o, x) in signSolids(room, signs, 0.3)) if (o == dock) x];
+    // Pixel: gauge, sweep, light, the phone and its screen; tablet: a red gauge.
+    expect(solids.length, 6);
+    expect(solids.last.ramp, 'red');
+    expect(statusReadouts(room, live, dock).map((r) => '${r.label} ${r.value} ${r.level.name}'), ['PIXEL 64% CHARGING ok', 'TABLET 14% fault']);
+    expect(statusFaces(room, live, spin: 0.2, turnedLeft: (_) => false).where((x) => x.$1.id == 'dock'), isNotEmpty);
+  });
+
   final out = Platform.environment['STATUS_SHOT'];
   testWidgets('review pictures of the status objects', skip: out == null, (tester) async {
     await tester.runAsync(Textures.loadAll);
@@ -163,13 +181,16 @@ void main() {
       final thermo = _put(lib, 'thermometer', 'wall-thermometer', 20, 2750, z: 1250, rot: 90);
       final calendar = _put(lib, 'calendar', 'wall-calendar', 12, 3200, z: 1150, rot: 90);
       final radio = _put(lib, 'radio', 'desk-radio', 1700, 180, z: 764);
-      real.objects.addAll([thermo, calendar, radio]);
+      final dock = _put(lib, 'dock', 'charging-dock', 140, 570, z: 764, rot: 90);
+      real.objects.addAll([thermo, calendar, radio, dock]);
       room = real;
       final v = {
         'd8fea3c0a082': {'temp.cpu': 74.0},
         'ebad35097c54': {'temp.cpu': 51.0},
+        'pixel': {'battery.pct': 64.0, 'battery.charging': true},
+        'tablet': {'battery.pct': 14.0, 'battery.charging': false},
       };
-      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop', outages: _outages, latency: () => (ms: Platform.environment['STATUS_HISS'] != null ? 240.0 : 34.0, lost: Platform.environment['STATUS_HISS'] != null ? 1 : 0));
+      live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (id) => id == 'd8fea3c0a082' ? 'alpha' : 'laptop', outages: _outages, mobiles: () => ['pixel', 'tablet'], latency: () => (ms: Platform.environment['STATUS_HISS'] != null ? 240.0 : 34.0, lost: Platform.environment['STATUS_HISS'] != null ? 1 : 0));
     }
     const dpr = 2.0, w = 640.0, h = 560.0;
     tester.view.physicalSize = const Size(w * dpr, h * dpr);

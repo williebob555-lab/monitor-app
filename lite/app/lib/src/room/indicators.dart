@@ -44,8 +44,16 @@ import 'scene.dart';
 /// calendar of this month whose days stand out as red squares where
 /// something was down (power off the mains, a device no one heard from, a
 /// container stopped), today raised in blue, or blinking red while
-/// something is down now.
-enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo, calendar }
+/// something is down now; `dock`, a desk charging dock with a slot for
+/// each phone or tablet: a gauge in front of the slot as full as its
+/// battery (green, amber under 50 %, red under 20 %), and while it charges
+/// the device stands in its slot with its screen lit and a light beside
+/// the gauge.
+enum SignKind { ups, jar, zzz, smoke, note, fan, heat, packets, capsule, battery, radio, wilt, thermo, calendar, dock }
+
+/// The charging dock's slots: how many, and where each one's middle is
+/// across (mm from the dock's middle, as you face it).
+const dockSlots = [-62.0, 62.0];
 
 /// A calendar page: the weekday of the 1st (0 Sunday), today (1-based, 0
 /// when the page is not this month), and each day's state: 0 nothing, 1
@@ -105,7 +113,7 @@ class Sign {
   bool get moves => switch (kind) {
         SignKind.jar || SignKind.note => false,
         SignKind.calendar => month!.days.contains(2),
-        SignKind.ups || SignKind.battery || SignKind.thermo => on,
+        SignKind.ups || SignKind.battery || SignKind.thermo || SignKind.dock => on,
         _ => true,
       };
 }
@@ -164,6 +172,13 @@ List<Sign> signsIn(Room room, RoomLive live) {
   for (final o in radios) {
     final what = '${o.kind} ${o.shape ?? ''}';
     if (o.kind == 'calendar') out.add(Sign(o, '', SignKind.calendar, month: monthPage(live.outages(), DateTime.now())));
+    if (o.kind == 'charging-dock') {
+      for (final (i, id) in live.mobiles().take(dockSlots.length).indexed) {
+        final pct = _num(live.value(id, 'battery.pct'));
+        if (pct == null) continue;
+        out.add(Sign(o, id, SignKind.dock, value: pct.clamp(0, 100), on: live.value(id, 'battery.charging') == true, slot: i));
+      }
+    }
     if (o.kind == 'thermometer' && hottest != null) {
       out.add(Sign(o, hottest.id, SignKind.thermo, value: hottest.c, on: hottest.c >= hotPulse, text: '${hottest.c.round()} °C'));
     }
@@ -357,6 +372,23 @@ List<(RoomObject, SignSolid)> signSolids(Room room, List<Sign> signs, double t, 
             _ => ('grey', 13, 2.0),
           };
           add(g.at(x, calendarFace + depth / 2, calendarSquare.$1, depth, calendarSquare.$2, z: z - calendarSquare.$2 / 2), ramp, step);
+        }
+      case SignKind.dock:
+        // The gauge in the window in front of the slot: as full as the
+        // battery; while charging a sweep runs up it, the light by it is
+        // on, and the device stands in its slot with its screen lit.
+        final x = dockSlots[s.slot], pct = s.value!;
+        final colour = pct < 20 ? 'red' : pct < 50 ? 'amber' : 'green';
+        const window = 64.0;
+        final fill = math.max(4.0, window * pct / 100);
+        add(g.at(x - 8 - window / 2 + fill / 2, 53.5, fill, 3, 12, z: 12), colour, 3, glow: true);
+        if (s.on) {
+          final sweep = (t * fill).clamp(0.0, fill - 4);
+          add(g.at(x - 8 - window / 2 + sweep + 2, 54.5, 4, 3, 12, z: 12), colour, 4, glow: true);
+          add(g.at(x + 37, 50.5, 8, 3, 8, z: 14), 'green', 4, glow: true);
+          // The phone or tablet itself, upright on the pad against the back.
+          add(g.at(x, -28, 78, 9, 148, z: 39), 'grey', 1);
+          add(g.at(x, -28 + 5, 70, 1, 134, z: 46), 'blue', 3, glow: true);
         }
       case SignKind.wilt:
         // Brown leaves dropping off the plant to the floor.

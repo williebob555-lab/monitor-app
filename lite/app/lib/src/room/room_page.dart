@@ -81,6 +81,7 @@ RoomLive liveFrom(AppState st) => RoomLive(
       latency: () => linkOf(st.reports[st.host.id], (id) => st.statusOf(id)?.fresh == true),
       seen: (id, level) => Acks.levelSeen(st.folder.exists ? st.folder.root : null, id, level),
       outages: () => _outages(st),
+      mobiles: () => [for (final r in st.reports.values) if (r.kind == 'android') r.id]..sort((a, b) => (st.names[a] ?? a).compareTo(st.names[b] ?? b)),
     );
 
 /// This month's and last month's outages from every device's events,
