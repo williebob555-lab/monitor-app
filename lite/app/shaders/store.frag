@@ -140,11 +140,11 @@ vec4 shade() {
   float day = frag_info.settings.x > 0.5 ? 1.0 : 0.0;
   vec3 key_dir = normalize(vec3(0.38, 0.76, 1.0));
   vec3 key_tint = vec3(1.0, 0.86, 0.64);
-  float key_power = mix(0.50, 1.0, day);
+  float key_power = mix(0.55, 1.0, day);
   vec3 sky = vec3(0.60, 0.68, 1.0);
   vec3 bounce = vec3(0.92, 0.72, 0.58);
   vec3 fill_tint = mix(bounce, sky, clamp(n.z * 0.5 + 0.5, 0.0, 1.0));
-  float fill_level = mix(0.40, 0.50, day);
+  float fill_level = mix(0.44, 0.50, day);
   float key = max(dot(n, key_dir), 0.0);
   float amb = fill_level * under;
   vec3 light = vec3(0.0);
