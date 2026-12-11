@@ -16,7 +16,6 @@ import 'package:monitor_lite/src/map_view.dart' show NetworkMap;
 import 'package:monitor_lite/src/room/panel_art.dart';
 import 'package:monitor_lite/src/room/palette.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
-import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_lite/src/room/scene.dart';
 import 'package:monitor_lite/src/room/shapes.dart';
 import 'package:monitor_lite/src/setup_page.dart';

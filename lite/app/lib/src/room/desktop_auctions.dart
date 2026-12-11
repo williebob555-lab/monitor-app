@@ -51,12 +51,14 @@ ${listings.map((r) => '- ${r.title} | ${r.price} | ${r.bids} bids | ${r.buyNow ?
 
 List<AuctionListing> readAuctionRows(String response) {
   final raw = jsonDecode(response);
-  if (raw is! List || raw.length > 40)
+  if (raw is! List || raw.length > 40) {
     throw const FormatException('Expected at most one page of auctions.');
+  }
   final rows = <AuctionListing>[];
   for (final value in raw) {
-    if (value is! Map<String, dynamic>)
+    if (value is! Map<String, dynamic>) {
       throw const FormatException('Invalid auction row.');
+    }
     String field(String name, [String fallback = 'Unknown']) {
       final text = value[name]?.toString().trim();
       return text == null || text.isEmpty ? fallback : text;

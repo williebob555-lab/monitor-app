@@ -79,8 +79,9 @@ class _MonitorDesktopState extends State<MonitorDesktop> {
   String? _hostId, _scrapeMessage, _linkMessage, _copyMessage;
 
   void _select(_Tool? tool, {bool close = false}) {
-    if (_active == _Tool.terminal && tool != _Tool.terminal)
+    if (_active == _Tool.terminal && tool != _Tool.terminal) {
       widget.endTerminal();
+    }
     setState(() {
       if (close) _tasks.remove(_active);
       if (tool != null) _tasks.add(tool);
@@ -127,12 +128,13 @@ class _MonitorDesktopState extends State<MonitorDesktop> {
     } catch (_) {
       opened = false;
     }
-    if (mounted)
+    if (mounted) {
       setState(
         () => _linkMessage = opened
             ? null
             : 'Could not open ${uri.scheme == 'file' ? 'the sync folder' : uri.host}.',
       );
+    }
   }
 
   Widget _paragraph(String value) =>
@@ -304,11 +306,12 @@ class _MonitorDesktopState extends State<MonitorDesktop> {
                   await Clipboard.setData(
                     ClipboardData(text: run.chatGptPrompt),
                   );
-                  if (mounted)
+                  if (mounted) {
                     setState(
                       () => _copyMessage =
                           'Copied. Paste into ChatGPT to start the review.',
                     );
+                  }
                 },
               ),
               _Button(
