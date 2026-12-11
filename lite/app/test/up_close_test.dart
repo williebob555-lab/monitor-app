@@ -161,4 +161,40 @@ void main() {
     final ok = [at(0), at(320), at(650)];
     expect(rateOf(ok.last, recent: ok).single.level, Level.ok);
   });
+
+  test('a container up close adds answer time, restarts and usual memory; a poster sums its containers', () {
+    final pihole = _thing('ctr-a-pihole', type: 'container', [
+      Reading(key: 'ct.state', value: 'running'),
+      Reading(key: 'ct.health', value: 'healthy'),
+      Reading(key: 'ct.cpu', value: 0.3),
+      Reading(key: 'ct.mem', value: 23.2),
+      Reading(key: 'ct.httpMs', value: 1),
+    ]);
+    final learned = PatternsFile(DateTime.now(), const [
+      Pattern(key: 'ct.mem.usual', group: 'Container', text: 'Memory is usually 22 MB', value: 21.7, unit: 'MB', hours: 342),
+      Pattern(key: 'ct.restarts', group: 'Container', text: 'Not restarted in 7 days', value: 0, unit: '/day', hours: 168),
+    ]);
+    final x = {for (final r in containerExtrasOf(pihole, learned)) r.label: r};
+    expect(x['ANSWERS IN']!.value, '1 MS');
+    expect(x['RESTARTS']!.value, 'NONE IN 7 D');
+    expect(x['USUALLY']!.value, '22 MB');
+    final flappy = PatternsFile(DateTime.now(), const [Pattern(key: 'ct.restarts', group: 'Container', text: '', value: 3, hours: 168)]);
+    expect(containerExtrasOf(pihole, flappy).singleWhere((r) => r.label == 'RESTARTS').value, '3 A DAY');
+    expect(containerExtrasOf(pihole, flappy).singleWhere((r) => r.label == 'RESTARTS').level, Level.warn);
+
+    final sick = _thing('ctr-a-files', type: 'container', [
+      Reading(key: 'ct.state', value: 'running'),
+      Reading(key: 'ct.health', value: 'unhealthy'),
+      Reading(key: 'ct.cpu', value: 1.2),
+      Reading(key: 'ct.mem', value: 40.0),
+    ]);
+    final stopped = _thing('ctr-a-caddy', type: 'container', [Reading(key: 'ct.state', value: 'exited')]);
+    final p = {for (final r in posterSummaryOf([pihole, sick, stopped])) r.label: r};
+    expect(p['RUNNING']!.value, '2 OF 3');
+    expect(p['RUNNING']!.level, Level.fault);
+    expect(p['UNHEALTHY']!.value, '1');
+    expect(p['CPU']!.value, '1.5%');
+    expect(p['MEMORY']!.value, '63 MB');
+    expect(containersOf([Thing(pihole, 'a'), Thing(sick, 'b')], 'a').single.id, 'ctr-a-pihole');
+  });
 }

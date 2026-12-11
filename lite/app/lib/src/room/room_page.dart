@@ -2655,6 +2655,8 @@ class _InfoCard extends StatelessWidget {
                           ),
                         ),
                   if (!poster) ReadoutStrip(readouts),
+                  if (page.crate != null && report != null) ReadoutStrip(containerExtrasOf(report, patternsAt(st.dirOf(report.id)))),
+                  if (poster && id != null) ReadoutStrip(posterSummaryOf(containersOf(st.things.values, id))),
                   if (!poster && report != null && page.crate == null) ReadoutStrip([...networkOf(report), ...rateOf(report, recent: st.live[report.id] ?? const [])]),
                   if (!poster && id != null && page.crate == null) ReadoutStrip(drivesOf(disksOf(st.things.values, id))),
                   for (final l in lines)

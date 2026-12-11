@@ -170,6 +170,48 @@ List<Readout> rateOf(Report r, {List<Report> recent = const []}) {
   return [Readout('UPDATES', said)];
 }
 
+/// More about a container up close, from what its computer learned about
+/// it (`things/<ct>/patterns.json`): restarts a day and its usual memory
+/// (Wilson 2026-12-11 "Docker detail ... on the posters"; monitor only,
+/// nothing here starts, stops or restarts anything).
+List<Readout> containerExtrasOf(Report ct, PatternsFile? learned) {
+  final out = <Readout>[];
+  if (_r(ct, 'ct.httpMs')?.value case final num ms) out.add(Readout('ANSWERS IN', '${ms.round()} MS', level: ms > 1000 ? Level.warn : Level.ok));
+  for (final p in learned?.patterns ?? const <Pattern>[]) {
+    if (p.key == 'ct.restarts' && p.value != null) {
+      final v = p.value!;
+      out.add(Readout('RESTARTS', v == 0 ? 'NONE IN ${(p.hours / 24).round()} D' : '${v < 1 ? v.toStringAsFixed(1) : v.round()} A DAY',
+          level: v >= 1 ? Level.warn : Level.ok));
+    }
+    if (p.key == 'ct.mem.usual' && p.value != null) out.add(Readout('USUALLY', '${p.value!.round()} MB'));
+  }
+  return out;
+}
+
+/// A computer's containers on its poster, in one line of cells: how many
+/// run, how many are healthy, their CPU and memory together.
+List<Readout> posterSummaryOf(Iterable<Report> containers) {
+  final cs = containers.toList();
+  if (cs.isEmpty) return const [];
+  final running = cs.where((c) => _r(c, 'ct.state')?.value == 'running').length;
+  final unhealthy = cs.where((c) => _r(c, 'ct.health')?.value == 'unhealthy').length;
+  var cpu = 0.0, mem = 0.0;
+  for (final c in cs) {
+    if (_r(c, 'ct.cpu')?.value case final num v) cpu += v;
+    if (_r(c, 'ct.mem')?.value case final num v) mem += v;
+  }
+  return [
+    Readout('RUNNING', '$running OF ${cs.length}', level: running == cs.length ? Level.ok : Level.fault),
+    if (unhealthy > 0) Readout('UNHEALTHY', '$unhealthy', level: Level.fault),
+    Readout('CPU', '${cpu.toStringAsFixed(1)}%'),
+    Readout('MEMORY', '${mem.round()} MB'),
+  ];
+}
+
+/// The containers [host] runs ([things] as AppState keeps them).
+Iterable<Report> containersOf(Iterable<Thing> things, String host) =>
+    things.where((t) => t.host == host && t.report.node?.type == 'container').map((t) => t.report);
+
 /// The address to open a container's own page at from this device: its
 /// `ct.url`, with a loopback host swapped for [hostIp], its computer's
 /// tailnet address (127.0.0.1 on wc-alpha is not 127.0.0.1 here); null
