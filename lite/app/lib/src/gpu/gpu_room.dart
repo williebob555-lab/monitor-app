@@ -132,6 +132,7 @@ class GpuRoomRenderer {
   String? _meshKey;
   gpu.DeviceBuffer? _vertices;
   gpu.Texture? _atlas, _atlasImage, _heights, _noCoverImage;
+  String? _atlasKey;
   ByteData? _fragInfo;
 
   /// The mesh drawn; [key] names what it was built from (the room's
@@ -145,6 +146,15 @@ class GpuRoomRenderer {
     _vertices = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(mesh.vertices));
     // The atlas as an image texture; until it is ready (a few frames),
     // a host-written copy, whose failure doesn't count against the GPU.
+    // The same pictures in the same places (a thing moved): keep the
+    // uploaded atlas.
+    final keep = _atlasImage != null && _atlasKey == mesh.atlasKey;
+    _atlasKey = mesh.atlasKey;
+    if (keep) {
+      _heights = null;
+      _fragInfo = _packLights(mesh);
+      return;
+    }
     _atlasImage = null;
     try {
       final atlas = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, atlasSize, atlasSize);
@@ -153,7 +163,10 @@ class GpuRoomRenderer {
     } catch (e) {
       _atlas = null;
     }
-    _imageTexture(mesh.atlas, atlasSize, atlasSize).then((t) {
+    // A moment later, and only if this mesh is still the one drawn (while
+    // something is dragged, or pictures arrive, meshes follow each other
+    // fast; each upload is 16 MB).
+    Future<void>.delayed(const Duration(milliseconds: 250)).then((_) => identical(_mesh, mesh) ? _imageTexture(mesh.atlas, atlasSize, atlasSize) : null).then((t) {
       if (t == null || !identical(_mesh, mesh)) return;
       try {
         _atlasImage = t.mipLevelCount > 1 ? _oneLevel(t) : t;

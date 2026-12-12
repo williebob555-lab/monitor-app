@@ -46,7 +46,11 @@ class GpuLight {
 
 /// The room ready for the GPU.
 class GpuMesh {
-  GpuMesh._(this.vertices, this.triangles, this.glass, this.atlas, this.lights, this.owners, this.room, this.footprints);
+  GpuMesh._(this.vertices, this.triangles, this.glass, this.atlas, this.lights, this.owners, this.room, this.footprints, this.atlasKey);
+
+  /// What is in [atlas] and where: two meshes with the same key have the
+  /// same atlas (moving a thing doesn't change it), so it is uploaded once.
+  final String atlasKey;
 
   final Float32List vertices;
   final int triangles, glass;
@@ -174,7 +178,7 @@ class GpuMesh {
       b.owner = o;
       b.face(f, px('cyan', 4), paint: (4, (1.0, 1.0), (0, 0, 1, 1)));
     }
-    return GpuMesh._(b.done(), b.triangles, b.triangles - opaque, b.atlas.bake(), lights, owners, (l, r, h), footprints);
+    return GpuMesh._(b.done(), b.triangles, b.triangles - opaque, b.atlas.bake(), lights, owners, (l, r, h), footprints, b.atlas.key);
   }
 
   /// A paper price tag, as the CPU renderer hangs it (RoomPainter
@@ -461,6 +465,8 @@ class _Builder {
 class _Atlas {
   final rects = <String, (int, int, int, int)>{};
   int _x = 0, _y = 0, _row = 0;
+
+  String get key => [for (final e in rects.entries) '${e.key}=${e.value}'].join('|');
   final _rows = <(int, int, int, int, Uint8List)>[];
 
   /// Adds [w] x [h] pixels [src] (RGBA) under [key]; [wrap] for tiling
