@@ -534,4 +534,4 @@ From lite/app, run flutter test test/desktop_inventory_test.dart test/inventory_
 
 The desktop inventory suite clicks the drawn jacket, each end and an individual plug to verify that the corresponding editor opens. Set CABLE_BUILDER_SHOT or INVENTORY_WINDOW_SHOT to a PNG path to capture the live cable editor or the inventory window.
 
-The inventory desktop test loads bundled equipment models, matches an inventory item through a saved room placement, checks a unique catalog-name match, and opens the enlarged model from its thumbnail.
+The inventory model-preview suite (flutter test test/inventory_model_preview_test.dart) loads bundled equipment models, matches an inventory item through a saved room placement, checks a unique catalog-name match, and opens the enlarged model from its thumbnail.
