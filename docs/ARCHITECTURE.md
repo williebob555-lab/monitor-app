@@ -443,3 +443,9 @@ Windows and Linux peers run as a system service. `Program.cs` parses `NodeOption
 - Local-AI model/runtime selection and resource budgets.
 - Advanced retention rollups.
 - Final rendering technology and game-like polish.
+
+## Desktop inventory (Monitor App 2.x)
+
+The desktop window and the overview open the same inventory gallery over ModelStore. Linked product descriptions supplement item search. Kind, state and connector requirements combine with search. The connection filter uses the connector library and connection checker for a direct path or a single owned, two-ended cable. It displays incomplete evidence as specs needed. A connector match on a cable checks that end alone.
+
+Cable records use existing properties for length, color, and modifiers and mark each port with its cable end. Each end holds a list of independent connectors. The interactive editor shows a shortened diagram. Photographs selected by the user are stored locally by inventory item ID. The gallery uses uncropped thumbnails and the photo viewer uses the original.
