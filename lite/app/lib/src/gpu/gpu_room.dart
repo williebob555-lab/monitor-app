@@ -27,15 +27,22 @@ class GpuRoomRenderer {
   static Future<GpuRoomRenderer?> load() async {
     try {
       final lib = await gpu.ShaderLibrary.fromAsset('build/shaderbundles/room.shaderbundle');
-      if (lib == null) return null;
+      if (lib == null) {
+        whyNot = 'no shader library';
+        return null;
+      }
       final r = GpuRoomRenderer._(lib);
       r._setUp();
       return r;
     } catch (e) {
       debugPrint('GPU room: not available ($e)');
+      whyNot = '$e'.split('\n').first;
       return null;
     }
   }
+
+  /// Why [load] gave no renderer, for the device log.
+  static String? whyNot;
 
   final gpu.ShaderLibrary _lib;
   late final gpu.RenderPipeline _pipeline, _plainPipeline, _flatPipeline, _idPipeline, _heightPipeline, _outlinePipeline, _copyPipeline;
