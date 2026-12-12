@@ -41,6 +41,21 @@ Map<String, Object?> port(
 };
 
 void main() {
+  var loadedFonts = false;
+  Future<void> loadScreenshotFonts(WidgetTester tester) async {
+    if (loadedFonts) return;
+    await tester.runAsync(() async {
+      for (final (font, path) in [
+        ('Inter', 'assets/fonts/Inter-Regular.ttf'),
+        ('MonitorTerminal', 'assets/fonts/MonitorTerminal.ttf'),
+        ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+      ]) {
+        await (FontLoader(font)..addFont(rootBundle.load(path))).load();
+      }
+    });
+    loadedFonts = true;
+  }
+
   late Directory root;
   late ModelStore store;
   setUp(() {
@@ -171,19 +186,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final capture = GlobalKey();
     final screenshot = Platform.environment['CABLE_BUILDER_SHOT'];
-    if (screenshot != null) {
-      await tester.runAsync(() async {
-        await (FontLoader(
-          'Inter',
-        )..addFont(rootBundle.load('assets/fonts/Inter-Regular.ttf'))).load();
-        await (FontLoader(
-          'MonitorTerminal',
-        )..addFont(rootBundle.load('assets/fonts/MonitorTerminal.ttf'))).load();
-        await (FontLoader(
-          'MaterialIcons',
-        )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-      });
-    }
+    if (screenshot != null) await loadScreenshotFonts(tester);
     await tester.pumpWidget(
       MaterialApp(
         theme: screenshot == null ? null : ThemeData(fontFamily: 'Inter'),
@@ -383,16 +386,7 @@ void main() {
     await tester.binding.setSurfaceSize(
       screenshot == null ? const Size(900, 760) : const Size(1280, 800),
     );
-    if (screenshot != null) {
-      await tester.runAsync(() async {
-        await (FontLoader(
-          'MonitorTerminal',
-        )..addFont(rootBundle.load('assets/fonts/MonitorTerminal.ttf'))).load();
-        await (FontLoader(
-          'MaterialIcons',
-        )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-      });
-    }
+    if (screenshot != null) await loadScreenshotFonts(tester);
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final host = await tester.runAsync(LocalHost.load);
     host!.folder = root.path;
@@ -459,10 +453,8 @@ void main() {
         ),
       ),
     );
-    await tester.runAsync(() async {
-      await tester.tap(find.text('Open desktop'));
-      await tester.pumpAndSettle();
-    });
+    await tester.tap(find.text('Open desktop'));
+    await tester.pumpAndSettle();
     expect(find.byType(InventoryPage), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Studio bass'),
@@ -480,12 +472,12 @@ void main() {
       of: bass,
       matching: find.byType(ShapeThumb),
     );
-    await tester.runAsync(() async {
-      for (var i = 0; i < 100 && preview.evaluate().isEmpty; i++) {
-        await Future<void>.delayed(const Duration(milliseconds: 15));
-        await tester.pump();
-      }
-    });
+    for (var i = 0; i < 100 && preview.evaluate().isEmpty; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 15)),
+      );
+      await tester.pump();
+    }
     expect(preview, findsOneWidget);
     expect(
       tester.widget<ShapeThumb>(preview).shape.id,
