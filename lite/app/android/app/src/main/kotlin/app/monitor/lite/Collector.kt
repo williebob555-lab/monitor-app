@@ -374,9 +374,15 @@ object Collector {
         // core netcheck.dart): router, this network's DNS, public DNS, internet.
         runCatching {
             val cm = ctx.getSystemService(ConnectivityManager::class.java)
-            val under = cm.allNetworks.firstOrNull { n -> cm.getNetworkCapabilities(n)?.let {
+            // The network under the VPN, Wi-Fi or a cable before mobile data
+            // (the Pixel picked mobile first: its default route has no
+            // router, 0.0.0.0, and a check of 0.0.0.0 reached the phone
+            // itself and said "answers", 2026-12-11).
+            val nets = cm.allNetworks.filter { n -> cm.getNetworkCapabilities(n)?.let {
                 !it.hasTransport(NetworkCapabilities.TRANSPORT_VPN) && it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } == true }
-            val gw = under?.let { cm.getLinkProperties(it) }?.routes?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address }?.gateway?.hostAddress
+            val under = nets.firstOrNull { n -> cm.getNetworkCapabilities(n)?.let {
+                it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) } == true } ?: nets.firstOrNull()
+            val gw = under?.let { cm.getLinkProperties(it) }?.routes?.firstOrNull { it.isDefaultRoute && it.gateway is Inet4Address && !it.gateway!!.isAnyLocalAddress }?.gateway?.hostAddress
             val dns = cm.getLinkProperties(cm.activeNetwork)?.dnsServers?.filterIsInstance<Inet4Address>()?.mapNotNull { it.hostAddress }.orEmpty().take(3)
             val pool = Executors.newFixedThreadPool(4)
             try {
@@ -387,8 +393,12 @@ object Collector {
                 val d = pool.submit<Pair<String, Long>?> { firstAnswer(dns) { s -> dnsMs(s)?.let { s to it } } }
                 val p = pool.submit<Pair<String, Long>?> { firstAnswer(listOf("1.1.1.1", "9.9.9.9")) { s -> dnsMs(s)?.let { s to it } } }
                 val i = pool.submit<Long?> { firstAnswer(listOf("1.1.1.1", "9.9.9.9")) { h -> reachMs(h, 443, openOnly = true) } }
-                if (gw != null) { val r = g!!.get(); add("net.gateway", "Router", if (r == null) "no answer" else "answers", "Network",
-                    level = if (r == null) "warn" else null, note = if (r == null) gw else "$gw, $r ms") }
+                if (gw != null) { val r = g!!.get(); val through = i.get() != null
+                    // Many routers ignore TCP on 53, 80 and 443: silent is a
+                    // problem only when nothing gets past it either.
+                    add("net.gateway", "Router", if (r == null) "no answer" else "answers", "Network",
+                    level = if (r == null && !through) "warn" else null,
+                    note = if (r == null) (if (through) "$gw ignores the check; the internet works through it" else gw) else "$gw, $r ms") }
                 d.get().let { add("net.dns", "DNS (this network's)", if (it == null) "no answer" else "answers", "Network",
                     level = if (it == null) "warn" else null, note = if (it == null) dns.joinToString(", ").ifEmpty { "none set" } else "${it.first}, ${it.second} ms") }
                 p.get().let { add("net.dnsDirect", "DNS (public)", if (it == null) "no answer" else "answers", "Network",

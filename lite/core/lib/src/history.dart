@@ -280,7 +280,9 @@ class HistoryWriter {
       return end.isBefore(limit);
     }
 
-    for (final (kind, days) in [('detail', r.detailDays), ('hourly', r.hourlyDays), ('daily', r.dailyDays), ('patterns', r.dailyDays)]) {
+    // Learned patterns are kept for good (a line a day, a few KB a year):
+    // they are what is left of a device's history once the raw lines go.
+    for (final (kind, days) in [('detail', r.detailDays), ('hourly', r.hourlyDays), ('daily', r.dailyDays), ('patterns', 36500 * 10)]) {
       final dir = Directory('$historyDir$_sep$kind');
       if (!dir.existsSync()) continue;
       for (final e in dir.listSync().whereType<File>()) {
@@ -295,8 +297,9 @@ class HistoryWriter {
     var total = files.fold<int>(0, (a, f) => a + f.lengthSync());
     final cap = r.maxMb * 1024 * 1024;
     if (total > cap) {
-      // Oldest detail first, then oldest hourly; daily summaries go last.
-      int rank(File f) => f.path.contains('${_sep}detail$_sep') ? 0 : (f.path.contains('${_sep}hourly$_sep') ? 1 : 2);
+      // Oldest detail first, then oldest hourly, then daily summaries; learned
+      // patterns go last.
+      int rank(File f) => f.path.contains('${_sep}detail$_sep') ? 0 : (f.path.contains('${_sep}hourly$_sep') ? 1 : (f.path.contains('${_sep}patterns$_sep') ? 3 : 2));
       files.sort((a, b) {
         final c = rank(a).compareTo(rank(b));
         return c != 0 ? c : a.path.compareTo(b.path);
