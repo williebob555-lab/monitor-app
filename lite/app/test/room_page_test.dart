@@ -1029,6 +1029,12 @@ void main() {
     await tester.pump();
     final palette = find.byType(RoomPalette);
     expect(find.descendant(of: palette, matching: find.text('All')), findsOneWidget);
+    // Tiles say what each thing is to you: owned (what stands in this room),
+    // could buy (real products), virtual (generic things).
+    await tester.pump();
+    expect(find.descendant(of: palette, matching: find.byKey(const ValueKey('mark-virtual'))), findsWidgets);
+    final desk = page(tester).room.objects.firstWhere((o) => o.kind.contains('desk'));
+    expect(RoomPalette.marks.value[desk.shape ?? desk.kind]?.own, 'owned');
     expect(find.descendant(of: palette, matching: find.text('Rack gear')), findsOneWidget);
     // The tabs scroll sideways; Instruments shows only instruments.
     final tabs = find.descendant(of: find.byKey(const ValueKey('inventory-tabs')), matching: find.byType(Scrollable));
