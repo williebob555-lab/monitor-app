@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -151,5 +152,24 @@ void main() {
     await tester.pump();
     expect(find.text('Fender-style electric bass, sunburst #0'), findsOneWidget);
     await shot(tester, 'laptop-5-auctions');
+  });
+
+  test('scraper reports: only ShopGoodwill item links open; bad rows are dropped', () {
+    final (rows, dropped) = readListings(jsonEncode([
+      {'title': 'Bass', 'price': '\$20.00', 'url': 'https://shopgoodwill.com/item/123'},
+      {'title': 'Elsewhere', 'url': 'https://evil.example/item/1'},
+      {'title': 'Sneaky', 'url': 'https://user@shopgoodwill.com:444/item/2'},
+      {'title': 'No link'},
+      'junk',
+    ]));
+    expect(rows.map((r) => r.title), ['Bass', 'No link']);
+    expect(dropped, 3);
+    expect(rows.first.page.toString(), 'https://shopgoodwill.com/item/123');
+    expect(rows.last.page, isNull);
+    expect(() => readListings('{"a": 1}'), throwsFormatException);
+    final p = chatGptPrompt(rows, category: 'guitars', at: DateTime.utc(2026, 12, 12));
+    expect(p, contains('Do not bid or buy.'));
+    expect(p, contains('- Bass | \$20.00'));
+    expect(p, contains('Category: guitars'));
   });
 }
