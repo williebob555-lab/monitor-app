@@ -7,5 +7,6 @@
   "HeightFragment": {"type": "fragment", "file": "shaders/height.frag"},
   "QuadVertex": {"type": "vertex", "file": "shaders/quad.vert"},
   "OutlineFragment": {"type": "fragment", "file": "shaders/outline.frag"},
-  "CopyFragment": {"type": "fragment", "file": "shaders/copy.frag"}
+  "CopyFragment": {"type": "fragment", "file": "shaders/copy.frag"},
+  "ProbeUniformFragment": {"type": "fragment", "file": "shaders/probe_uniform.frag"}
 }

@@ -91,8 +91,18 @@ class DeskState extends State<RetroDesk> {
   (DeskWindow, int)? openMenu;
   int _serial = 0, busy = 0;
   Size size = const Size(640, 360);
-  Offset? pointer;
-  bool mousePointer = false;
+  /// Where the mouse is (art pixels, whole) and whether it is a mouse,
+  /// apart from the rest of the state: moving the pointer redraws only the
+  /// pointer, never the windows under it (Wilson 2026-12-12: "laggy").
+  final _cursor = ValueNotifier<({Offset at, bool mouse})?>(null);
+  Offset? get pointer => _cursor.value?.at;
+  bool get mousePointer => _cursor.value?.mouse ?? false;
+  void _pointerAt(Offset p, bool mouse) {
+    final at = Offset(p.dx.floorToDouble(), p.dy.floorToDouble());
+    final was = _cursor.value;
+    if (was != null && was.at == at && was.mouse == mouse) return;
+    _cursor.value = (at: at, mouse: mouse);
+  }
   final resizeHover = ValueNotifier<bool>(false);
   final _dialogs = <Widget>[];
   Timer? _clock;
@@ -115,6 +125,7 @@ class DeskState extends State<RetroDesk> {
     _clock?.cancel();
     focus.dispose();
     resizeHover.dispose();
+    _cursor.dispose();
     super.dispose();
   }
 
@@ -243,7 +254,17 @@ class DeskState extends State<RetroDesk> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) => _build(context, box.biggest));
+    // Keep the desk inside the safe area: on phones drawn edge to edge the
+    // status bar, camera cutout and gesture bar would otherwise sit on top of
+    // the taskbar and the top of windows. The margins stay desk-dark.
+    final safe = MediaQuery.paddingOf(context);
+    return ColoredBox(
+      color: W.dark,
+      child: Padding(
+        padding: safe,
+        child: LayoutBuilder(builder: (context, box) => _build(context, box.biggest)),
+      ),
+    );
   }
 
   Widget _build(BuildContext context, Size room) {
@@ -273,19 +294,15 @@ class DeskState extends State<RetroDesk> {
                     data: mq.copyWith(size: m.size, padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero, viewInsets: EdgeInsets.zero, textScaler: TextScaler.noScaling),
                     child: Listener(
                       behavior: HitTestBehavior.translucent,
-                      onPointerHover: (e) => setState(() {
-                        pointer = e.localPosition;
-                        mousePointer = true;
-                      }),
-                      onPointerMove: (e) => setState(() {
-                        pointer = e.localPosition;
-                        mousePointer = e.kind == PointerDeviceKind.mouse;
-                      }),
-                      onPointerDown: (e) => setState(() {
-                        pointer = e.localPosition;
-                        mousePointer = e.kind == PointerDeviceKind.mouse;
-                      }),
-                      child: _screen(),
+                      onPointerHover: (e) => _pointerAt(e.localPosition, true),
+                      onPointerMove: (e) => _pointerAt(e.localPosition, e.kind == PointerDeviceKind.mouse),
+                      onPointerDown: (e) => _pointerAt(e.localPosition, e.kind == PointerDeviceKind.mouse),
+                      child: Stack(clipBehavior: Clip.hardEdge, children: [
+                        // The screen on its own layer, so the pointer moving
+                        // over it neither rebuilds nor repaints it.
+                        Positioned.fill(child: RepaintBoundary(child: _screen())),
+                        _pointerLayer(),
+                      ]),
                     ),
                   ),
                 ),
@@ -325,14 +342,31 @@ class DeskState extends State<RetroDesk> {
         const Positioned.fill(child: AbsorbPointer(child: SizedBox.expand())),
         Positioned.fill(child: Center(child: ConstrainedBox(constraints: BoxConstraints(maxWidth: size.width - 4, maxHeight: size.height - 4), child: _dialogs.last))),
       ],
-      if (pointer != null && mousePointer)
-        Positioned(
-          left: pointer!.dx.floorToDouble() - (busy > 0 ? 5 : (resizeHover.value ? 6 : 0)),
-          top: pointer!.dy.floorToDouble() - (busy > 0 ? 8 : (resizeHover.value ? 6 : 0)),
-          child: IgnorePointer(child: PixelArt(pointerArt[busy > 0 ? Pointer.busy : (resizeHover.value ? Pointer.resize : Pointer.arrow)]!)),
-        ),
     ]);
   }
+
+  /// The desktop's own pixel pointer, following the mouse; rebuilt alone.
+  Widget _pointerLayer() => Positioned.fill(
+        child: IgnorePointer(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: resizeHover,
+            builder: (context, resize, _) => ValueListenableBuilder<({Offset at, bool mouse})?>(
+              valueListenable: _cursor,
+              builder: (context, c, _) {
+                if (c == null || !c.mouse) return const SizedBox.shrink();
+                final kind = busy > 0 ? Pointer.busy : (resize ? Pointer.resize : Pointer.arrow);
+                return Stack(children: [
+                  Positioned(
+                    left: c.at.dx - (busy > 0 ? 5 : (resize ? 6 : 0)),
+                    top: c.at.dy - (busy > 0 ? 8 : (resize ? 6 : 0)),
+                    child: RepaintBoundary(child: PixelArt(pointerArt[kind]!)),
+                  ),
+                ]);
+              },
+            ),
+          ),
+        ),
+      );
 
   // ---- desktop icons ----
 
@@ -371,7 +405,9 @@ class DeskState extends State<RetroDesk> {
     return Positioned.fromRect(
       key: ValueKey('win-${w.serial}'),
       rect: r,
-      child: Listener(
+      // Each window on its own layer: dragging or typing in one leaves the
+      // others' pixels alone.
+      child: RepaintBoundary(child: Listener(
         onPointerDown: (_) {
           if (active != w || windows.last != w) bringForward(w);
         },
@@ -399,7 +435,7 @@ class DeskState extends State<RetroDesk> {
               ),
           ]),
         ),
-      ),
+      )),
     );
   }
 
