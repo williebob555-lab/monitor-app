@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
@@ -226,13 +227,51 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     loadNotify();
     WidgetsBinding.instance.addObserver(this);
     host.log('open ${host.kind} app ${host.version}, folder ${host.folder}');
+    if (!_timing) SchedulerBinding.instance.addTimingsCallback(_frames);
+    _timing = true;
     host.nudge().then((_) => refresh(force: true));
     _resume();
+  }
+
+  // ---- frame times, so lag shows in the device log ----
+
+  bool _timing = false;
+  int _frameCount = 0, _slowFrames = 0;
+  Duration _worstBuild = Duration.zero, _worstRaster = Duration.zero, _worstTotal = Duration.zero;
+  DateTime _framesSince = DateTime.now();
+
+  /// Counts frames and the slow ones (over 33 ms, under 30 fps); every 5
+  /// minutes with any slow frame it logs one line, so a laggy screen is in
+  /// the log with where the time went (build = Dart/UI thread, raster =
+  /// drawing). Wilson 2026-12-12: "laggy piece of garbage".
+  void _frames(List<FrameTiming> timings) {
+    for (final t in timings) {
+      _frameCount++;
+      final total = t.totalSpan;
+      if (total > const Duration(milliseconds: 33)) _slowFrames++;
+      if (total > _worstTotal) {
+        _worstTotal = total;
+        _worstBuild = t.buildDuration;
+        _worstRaster = t.rasterDuration;
+      }
+    }
+    final now = DateTime.now();
+    final span = now.difference(_framesSince);
+    if (span < const Duration(minutes: 5)) return;
+    if (_slowFrames > 0) {
+      host.log('frames: $_frameCount in ${span.inSeconds} s, $_slowFrames slow (>33 ms), worst ${_worstTotal.inMilliseconds} ms '
+          '(build ${_worstBuild.inMilliseconds} ms, raster ${_worstRaster.inMilliseconds} ms)');
+    }
+    _frameCount = _slowFrames = 0;
+    _worstBuild = _worstRaster = _worstTotal = Duration.zero;
+    _framesSince = now;
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    if (_timing) SchedulerBinding.instance.removeTimingsCallback(_frames);
+    _timing = false;
     _timer?.cancel();
     super.dispose();
   }
