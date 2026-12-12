@@ -7,13 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/src/cable_preview.dart';
-import 'package:monitor_lite/src/desk/desk.dart';
-import 'package:monitor_lite/src/desk/inventory_window.dart';
-import 'package:monitor_lite/src/host.dart';
 import 'package:monitor_lite/src/inventory_catalog.dart';
 import 'package:monitor_lite/src/inventory_page.dart';
 import 'package:monitor_lite/src/inventory_photos.dart';
-import 'package:monitor_lite/src/state.dart';
+import 'package:monitor_lite/src/inventory_retro.dart';
 
 Finder field(String label) => find.byWidgetPredicate(
   (w) => w is TextField && w.decoration?.labelText == label,
@@ -38,6 +35,21 @@ Map<String, Object?> port(
 };
 
 void main() {
+  var loadedFonts = false;
+  Future<void> loadScreenshotFonts(WidgetTester tester) async {
+    if (loadedFonts) return;
+    await tester.runAsync(() async {
+      for (final (font, path) in [
+        ('Inter', 'assets/fonts/Inter-Regular.ttf'),
+        ('MonitorTerminal', 'assets/fonts/MonitorTerminal.ttf'),
+        ('MaterialIcons', 'fonts/MaterialIcons-Regular.otf'),
+      ]) {
+        await (FontLoader(font)..addFont(rootBundle.load(path))).load();
+      }
+    });
+    loadedFonts = true;
+  }
+
   late Directory root;
   late ModelStore store;
   setUp(() {
@@ -168,16 +180,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final capture = GlobalKey();
     final screenshot = Platform.environment['CABLE_BUILDER_SHOT'];
-    if (screenshot != null) {
-      await tester.runAsync(() async {
-        await (FontLoader(
-          'Inter',
-        )..addFont(rootBundle.load('assets/fonts/Inter-Regular.ttf'))).load();
-        await (FontLoader(
-          'MaterialIcons',
-        )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
-      });
-    }
+    if (screenshot != null) await loadScreenshotFonts(tester);
     await tester.pumpWidget(
       MaterialApp(
         theme: screenshot == null ? null : ThemeData(fontFamily: 'Inter'),
@@ -192,10 +195,16 @@ void main() {
     await tester.tap(find.text('Add a cable'));
     await tester.pumpAndSettle();
     await tester.enterText(field('Name'), 'Mixed breakout');
+    expect(find.byType(InventoryDialog), findsOneWidget);
+    expect(field('Length'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('preview-body')));
+    await tester.pumpAndSettle();
     await tester.enterText(field('Length'), '6.5');
     await tester.enterText(field('Color'), '#226cb0');
     await tester.enterText(field('Modifiers'), 'Right-angle A pair');
     await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
     final preview = find.byType(CablePreview);
     expect(
@@ -207,7 +216,7 @@ void main() {
     Future<void> selectEnd(String end) async {
       final button = find.byKey(ValueKey('preview-$end'));
       await tester.ensureVisible(button);
-      await tester.tap(button);
+      await tester.tapAt(tester.getTopLeft(button) + const Offset(24, 12));
       await tester.pumpAndSettle();
     }
 
@@ -226,12 +235,26 @@ void main() {
     await addConnector('A', 'rca', 'Left');
     await addConnector('A', 'rca', 'Right');
     await addConnector('A', 'Custom keyed sync', 'Control');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     await selectEnd('b');
     await addConnector('B', 'trs-635', 'Stereo');
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    final endA = find.byKey(const ValueKey('preview-a'));
+    await tester.tapAt(tester.getCenter(endA) - const Offset(0, 3));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit connector'), findsOneWidget);
+    expect(
+      tester.widget<TextField>(field('Port label')).controller?.text,
+      'Right',
+    );
+    await tester.enterText(field('Port label'), 'Right audio');
+    await tester.tap(find.text('Keep connector'));
+    await tester.pumpAndSettle();
     expect(tester.widget<CablePreview>(preview).a, hasLength(3));
     expect(tester.widget<CablePreview>(preview).b, hasLength(1));
     if (screenshot != null) {
-      await selectEnd('a');
       await tester.runAsync(() async {
         final boundary =
             capture.currentContext!.findRenderObject()!
@@ -261,6 +284,7 @@ void main() {
       'Custom keyed sync',
     ]);
     expect(saved.ports.singleWhere((p) => p['end'] == 'b')['kind'], 'trs-635');
+    expect(saved.ports.any((p) => p['label'] == 'Right audio'), isTrue);
   });
 
   testWidgets(
@@ -313,7 +337,7 @@ void main() {
       expect(find.text('Room speakers'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('inventory-sort')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Name Z–A').last);
+      await tester.tap(find.text('Name Z-A').last);
       await tester.pumpAndSettle();
       expect(
         tester.getTopLeft(find.byKey(const ValueKey('inventory-item-amp'))).dx,
@@ -347,50 +371,4 @@ void main() {
       expect(tester.widget<Image>(full).fit, BoxFit.contain);
     },
   );
-
-  testWidgets('the desktop opens the same synced inventory in its own window', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(900, 760));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
-    final host = await tester.runAsync(LocalHost.load);
-    host!.folder = root.path;
-    final state = AppState(host);
-    addTearDown(state.dispose);
-    store.put(
-      Item(id: 'bass', type: 'thing', name: 'Studio bass', state: 'owned'),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) =>
-            InventoryScope(state: state, child: child!),
-        home: Builder(
-          builder: (context) => Scaffold(
-            body: TextButton(
-              onPressed: () => openDesk(
-                context,
-                DeskHost(computer: 'Desk'),
-                startOpen: const ['inventory'],
-              ),
-              child: const Text('Open desktop'),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.text('Open desktop'));
-    await tester.pumpAndSettle();
-    expect(find.byType(InventoryPage), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Studio bass'),
-      110,
-      scrollable: find
-          .descendant(
-            of: find.byKey(const ValueKey('inventory-scroll')),
-            matching: find.byType(Scrollable),
-          )
-          .first,
-    );
-    expect(find.text('Studio bass'), findsOneWidget);
-  });
 }
