@@ -23,6 +23,7 @@ dependencies:
   pinenacl: ^0.6.0
   url_launcher: ^6.3.3
   xterm: ^4.0.0
+  flutter_inappwebview: ^6.1.5
 
 dev_dependencies:
   flutter_test:

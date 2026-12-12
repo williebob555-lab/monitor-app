@@ -7,8 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_lite/src/desk/apps.dart';
+import 'package:monitor_lite/src/desk/browser.dart';
 import 'package:monitor_lite/src/desk/desk.dart';
 import 'package:monitor_lite/src/desk/desktop.dart';
+import 'package:monitor_lite/src/desk/retro.dart';
 import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_core/monitor_core.dart';
 
@@ -88,7 +90,7 @@ void main() {
     // Places opens from the Start menu.
     await tester.tap(find.text('Places').last);
     await tester.pump();
-    expect(find.text('Music store'), findsOneWidget);
+    expect(find.text('Music store'), findsWidgets);
     await shot(tester, 'laptop-3-places');
 
     // Terminal without a reachable computer says why, in a message box.
@@ -171,5 +173,30 @@ void main() {
     expect(p, contains('Do not bid or buy.'));
     expect(p, contains('- Bass | \$20.00'));
     expect(p, contains('Category: guitars'));
+  });
+
+  testWidgets('links open in the desktop\'s own Web Browser window', (tester) async {
+    inAppBrowser = () => true;
+    browserEngine = (start, view) => ColoredBox(color: const Color(0xFFFFFFFF), child: Padding(padding: const EdgeInsets.all(8), child: RText('page $start', key: const ValueKey('page'))));
+    addTearDown(() => inAppBrowser = () => false);
+    await boot(tester, const Size(1400, 900), 1, open: ['auctions']);
+    final st = tester.state<AuctionsViewState>(find.byType(AuctionsView));
+    st.show([Listing({'title': 'Vintage bass amp head', 'price': '\$45.00', 'bids': '3', 'time_left': '2h 10m', 'url': 'https://shopgoodwill.com/item/287001234'})], file: 'amplifiers.json');
+    await tester.pump();
+    await tester.tap(find.text('Vintage bass amp head'));
+    await tester.pump(const Duration(milliseconds: 400)); // past the double-tap wait
+    await tester.tap(find.text('Open item'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+    expect(find.byWidgetPredicate((w) => w is RText && w.text == 'page https://shopgoodwill.com/item/287001234'), findsOneWidget);
+    expect(find.text('Web Browser'), findsWidgets);
+    final browser = tester.state<DeskState>(find.byType(RetroDesk)).windows.where((w) => w.app.id == 'browser').single;
+    // A second link goes to the same window.
+    await browse(tester.state<DeskState>(find.byType(RetroDesk)), Uri.https('chatgpt.com', '/'), external: (_) async => false);
+    await tester.pumpAndSettle();
+    expect(tester.state<DeskState>(find.byType(RetroDesk)).windows.where((w) => w.app.id == 'browser').single, same(browser));
+    expect((browser.data['view'] as BrowserViewState).url.host, 'chatgpt.com');
+    await shot(tester, 'laptop-6-browser');
   });
 }

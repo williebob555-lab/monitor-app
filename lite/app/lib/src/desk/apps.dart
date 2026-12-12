@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../remote/session.dart';
 import '../remote/terminal.dart';
 import '../room/up_close.dart';
+import 'browser.dart';
 import 'desktop.dart';
 import 'icons.dart';
 import 'retro.dart';
@@ -236,6 +237,10 @@ String _sq(String s) => "'${s.replaceAll("'", "'\\''")}'";
 
 /// The desktop's programs, in Start menu order.
 List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
+      // Places as icons of their own (Wilson 2026-12-12: "go to the room,
+      // store, etc through icons"); the room you are in zooms out to it.
+      for (final p in host.places.take(4))
+        DeskApp(id: 'place-${p.id}', title: p.name, icon: p.icon, action: host.goTo == null ? null : (d) => host.goTo!(p), build: (_, _) => const SizedBox()),
       DeskApp(id: 'system', title: host.computer, icon: DeskIcon.system, size: const Size(300, 250), build: (d, w) => _SystemView(host)),
       DeskApp(id: 'places', title: 'Places', icon: DeskIcon.places, size: const Size(330, 200), build: (d, w) => _PlacesView(host)),
       DeskApp(
@@ -280,6 +285,16 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
             DeskMenuItem('Its command...', () => _askSetting(d, settings, 'surplusCmd', 'Command (e.g. .venv/bin/surplus-intel)', settings.surplusCmd)),
           ]),
         ],
+      ),
+      DeskApp(
+        id: 'browser',
+        title: 'Web Browser',
+        icon: DeskIcon.browser,
+        size: const Size(560, 380),
+        single: false,
+        // Where pages can't open inside the app, the icon opens the real browser.
+        action: inAppBrowser() ? null : (d) => launchBrowser(Uri.https('shopgoodwill.com', '/')),
+        build: (d, w) => BrowserView(desk: d, win: w),
       ),
       DeskApp(id: 'files', title: 'Files', icon: DeskIcon.files, size: const Size(440, 300), build: (d, w) => FilesView(desk: d, win: w, link: link)),
       DeskApp(id: 'remote', title: 'Remote Desktop', icon: DeskIcon.remote, size: const Size(320, 170), build: (d, w) => _RemoteView(desk: d, host: host)),
@@ -750,7 +765,7 @@ class AuctionsViewState extends State<AuctionsView> {
     final u = x.page;
     if (u == null) return;
     final r = await widget.desk.message('Open item', '${x.title}\n${x.price} · ${x.bids} bids · ${x.left} left\n\nOpen it in your browser?', icon: DeskIcon.auctions, buttons: const ['Open', 'Cancel']);
-    if (r == 'Open') await launchBrowser(u);
+    if (r == 'Open') await browse(widget.desk, u, external: launchBrowser);
   }
 }
 
@@ -842,7 +857,7 @@ class SorterViewState extends State<SorterView> {
     await Clipboard.setData(ClipboardData(text: chatGptPrompt(items, category: w!.data['category'] as String?)));
     setState(() => note = 'Copied ${items.length} listings for ChatGPT');
     final r = await widget.desk.message('Copy for ChatGPT', '${items.length} listings and a review prompt are on the clipboard. Paste them into ChatGPT with your budget and what you need.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
-    if (r == 'Open ChatGPT') await launchBrowser(Uri.https('chatgpt.com', '/'));
+    if (r == 'Open ChatGPT') await browse(widget.desk, Uri.https('chatgpt.com', '/'), external: launchBrowser);
   }
 
   Future<void> report() => _go('Report', 'report --format json', json: true);
