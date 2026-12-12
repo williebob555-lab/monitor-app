@@ -1,0 +1,10 @@
+// GPU self-test: a fragment uniform and no texture.
+uniform ProbeInfo { vec4 tint; } probe_info;
+
+in vec3 v_world;
+in vec3 v_normal;
+in vec3 v_color;
+
+out vec4 frag_color;
+
+void main() { frag_color = vec4(v_color * probe_info.tint.rgb, 1.0); }
