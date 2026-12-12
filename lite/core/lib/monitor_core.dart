@@ -46,6 +46,7 @@ export 'src/room.dart';
 export 'src/room_view.dart';
 export 'src/store.dart';
 export 'src/shape.dart';
+export 'src/maker.dart';
 export 'src/solids.dart';
 export 'src/cables.dart';
 export 'src/lighting.dart';
