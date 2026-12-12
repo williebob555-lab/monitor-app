@@ -1050,6 +1050,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         hasRemoteDesktop: hasDesktop(monitor),
         openRemoteDesktop: () => openDesktop(monitor),
         stateDir: st.host.stateDir,
+        log: st.host.log,
       ),
       from: g,
       instant: boot,
