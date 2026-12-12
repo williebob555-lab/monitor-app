@@ -2699,6 +2699,7 @@ class _InfoCard extends StatelessWidget {
                           ),
                         ),
                   if (!poster) ReadoutStrip(readouts),
+                  if (!poster && id != null && page.crate == null) ReadoutStrip(drivesOf(disksOf(st.things.values, id))),
                   for (final l in lines)
                     Text(
                       l,
