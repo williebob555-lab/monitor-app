@@ -99,7 +99,16 @@ Future<void> open(WidgetTester tester, AppState st) async {
   await tester.pump();
 }
 
-RoomPageState page(WidgetTester tester) => tester.state<RoomPageState>(find.byType(RoomPage));
+RoomPageState page(WidgetTester tester) => tester.state<RoomPageState>(find.byType(RoomPage, skipOffstage: false));
+
+/// Out of the desktop the app opens on, back to the room.
+Future<void> leaveDesk(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pumpAndSettle();
+  expect(find.byType(RetroDesk), findsOneWidget);
+  await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+  await tester.pumpAndSettle();
+}
 
 /// Screen position (global) of a room point, as the page's camera sees it.
 Offset at(WidgetTester tester, P3 p) {
@@ -212,6 +221,8 @@ void main() {
     final calm = fixture(tester);
     await tester.pumpWidget(MonitorApp(calm));
     await tester.pump();
+    // The app opens on the desktop (Wilson 2026-12-12); Esc zooms out.
+    await leaveDesk(tester);
     expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
     expect(find.text('On mains'), findsNothing);
 
@@ -220,6 +231,7 @@ void main() {
     final st = fixture(tester, upsStatus: 'battery');
     await tester.pumpWidget(MonitorApp(st));
     await tester.pump();
+    await leaveDesk(tester);
 
     expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
     expect(find.byType(HomePage), findsNothing);
@@ -307,6 +319,27 @@ void main() {
     expect(page(tester).cam!.pitch, roomCam.pitch);
   });
 
+  testWidgets('the app opens on the main monitor\'s desktop; Room zooms out to the room', (tester) async {
+    final st = fixture(tester, android: true);
+    await tester.binding.setSurfaceSize(const Size(400, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: RoomPage(st, bootToDesk: true)));
+    await tester.pump();
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(find.byType(RetroDesk), findsOneWidget);
+    final s = page(tester);
+    expect(s.focus.screen, isTrue);
+    expect(s.focus.object, s.mainMonitor!.id);
+    // The room's own icon on the desktop: back out to the whole room.
+    final home = s.room;
+    tester.state<DeskState>(find.byType(RetroDesk)).open('place-${home.id}');
+    await tester.pumpAndSettle();
+    expect(find.byType(RetroDesk), findsNothing);
+    expect(s.focus.object, isNull);
+    expect(s.room.id, home.id);
+  });
+
   testWidgets('a monitor shows its computer, and tapping it again goes to the screen', (tester) async {
     final st = fixture(tester, android: true);
     await open(tester, st);
@@ -354,7 +387,10 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.pumpAndSettle();
     expect(find.byType(RetroDesk), findsNothing);
-    expect(s.focus.screen, isTrue);
+    // Leaving the desktop zooms on out to the whole room (Wilson 2026-12-12).
+    expect(s.focus.object, isNull);
+    s.glideTo(RoomFocus.screen(mon.id));
+    await tester.pumpAndSettle();
 
     // No Desktop for wc-alpha by default (only wc-desktop has one).
     expect(find.widgetWithText(PxButton, 'Desktop'), findsNothing);
