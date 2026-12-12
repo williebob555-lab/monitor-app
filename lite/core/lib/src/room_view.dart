@@ -968,6 +968,22 @@ RackSlot? pickSlot(Room room, RoomObject rack, RoomCamera cam, double x, double 
 /// The four corners (top-left, top-right, bottom-right, bottom-left as you
 /// face it) of rack slot [s] on [rack]'s front face.
 List<P3>? slotQuad(Room room, RoomObject rack, RackSlot s) {
+  // An open-frame rack modelled part by part (Wilson's Tecmojo): no part
+  // is the 'rack' body, so the units are where the gear is drawn, on its
+  // rails' mounting plane (taps landed on its left upright before).
+  final def = room.library.forObject(rack.shape, rack.kind);
+  final rails = def.snaps.where((x) => x.id == 'rails').firstOrNull;
+  if (rails != null && s.face != 'rear') {
+    final k = _scaleOf(rack, def);
+    final base = room.baseOf(rack);
+    final (fa, fb) = rack.front;
+    final (xa, xb) = rack.across;
+    P3 at(double x, double y, double z) => (rack.a + xa * x + fa * y, rack.b + xb * x + fb * y, base + z);
+    final plane = rails.at.$2 * k.$2, cx = rails.at.$1 * k.$1, floor = rails.at.$3 * k.$3;
+    final lo = floor + (s.u.$1 - 1) * rackUnitMm, hi = floor + s.u.$2 * rackUnitMm;
+    const half = 482.6 / 2;
+    return [at(cx - half, plane, hi), at(cx + half, plane, hi), at(cx + half, plane, lo), at(cx - half, plane, lo)];
+  }
   final parts = boxesOf(room, rack);
   final body = parts.where((b) => b.decor.containsValue('rack')).firstOrNull ?? parts.first;
   final front = body.faces().firstWhere((f) => f.side == (s.face == 'rear' ? 'back' : 'front'));
@@ -1021,11 +1037,11 @@ RoomCamera roomViewpoint(Room room, double w, double h, {double yaw = RoomCamera
 /// Walking up to [o]: facing its front, close enough to fill the screen.
 /// Racks and monitors are seen straight on (pitch 0) so their panels and
 /// screens are upright rectangles; desks and the rest from a little above.
-RoomCamera objectViewpoint(Room room, RoomObject o, double w, double h) {
+RoomCamera objectViewpoint(Room room, RoomObject o, double w, double h, {double below = 0}) {
   final yaw = _facingYaw(o.rot);
   final flat = rackKinds.contains(o.kind) || o.kind == 'monitor';
   final pts = <P3>[for (final b in boxesOf(room, o)) for (final f in b.faces()) ...f.corners];
-  return _fit(pts, yaw, flat ? 0 : 35, w, h, margin: flat ? 0.08 : 0.12);
+  return _fit(pts, yaw, flat ? 0 : 35, w, h, margin: flat ? 0.08 : 0.12, below: below);
 }
 
 /// [o] from any direction ([yaw], [pitch]), filling the screen: the
@@ -1034,9 +1050,9 @@ RoomCamera objectViewpointFrom(Room room, RoomObject o, double w, double h, {req
     _fit([for (final b in boxesOf(room, o)) for (final f in b.faces()) ...f.corners], yaw, pitch, w, h, margin: 0.12);
 
 /// Closer still: one rack slot filling the width.
-RoomCamera slotViewpoint(Room room, RoomObject rack, RackSlot s, double w, double h) {
+RoomCamera slotViewpoint(Room room, RoomObject rack, RackSlot s, double w, double h, {double below = 0}) {
   final q = slotQuad(room, rack, s)!;
-  return _fit(q, _facingYaw(rack.rot), 0, w, h, margin: 0.05);
+  return _fit(q, _facingYaw(rack.rot), 0, w, h, margin: 0.05, below: below);
 }
 
 /// A monitor's screen filling the view.
@@ -1053,8 +1069,11 @@ double _facingYaw(double rot) {
 }
 
 /// The camera at [yaw]/[pitch] that fits every point in [pts] on a [w] x [h]
-/// screen with [margin] (fraction of the screen) around.
-RoomCamera _fit(List<P3> pts, double yaw, double pitch, double w, double h, {double margin = 0.05}) {
+/// screen with [margin] (fraction of the screen) around, above the bottom
+/// [below] pixels (where the up-close card covers the view).
+RoomCamera _fit(List<P3> pts, double yaw, double pitch, double w, double h, {double margin = 0.05, double below = 0}) {
+  below = below.clamp(0, h * 0.5).toDouble();
+  h -= below;
   // Project at zoom 1 around the origin, find the box, then centre and scale.
   final probe = RoomCamera(target: (0, 0, 0), yaw: yaw, pitch: pitch, zoom: 1);
   var minX = double.infinity, maxX = -double.infinity, minY = double.infinity, maxY = -double.infinity;
@@ -1073,7 +1092,9 @@ RoomCamera _fit(List<P3> pts, double yaw, double pitch, double w, double h, {dou
   final ph = pitch * math.pi / 180;
   final s = math.sin(ph), c = math.cos(ph);
   // right axis = (fb, -fa, 0); up axis = (fa*s, fb*s, c).
-  final up = -cy;
+  // Lower the camera's middle by half what is covered, so the points sit
+  // in the middle of what shows.
+  final up = -cy - below / 2 / zoom;
   final target = (cx * fb + up * fa * s, -cx * fa + up * fb * s, up * c);
   return RoomCamera(target: target, yaw: yaw, pitch: pitch, zoom: zoom);
 }
@@ -1371,3 +1392,74 @@ RoomObject unmountFromRack(Room room, RoomObject rack, RackSlot s, double a, dou
   room.objects.add(o);
   return o;
 }
+
+/// The things standing between the up-close camera and [target], seen
+/// straight on its front (the way [objectViewpoint] looks at it), and
+/// everything on them: a chair pulled up to a rack hid the gear at its
+/// bottom. Walls, doors, windows, rugs, what [target] stands on or holds,
+/// and things lower or higher than all of it are never in the way.
+Set<String> inFrontOf(Room room, RoomObject target) {
+  final (fa, fb) = target.front;
+  final (xa, xb) = target.across;
+  // Everything of the target: what holds it and what it holds.
+  final mine = <String>{target.id};
+  for (var cur = target; cur.on != null;) {
+    final under = room.object(cur.on!);
+    if (under == null || !mine.add(under.id)) break;
+    cur = under;
+  }
+  void holdsOf(String id) {
+    for (final x in room.objects) {
+      if (x.on == id && mine.add(x.id)) holdsOf(x.id);
+    }
+  }
+  holdsOf(target.id);
+  final tf = target.footprint();
+  double along((double, double) p, (double, double) d) => (p.$1 - target.a) * d.$1 + (p.$2 - target.b) * d.$2;
+  final faceAt = tf.map((p) => along(p, (fa, fb))).reduce(math.max);
+  final halfW = tf.map((p) => along(p, (xa, xb)).abs()).reduce(math.max) + 50;
+  final z0 = room.baseOf(target), z1 = z0 + target.h;
+  final hide = <String>{};
+  for (final x in room.objects) {
+    if (mine.contains(x.id) || const {'door', 'window', 'rug', 'poster', 'picture', 'clock', 'acoustic-panel'}.contains(x.kind)) continue;
+    final xz0 = room.baseOf(x);
+    if (xz0 >= z1 || xz0 + x.h <= z0) continue;
+    final f = x.footprint();
+    final ahead = f.map((p) => along(p, (fa, fb))).reduce(math.max);
+    final side = f.map((p) => along(p, (xa, xb)));
+    final overlaps = side.reduce(math.max) > -halfW && side.reduce(math.min) < halfW;
+    // In front of the target's face (some of it, at least 30 mm), across
+    // its width.
+    if (ahead > faceAt + 30 && overlaps) hide.add(x.id);
+  }
+  // And what stands on what is hidden.
+  var grew = true;
+  while (grew) {
+    grew = false;
+    for (final x in room.objects) {
+      if (x.on != null && hide.contains(x.on) && !mine.contains(x.id) && hide.add(x.id)) grew = true;
+    }
+  }
+  return hide;
+}
+
+/// [room] without the things in [hide], sharing everything else (the
+/// same objects, so a tap on what is drawn picks the real one).
+Room cutaway(Room room, Set<String> hide) => Room(
+      id: room.id,
+      name: room.name,
+      state: room.state,
+      left: room.left,
+      right: room.right,
+      height: room.height,
+      objects: [for (final o in room.objects) if (!hide.contains(o.id)) o],
+      layout: room.layout,
+      place: room.place,
+      floor: room.floor,
+      wallLeft: room.wallLeft,
+      wallRight: room.wallRight,
+      rev: room.rev,
+      by: room.by,
+      time: room.time,
+      extra: room.extra,
+    )..shapes = room.shapes;

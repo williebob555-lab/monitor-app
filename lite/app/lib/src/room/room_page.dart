@@ -777,8 +777,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
     if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: RoomCamera.roomPitch + _tilt));
     if (f.screen) return screenViewpoint(room, o, w, h);
-    if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h));
-    final v = objectViewpoint(room, o, w, h);
+    // The up-close card covers the bottom of the screen: what is looked
+    // at goes above it (the UPS at U1 of a rack sat under the card).
+    final below = _cardHeight ?? (h * 0.2).clamp(90.0, 200.0);
+    if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h, below: below));
+    final v = objectViewpoint(room, o, w, h, below: below);
     return o.kind == 'rack' ? _crisp(v) : v;
   }
 
@@ -1014,6 +1017,47 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     return true;
   }
 
+  /// The room as drawn: up close, without what stands between the camera
+  /// and the thing looked at (a chair in front of a rack hid its gear).
+  Room get drawn {
+    final id = focus.object;
+    if (editing || room.closed || id == null) return room;
+    final o = room.object(id);
+    if (o == null) return room;
+    final key = '$id|${identityHashCode(room)}|${room.objects.length}|${o.a},${o.b},${o.rot}';
+    if (_drawnKey != key) {
+      final hide = inFrontOf(room, o);
+      _drawnRoom = hide.isEmpty ? room : cutaway(room, hide);
+      _drawnKey = key;
+    }
+    return _drawnRoom!;
+  }
+
+  String? _drawnKey;
+  Room? _drawnRoom;
+
+  /// The up-close card's height with its margin, as last laid out.
+  double? _cardHeight;
+  final _cardKey = GlobalKey();
+
+  /// After a frame: when the card came out a different height than the
+  /// view left room for, the view moves so what is looked at clears it.
+  void _measureCard() {
+    if (!mounted) return;
+    final box = _cardKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final height = box.size.height + 24;
+    if ((height - (_cardHeight ?? 0)).abs() <= 12) return;
+    _cardHeight = height;
+    if (editing || room.closed || focus.object == null || focus.screen) return;
+    // Mid-glide, it just ends there instead; at rest, it glides over.
+    if (_glide.isAnimating) {
+      _to = viewFor(focus);
+    } else {
+      setState(_retarget);
+    }
+  }
+
   void _retarget() {
     _from = cam;
     _to = viewFor(focus);
@@ -1077,7 +1121,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       return ids.isNotEmpty && lv.levelOfAll(ids) != Level.inactive;
     }
 
-    final key = StringBuffer(GpuMesh.signature(room))
+    final key = StringBuffer(GpuMesh.signature(drawn))
       ..write('|${identityHashCode(catalog)}|${Textures.shapeFaceCount}');
     for (final MapEntry(key: id, value: tag) in tags.entries) {
       key.write('|$id=${tag.$1}/${tag.$2}');
@@ -1088,7 +1132,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     final k = key.toString();
     if (g.meshKey == k) return;
     final clock = Stopwatch()..start();
-    g.setMesh(GpuMesh.build(room, isOn: on, priceTags: tags), k);
+    g.setMesh(GpuMesh.build(drawn, isOn: on, priceTags: tags), k);
     debugPrint('GPU room: mesh ${g.mesh!.triangles} triangles, ${g.mesh!.lights.length} lamps, ${clock.elapsedMilliseconds} ms');
   }
 
@@ -1097,7 +1141,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   final hits = RoomHits();
 
   RoomObject? _pick(RoomCamera c, double x, double y) =>
-      (hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y)) ?? (editing ? pickOpening(room, c, x, y) : null);
+      (hits.sees(c) ? hits.objectAt(x, y) : pick(drawn, c, x, y)) ?? (editing ? pickOpening(room, c, x, y) : null);
 
   void _tap(Offset p) {
     final x = p.dx - _size.width / 2, y = p.dy - _size.height / 2;
@@ -1163,10 +1207,16 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         return;
       }
     }
-    final o = _pick(c, x, y);
+    var o = _pick(c, x, y);
     if (o == null) {
       back();
       return;
+    }
+    // A cabinet with a rack in it: the rack is what there is to look at
+    // (Wilson's Tecmojo enclosures said only their name up close).
+    if (o.kind == 'cabinet') {
+      final inner = room.objects.where((x) => x.on == o!.id && x.kind == 'rack').firstOrNull;
+      if (inner != null) o = inner;
     }
     if (cur != null && o.id == cur.id) {
       // Up close already: the readings and buttons are on the readout
@@ -2371,7 +2421,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                             extra: editing
                                 ? null
                                 : () => GpuMesh.extra([
-                                      for (final (_, host, face, colour, glow) in statusFaces(room, live, focus: f.object, spin: spin,
+                                      for (final (_, host, face, colour, glow) in statusFaces(drawn, live, focus: f.object, spin: spin,
                                           turnedLeft: (x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0))
                                         (host, face, colour, glow),
                                     ], _gpu!.mesh?.owners ?? const []),
@@ -2385,7 +2435,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                         ? null
                         : RoomPainter(
                             drawScene: !onGpu,
-                            room: room,
+                            room: drawn,
                             cam: cam!,
                             live: live,
                             panels: panels,
@@ -2489,7 +2539,10 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                 ),
               )
             else if (!editing && o != null)
-              Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
+              Positioned(left: 12, right: 12, bottom: 12, child: Builder(builder: (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) => _measureCard());
+                return KeyedSubtree(key: _cardKey, child: _InfoCard(page: this, object: o, focus: f));
+              })),
           ]);
         });
 }
