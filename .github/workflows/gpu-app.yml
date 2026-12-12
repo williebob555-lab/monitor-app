@@ -39,6 +39,11 @@ jobs:
         working-directory: lite/app
         run: |
           flutter pub get
+          # Draw with Impeller's Vulkan backend, as phones like the Pixel do
+          # (the emulator otherwise picks OpenGL ES, which hides Vulkan-only
+          # failures).
+          sed -i '0,/<meta-data/s||<meta-data android:name="io.flutter.embedding.android.ImpellerBackend" android:value="vulkan" />\n        <meta-data|' android/app/src/main/AndroidManifest.xml
+          grep -n ImpellerBackend android/app/src/main/AndroidManifest.xml
           flutter build apk --release --build-number=${{ github.run_number }} --dart-define=ROOM_REVIEW=true
           mkdir -p ../../out && cp build/app/outputs/flutter-apk/app-release.apk ../../out/monitor-app-review.apk
       - name: Enable KVM for the emulator
@@ -52,7 +57,7 @@ jobs:
           api-level: 34
           arch: x86_64
           target: google_apis
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -feature Vulkan -no-snapshot -noaudio -no-boot-anim
           script: sh lite/app/tool/review_run.sh out
       - name: Publish the screenshots as a pre-release
         env:

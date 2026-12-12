@@ -516,7 +516,9 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
     // The GPU draws the room where this device can (CPU otherwise).
     GpuRoomRenderer.load().then((r) {
-      if (mounted && r != null) setState(() => _gpu = r);
+      if (!mounted || r == null) return;
+      r.onDrop = (what) => st.host.log('GPU room: turned off $what');
+      setState(() => _gpu = r);
     });
     if (review) _review();
     loadShapes(st.folder.exists ? st.folder.root : null, st.host.id).then((c) {

@@ -68,6 +68,10 @@ class GpuRoomRenderer {
   /// first; with all off ([failed]) the CPU draws the room.
   bool useCover = true, useGlass = true, useOutline = true, usePlain = false;
   bool failed = false;
+
+  /// Told each time a pass is turned off (what, and the error): the app
+  /// writes it to the device's log, so a phone's failure can be read.
+  void Function(String what)? onDrop;
   final dropped = <String>[];
 
   /// Which pass was being recorded (named in an error).
@@ -102,6 +106,11 @@ class GpuRoomRenderer {
   ///
   /// [extra]: triangles that change every frame (gpu_mesh.dart's format),
   /// drawn with the room's opaque ones.
+  void _drop(String what) {
+    dropped.add(what);
+    onDrop?.call(what);
+  }
+
   ui.Image? render(int w, int h, RoomCamera cam, ui.Size logical, {double ambient = .36, Float32List? extra}) {
     if (failed || _mesh == null) return null;
     try {
@@ -111,19 +120,19 @@ class GpuRoomRenderer {
       debugPrint('GPU room: failed in $at: $e');
       if (useCover) {
         useCover = false;
-        dropped.add('shade under shelves (failed in $at: $e)');
+        _drop('shade under shelves (failed in $at: $e)');
       } else if (useGlass) {
         useGlass = false;
-        dropped.add('glass (failed in $at: $e)');
+        _drop('glass (failed in $at: $e)');
       } else if (useOutline) {
         useOutline = false;
-        dropped.add('outline (failed in $at: $e)');
+        _drop('outline (failed in $at: $e)');
       } else if (!usePlain) {
         usePlain = true;
-        dropped.add('lamp light (failed in $at: $e)');
+        _drop('lamp light (failed in $at: $e)');
       } else {
         failed = true;
-        dropped.add('everything (failed in $at: $e)');
+        _drop('everything (failed in $at: $e)');
       }
       return null;
     }
