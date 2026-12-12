@@ -324,9 +324,10 @@ class _Tile extends StatelessWidget {
 /// A still picture of [shape], drawn by the room painter from the corner
 /// view's angle.
 class ShapeThumb extends StatelessWidget {
-  const ShapeThumb(this.shape, {super.key, this.root});
+  const ShapeThumb(this.shape, {super.key, this.root, this.fullResolution = false});
   final ShapeDef shape;
   final String? root;
+  final bool fullResolution;
 
   @override
   Widget build(BuildContext context) {
@@ -348,7 +349,7 @@ class ShapeThumb extends StatelessWidget {
               panels: const {},
               tags: false,
               dpr: MediaQuery.devicePixelRatioOf(context),
-              pixel: 1.5,
+              pixel: fullResolution ? 0 : 1.5,
               thumb: true,
             ),
           );

@@ -39,6 +39,7 @@ class DeskHost {
     this.openRemoteDesktop,
     this.hasRemoteDesktop = false,
     this.stateDir,
+    this.log,
   });
 
   final String computer;
@@ -60,6 +61,9 @@ class DeskHost {
   final VoidCallback? openSettings, openNetwork;
   final Future<void> Function()? openRemoteDesktop;
   final bool hasRemoteDesktop;
+  /// Writes a line to this device's log (sign-in failures, so they can be
+  /// read later without asking what the screen said). Never given keys.
+  final void Function(String)? log;
 
   /// Where the desktop keeps its own settings (desk.json).
   final String? stateDir;
@@ -203,10 +207,20 @@ class DeskLink {
     if (c != null && !c.isClosed) return c;
     if (!await signIn(desk)) throw RemoteRefused('Not signed in.');
     final t = host.target!;
-    _client = await desk.withBusy(() => connectRemote(t, user: user!, key: key!, pins: host.pins!, confirmNewKey: (fp) async {
+    try {
+      _client = await desk.withBusy(() => connectRemote(t, user: user!, key: key!, pins: host.pins!, confirmNewKey: (fp) async {
           final r = await desk.message('New computer key', 'First time connecting to ${t.name}. Its key is\n$fp\nTrust it?', icon: DeskIcon.warn, buttons: const ['Trust', 'Cancel']);
           return r == 'Trust';
         }));
+    } catch (e) {
+      host.log?.call('Desktop SSH to ${t.name} (${t.ip}) as $user with ${key?.source}: $e');
+      if (e is RemoteRefused && e.message.contains('did not accept')) {
+        // A refused sign-in: ask again next time instead of reusing it.
+        user = null;
+        key = null;
+      }
+      rethrow;
+    }
     return _client!;
   }
 
