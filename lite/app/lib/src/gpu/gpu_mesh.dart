@@ -329,10 +329,12 @@ class GpuMesh {
           // rather than from boosted paint: warm spots, cool LED strips in
           // the cases, amber pendants.
           final (deg, power, range, tint) = shape.tags.contains('spotlight')
-              ? (24.0, 3.0, 7000.0, (1.0, .84, .6))
+              // Bright enough to throw a real pool on the walls and the
+              // guitars from the ceiling, 3 to 4 m away.
+              ? (28.0, 5.0, 8000.0, (1.0, .84, .6))
               : shape.tags.contains('led strip')
                   ? (80.0, .45, 1400.0, (.7, .86, 1.0))
-                  : (65.0, 1.8, 8000.0, (1.0, .76, .5));
+                  : (70.0, 2.6, 9000.0, (1.0, .76, .5));
           lights.add(GpuLight(at, n, math.cos(deg * math.pi / 180), power, range, tint));
           continue;
         }

@@ -1,8 +1,9 @@
 // All lengths in metres (see store.vert).
-// The store's look per pixel, as the CPU renderer does it: a flat ambient
-// level, lamp light (Lambert, spot cones, distance falloff) in bands over
-// it, dithered with a 4x4 pattern locked to the surface in cells of a
-// power of two millimetres (one to two art pixels), so it never shimmers.
+// The look per pixel: a warm key light against a cool sky fill and a warm
+// floor bounce, lamp light (Lambert, spot cones, distance falloff) in hard
+// bands over it, and a glint and edge-on sheen that depend on where you
+// stand, so colours come from the light and shift as you move. No dither,
+// no noise, no change to the paint.
 uniform FragInfo {
   vec4 eye;       // xyz eye, w = focal length in art pixels
   vec4 settings;  // x ambient, y steps, z light count, w max multiplier
@@ -33,20 +34,6 @@ uniform sampler2D height_tex;
 const vec2 kAtlas = vec2(2048.0, 2048.0);
 
 out vec4 frag_color;
-
-// GLSL ES 1.0 (older GPUs, the emulator) has no bitwise operators, so
-// the cell position wraps with mod().
-float bayer(vec2 cell) {
-  vec2 m = mod(cell, 4.0);
-  int i = int(m.y) * 4 + int(m.x);
-  // 0 8 2 10 / 12 4 14 6 / 3 11 1 9 / 15 7 13 5
-  float v = 0.0;
-  if (i == 0) v = 0.0; else if (i == 1) v = 8.0; else if (i == 2) v = 2.0; else if (i == 3) v = 10.0;
-  else if (i == 4) v = 12.0; else if (i == 5) v = 4.0; else if (i == 6) v = 14.0; else if (i == 7) v = 6.0;
-  else if (i == 8) v = 3.0; else if (i == 9) v = 11.0; else if (i == 10) v = 1.0; else if (i == 11) v = 9.0;
-  else if (i == 12) v = 15.0; else if (i == 13) v = 7.0; else if (i == 14) v = 13.0; else v = 5.0;
-  return (v + 0.5) / 16.0;
-}
 
 // One level of an image in the atlas, nearest texel. Level k sits right of
 // level k - 1, at half its size (see gpu_export_test.dart).
@@ -140,16 +127,26 @@ vec4 shade() {
   if (dbg < -0.5) {
     return vec4(albedo, 1.0);
   }
-  // Sky and bounce: faces looking up get a cool cast, faces looking down
-  // a warm one from the floor, side faces in between. Plus a fixed key
-  // light from high at the entrance, so each side of a box has its own
-  // shade.
-  // The fill is cool skylight and the lamps are warm, so a lit face and
-  // its shaded side differ in hue as well as brightness, the way a pixel
-  // artist's ramp runs from blue-violet shadows up to yellow light.
-  vec3 sky = mix(vec3(0.98, 0.88, 0.86), vec3(0.80, 0.90, 1.16), n.z * 0.35 + 0.65);
-  float key = max(dot(n, normalize(vec3(0.45, 0.89, 1.1))), 0.0);
-  float amb = frag_info.settings.x * under;
+  // Light that makes colours pop without touching the paint: a warm key
+  // (the sun through the room's window, or the store's main lights) from
+  // high at the entrance against a cool, violet-blue fill from the sky
+  // above and a warm bounce off the floor below. A face turned to the key
+  // goes warm and bright, the face turned away drops into a cool shadow of
+  // the same paint, so the three sides of a box are three different
+  // colours, the way a pixel artist's ramp runs from blue-violet shadows
+  // up to yellow light. Lamps add warm pools over that, in hard bands.
+  // A room keeps its daylight (ambient over 0.5): a strong key. A closed
+  // store is lit by its lamps: a weaker key, the lamps do the work.
+  float day = frag_info.settings.x > 0.5 ? 1.0 : 0.0;
+  vec3 key_dir = normalize(vec3(0.38, 0.76, 1.0));
+  vec3 key_tint = vec3(1.0, 0.86, 0.64);
+  float key_power = mix(0.55, 1.0, day);
+  vec3 sky = vec3(0.60, 0.68, 1.0);
+  vec3 bounce = vec3(0.92, 0.72, 0.58);
+  vec3 fill_tint = mix(bounce, sky, clamp(n.z * 0.5 + 0.5, 0.0, 1.0));
+  float fill_level = mix(0.44, 0.50, day);
+  float key = max(dot(n, key_dir), 0.0);
+  float amb = fill_level * under;
   vec3 light = vec3(0.0);
   // The glint: a lamp's mirror image on metal or glass, where the half-way
   // vector between the light and the eye meets the normal.
@@ -180,15 +177,20 @@ vec4 shade() {
       if (nh > 0.0) spec += pow(nh, v_shine) * e / max(lam, 0.05) * frag_info.light_tint[i].rgb;
     }
   }
-  light += vec3(1.0, 0.93, 0.80) * key * 0.30 * under;
-  vec3 mult = amb * sky;
+  light += key_tint * key * key_power * under;
+  // The key's own glint, on everything that has any gloss (painted wood,
+  // lacquer, metal, glass): a broad soft patch on paint, a tight one on
+  // metal. The eye moves, so it slides across a face as you walk or turn
+  // the room, and a face never sits at one flat colour.
+  if (v_shine > 0.5 && key > 0.0) {
+    float nh = max(dot(n, normalize(key_dir + eye)), 0.0);
+    float tight = v_shine > 20.0 ? v_shine * 2.0 : 6.0;
+    float gain = v_shine > 20.0 ? 1.4 : 0.55;
+    spec += pow(nh, tight) * key_power * gain * under * key_tint;
+  }
+  vec3 mult = amb * fill_tint;
   float lum = (light.r + light.g + light.b) / 3.0;
   if (lum > 0.0) {
-    // Dither cell: a power of two in mm, one to two art pixels here.
-    float foot = distance(frag_info.eye.xyz, v_world) / frag_info.eye.w * 1000.0;
-    float cell = exp2(ceil(log2(max(foot, 1.0)))) * 0.001;
-    vec3 a = abs(n);
-    vec2 uv = a.z > max(a.x, a.y) ? v_world.xy : (a.x > a.y ? v_world.yz : v_world.xz);
     // Hard bands, no dither: a speckled transition reads as noise on
     // dark paint (Wilson 2026-12-06).
     float th = 0.5;
@@ -199,27 +201,28 @@ vec4 shade() {
     float banded = (t > th ? lo + 1.0 : lo) / steps;
     float q = min(banded, frag_info.settings.w - amb) / lum;
     // A pale paint has little headroom: stop just short of white so it
-    // keeps its hue instead of spraying white specks.
+    // keeps its hue instead of turning white.
     float peak = max(albedo.r, max(albedo.g, albedo.b));
     float most = max(light.r, max(light.g, light.b));
-    if (peak > 0.0 && most > 0.0) q = min(q, max(0.0, (0.96 / peak - amb) / most));
-    mult = amb * sky + light * q;
+    if (peak > 0.0 && most > 0.0) q = min(q, max(0.0, (0.97 / peak - amb) / most));
+    mult = amb * fill_tint + light * q;
   }
   vec3 c = clamp(albedo * mult, 0.0, 1.0);
   float sl = (spec.r + spec.g + spec.b) / 3.0;
-  if (sl > 0.12) {
-    // Two hard steps toward the light's colour, no dither: a crisp spot.
-    float f = (sl > 0.4 ? 0.7 : 0.38) * (v_shine < 20.0 ? 0.45 : 1.0);
-    c = mix(c, min(vec3(1.0), spec / sl), f);
+  if (sl > 0.10) {
+    // Two hard steps toward the light's colour, no dither: a crisp patch
+    // on paint, a bright spot on metal and glass.
+    float f = (sl > 0.4 ? 0.62 : 0.30) * (v_shine < 20.0 ? 0.5 : 1.0);
+    c = mix(c, min(vec3(1.0), c + spec / sl * 0.6), f);
   }
   // Sheen: a face seen edge-on mirrors the bright room a little (Fresnel),
-  // so a cabinet's side or the floor ahead lightens as you walk past and
-  // turns back to its paint as you face it. One hard step, glossier
-  // surfaces more.
+  // so a cabinet's side or the floor ahead lightens toward the sky's blue
+  // as you walk past and turns back to its paint as you face it. One hard
+  // step, glossier surfaces more.
   float edge_on = 1.0 - max(dot(n, eye), 0.0);
-  if (edge_on > 0.72 && v_shine > 0.5) {
-    float s = v_shine > 40.0 ? 0.22 : (v_shine > 20.0 ? 0.14 : 0.08);
-    c = mix(c, vec3(0.86, 0.93, 1.0) * (0.55 + 0.45 * under), s);
+  if (edge_on > 0.70) {
+    float s = v_shine > 40.0 ? 0.24 : (v_shine > 20.0 ? 0.16 : (v_shine > 0.5 ? 0.10 : 0.05));
+    c = mix(c, vec3(0.80, 0.88, 1.0) * (0.55 + 0.45 * under), s);
   }
   return vec4(c, 1.0);
 }
