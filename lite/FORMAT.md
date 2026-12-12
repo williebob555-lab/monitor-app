@@ -277,6 +277,13 @@ What a device's history shows, in words, worked out from the history files
   out). Cuts are counted from `ups.onBattery` (1 on battery, 0 on mains),
   which a UPS thing's history lines carry from 2.6.7.
 
+* When and how (computers, from the hourly file, 2.12+): `on.hours`, when
+  the device is usually on ("Usually on from 08:00 to 23:00", "On around the
+  clock"; value = usual hours a day), from a week of hourly lines, an hour
+  counting when it was on in it on 60 % of days; `cpu.weekend`, CPU on
+  weekdays against weekends, only with two of each and a real difference
+  (value = weekend minus weekday).
+
 Each pattern says how many hours of history it rests on, and nothing resting
 on under an hour (six for daily shapes) is shown. Every device (computers in
 core `patterns.dart`, phones and tablets in `Patterns.kt`, same rules) keeps
@@ -290,9 +297,10 @@ the result in `devices/<id>/patterns.json` (rewritten every 6 hours):
 
 At the same time it writes today's line of `history/patterns/YYYY.jsonl`:
 `{"t": local day start, "<pattern key>": value, ...}` (one line per day, the
-day's last run wins). It is pruned with the daily summaries (`dailyDays`) and
-goes last under the size cap, so patterns outlast the detail and hourly
-files they came from. Read the current file with `readPatterns(dir)` -> `PatternsFile`
+day's last run wins). It is kept for good (a few KB a year), not pruned
+with the daily summaries, and goes last under the size cap: once the detail,
+hourly and daily files age out, the learned patterns are what is left of a
+device's history. Read the current file with `readPatterns(dir)` -> `PatternsFile`
 (`time`, `patterns`: `Pattern` with `key`, `group`, `text`, `value`, `unit`,
 `hours`, `estimated`), exactly as the device published it. Read it with `readPatternHistory(deviceDir, now)`;
 `seriesOf(lines, "battery.drain.off")` charts one pattern over months.
