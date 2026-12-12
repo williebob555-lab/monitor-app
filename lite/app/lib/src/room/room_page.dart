@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../desk/desk.dart';
 import '../device_page.dart';
 import '../gpu/gpu_mesh.dart';
 import '../gpu/gpu_painter.dart';
@@ -182,8 +183,11 @@ List<String> servicesOf(AppState st, String id) {
 }
 
 class RoomPage extends StatefulWidget {
-  const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts});
+  const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts, this.onSettings, this.onNetwork});
   final AppState state;
+
+  /// Setup and the devices map, opened from the monitor's desktop.
+  final VoidCallback? onSettings, onNetwork;
 
   /// A room to show instead of the saved one (tests, previews).
   final Room? initial;
@@ -839,6 +843,53 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
   }
 
+  /// The computer behind [monitor] as a retro desktop, full screen (Wilson
+  /// 2026-12-11: the monitor opens "a mock desktop" instead of a direct
+  /// SSH session, and "going through the computer should be the main
+  /// interface for the app": places, the store and settings are on it).
+  Future<void> openComputer(RoomObject monitor) async {
+    final (t, why) = remoteFor(monitor);
+    final id = monitor.shows == null ? null : live.running([monitor.shows!, ...?room.objectFor(monitor.shows!)?.ids]);
+    final r = id == null ? null : st.reports[id];
+    final names = {for (final x in st.reports.values) x.id: x.name};
+    final rooms = spaces();
+    final places = <DeskPlace>[
+      for (final x in rooms) DeskPlace(x.id, x.name.isEmpty ? x.id : x.name, icon: x.id == storeId ? DeskIcon.store : DeskIcon.room, here: x.id == room.id),
+      if (!rooms.any((x) => x.id == storeId)) const DeskPlace(storeId, 'Music store', icon: DeskIcon.store),
+    ];
+    final g = glassRect(monitor);
+    await openDesk(
+      context,
+      DeskHost(
+        computer: r?.name ?? monitor.name,
+        report: r,
+        readouts: r == null ? const [] : readoutsOf(r, names),
+        level: r == null ? null : st.statusOf(r.id)?.level,
+        target: t,
+        noRemote: why,
+        keys: remoteKeys,
+        pins: hostPins,
+        phone: st.host.kind == 'android',
+        places: places,
+        goTo: (p) {
+          Navigator.of(context).pop();
+          if (p.id == storeId) {
+            openStore();
+          } else {
+            final to = rooms.where((x) => x.id == p.id).firstOrNull;
+            if (to != null && to.id != room.id) switchTo(to);
+          }
+        },
+        openSettings: widget.onSettings,
+        openNetwork: widget.onNetwork,
+        hasRemoteDesktop: hasDesktop(monitor),
+        openRemoteDesktop: () => openDesktop(monitor),
+        stateDir: st.host.stateDir,
+      ),
+      from: g,
+    );
+  }
+
   /// Whether something answers at Guacamole's address (tests replace it).
   Future<bool> Function(Uri) probeGuacamole = (u) async {
     try {
@@ -1094,7 +1145,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       }
     }
     if (f.screen && cur != null && (glassRect(cur)?.contains(p) ?? false)) {
-      if (terminal == null) openTerminal(cur);
+      if (terminal == null) openComputer(cur);
       return;
     }
     if (cur != null && cur.kind == 'rack' && !f.screen) {
@@ -2798,7 +2849,7 @@ class _InfoCard extends StatelessWidget {
                 if (open != null) PxButton(object.kind == 'cabinet' || object.kind == 'file-cabinet' ? 'Open the files' : 'Open its page', onPressed: () => page.openPage(open)),
                 if (object.ownership == 'buy' && page.room.closed) PxButton('Take home', onPressed: () => page.takeHome(object)),
                 if (object.ownership == 'buy') PxButton('I own this', onPressed: () => page.markOwned(object)),
-                if (focus.screen && page.remoteFor(object).$1 != null) PxButton('Terminal', onPressed: () => page.openTerminal(object)),
+                if (focus.screen) PxButton('Computer', key: const ValueKey('open-desk'), onPressed: () => page.openComputer(object)),
                 if (focus.screen && page.hasDesktop(object)) PxButton('Desktop', onPressed: () => page.openDesktop(object)),
               ],
             ),
