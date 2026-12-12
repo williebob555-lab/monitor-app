@@ -247,6 +247,17 @@ class GpuMesh {
     return b.done();
   }
 
+  /// Loose faces drawn with the room each frame, by owner number (0: the
+  /// room itself): cables and the floor grid while arranging.
+  static Float32List loose(List<(int, Face, Color)> faces) {
+    final b = _Builder();
+    for (final (owner, f, c) in faces) {
+      b.owner = owner;
+      b.face(f, c);
+    }
+    return b.done();
+  }
+
   /// Adds [o]'s parts; true if it has a modelled bulb.
   static bool _object(Room room, RoomObject o, _Builder b, List<GpuLight> lights, List<(Face, int)> glass, List<double> box) {
     final shape = room.library.forObject(o.shape, o.kind);

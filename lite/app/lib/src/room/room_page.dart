@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
@@ -518,6 +519,9 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     GpuRoomRenderer.load().then((r) {
       if (!mounted || r == null) return;
       r.onDrop = (what) => st.host.log('GPU room: turned off $what');
+      r.onReady = () {
+        if (mounted) setState(() {});
+      };
       setState(() => _gpu = r);
     });
     if (review) _review();
@@ -1174,11 +1178,25 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   }
 
   /// The GPU renderer (lib/src/gpu), or null where this device draws on
-  /// the CPU. Editing stays on the CPU (its grid, selection and cables).
+  /// the CPU. Arranging is drawn by it too (cables and the floor grid as
+  /// loose faces, the outlines over it).
   GpuRoomRenderer? _gpu;
 
   /// True while the GPU draws the room.
-  bool get onGpu => _gpu != null && !_gpu!.failed && !editing;
+  bool get onGpu => _gpu != null && !_gpu!.failed;
+
+  /// While arranging on the GPU: the cables and the floor grid, each
+  /// about one art pixel thick at this zoom.
+  Float32List _editFaces(Size size, List<RoomCable> cables) {
+    final c = cam!;
+    final art = RoomPainter.snapPixel(RoomPainter.pixelFor(size, close: false), _dpr);
+    final mmPerArt = art / c.zoom;
+    bool turnedLeft(Face x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0;
+    return GpuMesh.loose([
+      for (final f in floorGridFaces(room, width: mmPerArt)) (0, f, px('warm', 1)),
+      for (final (_, f, colour) in cableFaces(cables, radius: math.max(3.0, 1.1 * mmPerArt), turnedLeft: turnedLeft)) (0, f, colour),
+    ]);
+  }
 
   /// The GPU mesh matching the room as it is now: built again when
   /// anything drawn changes (a thing moved, a price, a screen on or off).
@@ -2399,7 +2417,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                             ambient: room.closed ? .36 : .7,
                             // The status solids on things, which move.
                             extra: editing
-                                ? null
+                                ? () => _editFaces(size, roomLinks)
                                 : () => GpuMesh.extra([
                                       for (final (_, host, face, colour, glow) in statusFaces(room, live, focus: f.object, spin: spin,
                                           turnedLeft: (x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0))
