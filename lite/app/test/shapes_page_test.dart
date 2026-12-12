@@ -52,7 +52,7 @@ void main() {
     for (final s in c.library.shapes.values) {
       expect(PixelProfiles.of(s).problems, isEmpty, reason: '${s.name} artwork failed validation.');
     }
-    expect(c.groups.map((g) => g.$1), ['Furniture and basics', 'Equipment (from spec sheets)', 'Modelled', 'Your shapes']);
+    expect(c.groups.map((g) => g.$1), ['Furniture and basics', 'Equipment (from spec sheets)', 'Modelled', 'Stands and mics', 'Your shapes']);
     expect(c.library['yamaha-hs5']!.basis, 'spec');
     expect(c.library['my-speaker']!.name, 'My speaker');
     expect(ShapeLibrary.active['dell-u2723qe'], isNotNull);
