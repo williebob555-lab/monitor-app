@@ -177,4 +177,39 @@ void main() {
     final f = RuleEngine('${dir.path}/d.json').evaluate(root: root, me: 'pc', rules: set(Rule.parse({...defaultRules[2], 'enabled': true, 'when': {'type': 'value', 'path': 'disk.pct', 'op': '>', 'value': 90}}).$1!), reports: {'pc': r}, now: t0);
     expect(f.single.why, 'pc: disk.pct is 95 (> 90)');
   });
+
+  test('a rule quieted from the room still fires and is recorded, but notifies nobody until the quiet ends', () {
+    final base = rule({'id': 'disk', 'name': 'Disk', 'when': {'type': 'value', 'path': 'disk.pct', 'op': '>', 'value': 90}, 'cooldown': 0});
+    final quiet = base.copyWith(quietUntil: t0.add(const Duration(hours: 1)));
+    // Saved and read back, the quiet survives the file.
+    RuleSet.save(root, quiet);
+    final loaded = RuleSet.load(root).rules.single;
+    expect(loaded.quietUntil, t0.add(const Duration(hours: 1)));
+    expect(loaded.copyWith(clearQuiet: true).quietUntil, isNull);
+    final full = rep('a', 'linux', t0, extra: {'disk': {'used': 95, 'total': 100}});
+    final fired = RuleEngine('${dir.path}/q.json').evaluate(root: root, me: 'a', rules: set(loaded), reports: {'a': full}, now: t0);
+    expect(fired.single.notify, isNull);
+    expect(fired.single.did.first, startsWith('quiet until'));
+    // After the hour, the next episode notifies again.
+    final later = t0.add(const Duration(hours: 2));
+    final again = RuleEngine('${dir.path}/q2.json')
+        .evaluate(root: root, me: 'a', rules: set(loaded), reports: {'a': rep('a', 'linux', later, extra: {'disk': {'used': 96, 'total': 100}})}, now: later);
+    expect(again.single.notify, isNotNull);
+  });
+
+  test("a thing's readout lists only the rules that can be about it", () {
+    final rules = RuleSet([
+      for (final j in defaultRules) Rule.parse(j).$1!,
+      rule({'id': 'only-beta', 'when': {'type': 'offline'}, 'scope': {'devices': ['beta']}}),
+    ], {});
+    final alpha = rep('alpha', 'linux', t0, extra: {'disk': {'used': 5, 'total': 10}, 'readings': [{'key': 'net.dns', 'value': 'answers'}]});
+    expect(rulesFor(rules, alpha).map((r) => r.id), containsAll(['device-offline', 'disk-over-90', 'dns-failing']));
+    expect(rulesFor(rules, alpha).map((r) => r.id), isNot(contains('only-beta')));
+    expect(rulesFor(rules, alpha).map((r) => r.id), isNot(contains('container-unhealthy')));
+    final ups = Report(id: 'ups', name: 'UPS', kind: 'thing', time: t0, node: NodeDecl(id: 'ups', type: 'ups', parent: 'alpha'),
+        readings: [Reading(key: 'ups.charge', value: 100)]);
+    expect(rulesFor(rules, ups).map((r) => r.id), ['ups-on-battery']);
+    final ctr = Report(id: 'ctr-a-x', name: 'x', kind: 'thing', time: t0, node: NodeDecl(id: 'ctr-a-x', type: 'container', parent: 'alpha'));
+    expect(rulesFor(rules, ctr).map((r) => r.id), ['container-unhealthy']);
+  });
 }

@@ -6,7 +6,7 @@ import '../parts.dart';
 import '../services_panel.dart';
 import '../state.dart';
 import '../theme.dart';
-import 'pixels.dart';
+import 'pixels.dart' hide Pattern;
 
 /// One number on a thing's up-close readout: a small label over a big
 /// value, coloured by how it is doing; [estimated] values carry a "~".
@@ -59,6 +59,115 @@ List<Readout> readoutsOf(Report r, Map<String, String> names, {Set<String> away 
     if (out.length == 6) break;
   }
   return out;
+}
+
+/// Which layer of a device's network works, up close (roadmap row 11,
+/// Wilson 2026-12-11 "network diagnosis"): its router, DNS through this
+/// network, the internet, and Tailscale; empty for a device that doesn't
+/// check (older versions, things).
+List<Readout> networkOf(Report r) {
+  final out = <Readout>[];
+  Level lv(Reading x) => switch (x.level) { 'fault' => Level.fault, 'warn' => Level.warn, _ => Level.ok };
+  final g = _r(r, 'net.gateway'), d = _r(r, 'net.dns'), i = _r(r, 'net.internet'), t = _r(r, 'ts.state');
+  if (i == null || i.value == null) return out;
+  if (g?.value case final v?) out.add(Readout('ROUTER', v == 'answers' ? 'OK' : (lv(g!) == Level.ok ? 'QUIET' : 'NO ANSWER'), level: lv(g!)));
+  if (d?.value case final v?) out.add(Readout('DNS', v == 'answers' ? 'OK' : 'NO ANSWER', level: lv(d!)));
+  out.add(Readout('INTERNET', i.value == 'reachable' ? 'OK' : 'DOWN', level: i.value == 'reachable' ? Level.ok : Level.warn));
+  if (t?.value case final v?) out.add(Readout('TAILNET', '$v'.toUpperCase(), level: lv(t!)));
+  return out;
+}
+
+final _patterns = <String, (DateTime, PatternsFile?)>{};
+
+/// [readPatterns] at most once a minute per folder: the up-close panel is
+/// rebuilt with every frame of the room's animation, and a device writes
+/// its patterns once an hour.
+PatternsFile? patternsAt(String dir, {DateTime? now}) {
+  final t = now ?? DateTime.now();
+  final hit = _patterns[dir];
+  if (hit != null && t.difference(hit.$1) < const Duration(minutes: 1)) return hit.$2;
+  final f = readPatterns(dir);
+  _patterns[dir] = (t, f);
+  return f;
+}
+
+/// The device's logbook up close: what it has learned about itself
+/// (`patterns.json`), most telling first, at most [max] lines (Wilson
+/// 2026-12-11: learned patterns instead of raw history, shown in the room).
+List<String> logbookOf(PatternsFile? f, {int max = 3}) {
+  if (f == null) return const [];
+  int rank(Pattern p) {
+    const order = ['on.hours', 'ct.restarts', 'cpu.busiest', 'cpu.weekend', 'cpu.steady', 'battery.', 'temp.cpu.byLoad', 'net.perDay', 'mem.usual', 'ct.mem.usual', 'ups.'];
+    final i = order.indexWhere((o) => p.key == o || (o.endsWith('.') && p.key.startsWith(o)) || p.key.startsWith('$o.'));
+    return i < 0 ? order.length : i;
+  }
+  final list = [...f.patterns]..sort((a, b) => rank(a).compareTo(rank(b)));
+  return [for (final p in list.take(max)) p.text];
+}
+
+/// A computer's drives up close, one cell each (roadmap row 38, Wilson
+/// 2026-12-11 "disk health ... shown on each drive in the room"): the
+/// drive's model over its health and temperature, wear on SSDs. Red when
+/// SMART says it is failing or it has uncorrectable sectors, amber when
+/// hot, worn or remapping sectors, grey when it was left asleep or its
+/// export is stale (unknown is never shown as passed).
+List<Readout> drivesOf(Iterable<Report> disks) {
+  final out = <Readout>[];
+  for (final d in disks.toList()..sort((a, b) => a.name.compareTo(b.name))) {
+    final health = _r(d, 'disk.health');
+    if (health == null) continue;
+    final label = _shortModel(d.name);
+    if (health.value == null || health.src == 'unknown') {
+      out.add(Readout(label, 'NO DATA', level: Level.inactive));
+      continue;
+    }
+    if (health.value == 'asleep') {
+      out.add(Readout(label, 'ASLEEP', level: Level.inactive));
+      continue;
+    }
+    final bits = <String>['${health.value}'.toUpperCase()];
+    if (_r(d, 'disk.temp')?.value case final num t) bits.add('${t.round()}°C');
+    if (_r(d, 'disk.wear')?.value case final num w) bits.add('WEAR ${w.round()}%');
+    final levels = [for (final x in d.readings) if (x.key.startsWith('disk.')) x.level];
+    final level = levels.contains('fault') || health.value == 'FAILING'
+        ? Level.fault
+        : (levels.contains('warn') ? Level.warn : Level.ok);
+    out.add(Readout(label, bits.join(' '), level: level));
+  }
+  return out;
+}
+
+/// "Samsung SSD 980 PRO 1TB" -> "SAMSUNG SSD 980 PRO 1TB", cut to fit a cell.
+String _shortModel(String m) {
+  final s = m.trim().toUpperCase();
+  return s.length <= 22 ? s : '${s.substring(0, 21)}…';
+}
+
+/// The drives SMART reports under [host] ([things] as AppState keeps them).
+Iterable<Report> disksOf(Iterable<Thing> things, String host) =>
+    things.where((t) => t.host == host && t.report.node?.type == 'disk').map((t) => t.report);
+
+/// How often a device reports, up close (Wilson 2026-12-11 "collection
+/// rate: fast while you're looking, slow otherwise"): the rate it says it
+/// keeps (`next`), LIVE while someone has the app open, and, when the
+/// reports that came in while this screen was open ([recent], oldest
+/// first) arrived much slower than that, the rate it really kept (a phone
+/// in Doze stretches 5 minutes to 9; the tablet did on 2026-12-11).
+List<Readout> rateOf(Report r, {List<Report> recent = const []}) {
+  if (r.isThing) return const [];
+  String every(int s) => s < 120 ? '${s.round()} S' : '${(s / 60).round()} MIN';
+  final live = r.watchedBy.isNotEmpty;
+  final said = 'EVERY ${every(r.nextSeconds)}${live ? ' · LIVE' : ''}';
+  final gaps = <int>[
+    for (var i = 1; i < recent.length; i++) recent[i].time.difference(recent[i - 1].time).inSeconds,
+  ]..sort();
+  if (gaps.length >= 2) {
+    final real = gaps[gaps.length ~/ 2];
+    if (real > r.nextSeconds * 1.5 + 15) {
+      return [Readout('UPDATES', '$said (REALLY ${every(real)})', level: Level.warn)];
+    }
+  }
+  return [Readout('UPDATES', said)];
 }
 
 /// The address to open a container's own page at from this device: its
