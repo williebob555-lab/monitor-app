@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/main.dart';
+import 'package:monitor_lite/src/desk/desktop.dart';
 import 'package:monitor_lite/src/device_page.dart';
 import 'package:monitor_lite/src/home.dart';
 import 'package:monitor_lite/src/hardware_panel.dart';
@@ -319,28 +320,41 @@ void main() {
     await tester.tapAt(at(tester, screen.centre));
     await tester.pumpAndSettle();
     expect(page(tester).focus.screen, isTrue);
-    // No tailnet address in its file: no Terminal, and the reason shown.
+    // No tailnet address in its file: the reason shown, and the screen
+    // still opens its computer's desktop.
     expect(find.textContaining('has not published a tailnet address'), findsOneWidget);
-    expect(find.widgetWithText(PxButton, 'Terminal'), findsNothing);
-    // With one, the Terminal button is offered.
+    expect(find.widgetWithText(PxButton, 'Computer'), findsOneWidget);
     final f = File('${st.folder.deviceDir('alpha')}/now.json');
     final j = jsonDecode(f.readAsStringSync()) as Map<String, Object?>;
     f.writeAsStringSync(jsonEncode({...j, 'ts': {'ip': '100.101.2.3'}}));
     st.reports = st.folder.readReports();
     st.notifyListeners(); // the app does this when files change
     await tester.pump();
-    expect(find.widgetWithText(PxButton, 'Terminal'), findsOneWidget);
     expect(page(tester).remoteFor(mon).$1!.ip, '100.101.2.3');
 
+    // Tapping the glass boots the retro desktop full screen (Wilson
+    // 2026-12-11), not a bare terminal; its Terminal asks to sign in.
     final sceneOrigin = tester.getTopLeft(find.byKey(RoomPage.sceneKey));
     await tester.tapAt(sceneOrigin + s.glassRect(mon)!.center);
     await tester.pumpAndSettle();
-    expect(find.text('Open a terminal on wc-alpha?'), findsOneWidget);
-    expect(s.terminal, isNull);
+    expect(find.byType(RetroDesk), findsOneWidget);
+    expect(find.text('wc-alpha'), findsWidgets);
+    tester.state<DeskState>(find.byType(RetroDesk)).open('terminal');
+    await tester.pumpAndSettle();
+    expect(find.text('Connect to wc-alpha'), findsOneWidget);
+    await tester.ensureVisible(find.text('Cancel'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
-    expect(s.focus.screen, isTrue);
     expect(s.terminal, isNull);
+    // Places on the desktop include the music store.
+    tester.state<DeskState>(find.byType(RetroDesk)).open('places');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('place-$storeId')), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byType(RetroDesk), findsNothing);
+    expect(s.focus.screen, isTrue);
 
     // No Desktop for wc-alpha by default (only wc-desktop has one).
     expect(find.widgetWithText(PxButton, 'Desktop'), findsNothing);
