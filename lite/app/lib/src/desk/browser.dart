@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:flutter_inappwebview_platform_interface/flutter_inappwebview_platform_interface.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'desktop.dart';
@@ -14,14 +14,16 @@ import 'retro.dart';
 bool Function() inAppBrowser = () => Platform.isAndroid || Platform.isWindows;
 
 /// The page engine inside the browser window (tests replace it).
-Widget Function(Uri start, BrowserViewState view) browserEngine = (start, view) => InAppWebView(
-      initialUrlRequest: URLRequest(url: WebUri.uri(start)),
-      initialSettings: InAppWebViewSettings(javaScriptEnabled: true, supportZoom: true, useHybridComposition: true),
-      onWebViewCreated: (c) => view.controller = c,
-      onLoadStart: (c, u) => view.loading(u?.uriValue, true),
-      onLoadStop: (c, u) => view.loading(u?.uriValue, false),
-      onProgressChanged: (c, p) => view.progressed(p),
-      onTitleChanged: (c, t) => view.titled(t),
+Widget Function(Uri start, BrowserViewState view) browserEngine = (start, view) => Builder(
+      builder: (context) => PlatformInAppWebViewWidget(PlatformInAppWebViewWidgetCreationParams(
+        initialUrlRequest: URLRequest(url: WebUri.uri(start)),
+        initialSettings: InAppWebViewSettings(javaScriptEnabled: true, supportZoom: true, useHybridComposition: true),
+        onWebViewCreated: (c) => view.controller = c as PlatformInAppWebViewController,
+        onLoadStart: (c, u) => view.loading(u?.uriValue, true),
+        onLoadStop: (c, u) => view.loading(u?.uriValue, false),
+        onProgressChanged: (c, p) => view.progressed(p),
+        onTitleChanged: (c, t) => view.titled(t),
+      )).build(context),
     );
 
 /// Opens [u] in a Web Browser window on the desktop, or in the device's
@@ -55,7 +57,7 @@ class BrowserView extends StatefulWidget {
 }
 
 class BrowserViewState extends State<BrowserView> {
-  InAppWebViewController? controller;
+  PlatformInAppWebViewController? controller;
   late Uri url;
   final address = TextEditingController();
   bool busy = false;
