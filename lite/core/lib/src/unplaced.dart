@@ -156,8 +156,11 @@ const _aloneSizes = {'ups': (440.0, 230.0, 90.0), 'audio-interface': (220.0, 200
       }
     }
   } else {
+    // On top: the front of the desk first (towards the camera's corner
+    // view and the chair), where a flat phone or tablet can be seen,
+    // not behind the screens.
     for (final desk in desks) {
-      for (final (a, b) in grid(desk)) {
+      for (final (a, b) in grid(desk).toList()..sort((p, q) => (q.$1 + q.$2).compareTo(p.$1 + p.$2))) {
         if (tryAt(a, b, on: desk.id)) return ('on ${desk.name}', o);
       }
     }
