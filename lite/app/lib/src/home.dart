@@ -10,6 +10,7 @@ import 'dive.dart';
 import 'hardware_panel.dart';
 import 'home_glance.dart';
 import 'inventory_page.dart';
+import 'inventory_photos.dart';
 import 'machine_views.dart';
 import 'map_view.dart';
 import 'parts.dart';
@@ -125,7 +126,10 @@ class HomePage extends StatelessWidget {
                 tooltip: 'Inventory',
                 icon: const Icon(Icons.inventory_2_outlined),
                 onPressed: !state.folder.exists ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => InventoryPage(ModelStore(state.folder.root, state.host.id)),
+                  builder: (_) => InventoryPage(
+                    ModelStore(state.folder.root, state.host.id),
+                    photos: InventoryPhotos(state.host.stateDir),
+                  ),
                 )),
               ),
               IconButton(
