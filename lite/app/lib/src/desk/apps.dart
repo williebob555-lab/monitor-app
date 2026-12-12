@@ -1,0 +1,1008 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:dartssh2/dartssh2.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:monitor_core/monitor_core.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../remote/session.dart';
+import '../remote/terminal.dart';
+import '../room/up_close.dart';
+import 'desktop.dart';
+import 'icons.dart';
+import 'retro.dart';
+
+/// What the room hands the desktop: the computer behind the screen, how to
+/// reach it, and the app's own places and settings (Wilson 2026-12-11:
+/// "Going through the computer should be the main interface for the app.
+/// This is what will take you from the room to the store… App settings
+/// should be in this").
+class DeskHost {
+  DeskHost({
+    required this.computer,
+    this.report,
+    this.readouts = const [],
+    this.level,
+    this.target,
+    this.noRemote,
+    this.keys,
+    this.pins,
+    this.phone = false,
+    this.places = const [],
+    this.goTo,
+    this.openSettings,
+    this.openNetwork,
+    this.openRemoteDesktop,
+    this.hasRemoteDesktop = false,
+    this.stateDir,
+  });
+
+  final String computer;
+  final Report? report;
+  final List<Readout> readouts;
+  final Level? level;
+
+  /// The SSH target, or [noRemote] saying why there is none.
+  final RemoteTarget? target;
+  final String? noRemote;
+  final RemoteKeys? keys;
+  final HostPins? pins;
+  final bool phone;
+
+  /// Where the app can take you: the room, the store, project spaces,
+  /// other places. [goTo] leaves the desktop and goes there.
+  final List<DeskPlace> places;
+  final void Function(DeskPlace)? goTo;
+  final VoidCallback? openSettings, openNetwork;
+  final Future<void> Function()? openRemoteDesktop;
+  final bool hasRemoteDesktop;
+
+  /// Where the desktop keeps its own settings (desk.json).
+  final String? stateDir;
+}
+
+class DeskPlace {
+  const DeskPlace(this.id, this.name, {this.icon = DeskIcon.room, this.here = false});
+  final String id, name;
+  final DeskIcon icon;
+  final bool here;
+}
+
+/// The desktop's settings, in `<state>/desk.json`: where the scraper and
+/// Surplus Intelligence live on the computer.
+class DeskSettings {
+  DeskSettings(this.dir);
+  final String? dir;
+  Map<String, Object?> _j = {};
+
+  File? get _file => dir == null ? null : File('$dir/desk.json');
+
+  void load() {
+    try {
+      final f = _file;
+      if (f != null && f.existsSync()) _j = (jsonDecode(f.readAsStringSync()) as Map).cast<String, Object?>();
+    } catch (_) {}
+  }
+
+  String get(String k, String fallback) => _j[k] is String && (_j[k] as String).isNotEmpty ? _j[k] as String : fallback;
+
+  void set(String k, String v) {
+    _j[k] = v;
+    final f = _file;
+    if (f == null) return;
+    try {
+      final tmp = File('${f.path}.tmp');
+      tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(_j));
+      tmp.renameSync(f.path);
+    } catch (_) {}
+  }
+
+  String get scraperDir => get('scraperDir', '~/monitor-app/tools/goodwill-scraper');
+  String get surplusDir => get('surplusDir', '~/surplus-intelligence');
+  String get surplusCmd => get('surplusCmd', 'surplus-intel');
+}
+
+/// The desktop's one sign-in to the computer, shared by Terminal, Files,
+/// Goodwill and Deal Sorter. Asked once in a desktop-style box (no
+/// biometrics, Wilson has none), then reused until the desktop shuts down.
+class DeskLink {
+  DeskLink(this.host);
+  final DeskHost host;
+  String? user;
+  SignInKey? key;
+  SSHClient? _client;
+
+  bool get signedIn => user != null && key != null;
+
+  void close() {
+    _client?.close();
+    _client = null;
+  }
+
+  /// Asks who to sign in as (once); false when cancelled or impossible.
+  Future<bool> signIn(DeskState desk) async {
+    if (signedIn) return true;
+    final t = host.target, keys = host.keys, pins = host.pins;
+    if (t == null || keys == null || pins == null) {
+      await desk.message('Connect', host.noRemote ?? 'This screen is not linked to a computer.', icon: DeskIcon.warn);
+      return false;
+    }
+    final userBox = TextEditingController(text: pins.userFor(t.id) ?? (host.phone ? '' : (Platform.environment['USER'] ?? Platform.environment['USERNAME'] ?? '')));
+    final pass = TextEditingController();
+    SignInKey? shared;
+    String? needs;
+    if (!host.phone) {
+      try {
+        shared = keys.shared();
+      } on NeedsPassphrase catch (e) {
+        needs = e.path;
+      } catch (_) {}
+    }
+    final own = host.phone || (shared == null && needs == null) ? keys.own() : null;
+    final line = own == null ? null : authorizedKeysLine(own.publicLine!, keys.deviceName);
+    final ok = await desk.dialog<bool>(
+      'Connect to ${t.name}',
+      (done) => Padding(
+        padding: const EdgeInsets.all(10),
+        child: SizedBox(
+          width: 300,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              const DeskIconView(DeskIcon.system, scale: 2),
+              const SizedBox(width: 10),
+              Expanded(child: RText('Sign in to ${t.name} at ${t.ip} over the tailnet.', maxLines: null)),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [const SizedBox(width: 70, child: RText('User name:')), Expanded(child: RTextBox(userBox, autofocus: true, onSubmitted: (_) => done(true)))]),
+            const SizedBox(height: 6),
+            if (needs != null) ...[
+              Row(children: [const SizedBox(width: 70, child: RText('Passphrase:')), Expanded(child: RTextBox(pass, obscure: true, onSubmitted: (_) => done(true)))]),
+              const SizedBox(height: 4),
+              RText('For your shared key, $needs. Used for this session, not kept.', maxLines: null, color: W.shadow),
+            ],
+            if (shared != null) RText('With your shared key, ${shared.source}.', maxLines: null, color: W.shadow),
+            if (line != null) ...[
+              const RText('With this device\'s own key. Add this line to ~/.ssh/authorized_keys on the computer first:', maxLines: null),
+              const SizedBox(height: 4),
+              RField(child: SelectableText(line, style: rs(size: 8), maxLines: 3)),
+              const SizedBox(height: 4),
+              RButton.text('Copy line', width: 80, onPressed: () => Clipboard.setData(ClipboardData(text: line))),
+            ],
+            RText('Sessions close after ${remoteIdle.inMinutes} minutes without input.', maxLines: null, color: W.shadow),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              RButton.text('OK', bold: true, onPressed: () => done(true)),
+              const SizedBox(width: 6),
+              RButton.text('Cancel', onPressed: () => done(false)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (ok != true || userBox.text.trim().isEmpty) return false;
+    pins.setUser(t.id, userBox.text.trim());
+    try {
+      key = needs != null ? keys.shared(passphrase: pass.text) : (shared ?? own);
+    } catch (_) {
+      await desk.message('Connect', 'That passphrase did not open $needs.', icon: DeskIcon.warn);
+      return false;
+    } finally {
+      pass.clear();
+    }
+    user = userBox.text.trim();
+    return key != null;
+  }
+
+  /// The connection, opened on first use (host key checked and pinned).
+  Future<SSHClient> client(DeskState desk) async {
+    final c = _client;
+    if (c != null && !c.isClosed) return c;
+    if (!await signIn(desk)) throw RemoteRefused('Not signed in.');
+    final t = host.target!;
+    _client = await desk.withBusy(() => connectRemote(t, user: user!, key: key!, pins: host.pins!, confirmNewKey: (fp) async {
+          final r = await desk.message('New computer key', 'First time connecting to ${t.name}. Its key is\n$fp\nTrust it?', icon: DeskIcon.warn, buttons: const ['Trust', 'Cancel']);
+          return r == 'Trust';
+        }));
+    return _client!;
+  }
+
+  /// Runs [command] on the computer, giving each output line to [line];
+  /// returns the exit code.
+  Future<int?> run(DeskState desk, String command, {void Function(String)? line}) async {
+    final c = await client(desk);
+    final s = await c.execute(command);
+    final done = <Future>[];
+    for (final stream in [s.stdout, s.stderr]) {
+      done.add(stream.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).forEach((l) => line?.call(l)));
+    }
+    await Future.wait(done);
+    await s.done;
+    return s.exitCode;
+  }
+
+  /// Runs [command] and gives back everything it printed.
+  Future<(int?, String)> output(DeskState desk, String command) async {
+    final b = StringBuffer();
+    final code = await run(desk, command, line: (l) => b.writeln(l));
+    return (code, b.toString());
+  }
+}
+
+String _q(String s) => s.startsWith('~/') ? '"\$HOME"/${_sq(s.substring(2))}' : _sq(s);
+String _sq(String s) => "'${s.replaceAll("'", "'\\''")}'";
+
+/// The desktop's programs, in Start menu order.
+List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
+      DeskApp(id: 'system', title: host.computer, icon: DeskIcon.system, size: const Size(300, 250), build: (d, w) => _SystemView(host)),
+      DeskApp(id: 'places', title: 'Places', icon: DeskIcon.places, size: const Size(330, 200), build: (d, w) => _PlacesView(host)),
+      DeskApp(
+        id: 'terminal',
+        title: 'Terminal',
+        icon: DeskIcon.terminal,
+        size: const Size(470, 300),
+        build: (d, w) => _TerminalView(desk: d, win: w, link: link),
+      ),
+      DeskApp(
+        id: 'auctions',
+        title: 'Goodwill Auctions',
+        icon: DeskIcon.auctions,
+        size: const Size(520, 320),
+        build: (d, w) => AuctionsView(desk: d, win: w, link: link, settings: settings),
+        menus: (d, w) => [
+          DeskMenu('File', [DeskMenuItem('Close', () => d.close(w))]),
+          DeskMenu('Scrape', [
+            DeskMenuItem('Run scrape...', () => (w.data['view'] as AuctionsViewState?)?.runScrape()),
+            DeskMenuItem('Open latest results', () => (w.data['view'] as AuctionsViewState?)?.loadLatest()),
+            null,
+            DeskMenuItem('Where the scraper is...', () => _askSetting(d, settings, 'scraperDir', 'Scraper folder on ${host.computer}', settings.scraperDir)),
+          ]),
+        ],
+      ),
+      DeskApp(
+        id: 'sorter',
+        title: 'Deal Sorter',
+        icon: DeskIcon.sorter,
+        size: const Size(520, 320),
+        build: (d, w) => SorterView(desk: d, win: w, link: link, settings: settings),
+        menus: (d, w) => [
+          DeskMenu('File', [DeskMenuItem('Close', () => d.close(w))]),
+          DeskMenu('Deals', [
+            DeskMenuItem('Import latest scrape + evaluate', () => (w.data['view'] as SorterViewState?)?.importLatest()),
+            DeskMenuItem('Report', () => (w.data['view'] as SorterViewState?)?.report()),
+            DeskMenuItem('Listings', () => (w.data['view'] as SorterViewState?)?.listings()),
+            DeskMenuItem('Status', () => (w.data['view'] as SorterViewState?)?.status()),
+            null,
+            DeskMenuItem('Where Surplus Intelligence is...', () => _askSetting(d, settings, 'surplusDir', 'Surplus Intelligence folder on ${host.computer}', settings.surplusDir)),
+            DeskMenuItem('Its command...', () => _askSetting(d, settings, 'surplusCmd', 'Command (e.g. .venv/bin/surplus-intel)', settings.surplusCmd)),
+          ]),
+        ],
+      ),
+      DeskApp(id: 'files', title: 'Files', icon: DeskIcon.files, size: const Size(440, 300), build: (d, w) => FilesView(desk: d, win: w, link: link)),
+      DeskApp(id: 'remote', title: 'Remote Desktop', icon: DeskIcon.remote, size: const Size(320, 170), build: (d, w) => _RemoteView(desk: d, host: host)),
+      DeskApp(id: 'network', title: 'Network', icon: DeskIcon.network, action: (d) => host.openNetwork?.call(), size: Size.zero, build: (_, _) => const SizedBox()),
+      DeskApp(id: 'settings', title: 'Settings', icon: DeskIcon.settings, size: const Size(320, 210), build: (d, w) => _SettingsView(desk: d, host: host, settings: settings)),
+      DeskApp(id: 'shutdown', title: 'Shut Down', icon: DeskIcon.shutdown, onDesktop: false, action: (d) => d.shutDown(), build: (_, _) => const SizedBox()),
+    ];
+
+Future<void> _askSetting(DeskState d, DeskSettings s, String key, String label, String current) async {
+  final c = TextEditingController(text: current);
+  final v = await d.dialog<String>(
+    'Properties',
+    (done) => Padding(
+      padding: const EdgeInsets.all(10),
+      child: SizedBox(
+        width: 300,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          RText(label, maxLines: null),
+          const SizedBox(height: 6),
+          RTextBox(c, autofocus: true, onSubmitted: done),
+          const SizedBox(height: 10),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            RButton.text('OK', bold: true, onPressed: () => done(c.text)),
+            const SizedBox(width: 6),
+            RButton.text('Cancel', onPressed: () => done()),
+          ]),
+        ]),
+      ),
+    ),
+  );
+  if (v != null && v.trim().isNotEmpty) s.set(key, v.trim());
+}
+
+/// A toolbar: flat buttons with an icon over a label, like the reference.
+class _Toolbar extends StatelessWidget {
+  const _Toolbar(this.items);
+  final List<(DeskIcon, String, VoidCallback?)> items;
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Groove(),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
+          child: Row(children: [
+            for (final (icon, label, on) in items)
+              RButton(
+                flat: true,
+                height: 38,
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                onPressed: on,
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Opacity(opacity: on == null ? 0.4 : 1, child: DeskIconView(icon)),
+                  const SizedBox(height: 2),
+                  RText(label, color: on == null ? W.shadow : W.dark),
+                ]),
+              ),
+          ]),
+        ),
+        const Groove(),
+      ]);
+}
+
+/// The status line along a window's foot.
+class _StatusBar extends StatelessWidget {
+  const _StatusBar(this.cells);
+  final List<String> cells;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(2, 2, 16, 0),
+        child: Row(children: [
+          for (var i = 0; i < cells.length; i++)
+            Expanded(
+              flex: i == 0 ? 3 : 2,
+              child: Padding(
+                padding: const EdgeInsets.only(right: 2),
+                child: Bevelled(bevel: Bevel.thinSunken, padding: const EdgeInsets.fromLTRB(3, 2, 3, 1), child: RText(cells[i])),
+              ),
+            ),
+        ]),
+      );
+}
+
+// ---- System: the computer's live readout ----
+
+class _SystemView extends StatelessWidget {
+  const _SystemView(this.host);
+  final DeskHost host;
+  @override
+  Widget build(BuildContext context) {
+    final r = host.report;
+    final age = r == null ? null : DateTime.now().toUtc().difference(r.time);
+    final colour = switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.lcdOn, _ => W.shadow };
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        // The big readout panel, like the CD player's.
+        Bevelled(
+          bevel: Bevel.sunken,
+          fill: W.lcd,
+          padding: const EdgeInsets.all(5),
+          child: Row(children: [
+            Lcd(r?.cpuPct == null ? '---' : r!.cpuPct!.round().toString().padLeft(3), colour: colour),
+            const SizedBox(width: 6),
+            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              RText('CPU %', color: colour),
+              RText(switch (host.level) { Level.fault => 'PROBLEM', Level.warn => 'ATTENTION', Level.ok => 'ALL GOOD', _ => 'NOT REPORTING' }, color: colour),
+            ]),
+          ]),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: RField(
+            child: RScroll(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final x in host.readouts)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    child: Row(children: [
+                      Container(width: 6, height: 6, color: switch (x.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, _ => W.shadow }),
+                      const SizedBox(width: 5),
+                      SizedBox(width: 80, child: RText(x.label)),
+                      Expanded(child: RText('${x.estimated ? '~' : ''}${x.value}', bold: true)),
+                    ]),
+                  ),
+                if (host.readouts.isEmpty) const Padding(padding: EdgeInsets.all(4), child: RText('No readings from this computer yet.', maxLines: null)),
+              ]),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
+        RText(r == null ? 'No report file.' : 'Report written ${age!.inMinutes < 1 ? 'just now' : '${age.inMinutes} min ago'}${r.os == null ? '' : ' by ${r.os}'}', color: W.dark),
+      ]),
+    );
+  }
+}
+
+// ---- Places: travel ----
+
+class _PlacesView extends StatelessWidget {
+  const _PlacesView(this.host);
+  final DeskHost host;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(4),
+        child: RField(
+          padding: const EdgeInsets.all(6),
+          child: host.places.isEmpty
+              ? const RText('No places yet.', maxLines: null)
+              : SingleChildScrollView(
+                  child: Wrap(spacing: 4, runSpacing: 6, children: [
+                    for (final p in host.places)
+                      GestureDetector(
+                        key: ValueKey('place-${p.id}'),
+                        onTap: host.goTo == null ? null : () => host.goTo!(p),
+                        child: SizedBox(
+                          width: 72,
+                          child: Column(children: [
+                            DeskIconView(p.icon, scale: 2),
+                            const SizedBox(height: 2),
+                            RText(p.here ? '${p.name} (here)' : p.name, maxLines: 2, align: TextAlign.center),
+                          ]),
+                        ),
+                      ),
+                  ]),
+                ),
+        ),
+      );
+}
+
+// ---- Terminal ----
+
+class _TerminalView extends StatefulWidget {
+  const _TerminalView({required this.desk, required this.win, required this.link});
+  final DeskState desk;
+  final DeskWindow win;
+  final DeskLink link;
+  @override
+  State<_TerminalView> createState() => _TerminalViewState();
+}
+
+class _TerminalViewState extends State<_TerminalView> {
+  bool ready = false;
+  String? why;
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final ok = await widget.link.signIn(widget.desk);
+      if (!mounted) return;
+      if (ok) {
+        setState(() => ready = true);
+        widget.desk.retitle(widget.win, 'Terminal - ${widget.link.user}@${widget.link.host.computer}');
+      } else {
+        setState(() => why = 'Not connected.');
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = widget.link;
+    if (!ready) {
+      return ColoredBox(color: W.dark, child: Padding(padding: const EdgeInsets.all(6), child: RText(why ?? 'Connecting...', color: W.lcdOn, maxLines: null)));
+    }
+    return RemoteTerminal(
+      target: l.host.target!,
+      user: l.user!,
+      signIn: l.key!,
+      pins: l.host.pins!,
+      onClosed: (reason) {
+        if (!mounted) return;
+        widget.desk.close(widget.win);
+        widget.desk.message('Terminal', reason, icon: DeskIcon.terminal);
+      },
+    );
+  }
+}
+
+// ---- Goodwill Auctions: the scraper's results, and running it ----
+
+/// One listing from the scraper's JSON (tools/goodwill-scraper).
+class Listing {
+  Listing(this.j);
+  final Map<String, Object?> j;
+  String get title => '${j['title'] ?? ''}';
+  String get price => '${j['price'] ?? ''}';
+  String get bids => '${j['bids'] ?? ''}';
+  String get left => '${j['time_left'] ?? ''}';
+  String get url => '${j['url'] ?? ''}';
+  bool get buyNow => j['buy_it_now'] == true;
+}
+
+class AuctionsView extends StatefulWidget {
+  const AuctionsView({super.key, required this.desk, required this.win, required this.link, required this.settings});
+  final DeskState desk;
+  final DeskWindow win;
+  final DeskLink link;
+  final DeskSettings settings;
+  @override
+  State<AuctionsView> createState() => AuctionsViewState();
+}
+
+class AuctionsViewState extends State<AuctionsView> {
+  List<Listing> items = [];
+  String file = '', note = 'Open latest results or run a scrape.';
+  int pages = 0;
+  bool running = false;
+  int? selected;
+  final log = <String>[];
+
+  @override
+  void initState() {
+    super.initState();
+    widget.win.data['view'] = this;
+    final cached = widget.win.data['items'];
+    if (cached is List<Listing>) items = cached;
+  }
+
+  String get _dir => _q(widget.settings.scraperDir);
+
+  /// Fills the table with [list] (the scraper's JSON rows).
+  void show(List<Listing> list, {required String file}) => setState(() {
+        this.file = file;
+        items = list;
+        widget.win.data['items'] = items;
+        pages = items.fold<int>(0, (m, x) => (x.j['page'] as num? ?? 0).toInt() > m ? (x.j['page'] as num).toInt() : m);
+        note = '${items.length} listings from $file';
+      });
+
+  Future<void> loadLatest() async {
+    try {
+      setState(() => note = 'Reading the latest results...');
+      final (code, out) = await widget.desk.withBusy(() => widget.link.output(widget.desk, 'cd $_dir && f=\$(ls -t goodwill-output/*.json 2>/dev/null | head -1) && echo "\$f" && cat "\$f"'));
+      if (!mounted) return;
+      if (code != 0 || out.trim().isEmpty) {
+        setState(() => note = 'No results in ${widget.settings.scraperDir}/goodwill-output yet.');
+        return;
+      }
+      final nl = out.indexOf('\n');
+      final list = jsonDecode(out.substring(nl + 1)) as List;
+      show([for (final x in list) if (x is Map) Listing(x.cast<String, Object?>())], file: out.substring(0, nl).split('/').last);
+    } catch (e) {
+      if (mounted) setState(() => note = 'Could not read results: $e');
+    }
+  }
+
+  Future<void> runScrape() async {
+    if (running) return;
+    final cat = TextEditingController(text: '${widget.win.data['category'] ?? 'guitars'}');
+    final pg = TextEditingController(text: '${widget.win.data['pages'] ?? '2'}');
+    final go = await widget.desk.dialog<bool>(
+      'Run scrape',
+      (done) => Padding(
+        padding: const EdgeInsets.all(10),
+        child: SizedBox(
+          width: 280,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            RText('Runs the scraper on ${widget.link.host.computer}. It reads shopgoodwill.com about 1.5 s a page.', maxLines: null),
+            const SizedBox(height: 8),
+            Row(children: [const SizedBox(width: 64, child: RText('Category:')), Expanded(child: RTextBox(cat, autofocus: true))]),
+            const SizedBox(height: 4),
+            Row(children: [const SizedBox(width: 64, child: RText('Pages:')), SizedBox(width: 50, child: RTextBox(pg)), const SizedBox(width: 6), const RText('or "all"')]),
+            const SizedBox(height: 10),
+            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+              RButton.text('Run', bold: true, onPressed: () => done(true)),
+              const SizedBox(width: 6),
+              RButton.text('Cancel', onPressed: () => done(false)),
+            ]),
+          ]),
+        ),
+      ),
+    );
+    if (go != true || cat.text.trim().isEmpty) return;
+    widget.win.data['category'] = cat.text.trim();
+    widget.win.data['pages'] = pg.text.trim();
+    setState(() {
+      running = true;
+      log.clear();
+      note = 'Scraping ${cat.text.trim()}...';
+    });
+    try {
+      final code = await widget.desk.withBusy(() => widget.link.run(widget.desk, 'cd $_dir && ./run.sh ${_sq(cat.text.trim())} --pages ${_sq(pg.text.trim())} 2>&1', line: (l) {
+            if (!mounted) return;
+            setState(() {
+              log.add(l);
+              if (log.length > 200) log.removeAt(0);
+              final m = RegExp(r'[Pp]age (\d+)').firstMatch(l);
+              if (m != null) pages = int.parse(m.group(1)!);
+            });
+          }));
+      if (!mounted) return;
+      setState(() => running = false);
+      if (code == 0) {
+        await loadLatest();
+      } else {
+        setState(() => note = 'The scraper stopped (exit $code). See the log.');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          running = false;
+          note = 'Could not run the scraper: $e';
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Toolbar([
+        (DeskIcon.auctions, 'Run scrape', running ? null : runScrape),
+        (DeskIcon.folder, 'Latest', running ? null : loadLatest),
+        (DeskIcon.sorter, 'Sort deals', items.isEmpty ? null : () => widget.desk.open('sorter')),
+        (DeskIcon.network, 'Open item', selected == null ? null : () => _openItem(items[selected!])),
+      ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+        child: Bevelled(
+          bevel: Bevel.sunken,
+          fill: W.lcd,
+          padding: const EdgeInsets.all(4),
+          child: Row(children: [
+            Lcd('${pages.toString().padLeft(2, '0')} ${items.length.toString().padLeft(4, '0')}'),
+            const SizedBox(width: 8),
+            Expanded(child: RText(running ? (log.isEmpty ? 'starting...' : log.last) : 'pages / listings', color: W.lcdOn)),
+          ]),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: RField(
+            padding: EdgeInsets.zero,
+            child: running && items.isEmpty
+                ? RScroll(child: Padding(padding: const EdgeInsets.all(3), child: RText(log.join('\n'), maxLines: null)))
+                : _table(),
+          ),
+        ),
+      ),
+      _StatusBar([note, items.isEmpty ? '' : '${items.where((x) => x.buyNow).length} Buy It Now']),
+    ]);
+  }
+
+  Widget _table() {
+    Widget head(String t, double? w) => SizedBox(
+          width: w,
+          height: 16,
+          child: Bevelled(bevel: Bevel.raised, padding: const EdgeInsets.only(left: 3, top: 1), child: RText(t)),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [Expanded(child: head('Title', null)), head('Price', 56), head('Bids', 34), head('Left', 56)]),
+      Expanded(
+        child: RScroll(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            for (var i = 0; i < items.length; i++)
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => selected = i),
+                onDoubleTap: () => _openItem(items[i]),
+                child: Container(
+                  color: selected == i ? W.navy : null,
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: Row(children: [
+                    const SizedBox(width: 3),
+                    Expanded(child: RText(items[i].title, color: selected == i ? W.white : W.dark)),
+                    SizedBox(width: 56, child: RText(items[i].price, color: selected == i ? W.white : W.dark, bold: items[i].buyNow)),
+                    SizedBox(width: 34, child: RText(items[i].bids, color: selected == i ? W.white : W.dark)),
+                    SizedBox(width: 42, child: RText(items[i].left, color: selected == i ? W.white : W.dark)),
+                  ]),
+                ),
+              ),
+          ]),
+        ),
+      ),
+    ]);
+  }
+
+  Future<void> _openItem(Listing x) async {
+    final u = Uri.tryParse(x.url);
+    if (u == null || u.host != 'shopgoodwill.com') return;
+    final r = await widget.desk.message('Open item', '${x.title}\n${x.price} · ${x.bids} bids · ${x.left} left\n\nOpen it in your browser?', icon: DeskIcon.auctions, buttons: const ['Open', 'Cancel']);
+    if (r == 'Open') await launchBrowser(u);
+  }
+}
+
+/// Opens a page in the browser (tests replace it).
+Future<bool> Function(Uri) launchBrowser = (u) => launchUrl(u, mode: LaunchMode.externalApplication);
+
+// ---- Deal Sorter: Surplus Intelligence over the same sign-in ----
+
+class SorterView extends StatefulWidget {
+  const SorterView({super.key, required this.desk, required this.win, required this.link, required this.settings});
+  final DeskState desk;
+  final DeskWindow win;
+  final DeskLink link;
+  final DeskSettings settings;
+  @override
+  State<SorterView> createState() => SorterViewState();
+}
+
+class SorterViewState extends State<SorterView> {
+  String text = 'Surplus Intelligence ranks the scraped listings against your catalog, owned gear and goals. It never bids or buys.\n\nDeals > Report shows the latest evaluation.';
+  List<Map<String, Object?>> rows = [];
+  String note = 'Ready';
+  bool working = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.win.data['view'] = this;
+  }
+
+  String get _cmd => 'cd ${_q(widget.settings.surplusDir)} && ${widget.settings.surplusCmd}';
+
+  Future<void> _go(String label, String args, {bool json = false}) async {
+    if (working) return;
+    setState(() {
+      working = true;
+      note = '$label...';
+    });
+    try {
+      final (code, out) = await widget.desk.withBusy(() => widget.link.output(widget.desk, '$_cmd $args 2>&1'));
+      if (!mounted) return;
+      setState(() {
+        working = false;
+        note = code == 0 ? '$label done' : '$label failed (exit $code)';
+        rows = json && code == 0 ? _rowsOf(out) : [];
+        text = out.trim().isEmpty ? '(no output)' : out;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          working = false;
+          note = '$label: $e';
+        });
+      }
+    }
+  }
+
+  /// The report's listing rows, whatever its exact shape: the first list
+  /// of objects in the JSON.
+  static List<Map<String, Object?>> _rowsOf(String out) {
+    try {
+      final j = jsonDecode(out.substring(out.indexOf(RegExp(r'[\[{]'))));
+      List? find(Object? v) {
+        if (v is List && v.isNotEmpty && v.first is Map) return v;
+        if (v is Map) {
+          for (final x in v.values) {
+            final f = find(x);
+            if (f != null) return f;
+          }
+        }
+        return null;
+      }
+
+      return [for (final x in find(j) ?? const []) (x as Map).cast<String, Object?>()];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> report() => _go('Report', 'report --format json', json: true);
+  Future<void> listings() => _go('Listings', 'listings');
+  Future<void> status() => _go('Status', 'status');
+
+  /// Run scrape -> import -> evaluate: imports the newest scraper CSV.
+  Future<void> importLatest() async {
+    final dir = _q(widget.settings.scraperDir);
+    await _go('Import + evaluate', 'import "\$(ls -t $dir/goodwill-output/*.csv | head -1)" && $_cmd evaluate');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cols = rows.isEmpty ? const <String>[] : _columns(rows.first);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      _Toolbar([
+        (DeskIcon.auctions, 'Import', working ? null : importLatest),
+        (DeskIcon.sorter, 'Report', working ? null : report),
+        (DeskIcon.file, 'Listings', working ? null : listings),
+        (DeskIcon.help, 'Status', working ? null : status),
+      ]),
+      const SizedBox(height: 4),
+      Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: RField(
+            padding: const EdgeInsets.all(3),
+            child: rows.isNotEmpty
+                ? RScroll(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Row(children: [for (final c in cols) Expanded(flex: c == cols.first ? 3 : 1, child: RText(c, bold: true))]),
+                      const Groove(),
+                      for (final r in rows)
+                        Row(children: [for (final c in cols) Expanded(flex: c == cols.first ? 3 : 1, child: RText('${r[c] ?? ''}'))]),
+                    ]),
+                  )
+                : RScroll(child: SelectableText(text, style: rs())),
+          ),
+        ),
+      ),
+      _StatusBar([note, rows.isEmpty ? '' : '${rows.length} rows']),
+    ]);
+  }
+
+  /// A title-like column first, then up to three short ones.
+  static List<String> _columns(Map<String, Object?> r) {
+    final keys = r.keys.where((k) => r[k] is! Map && r[k] is! List).toList();
+    final title = keys.firstWhere((k) => k.contains('title') || k.contains('name'), orElse: () => keys.isEmpty ? '' : keys.first);
+    final rest = keys.where((k) => k != title && (k.contains('score') || k.contains('price') || k.contains('verdict') || k.contains('decision') || k.contains('rank'))).take(3);
+    return [if (title.isNotEmpty) title, ...rest];
+  }
+}
+
+// ---- Files: the computer's folders over SFTP ----
+
+class FilesView extends StatefulWidget {
+  const FilesView({super.key, required this.desk, required this.win, required this.link});
+  final DeskState desk;
+  final DeskWindow win;
+  final DeskLink link;
+  @override
+  State<FilesView> createState() => _FilesViewState();
+}
+
+class _FilesViewState extends State<FilesView> {
+  String path = '.';
+  List<SftpName> names = [];
+  String note = 'Connecting...';
+  int? selected;
+  SftpClient? sftp;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open('.'));
+  }
+
+  @override
+  void dispose() {
+    sftp?.close();
+    super.dispose();
+  }
+
+  Future<void> _open(String p) async {
+    try {
+      final c = await widget.link.client(widget.desk);
+      sftp ??= await c.sftp();
+      final abs = await sftp!.absolute(p);
+      final list = await widget.desk.withBusy(() => sftp!.listdir(abs));
+      list.removeWhere((n) => n.filename == '.' || n.filename.startsWith('.') && n.filename != '..');
+      list.sort((a, b) {
+        final da = a.attr.isDirectory ? 0 : 1, db = b.attr.isDirectory ? 0 : 1;
+        return da != db ? da - db : a.filename.toLowerCase().compareTo(b.filename.toLowerCase());
+      });
+      if (!mounted) return;
+      setState(() {
+        path = abs;
+        names = list;
+        selected = null;
+        note = '${list.length} object(s)';
+      });
+      widget.desk.retitle(widget.win, 'Files - $abs');
+    } catch (e) {
+      if (mounted) setState(() => note = 'Could not open: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Padding(
+          padding: const EdgeInsets.all(3),
+          child: Row(children: [
+            const RText('Address '),
+            Expanded(child: RField(padding: const EdgeInsets.fromLTRB(3, 2, 3, 1), child: RText(path))),
+            const SizedBox(width: 3),
+            RButton.text('Up', width: 34, onPressed: () => _open('$path/..')),
+          ]),
+        ),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3),
+            child: RField(
+              child: RScroll(
+                child: Wrap(children: [
+                  for (var i = 0; i < names.length; i++)
+                    GestureDetector(
+                      onTap: () {
+                        if (selected == i && names[i].attr.isDirectory) {
+                          _open('$path/${names[i].filename}');
+                        } else {
+                          setState(() => selected = i);
+                        }
+                      },
+                      onDoubleTap: names[i].attr.isDirectory ? () => _open('$path/${names[i].filename}') : null,
+                      child: SizedBox(
+                        width: 140,
+                        height: 20,
+                        child: Row(children: [
+                          DeskIconView(names[i].attr.isDirectory ? DeskIcon.folder : DeskIcon.file),
+                          const SizedBox(width: 3),
+                          Flexible(
+                            child: Container(
+                              color: selected == i ? W.navy : null,
+                              padding: const EdgeInsets.symmetric(horizontal: 1),
+                              child: RText(names[i].filename, color: selected == i ? W.white : W.dark),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        _StatusBar([note, selected == null ? '' : _size(names[selected!].attr.size)]),
+      ]);
+
+  static String _size(int? b) => b == null ? '' : (b < 1024 ? '$b bytes' : (b < 1 << 20 ? '${(b / 1024).toStringAsFixed(0)} KB' : '${(b / (1 << 20)).toStringAsFixed(1)} MB'));
+}
+
+// ---- Remote Desktop: Guacamole in the browser ----
+
+class _RemoteView extends StatelessWidget {
+  const _RemoteView({required this.desk, required this.host});
+  final DeskState desk;
+  final DeskHost host;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const DeskIconView(DeskIcon.remote, scale: 2),
+            const SizedBox(width: 10),
+            Expanded(
+              child: RText(
+                host.hasRemoteDesktop
+                    ? 'Opens ${host.computer}\'s full desktop through Guacamole on wc-beta, in your browser.'
+                    : '${host.computer} has no remote desktop set up. Only wc-desktop has one, through Guacamole on wc-beta.',
+                maxLines: null,
+              ),
+            ),
+          ]),
+          const Spacer(),
+          Align(alignment: Alignment.bottomRight, child: RButton.text('Connect', bold: true, onPressed: host.hasRemoteDesktop && host.openRemoteDesktop != null ? () => host.openRemoteDesktop!() : null)),
+        ]),
+      );
+}
+
+// ---- Settings: the app's setup, in the desktop ----
+
+class _SettingsView extends StatelessWidget {
+  const _SettingsView({required this.desk, required this.host, required this.settings});
+  final DeskState desk;
+  final DeskHost host;
+  final DeskSettings settings;
+  @override
+  Widget build(BuildContext context) {
+    Widget item(DeskIcon icon, String name, String what, VoidCallback? onTap) => GestureDetector(
+          onTap: onTap,
+          child: SizedBox(
+            width: 92,
+            child: Column(children: [
+              Opacity(opacity: onTap == null ? 0.4 : 1, child: DeskIconView(icon, scale: 2)),
+              const SizedBox(height: 2),
+              RText(name, align: TextAlign.center, maxLines: 2),
+              RText(what, align: TextAlign.center, maxLines: 2, color: W.shadow),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.all(4),
+      child: RField(
+        padding: const EdgeInsets.all(8),
+        child: SingleChildScrollView(
+          child: Wrap(spacing: 6, runSpacing: 10, children: [
+            item(DeskIcon.settings, 'Setup', 'Folder, updates', host.openSettings),
+            item(DeskIcon.network, 'Network', 'Devices map', host.openNetwork),
+            item(DeskIcon.auctions, 'Scraper', 'Its folder', () => _askSetting(desk, settings, 'scraperDir', 'Scraper folder on ${host.computer}', settings.scraperDir)),
+            item(DeskIcon.sorter, 'Deal Sorter', 'Its folder', () => _askSetting(desk, settings, 'surplusDir', 'Surplus Intelligence folder on ${host.computer}', settings.surplusDir)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
