@@ -55,3 +55,12 @@ flutter:
           weight: 600
         - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
+
+# flutter_inappwebview 6.1.5's Android part uses a ProGuard file AGP 9
+# refuses; its 1.2.0 beta (Feb 2026) fixes that. The 6.2 umbrella would
+# also pull a Linux part that needs WPE WebKit at build time, so only the
+# Android and Windows parts move to the betas.
+dependency_overrides:
+  flutter_inappwebview_android: 1.2.0-beta.3
+  flutter_inappwebview_windows: 0.7.0-beta.3
+  flutter_inappwebview_platform_interface: 1.4.0-beta.3
