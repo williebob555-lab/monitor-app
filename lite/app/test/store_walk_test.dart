@@ -129,6 +129,19 @@ void main() {
     expect(standable(page().room, stop.$1, stop.$2), isTrue);
     await save('stopped-at-the-case');
 
+    // A spot on the floor past the end of the case: the walk goes round
+    // the case and gets there, never through it.
+    page().setStandingForTest(a: glass.a + glass.w / 2 + 700, b: glass.b + glass.d / 2 + 700, yaw: 245, pitch: 25);
+    await tester.pumpAndSettle();
+    final round = (glass.a + glass.w / 2 - 700, glass.b - glass.d / 2 - 1300);
+    final start = page().cam!.eye;
+    expect(walkTarget(page().room, (start.$1, start.$2), round), isNot(round), reason: 'straight there runs into the case');
+    await tester.tapAt(screenOf((round.$1, round.$2, 0)));
+    await tester.pumpAndSettle();
+    final there = page().cam!.eye;
+    expect((there.$1 - round.$1).abs() + (there.$2 - round.$2).abs(), lessThan(5), reason: 'walked round to the spot');
+    await save('walked-round-the-case');
+
     // Could-buy things wear tags: the red electric has its Amazon price,
     // the rest say they have none yet.
     expect(page().priceTags['electric-3'], (r'$499', 'AMAZON 3D'));
@@ -144,19 +157,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(page().focus.object, 'electric-3');
     await save('red-guitar-and-its-tag');
+    // Price: look it up at a shop, type what it costs there; the tag
+    // (on every red electric, one product) shows it with the shop and day.
+    await tester.tap(find.byKey(const ValueKey('price')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('shop-walmart')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('price-amount')), r'$455');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('price-save')));
+    await tester.pumpAndSettle();
+    expect(page().priceTags['electric-3'], (r'$455', 'WALMART TODAY'), reason: 'cheaper than the Amazon offer');
+    expect(page().priceTags['electric-7'], (r'$455', 'WALMART TODAY'), reason: 'same guitar, same product');
+    expect(page().priceLine(red), contains('entered by hand'));
+    final file = ProductStore(root.path, 'laptop').get('store-electric-red')!;
+    expect(file.offers.where((o) => o.seller == 'Walmart' && o.price == 455), hasLength(1));
+    await save('priced-by-hand');
+    final shopProblems = page().room.check();
+    expect(shopProblems, isEmpty, reason: shopProblems.join('\n'));
     await tester.tap(find.text('Take home'));
     await tester.pumpAndSettle();
-    final home = RoomStore(root.path, 'laptop').list().firstWhere((r) => r.id != storeId);
+    final rooms = RoomStore(root.path, 'laptop');
+    final home = rooms.list().firstWhere((r) => r.id != storeId);
     final carried = home.objects.where((o) => o.shape == 'store-electric-red').single;
     expect(carried.ownership, 'buy', reason: 'still tagged at home, to try it out');
     expect(collisions(home, carried), isEmpty);
-    await tester.tap(find.text('I own this'));
+    // It left the store, and the view went home and up to it.
+    expect(rooms.get(storeId)!.object('electric-3'), isNull, reason: 'off the store wall');
+    expect(page().room.id, home.id);
+    expect(page().focus.object, carried.id);
+    expect(find.textContaining('is home now'), findsOneWidget);
+    await save('carried-home');
+    // Undo puts it back on the store wall and takes it out of the room.
+    await tester.tap(find.text('Undo'));
     await tester.pumpAndSettle();
-    expect(page().room.object('electric-3')!.ownership, 'owned');
-    expect(page().priceTags.containsKey('electric-3'), isFalse);
-
-    // Everything in the store passes the room's own rules.
-    final problems = page().room.check();
-    expect(problems, isEmpty, reason: problems.join('\n'));
+    expect(rooms.get(storeId)!.object('electric-3'), isNotNull);
+    expect(rooms.get(home.id)!.objects.where((o) => o.shape == 'store-electric-red'), isEmpty);
   });
 }

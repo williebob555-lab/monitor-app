@@ -9,6 +9,7 @@
 // pass fails on a device, [GpuRoomRenderer.load] returns null or the
 // renderer turns that pass off; with nothing left it reports [failed] and
 // the room is drawn on the CPU as before.
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -37,16 +38,19 @@ class GpuRoomRenderer {
   }
 
   final gpu.ShaderLibrary _lib;
-  late final gpu.RenderPipeline _pipeline, _plainPipeline, _idPipeline, _heightPipeline, _outlinePipeline;
+  late final gpu.RenderPipeline _pipeline, _plainPipeline, _flatPipeline, _idPipeline, _heightPipeline, _outlinePipeline, _copyPipeline;
   late final gpu.UniformSlot _frameSlot, _fragSlot, _atlasTex, _heightTex, _outlineInfo, _colourTex, _idTex;
-  late final gpu.UniformSlot _plainFrame, _idFrame, _heightFrame;
+  late final gpu.UniformSlot _plainFrame, _plainAtlas, _idFrame, _heightFrame, _copySrc;
   late final gpu.DeviceBuffer _quad;
   final _host = gpu.gpuContext.createHostBuffer();
 
   void _setUp() {
     final vert = _lib['StoreVertex']!, frag = _lib['StoreFragment']!;
     _pipeline = gpu.gpuContext.createRenderPipeline(vert, frag);
-    _plainPipeline = gpu.gpuContext.createRenderPipeline(vert, _lib['PlainFragment']!);
+    final plain = _lib['PlainFragment']!;
+    _plainPipeline = gpu.gpuContext.createRenderPipeline(vert, plain);
+    _plainAtlas = plain.getUniformSlot('atlas_tex');
+    _flatPipeline = gpu.gpuContext.createRenderPipeline(vert, _lib['FlatFragment']!);
     _idPipeline = gpu.gpuContext.createRenderPipeline(vert, _lib['IdFragment']!);
     _heightPipeline = gpu.gpuContext.createRenderPipeline(vert, _lib['HeightFragment']!);
     _frameSlot = vert.getUniformSlot('FrameInfo');
@@ -61,13 +65,64 @@ class GpuRoomRenderer {
     _outlineInfo = outline.getUniformSlot('OutlineInfo');
     _colourTex = outline.getUniformSlot('colour_tex');
     _idTex = outline.getUniformSlot('id_tex');
+    final copy = _lib['CopyFragment']!;
+    _copyPipeline = gpu.gpuContext.createRenderPipeline(quad, copy);
+    _copySrc = copy.getUniformSlot('src_tex');
     _quad = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(Float32List.fromList([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1])));
+    // Review builds can start on a fallback look: --dart-define=GPU_LOOK=plain|flat.
+    const look = String.fromEnvironment('GPU_LOOK');
+    if (look == 'plain' || look == 'flat') usePlain = true;
+    if (look == 'flat') useFlat = true;
+    _imageTexture(Uint8List.fromList([0, 0, 255, 255]), 1, 1).then((t) {
+      if (t != null) _noCoverImage = t;
+    });
+  }
+
+  /// [src] copied texel for texel into a texture with one level (images
+  /// come with a mip chain; the GPU would pick a level by itself where
+  /// the shader jumps between the atlas's images, smearing them).
+  gpu.Texture _oneLevel(gpu.Texture src) {
+    final out = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, src.width, src.height);
+    final cmd = gpu.gpuContext.createCommandBuffer();
+    final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: out)));
+    pass
+      ..bindPipeline(_copyPipeline)
+      ..bindTexture(_copySrc, src)
+      ..bindVertexBuffer(gpu.BufferView(_quad, offsetInBytes: 0, lengthInBytes: _quad.sizeInBytes))
+      ..draw(6);
+    cmd.submit();
+    return out;
+  }
+
+  /// A texture uploaded the way Flutter uploads its own images (a ui.Image
+  /// wrapped for Flutter GPU), device-optimal on every backend. Textures
+  /// written from the host (hostVisible + overwrite) work on OpenGL ES but
+  /// are the prime suspect for Vulkan phones (the Pixel) failing the lit
+  /// pass, which left the room in flat colours (Wilson 2026-12-12).
+  /// Null where wrapping is not possible.
+  static Future<gpu.Texture?> _imageTexture(Uint8List rgba, int w, int h) async {
+    try {
+      final done = Completer<ui.Image>();
+      ui.decodeImageFromPixels(rgba, w, h, ui.PixelFormat.rgba8888, done.complete);
+      final image = await done.future;
+      return gpu.Texture.fromImage(gpu.gpuContext, image);
+    } catch (e) {
+      debugPrint('GPU room: image texture not available ($e)');
+      return null;
+    }
   }
 
   /// Passes turned off because this GPU failed to draw them, newest
   /// first; with all off ([failed]) the CPU draws the room.
-  bool useCover = true, useGlass = true, useOutline = true, usePlain = false;
+  bool useCover = true, useGlass = true, useOutline = true, usePlain = false, useFlat = false;
+
+  /// Called when an uploaded texture is ready (draw again to use it).
+  VoidCallback? onReady;
   bool failed = false;
+
+  /// Told each time a pass is turned off (what, and the error): the app
+  /// writes it to the device's log, so a phone's failure can be read.
+  void Function(String what)? onDrop;
   final dropped = <String>[];
 
   /// Which pass was being recorded (named in an error).
@@ -76,7 +131,8 @@ class GpuRoomRenderer {
   GpuMesh? _mesh;
   String? _meshKey;
   gpu.DeviceBuffer? _vertices;
-  gpu.Texture? _atlas, _heights;
+  gpu.Texture? _atlas, _atlasImage, _heights, _noCoverImage;
+  String? _atlasKey;
   ByteData? _fragInfo;
 
   /// The mesh drawn; [key] names what it was built from (the room's
@@ -88,9 +144,38 @@ class GpuRoomRenderer {
     _mesh = mesh;
     _meshKey = key;
     _vertices = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(mesh.vertices));
-    final atlas = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, atlasSize, atlasSize);
-    atlas.overwrite(ByteData.sublistView(mesh.atlas));
-    _atlas = atlas;
+    // The atlas as an image texture; until it is ready (a few frames),
+    // a host-written copy, whose failure doesn't count against the GPU.
+    // The same pictures in the same places (a thing moved): keep the
+    // uploaded atlas.
+    final keep = _atlasImage != null && _atlasKey == mesh.atlasKey;
+    _atlasKey = mesh.atlasKey;
+    if (keep) {
+      _heights = null;
+      _fragInfo = _packLights(mesh);
+      return;
+    }
+    _atlasImage = null;
+    try {
+      final atlas = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, atlasSize, atlasSize);
+      atlas.overwrite(ByteData.sublistView(mesh.atlas));
+      _atlas = atlas;
+    } catch (e) {
+      _atlas = null;
+    }
+    // A moment later, and only if this mesh is still the one drawn (while
+    // something is dragged, or pictures arrive, meshes follow each other
+    // fast; each upload is 16 MB).
+    Future<void>.delayed(const Duration(milliseconds: 250)).then((_) => identical(_mesh, mesh) ? _imageTexture(mesh.atlas, atlasSize, atlasSize) : null).then((t) {
+      if (t == null || !identical(_mesh, mesh)) return;
+      try {
+        _atlasImage = t.mipLevelCount > 1 ? _oneLevel(t) : t;
+      } catch (e) {
+        debugPrint('GPU room: could not copy the atlas ($e)');
+        return;
+      }
+      onReady?.call();
+    }, onError: (_) {});
     _heights = null;
     _fragInfo = _packLights(mesh);
   }
@@ -102,28 +187,53 @@ class GpuRoomRenderer {
   ///
   /// [extra]: triangles that change every frame (gpu_mesh.dart's format),
   /// drawn with the room's opaque ones.
+  void _drop(String what) {
+    dropped.add(what);
+    onDrop?.call(what);
+  }
+
   ui.Image? render(int w, int h, RoomCamera cam, ui.Size logical, {double ambient = .36, Float32List? extra}) {
     if (failed || _mesh == null) return null;
+    final settled = _atlasImage != null;
+    if (!settled && _atlas == null) return null;
     try {
       return _render(w, h, cam, logical, ambient, extra);
     } catch (e) {
       final at = stage;
       debugPrint('GPU room: failed in $at: $e');
-      if (useCover) {
+      // Still on the host-written textures: wait for the image ones
+      // rather than turn anything off.
+      if (!settled) return null;
+      // Turn off what failed: the pass named, else the next in line.
+      if (at == 'shade map' && useCover) {
         useCover = false;
-        dropped.add('shade under shelves (failed in $at: $e)');
+        _drop('shade under shelves (failed in $at: $e)');
+      } else if (at == 'glass' && useGlass) {
+        useGlass = false;
+        _drop('glass (failed in $at: $e)');
+      } else if ((at.startsWith('id pass') || at == 'outline pass') && useOutline) {
+        useOutline = false;
+        _drop('outline (failed in $at: $e)');
+      } else if (useCover) {
+        useCover = false;
+        _drop('shade under shelves (failed in $at: $e)');
+      } else if (!usePlain) {
+        // The lit pass itself: the plain textured look (glass and outline
+        // stay while they work).
+        usePlain = true;
+        _drop('lamp light: plain textured look instead (failed in $at: $e)');
       } else if (useGlass) {
         useGlass = false;
-        dropped.add('glass (failed in $at: $e)');
+        _drop('glass (failed in $at: $e)');
       } else if (useOutline) {
         useOutline = false;
-        dropped.add('outline (failed in $at: $e)');
-      } else if (!usePlain) {
-        usePlain = true;
-        dropped.add('lamp light (failed in $at: $e)');
+        _drop('outline (failed in $at: $e)');
+      } else if (!useFlat) {
+        useFlat = true;
+        _drop('textures: flat colours instead (failed in $at: $e)');
       } else {
         failed = true;
-        dropped.add('everything (failed in $at: $e)');
+        _drop('everything (failed in $at: $e)');
       }
       return null;
     }
@@ -335,10 +445,11 @@ class GpuRoomRenderer {
       ..setFloat32(set + 12, 1.6, Endian.little);
     final fragView = _host.emplace(frag);
     final frame = _host.emplace(frameData);
-    final cover = useCover ? _heights! : _noCover;
+    final cover = useCover ? _heights! : (_noCoverImage ?? _noCover);
+    final atlas = _atlasImage ?? _atlas!;
 
     final opaque = mesh.triangles - mesh.glass;
-    final lit = usePlain ? _plainPipeline : _pipeline;
+    final lit = useFlat ? _flatPipeline : (usePlain ? _plainPipeline : _pipeline);
     final extraTriangles = extra == null ? 0 : extra.length ~/ (3 * gpuVertexFloats);
     final extraView = extraTriangles == 0 ? null : _host.emplace(ByteData.sublistView(extra!));
     // 1. The lit scene, glass blended over it. 2. The same triangles
@@ -348,7 +459,7 @@ class GpuRoomRenderer {
       (color, lit, vm.Vector4(.05, .05, .07, 1)),
       if (useOutline) (ids, _idPipeline, vm.Vector4(1, 1, 1, 1)),
     ]) {
-      stage = pipeline == _idPipeline ? 'id pass' : (usePlain ? 'plain pass' : 'lit pass');
+      stage = pipeline == _idPipeline ? 'id pass' : (useFlat ? 'flat pass' : (usePlain ? 'plain pass' : 'lit pass'));
       final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(
         gpu.ColorAttachment(texture: target, clearValue: clear),
         depthStencilAttachment: gpu.DepthStencilAttachment(texture: depthTex, depthClearValue: 1),
@@ -363,8 +474,10 @@ class GpuRoomRenderer {
       if (pipeline == _pipeline) {
         pass
           ..bindUniform(_fragSlot, fragView)
-          ..bindTexture(_atlasTex, _atlas!)
+          ..bindTexture(_atlasTex, atlas)
           ..bindTexture(_heightTex, cover);
+      } else if (pipeline == _plainPipeline) {
+        pass.bindTexture(_plainAtlas, atlas);
       }
       pass.draw(opaque * 3);
       if (extraView != null) {
@@ -375,8 +488,10 @@ class GpuRoomRenderer {
         if (pipeline == _pipeline) {
           pass
             ..bindUniform(_fragSlot, fragView)
-            ..bindTexture(_atlasTex, _atlas!)
+            ..bindTexture(_atlasTex, atlas)
             ..bindTexture(_heightTex, cover);
+        } else if (pipeline == _plainPipeline) {
+          pass.bindTexture(_plainAtlas, atlas);
         }
         pass.draw(extraTriangles * 3);
       }
@@ -389,7 +504,7 @@ class GpuRoomRenderer {
           ..bindVertexBuffer(gpu.BufferView(vertices, offsetInBytes: opaque * _triangleBytes, lengthInBytes: mesh.glass * _triangleBytes))
           ..bindUniform(_frameSlot, frame)
           ..bindUniform(_fragSlot, fragView)
-          ..bindTexture(_atlasTex, _atlas!)
+          ..bindTexture(_atlasTex, atlas)
           ..bindTexture(_heightTex, cover)
           ..draw(mesh.glass * 3);
       }

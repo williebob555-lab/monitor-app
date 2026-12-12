@@ -261,7 +261,10 @@ class RoomPainter extends CustomPainter {
     _corner = null;
     // The GPU draws the room and the status solids on it; only the name
     // tags (paint) go over it.
-    if (!drawScene) return;
+    if (!drawScene) {
+      if (editing && !thumb) _editOverGpu(canvas, size);
+      return;
+    }
     if (!thumb) canvas.drawRect(Offset.zero & size, fill(shell ? px('grey', 1) : const Color(0xff1c2131)));
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
@@ -749,44 +752,59 @@ class RoomPainter extends CustomPainter {
   /// 2026-12-01). Unplugged ones (an end says `connected: false`) are drawn
   /// darker, and one too short for its route in red.
   void _cables(List<SceneSurface> surfaces, int first, double scale) {
-    if (cables.isEmpty || !editing) return;
-    bool ends(RoomCable k, String? id) => id != null && (k.from.id == id || k.to.id == id);
-    for (final (i, k) in cables.indexed) {
-      final (ramp, step) = k.route?.tooShort == true ? ('red', 3) : cableInk(k.via);
-      final dim = (focus != null && !ends(k, focus)) || !k.live;
-      // At least about two art pixels thick, whatever the zoom.
-      final radius = math.max(3.0, 1.1 / (cam.zoom * scale));
-      for (final f in tubeFaces(k.path, radius)) {
-        final nz = f.normal.$3;
-        final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (_turnedLeft(f) ? 1 : 0));
-        surfaces.add(_flat(f, px(ramp, step + light - (dim ? 2 : 0)), first + i));
-      }
-      // The plugs: a rigid body square out of each socket, then a tapered
-      // boot where the cable leaves it, in dark rubber.
-      final path = k.path;
-      for (final (end, (from, to, r)) in (k.route?.plugs ?? const <(P3, P3, double)>[]).indexed) {
-        final body = math.max(r, radius * 1.6);
-        final boot = <P3>[to];
-        var along = 0.0;
-        final pts = end == 0 ? path : path.reversed.toList();
-        final reach = _dist(from, to);
-        for (var j = 1; j < pts.length && along < reach + 30; j++) {
-          along += _dist(pts[j - 1], pts[j]);
-          if (along > reach) boot.add(pts[j]);
-        }
-        for (final (part, rr) in [([from, to], body), (boot, math.max(radius * 1.3, body * .6))]) {
-          if (part.length < 2) continue;
-          for (final f in tubeFaces(part, rr, sides: 8)) {
-            final nz = f.normal.$3;
-            final light = nz > .55 ? 2 : (nz < -.55 ? 0 : (_turnedLeft(f) ? 1 : 0));
-            surfaces.add(_flat(f, px('grey', 1 + light - (dim ? 1 : 0)), first + i));
-          }
-        }
-      }
+    if (!editing) return;
+    for (final (i, f, colour) in cableFaces(cables, radius: math.max(3.0, 1.1 / (cam.zoom * scale)), focus: focus, turnedLeft: _turnedLeft)) {
+      surfaces.add(_flat(f, colour, first + i));
     }
   }
 
-  static double _dist(P3 p, P3 q) => math.sqrt(math.pow(p.$1 - q.$1, 2) + math.pow(p.$2 - q.$2, 2) + math.pow(p.$3 - q.$3, 2));
+  /// Arranging over the GPU room (which draws the room, the cables and
+  /// the floor grid): the picked thing and the one under the pointer
+  /// outlined in cyan, and the rack units.
+  void _editOverGpu(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    final line = math.max(1.0, _pixel > 0 ? _pixel : 1.0);
+    for (final id in {selected, hover}.whereType<String>()) {
+      final o = room.object(id);
+      if (o == null) continue;
+      final pts = <Offset>[];
+      for (final part in boxesOf(room, o)) {
+        for (final f in part.faces()) {
+          for (final p in f.corners) {
+            if (cam.project(p) case (final x, final y, _)) pts.add(Offset(x, y));
+          }
+        }
+      }
+      final hull = _hull(pts);
+      if (hull.length < 3) continue;
+      canvas.drawPath(Path()..addPolygon(hull, true), stroke(px('cyan', id == selected ? 6 : 4), line * (id == selected ? 2 : 1)));
+    }
+    _rackUnits(canvas);
+    canvas.restore();
+  }
+
+  /// The convex hull of [pts] (monotone chain).
+  static List<Offset> _hull(List<Offset> pts) {
+    if (pts.length < 3) return pts;
+    final p = [...pts]..sort((a, b) => a.dx != b.dx ? a.dx.compareTo(b.dx) : a.dy.compareTo(b.dy));
+    double cross(Offset o, Offset a, Offset b) => (a.dx - o.dx) * (b.dy - o.dy) - (a.dy - o.dy) * (b.dx - o.dx);
+    final lower = <Offset>[], upper = <Offset>[];
+    for (final q in p) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower.last, q) <= 0) {
+        lower.removeLast();
+      }
+      lower.add(q);
+    }
+    for (final q in p.reversed) {
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper.last, q) <= 0) {
+        upper.removeLast();
+      }
+      upper.add(q);
+    }
+    return [...lower.sublist(0, lower.length - 1), ...upper.sublist(0, upper.length - 1)];
+  }
+
 
   // ---- objects ----
 
@@ -1773,4 +1791,59 @@ List<(RoomObject, RoomObject, Face, Color, bool)> statusFaces(Room room, RoomLiv
           x.glow,
         ),
   ];
+}
+
+
+/// Cables as solid jackets (and their plugs), each face with its cable's
+/// index and colour: [radius] mm thick (about two art pixels). Drawn by
+/// the CPU room's depth pass and, while arranging, by the GPU room.
+List<(int, Face, Color)> cableFaces(List<RoomCable> cables, {required double radius, String? focus, required bool Function(Face f) turnedLeft}) {
+  double dist(P3 p, P3 q) => math.sqrt(math.pow(p.$1 - q.$1, 2) + math.pow(p.$2 - q.$2, 2) + math.pow(p.$3 - q.$3, 2));
+  bool ends(RoomCable k, String? id) => id != null && (k.from.id == id || k.to.id == id);
+  final out = <(int, Face, Color)>[];
+  for (final (i, k) in cables.indexed) {
+    final (ramp, step) = k.route?.tooShort == true ? ('red', 3) : RoomPainter.cableInk(k.via);
+    final dim = (focus != null && !ends(k, focus)) || !k.live;
+    for (final f in tubeFaces(k.path, radius)) {
+      final nz = f.normal.$3;
+      final light = nz > .55 ? 2 : (nz < -.55 ? -1 : (turnedLeft(f) ? 1 : 0));
+      out.add((i, f, px(ramp, step + light - (dim ? 2 : 0))));
+    }
+    // The plugs: a rigid body square out of each socket, then a tapered
+    // boot where the cable leaves it, in dark rubber.
+    final path = k.path;
+    for (final (end, (from, to, r)) in (k.route?.plugs ?? const <(P3, P3, double)>[]).indexed) {
+      final body = math.max(r, radius * 1.6);
+      final boot = <P3>[to];
+      var along = 0.0;
+      final pts = end == 0 ? path : path.reversed.toList();
+      final reach = dist(from, to);
+      for (var j = 1; j < pts.length && along < reach + 30; j++) {
+        along += dist(pts[j - 1], pts[j]);
+        if (along > reach) boot.add(pts[j]);
+      }
+      for (final (part, rr) in [([from, to], body), (boot, math.max(radius * 1.3, body * .6))]) {
+        if (part.length < 2) continue;
+        for (final f in tubeFaces(part, rr, sides: 8)) {
+          final nz = f.normal.$3;
+          final light = nz > .55 ? 2 : (nz < -.55 ? 0 : (turnedLeft(f) ? 1 : 0));
+          out.add((i, f, px('grey', 1 + light - (dim ? 1 : 0))));
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/// The arranging grid on the floor (every 500 mm), as thin strips just
+/// above it, [width] mm wide (about one art pixel), for the GPU room.
+List<Face> floorGridFaces(Room room, {required double width}) {
+  final out = <Face>[];
+  for (var a = 500.0; a < room.left; a += 500) {
+    out.add(Face('grid', (a - width / 2, 0, 1), (0, room.right, 0), (width, 0, 0)));
+  }
+  for (var b = 500.0; b < room.right; b += 500) {
+    out.add(Face('grid', (0, b - width / 2, 1), (0, width, 0), (room.left, 0, 0)));
+  }
+  return out;
 }

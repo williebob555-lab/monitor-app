@@ -19,6 +19,35 @@ String? shopOf(String seller) {
   return approvedShops.containsKey(s) ? s : null;
 }
 
+/// A search for [query] on an approved [shop] (`amazon`, `ebay`,
+/// `walmart`): where to look a price up by hand.
+Uri shopSearch(String shop, String query) {
+  final q = query.replaceAll(RegExp(r'[·|]'), ' ').replaceAll(RegExp(r'\s+'), ' ').trim();
+  return switch (shop) {
+    'amazon' => Uri.https('www.amazon.com', '/s', {'k': q}),
+    'ebay' => Uri.https('www.ebay.com', '/sch/i.html', {'_nkw': q}),
+    'walmart' => Uri.https('www.walmart.com', '/search', {'q': q}),
+    _ => throw ArgumentError('not an approved shop: $shop'),
+  };
+}
+
+/// What to search a shop for to find [p] (maker and model when known),
+/// else [name].
+String shopQuery(Product? p, String name) {
+  final mm = [p?.maker, p?.model].whereType<String>().where((s) => s.trim().isNotEmpty).join(' ');
+  return mm.isNotEmpty ? mm : name;
+}
+
+/// Records a price typed in by hand: [price] (USD) at [shop], seen [now],
+/// replacing an earlier typed price from that shop (fetched offers stay).
+void enterPrice(Product p, String shop, double price, {String? url, required DateTime now}) {
+  final seller = approvedShops[shop];
+  if (seller == null) throw ArgumentError('not an approved shop: $shop');
+  if (!(price > 0)) throw ArgumentError('price must be above 0');
+  p.offers.removeWhere((o) => o.source == 'entered' && shopOf(o.seller) == shop);
+  p.offers.add(Offer(seller: seller, price: price, currency: 'USD', url: url, inStock: true, seen: now.toUtc(), source: 'entered'));
+}
+
 /// What a could-buy object's price tag says: the cheapest offer from an
 /// approved shop, with where and when it was seen. [price] null: no
 /// price yet (the tag shows "?").
@@ -99,7 +128,20 @@ class Offer {
 }
 
 class Product implements Versioned {
-  Product({required this.id, required this.name, this.maker, this.model, this.state = 'active', Map<String, Prop>? specs, List<String>? images, List<Map<String, Object?>>? docs, List<Offer>? offers, this.rev = 0, this.by, this.time, Map<String, Object?>? extra})
+  Product(
+      {required this.id,
+      required this.name,
+      this.maker,
+      this.model,
+      this.state = 'active',
+      Map<String, Prop>? specs,
+      List<String>? images,
+      List<Map<String, Object?>>? docs,
+      List<Offer>? offers,
+      this.rev = 0,
+      this.by,
+      this.time,
+      Map<String, Object?>? extra})
       : specs = specs ?? {},
         images = images ?? [],
         docs = docs ?? [],
@@ -146,13 +188,28 @@ class Product implements Versioned {
           for (final e in (j['specs'] as Map).entries)
             if (e.key is String && Prop.fromJson(e.value) != null) e.key as String: Prop.fromJson(e.value)!
       },
-      images: [if (j['images'] is List) for (final x in j['images'] as List) if (x is String) x],
-      docs: [if (j['docs'] is List) for (final x in j['docs'] as List) if (x is Map) x.cast<String, Object?>()],
-      offers: [if (j['offers'] is List) for (final x in j['offers'] as List) if (Offer.fromJson(x) case final o?) o],
+      images: [
+        if (j['images'] is List)
+          for (final x in j['images'] as List)
+            if (x is String) x
+      ],
+      docs: [
+        if (j['docs'] is List)
+          for (final x in j['docs'] as List)
+            if (x is Map) x.cast<String, Object?>()
+      ],
+      offers: [
+        if (j['offers'] is List)
+          for (final x in j['offers'] as List)
+            if (Offer.fromJson(x) case final o?) o
+      ],
       rev: (j['rev'] as num?)?.toInt() ?? 0,
       by: j['by'] as String?,
       time: t is num ? DateTime.fromMillisecondsSinceEpoch((t * 1000).round(), isUtc: true) : null,
-      extra: {for (final e in j.entries) if (e.key is String && !_known.contains(e.key)) e.key as String: e.value},
+      extra: {
+        for (final e in j.entries)
+          if (e.key is String && !_known.contains(e.key)) e.key as String: e.value
+      },
     );
   }
 
@@ -176,7 +233,10 @@ class Product implements Versioned {
 
   /// The cheapest offer in stock (or of unknown stock), in [currency].
   Offer? bestOffer({String? currency}) {
-    final ok = [for (final o in offers) if (o.price != null && o.inStock != false && (currency == null || o.currency == currency)) o]..sort((a, b) => a.price!.compareTo(b.price!));
+    final ok = [
+      for (final o in offers)
+        if (o.price != null && o.inStock != false && (currency == null || o.currency == currency)) o
+    ]..sort((a, b) => a.price!.compareTo(b.price!));
     return ok.firstOrNull;
   }
 }

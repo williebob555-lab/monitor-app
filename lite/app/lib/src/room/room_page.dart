@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
@@ -516,7 +517,12 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
     // The GPU draws the room where this device can (CPU otherwise).
     GpuRoomRenderer.load().then((r) {
-      if (mounted && r != null) setState(() => _gpu = r);
+      if (!mounted || r == null) return;
+      r.onDrop = (what) => st.host.log('GPU room: turned off $what');
+      r.onReady = () {
+        if (mounted) setState(() {});
+      };
+      setState(() => _gpu = r);
     });
     if (review) _review();
     loadShapes(st.folder.exists ? st.folder.root : null, st.host.id).then((c) {
@@ -599,9 +605,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     return 'Could buy. ${t.label} at ${t.shop}${age == null ? '' : ', seen ${age == 'today' ? 'today' : '$age ago'}'} ($how).';
   }
 
-  /// Puts a copy of [o] in the main room, standing clear on the floor near
-  /// the middle, still wearing its price tag: see how it looks at home
-  /// before buying it.
+  /// Carries [o] home (Wilson 2026-12-03: take items home to the room):
+  /// it leaves the store (its spot on the shelf or floor is empty), stands
+  /// in the main room on a clear bit of floor near the middle, still
+  /// wearing its price tag, and the view goes home and walks up to it, so
+  /// you see where it went. The note offers to put it back.
   void takeHome(RoomObject o) {
     final s = store;
     final home = spaces().where((r) => r.walled && !r.closed).firstOrNull;
@@ -609,23 +617,135 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       setState(() => saveError = 'No room of yours to take it to yet.');
       return;
     }
+    final shop = room;
     final j = o.toJson()
       ..['id'] = roomObjectId(home, o.shape ?? o.kind)
       ..['at'] = [home.left / 2, home.right / 2]
-      ..remove('on');
-    final c = RoomObject.fromJson(j)!;
+      ..remove('on')
+      ..remove('z');
+    final c = RoomObject.fromJson(j)!..z = 0;
     home.objects.add(c);
-    settle(home, c);
+    // A clear spot: rings out from the middle until it touches nothing.
+    final (a0, b0) = (c.a, c.b);
+    var clear = collisions(home, c).isEmpty;
+    for (var r = 200.0; r <= 3000 && !clear; r += 200) {
+      for (var k = 0; k < 12 && !clear; k++) {
+        final t = k * math.pi / 6;
+        c.a = (a0 + math.cos(t) * r).clamp(c.w / 2, home.left - c.w / 2);
+        c.b = (b0 + math.sin(t) * r).clamp(c.d / 2, home.right - c.d / 2);
+        clear = collisions(home, c).isEmpty;
+      }
+    }
+    settle(home, c, reach: 0);
+    // Off the store's shelf, and anything standing on it with it.
+    final carried = {o.id, for (final x in shop.objects) if (x.on == o.id) x.id};
+    final left = [for (final x in shop.objects) if (carried.contains(x.id)) x];
+    shop.objects.removeWhere((x) => carried.contains(x.id));
     try {
-      s.put(home);
+      s.put(shop);
+      final saved = s.put(home);
+      switchTo(saved);
+      final placed = saved.object(c.id);
+      if (placed != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && cam != null) glideTo(RoomFocus.object(placed.id));
+        });
+      }
+      _notify('${o.name} is home now, price tag and all.', undo: () {
+        // Back on its shelf in the store, and out of the room.
+        final shopNow = s.get(shop.id) ?? shop;
+        shopNow.objects.addAll(left);
+        s.put(shopNow);
+        final homeNow = s.get(home.id) ?? saved;
+        homeNow.objects.removeWhere((x) => x.id == c.id);
+        switchTo(s.put(homeNow));
+      });
       setState(() => saveError = null);
-      _notify('${o.name} is in ${home.name} now, price tag and all.');
     } catch (e) {
-      setState(() => saveError = 'Could not save ${home.name}: $e');
+      setState(() => saveError = 'Could not carry it home: $e');
     }
   }
 
   /// Marks [o] as his: the tag comes off.
+  /// Puts a price typed in by hand on [o]'s tag (and on every thing in
+  /// the store of the same product): [price] dollars at [shop], seen now.
+  /// Written to the shared product file, so every device's tag shows it.
+  void setPrice(RoomObject o, String shop, double price, {String? url}) {
+    final id = o.product;
+    if (id == null || !st.folder.exists) return;
+    try {
+      final ps = ProductStore(st.folder.root, st.host.id);
+      final p = ps.get(id) ?? products[id] ?? Product(id: id, name: o.name);
+      enterPrice(p, shop, price, url: url, now: DateTime.now());
+      final saved = ps.put(p);
+      setState(() {
+        products = {...products, id: saved};
+        saveError = null;
+      });
+      final t = PriceTag.of(saved);
+      _notify('${o.name}: ${t.label} at ${t.shop} on its tag.');
+    } catch (e) {
+      setState(() => saveError = 'Could not save the price: $e');
+    }
+  }
+
+  /// Asks for a price for [o]: open the thing on Amazon, eBay or Walmart,
+  /// then type what it costs there.
+  Future<void> askPrice(RoomObject o) async {
+    final p = o.product == null ? null : products[o.product];
+    final query = shopQuery(p, o.name);
+    final t = PriceTag.of(p);
+    var shop = t.shop?.toLowerCase() ?? 'amazon';
+    final amount = TextEditingController(text: t.price == null ? '' : t.price!.toStringAsFixed(2));
+    final picked = await showDialog<(String, double)>(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, set) {
+          double? value() {
+            final v = double.tryParse(amount.text.replaceAll(RegExp(r'[\$,\s]'), ''));
+            return v != null && v > 0 ? v : null;
+          }
+
+          return AlertDialog(
+            title: Text('Price of ${o.name}'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Look it up, then type what it costs there.', style: TextStyle(color: px('grey', 10), fontSize: 13)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final e in approvedShops.entries)
+                    PxButton(e.value, key: ValueKey('shop-${e.key}'), on: shop == e.key, onPressed: () {
+                      set(() => shop = e.key);
+                      launchUrl(shopSearch(e.key, query), mode: LaunchMode.externalApplication).catchError((_) => false);
+                    }),
+                ]),
+                const SizedBox(height: 8),
+                TextField(
+                  key: const ValueKey('price-amount'),
+                  controller: amount,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: InputDecoration(labelText: 'Price at ${approvedShops[shop]} (\$)'),
+                  onChanged: (_) => set(() {}),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+              TextButton(
+                key: const ValueKey('price-save'),
+                onPressed: value() == null ? null : () => Navigator.of(context).pop((shop, value()!)),
+                child: const Text('Put it on the tag'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+    if (picked != null && mounted) setPrice(o, picked.$1, picked.$2);
+  }
+
   void markOwned(RoomObject o) {
     setState(() => o.own = 'owned');
     save();
@@ -1058,11 +1178,25 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   }
 
   /// The GPU renderer (lib/src/gpu), or null where this device draws on
-  /// the CPU. Editing stays on the CPU (its grid, selection and cables).
+  /// the CPU. Arranging is drawn by it too (cables and the floor grid as
+  /// loose faces, the outlines over it).
   GpuRoomRenderer? _gpu;
 
   /// True while the GPU draws the room.
-  bool get onGpu => _gpu != null && !_gpu!.failed && !editing;
+  bool get onGpu => _gpu != null && !_gpu!.failed;
+
+  /// While arranging on the GPU: the cables and the floor grid, each
+  /// about one art pixel thick at this zoom.
+  Float32List _editFaces(Size size, List<RoomCable> cables) {
+    final c = cam!;
+    final art = RoomPainter.snapPixel(RoomPainter.pixelFor(size, close: false), _dpr);
+    final mmPerArt = art / c.zoom;
+    bool turnedLeft(Face x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0;
+    return GpuMesh.loose([
+      for (final f in floorGridFaces(room, width: mmPerArt)) (0, f, px('warm', 1)),
+      for (final (_, f, colour) in cableFaces(cables, radius: math.max(3.0, 1.1 * mmPerArt), turnedLeft: turnedLeft)) (0, f, colour),
+    ]);
+  }
 
   /// The GPU mesh matching the room as it is now: built again when
   /// anything drawn changes (a thing moved, a price, a screen on or off).
@@ -1077,7 +1211,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
 
     final key = StringBuffer(GpuMesh.signature(room))
-      ..write('|${identityHashCode(catalog)}|${Textures.shapeFaceCount}');
+      ..write('|${identityHashCode(catalog)}|${Textures.shapeFacesDone}');
     for (final MapEntry(key: id, value: tag) in tags.entries) {
       key.write('|$id=${tag.$1}/${tag.$2}');
     }
@@ -1200,7 +1334,12 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       stack.removeRange(1, stack.length);
       cam = viewFor(focus);
     });
-    _walkGoal = walkTarget(room, (c.eye.$1, c.eye.$2), spot);
+    // Round shelves and cases to the spot (or the nearest place to stand
+    // beside what was tapped); straight on to where the way stops when
+    // there is no way round.
+    final from = (c.eye.$1, c.eye.$2);
+    final path = walkPath(room, from, spot);
+    _walkPath = path.isNotEmpty ? path : [walkTarget(room, from, spot)];
     _startWalking();
   }
 
@@ -1209,8 +1348,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     LogicalKeyboardKey.arrowUp, LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowLeft, LogicalKeyboardKey.arrowRight,
   };
 
-  /// Where a tap on the floor is walking to.
-  (double, double)? _walkGoal;
+  /// Where a tap on the floor is walking to: the turns still ahead, the
+  /// last one being the spot itself.
+  List<(double, double)> _walkPath = const [];
+  (double, double)? get _walkGoal => _walkPath.isEmpty ? null : _walkPath.first;
+  set _walkGoal((double, double)? v) => _walkPath = v == null ? const [] : [v];
   late final Ticker _walker = createTicker(_walkTick);
   Duration? _walkLast;
 
@@ -1260,7 +1402,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       if (d <= step) {
         a = goal.$1;
         b = goal.$2;
-        _walkGoal = null;
+        _walkPath = _walkPath.sublist(1);
       } else {
         a += ea / d * step;
         b += eb / d * step;
@@ -2275,7 +2417,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                             ambient: room.closed ? .36 : .7,
                             // The status solids on things, which move.
                             extra: editing
-                                ? null
+                                ? () => _editFaces(size, roomLinks)
                                 : () => GpuMesh.extra([
                                       for (final (_, host, face, colour, glow) in statusFaces(room, live, focus: f.object, spin: spin,
                                           turnedLeft: (x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0))
@@ -2725,6 +2867,7 @@ class _InfoCard extends StatelessWidget {
                 PxButton('Back', quiet: true, onPressed: page.crate != null ? page.clearCrate : page.back),
                 if (open != null) PxButton(object.kind == 'cabinet' || object.kind == 'file-cabinet' ? 'Open the files' : 'Open its page', onPressed: () => page.openPage(open)),
                 if (object.ownership == 'buy' && page.room.closed) PxButton('Take home', onPressed: () => page.takeHome(object)),
+                if (object.ownership == 'buy') PxButton('Price', key: const ValueKey('price'), onPressed: () => page.askPrice(object)),
                 if (object.ownership == 'buy') PxButton('I own this', onPressed: () => page.markOwned(object)),
                 if (focus.screen) PxButton('Computer', key: const ValueKey('open-desk'), onPressed: () => page.openComputer(object)),
                 if (focus.screen && page.hasDesktop(object)) PxButton('Desktop', onPressed: () => page.openDesktop(object)),

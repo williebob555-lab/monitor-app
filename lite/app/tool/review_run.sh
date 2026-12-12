@@ -21,5 +21,5 @@ for i in 0 1 2 3 4 5 6 7 8; do
   [ -n "$name" ] && adb exec-out screencap -p > "$out/$name.png"
 done
 adb logcat -d > "$out/logcat.txt"
-grep -iE "REVIEW|GPU room|impeller|flutter|validation|vulkan|opengl|exception" "$out/logcat.txt" | head -200 > "$out/review-log.txt"
+grep -iE "REVIEW|GPU room|impeller|flutter|validation|vulkan|opengl|exception" "$out/logcat.txt" | head -400 > "$out/review-log.txt"
 ls -la "$out"
