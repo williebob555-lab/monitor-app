@@ -147,3 +147,8 @@ shown as text and never run. Discover request ids must be letters, digits,
   itself, and ask for allowed controls.
 - Model, project and event files are trusted as data from the devices in
   the folder. They are validated for shape and paths, not for truth.
+
+### Desktop Web Browser
+
+The desktop's Web Browser window (Android WebView, Windows WebView2) loads only http and https pages the person opens or types, with the platform engine's own sandbox. Scraper links open only when they are plain `https://shopgoodwill.com/item/<number>` addresses. Nothing from the app is injected into pages, and no Monitor App credential is ever handed to a page.
+
