@@ -1314,8 +1314,6 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
 
     final key = StringBuffer(GpuMesh.signature(drawn))
-      ..write('|${identityHashCode(catalog)}|${Textures.shapeFaceCount}');
-    final key = StringBuffer(GpuMesh.signature(room))
       ..write('|${identityHashCode(catalog)}|${Textures.shapeFacesDone}');
     for (final MapEntry(key: id, value: tag) in tags.entries) {
       key.write('|$id=${tag.$1}/${tag.$2}');
