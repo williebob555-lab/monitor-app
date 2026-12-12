@@ -124,7 +124,7 @@ class Bevelled extends StatelessWidget {
 class RButton extends StatefulWidget {
   const RButton({super.key, required this.child, this.onPressed, this.width, this.height = 23, this.padding = const EdgeInsets.symmetric(horizontal: 8), this.down = false, this.flat = false});
   RButton.text(String label, {Key? key, VoidCallback? onPressed, double? width, bool bold = false})
-      : this(key: key, onPressed: onPressed, width: width ?? 75, child: _Label(label, onPressed != null, bold));
+      : this(key: key, onPressed: onPressed, width: width ?? 75, padding: const EdgeInsets.symmetric(horizontal: 2), child: _Label(label, onPressed != null, bold));
   final Widget child;
   final VoidCallback? onPressed;
   final double? width, height;
