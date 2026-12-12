@@ -6,7 +6,6 @@
 //   DESK_SHOT=/tmp/desk flutter test test/desk_shot_test.dart
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
@@ -42,12 +41,11 @@ void main() {
     final (da, db) = (dw / 2, dd / 2);
     // The riser's own centre sits at desk (568.25, -319): see make_desk.py.
     final (ra, rb) = (da - 568.25, db - 319);
-    final inset = (riser.extra['x-inset'] as List).first as Map;
-    final at = (inset['at'] as List).cast<num>();
+    // The GeeekPi screen seats in the riser's diagonal face by its mount.
+    final mount = riser.snaps.firstWhere((s) => s.id == 'diagonal-face');
+    final at = [mount.at.$1, mount.at.$2, mount.at.$3];
     final mid = (ra - at[0], rb + at[1]);
-    final f = math.sqrt1_2;
-    const plateBack = 34.5 / 2 - 2.4;
-    final monitor = put('monitor', 'geeekpi-dp-0100', mid.$1 - f * plateBack, mid.$2 - f * plateBack, z: deskTop + at[2] - 66, rot: 45);
+    final monitor = put('monitor', 'geeekpi-dp-0100', mid.$1, mid.$2);
     final (ew, ed) = (box.size.$1, box.size.$2);
     final leftBox = (da + dw / 2 + ew / 2, ed / 2);
     final rightBox = (ed / 2, dd + ew / 2);
@@ -55,7 +53,7 @@ void main() {
       ..shapes = lib
       ..objects.addAll([
         put('desk', desk.id, da, db),
-        put('riser', riser.id, ra, rb, z: deskTop),
+        put('riser', riser.id, ra, rb)..on = 'desk',
         monitor,
         put('enclosure-left', box.id, leftBox.$1, leftBox.$2),
         put('rack-left', rack.id, leftBox.$1, leftBox.$2 + 19 / 2, z: 19),
@@ -65,6 +63,7 @@ void main() {
         put('panel-left', 'wilson-acoustic-panel-octagon', 2700, 35, z: 1350),
         put('panel-right', 'wilson-acoustic-panel-octagon', 1250, 35, z: 1350),
       ]);
+    attachTo(room, room.object('riser')!, mount, monitor);
     const dpr = 2.0, w = 700.0, h = 600.0;
     tester.view.physicalSize = const Size(w * dpr, h * dpr);
     tester.view.devicePixelRatio = dpr;
