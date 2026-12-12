@@ -11,6 +11,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:monitor_lite/src/desk/desktop.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/main.dart';
@@ -73,6 +74,9 @@ void main() {
     final key = GlobalKey();
     await tester.pumpWidget(RepaintBoundary(key: key, child: MonitorApp(st)));
     await tester.pump();
+    // The app opens on the desktop; these pictures are of the room.
+    await tester.pumpAndSettle();
+    if (find.byType(RetroDesk).evaluate().isNotEmpty) await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
     await tester.pump();
     Directory(out).createSync(recursive: true);

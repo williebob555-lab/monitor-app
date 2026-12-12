@@ -55,6 +55,10 @@ add_subdirectory("runner")
 
 # Generated plugin build rules, which manage building the plugins and adding
 # them to the application.
+# The browser engine's Windows part (flutter_inappwebview_windows) builds
+# C++/WinRT headers in C++17 mode, which include <experimental/coroutine>;
+# MSVC 14.5x refuses that header unless this is defined.
+add_compile_definitions(_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS)
 include(flutter/generated_plugins.cmake)
 
 
