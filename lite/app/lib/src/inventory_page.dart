@@ -1,9 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'desk/icons.dart';
+import 'desk/retro.dart';
 import 'inventory_catalog.dart';
+import 'inventory_models.dart';
+import 'inventory_retro.dart';
 import 'inventory_editor.dart';
 import 'inventory_photos.dart';
+import 'room/palette.dart';
 
 class InventoryPage extends StatefulWidget {
   const InventoryPage(
@@ -27,6 +32,8 @@ class _InventoryPageState extends State<InventoryPage> {
   Map<String, Product> _products = {};
   Map<String, InventoryFit> _fits = {};
   Library _library = Library.builtIn;
+  InventoryModels? _models;
+  int _modelLoad = 0;
   List<PortNeed> _ports = [];
   bool _unavailable = false,
       _cables = false,
@@ -39,6 +46,25 @@ class _InventoryPageState extends State<InventoryPage> {
   void initState() {
     super.initState();
     _read();
+    _loadModels();
+  }
+
+  Future<void> _loadModels() async {
+    final load = ++_modelLoad;
+    try {
+      final models = await InventoryModels.load(widget.store);
+      if (mounted && load == _modelLoad) setState(() => _models = models);
+    } on Exception {
+      if (mounted && load == _modelLoad) setState(() => _models = null);
+    }
+  }
+
+  ShapeDef? _model(Item item) =>
+      _models?.of(item, _products[item.extra['product']]);
+
+  void _refresh() {
+    setState(_read);
+    _loadModels();
   }
 
   @override
@@ -116,6 +142,7 @@ class _InventoryPageState extends State<InventoryPage> {
     if (!mounted) return;
     final saved = await showDialog<bool>(
       context: context,
+      barrierColor: Colors.transparent,
       builder: (_) => InventoryItemEditor(
         store: widget.store,
         library: _library,
@@ -128,10 +155,12 @@ class _InventoryPageState extends State<InventoryPage> {
 
   Future<void> _message(String message) => showDialog<void>(
     context: context,
-    builder: (context) => AlertDialog(
+    barrierColor: Colors.transparent,
+    builder: (context) => InventoryDialog(
+      title: const Text('Inventory'),
       content: Text(message),
       actions: [
-        TextButton(
+        InventoryButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Close'),
         ),
@@ -139,15 +168,16 @@ class _InventoryPageState extends State<InventoryPage> {
     ),
   );
 
-  Future<void> _picture(Item item) async {
+  Future<void> _picture(Item item, ShapeDef? model) async {
     final photos = widget.photos;
-    if (photos == null) {
+    if (photos == null && model == null) {
       await _edit(item);
       return;
     }
     await showDialog<void>(
       context: context,
-      builder: (_) => _InventoryPictureDialog(item, photos),
+      barrierColor: Colors.transparent,
+      builder: (_) => _InventoryPictureDialog(item, photos, model),
     );
     if (mounted) setState(() {});
   }
@@ -155,6 +185,7 @@ class _InventoryPageState extends State<InventoryPage> {
   Future<void> _findCompatible() async {
     final choice = await showDialog<Item>(
       context: context,
+      barrierColor: Colors.transparent,
       builder: (_) => _ChooseTarget(_items),
     );
     if (choice == null || !mounted) return;
@@ -169,6 +200,7 @@ class _InventoryPageState extends State<InventoryPage> {
   Future<void> _addPortFilter() async {
     final need = await showDialog<PortNeed>(
       context: context,
+      barrierColor: Colors.transparent,
       builder: (_) => PortNeedDialog(library: _library, cable: _cables),
     );
     if (need != null && mounted) setState(() => _ports = [..._ports, need]);
@@ -190,37 +222,28 @@ class _InventoryPageState extends State<InventoryPage> {
     bool nullable = true,
     Key? key,
   }) => SizedBox(
-    width: 164,
-    child: InputDecorator(
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-      ),
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<T>(
-          key: key,
-          value: selected,
-          isDense: true,
-          isExpanded: true,
-          padding: const EdgeInsets.symmetric(vertical: 7),
-          items: [
-            if (nullable) const DropdownMenuItem(child: Text('Any')),
-            for (final entry in options.entries)
-              DropdownMenuItem(
-                value: entry.key,
-                child: Text(entry.value, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: update,
-        ),
-      ),
+    width: 130,
+    child: InventoryCombo<T>(
+      label: label,
+      dropdownKey: key,
+      value: selected,
+      onChanged: update,
+      items: [
+        if (nullable) const DropdownMenuItem(child: Text('Any')),
+        for (final entry in options.entries)
+          DropdownMenuItem(
+            value: entry.key,
+            child: Text(entry.value, overflow: TextOverflow.ellipsis),
+          ),
+      ],
     ),
   );
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+  Widget build(BuildContext context) =>
+      InventoryAppearance(child: Builder(builder: _inventory));
+
+  Widget _inventory(BuildContext context) {
     final section = _items
         .where((i) => (i.type == 'cable') == _cables)
         .toList();
@@ -231,7 +254,9 @@ class _InventoryPageState extends State<InventoryPage> {
       for (final item in section)
         if ((_kind == null || item.type == _kind) &&
             (_state == null || item.state == _state) &&
-            (!_photosOnly || widget.photos?.has(item.id) == true) &&
+            (!_photosOnly ||
+                widget.photos?.has(item.id) == true ||
+                _model(item) != null) &&
             matchesInventoryText(
               item,
               _products[item.extra['product']],
@@ -252,13 +277,13 @@ class _InventoryPageState extends State<InventoryPage> {
         target != null ||
         _photosOnly;
     final content = ColoredBox(
-      color: scheme.surface,
+      color: W.face,
       child: CustomScrollView(
         key: const ValueKey('inventory-scroll'),
         slivers: [
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+              padding: const EdgeInsets.fromLTRB(7, 6, 7, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -270,7 +295,7 @@ class _InventoryPageState extends State<InventoryPage> {
                         ('Equipment', false),
                         ('Cables', true),
                       ])
-                        ChoiceChip(
+                        InventoryTab(
                           selected: _cables == cables,
                           label: Text(name),
                           onSelected: (_) {
@@ -282,22 +307,30 @@ class _InventoryPageState extends State<InventoryPage> {
                             }
                           },
                         ),
+                      if (widget.embedded)
+                        InventoryButton(
+                          onPressed: _refresh,
+                          child: const Text('Refresh'),
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 9),
+                  const SizedBox(height: 5),
                   LayoutBuilder(
                     builder: (context, box) {
-                      final search = TextField(
-                        key: const ValueKey('inventory-search'),
-                        controller: _search,
-                        decoration: const InputDecoration(
-                          labelText: 'Find an item',
-                          hintText: 'Name, function, port, spec…',
-                          isDense: true,
+                      final search = InventoryInset(
+                        child: TextField(
+                          key: const ValueKey('inventory-search'),
+                          controller: _search,
+                          decoration: const InputDecoration(
+                            labelText: 'Find an item',
+                            hintText: 'Name, function, port, spec...',
+                            isDense: true,
+                          ),
+                          onChanged: (_) => setState(() {}),
                         ),
-                        onChanged: (_) => setState(() {}),
                       );
-                      final add = FilledButton(
+                      final add = InventoryButton(
+                        primary: true,
                         onPressed: _unavailable ? null : () => _edit(),
                         child: Text(_cables ? 'Add a cable' : 'Add a thing'),
                       );
@@ -319,7 +352,7 @@ class _InventoryPageState extends State<InventoryPage> {
                             );
                     },
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 5),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -355,20 +388,20 @@ class _InventoryPageState extends State<InventoryPage> {
                         (value) => setState(() => _state = value),
                         key: const ValueKey('inventory-status'),
                       ),
-                      if (widget.photos != null)
-                        FilterChip(
-                          label: const Text('With photo'),
+                      if (widget.photos != null || _models != null)
+                        InventoryCheck(
+                          label: const Text('With image'),
                           selected: _photosOnly,
                           onSelected: (value) =>
                               setState(() => _photosOnly = value),
                         ),
-                      OutlinedButton(
+                      InventoryButton(
                         onPressed: _addPortFilter,
                         child: const Text('Require a connector'),
                       ),
-                      OutlinedButton(
+                      InventoryButton(
                         onPressed: _items.isEmpty ? null : _findCompatible,
-                        child: const Text('Compatible with…'),
+                        child: const Text('Compatible with...'),
                       ),
                     ],
                   ),
@@ -380,12 +413,12 @@ class _InventoryPageState extends State<InventoryPage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         for (var i = 0; i < _ports.length; i++)
-                          InputChip(
+                          InventoryTag(
                             label: Text(_ports[i].label(_library)),
                             onDeleted: () => setState(() => _ports.removeAt(i)),
                           ),
                         if (target != null) ...[
-                          InputChip(
+                          InventoryTag(
                             label: Text(target.name),
                             onDeleted: () => setState(() {
                               _target = null;
@@ -406,7 +439,7 @@ class _InventoryPageState extends State<InventoryPage> {
                                 _checkFits();
                               }),
                             ),
-                          FilterChip(
+                          InventoryCheck(
                             label: const Text('Include specs needed'),
                             selected: _includeUnknown,
                             onSelected: (value) =>
@@ -423,25 +456,16 @@ class _InventoryPageState extends State<InventoryPage> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   ],
-                  const SizedBox(height: 9),
+                  const SizedBox(height: 5),
                   Wrap(
                     spacing: 8,
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (!_unavailable)
-                        Text(
-                          '${visible.length} of ${section.length} ${_cables ? 'cables' : 'items'}',
-                        ),
                       if (filters)
-                        TextButton(
+                        InventoryButton(
                           onPressed: () => setState(_reset),
                           child: const Text('Clear filters'),
-                        ),
-                      if (widget.embedded)
-                        TextButton(
-                          onPressed: () => setState(_read),
-                          child: const Text('Refresh'),
                         ),
                     ],
                   ),
@@ -466,17 +490,18 @@ class _InventoryPageState extends State<InventoryPage> {
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+              padding: const EdgeInsets.fromLTRB(7, 0, 7, 8),
               sliver: SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 242,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  mainAxisExtent: 238,
+                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 195,
+                  crossAxisSpacing: 7,
+                  mainAxisSpacing: 7,
+                  mainAxisExtent: widget.embedded ? 118 : 174,
                 ),
                 itemCount: visible.length,
                 itemBuilder: (_, i) {
                   final item = visible[i];
+                  final model = _model(item);
                   final fit = target == null ? null : _fits[item.id];
                   return _InventoryTile(
                     key: ValueKey('inventory-item-${item.id}'),
@@ -486,11 +511,12 @@ class _InventoryPageState extends State<InventoryPage> {
                             FileImage(widget.photos!.file(item.id)),
                           )
                         : null,
+                    model: model,
                     fit: fit,
                     onOpen: () => _edit(item),
-                    onPhoto: widget.photos == null
+                    onPhoto: widget.photos == null && model == null
                         ? null
-                        : () => _picture(item),
+                        : () => _picture(item, model),
                     subtitle: _cables
                         ? _cableSubtitle(item)
                         : inventoryFunction(item) ?? inventoryLabel(item.type),
@@ -501,19 +527,45 @@ class _InventoryPageState extends State<InventoryPage> {
         ],
       ),
     );
-    if (widget.embedded) return Material(child: content);
+    final workArea = Bevelled(
+      bevel: Bevel.sunken,
+      child: Column(
+        children: [
+          Expanded(child: content),
+          Bevelled(
+            bevel: Bevel.thinSunken,
+            child: Row(
+              children: [
+                const SizedBox(width: 4),
+                Expanded(
+                  child: RText(
+                    _unavailable
+                        ? 'Monitor folder unavailable'
+                        : '${visible.length} of ${section.length} ${_cables ? 'cables' : 'items'}',
+                    size: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    if (widget.embedded) return Material(color: W.face, child: workArea);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Inventory'),
+        title: const RText('Inventory', size: 14, color: W.white, bold: true),
+        backgroundColor: W.navy,
+        foregroundColor: W.white,
         actions: [
           IconButton(
             tooltip: 'Refresh inventory',
-            onPressed: () => setState(_read),
+            onPressed: _refresh,
             icon: const Icon(Icons.refresh),
           ),
         ],
       ),
-      body: content,
+      body: workArea,
     );
   }
 
@@ -541,6 +593,7 @@ class _InventoryTile extends StatelessWidget {
     super.key,
     required this.item,
     required this.photo,
+    required this.model,
     required this.fit,
     required this.onOpen,
     required this.onPhoto,
@@ -548,6 +601,7 @@ class _InventoryTile extends StatelessWidget {
   });
   final Item item;
   final ImageProvider? photo;
+  final ShapeDef? model;
   final InventoryFit? fit;
   final VoidCallback onOpen;
   final VoidCallback? onPhoto;
@@ -555,93 +609,96 @@ class _InventoryTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Material(
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainer,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-        borderRadius: BorderRadius.zero,
-      ),
+    final label = photo != null
+        ? 'Enlarge photo of ${item.name}'
+        : (model != null
+              ? 'Enlarge model preview of ${item.name}'
+              : 'Add photo for ${item.name}');
+    return Bevelled(
+      bevel: Bevel.raised,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Semantics(
-              button: onPhoto != null,
-              label: photo == null
-                  ? 'Add photo for ${item.name}'
-                  : 'Enlarge photo of ${item.name}',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: onPhoto ?? onOpen,
-                child: ColoredBox(
-                  color: photo == null
-                      ? theme.colorScheme.surfaceContainerHighest
-                      : Colors.white,
-                  child: Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(7),
-                      child: photo == null
-                          ? Text(
-                              onPhoto == null ? 'No photo' : 'Add photo',
-                              style: theme.textTheme.bodySmall,
-                            )
-                          : Image(
-                              image: photo!,
-                              fit: BoxFit.contain,
-                              width: double.infinity,
-                              filterQuality: FilterQuality.medium,
-                              errorBuilder: (_, _, _) =>
-                                  const Text('Photo unavailable'),
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
           InkWell(
             onTap: onOpen,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 7),
+              padding: const EdgeInsets.fromLTRB(5, 4, 5, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    item.name,
-                    style: theme.textTheme.titleSmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
-                    subtitle,
-                    style: theme.textTheme.bodySmall,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  Text(
+                  RText(item.name, bold: true, size: 11, maxLines: 2),
+                  RText(subtitle, size: 10),
+                  RText(
                     inventoryLabel(item.state),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: item.state == 'owned' || item.state == 'installed'
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
+                    size: 9,
+                    color: item.state == 'owned' || item.state == 'installed'
+                        ? W.navy
+                        : W.dark,
                   ),
                   if (fit != null)
                     Tooltip(
                       message: fit!.detail,
-                      child: Text(
+                      child: RText(
                         fit!.label,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: fit!.verified
-                              ? theme.colorScheme.primary
-                              : theme.colorScheme.tertiary,
-                        ),
+                        size: 9,
+                        bold: true,
+                        color: fit!.verified ? W.navy : const Color(0xff725400),
                       ),
                     ),
                 ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: Semantics(
+              button: onPhoto != null,
+              label: label,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onPhoto ?? onOpen,
+                child: InventoryInset(
+                  fill: photo == null && model == null ? W.light : Colors.white,
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: photo != null
+                        ? Image(
+                            image: photo!,
+                            fit: BoxFit.contain,
+                            width: double.infinity,
+                            filterQuality: FilterQuality.medium,
+                            errorBuilder: (_, _, _) =>
+                                const Center(child: Text('Photo unavailable')),
+                          )
+                        : model != null
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(
+                                child: ShapeThumb(model!, fullResolution: true),
+                              ),
+                              const RText(
+                                'Model preview',
+                                align: TextAlign.center,
+                                size: 9,
+                              ),
+                            ],
+                          )
+                        : Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 3,
+                              children: [
+                                const DeskIconView(DeskIcon.file),
+                                RText(
+                                  onPhoto == null ? 'No image' : 'Add photo',
+                                  align: TextAlign.center,
+                                  size: 10,
+                                ),
+                              ],
+                            ),
+                          ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -665,17 +722,19 @@ class _ChooseTargetState extends State<_ChooseTarget> {
     final items =
         widget.items.where((i) => i.name.toLowerCase().contains(query)).toList()
           ..sort((a, b) => compareInventory(a, b, InventoryOrder.name));
-    return AlertDialog(
+    return InventoryDialog(
       title: const Text('Choose compatible equipment'),
       content: SizedBox(
         width: 390,
         height: 260,
         child: Column(
           children: [
-            TextField(
-              decoration: const InputDecoration(labelText: 'Find equipment'),
-              onChanged: (value) =>
-                  setState(() => query = value.trim().toLowerCase()),
+            InventoryInset(
+              child: TextField(
+                decoration: const InputDecoration(labelText: 'Find equipment'),
+                onChanged: (value) =>
+                    setState(() => query = value.trim().toLowerCase()),
+              ),
             ),
             Expanded(
               child: ListView.builder(
@@ -696,7 +755,7 @@ class _ChooseTargetState extends State<_ChooseTarget> {
         ),
       ),
       actions: [
-        TextButton(
+        InventoryButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),
@@ -706,9 +765,10 @@ class _ChooseTargetState extends State<_ChooseTarget> {
 }
 
 class _InventoryPictureDialog extends StatefulWidget {
-  const _InventoryPictureDialog(this.item, this.photos);
+  const _InventoryPictureDialog(this.item, this.photos, this.model);
   final Item item;
-  final InventoryPhotos photos;
+  final InventoryPhotos? photos;
+  final ShapeDef? model;
   @override
   State<_InventoryPictureDialog> createState() =>
       _InventoryPictureDialogState();
@@ -725,8 +785,9 @@ class _InventoryPictureDialogState extends State<_InventoryPictureDialog> {
       _error = null;
     });
     try {
-      final photo = FileImage(widget.photos.file(widget.item.id));
-      if (await widget.photos.select(widget.item.id)) {
+      final photos = widget.photos!;
+      final photo = FileImage(photos.file(widget.item.id));
+      if (await photos.select(widget.item.id)) {
         await photo.evict();
         await inventoryThumbnail(photo).evict();
         if (mounted) setState(() => _photoRevision++);
@@ -746,37 +807,42 @@ class _InventoryPictureDialogState extends State<_InventoryPictureDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final has = widget.photos.has(widget.item.id);
+    final photos = widget.photos;
+    final has = photos?.has(widget.item.id) ?? false;
+    final model = widget.model;
+    final Widget? visual = has
+        ? Image.file(
+            photos!.file(widget.item.id),
+            key: ValueKey(_photoRevision),
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (_, _, _) =>
+                const Center(child: Text('Photo unavailable')),
+          )
+        : model == null
+        ? null
+        : ShapeThumb(model, fullResolution: true);
     return PopScope(
       canPop: !_busy,
-      child: AlertDialog(
+      child: InventoryDialog(
         title: Text(widget.item.name),
+        closable: !_busy,
+        width: 740,
         scrollable: true,
         content: SizedBox(
           width: 720,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (has)
+              if (visual != null)
                 SizedBox(
                   height:
                       MediaQuery.sizeOf(context).height
                           .clamp(260, 620)
                           .toDouble() *
                       0.55,
-                  child: ColoredBox(
-                    color: Colors.white,
-                    child: InteractiveViewer(
-                      maxScale: 5,
-                      child: Image.file(
-                        widget.photos.file(widget.item.id),
-                        key: ValueKey(_photoRevision),
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.medium,
-                        errorBuilder: (_, _, _) =>
-                            const Center(child: Text('Photo unavailable')),
-                      ),
-                    ),
+                  child: InventoryInset(
+                    child: InteractiveViewer(maxScale: 5, child: visual),
                   ),
                 )
               else
@@ -785,17 +851,21 @@ class _InventoryPictureDialogState extends State<_InventoryPictureDialog> {
                   child: Text('Choose a clear picture of this item.'),
                 ),
               const SizedBox(height: 7),
-              const Text('Photos are stored on this device.'),
+              if (!has && model != null) const Text('Model preview'),
+              if (photos != null)
+                const Text('Photos are stored on this device.'),
               if (_error != null) Text(_error!),
             ],
           ),
         ),
         actions: [
-          OutlinedButton(
-            onPressed: _busy ? null : _choose,
-            child: Text(has ? 'Replace photo…' : 'Choose photo…'),
-          ),
-          FilledButton(
+          if (photos != null)
+            InventoryButton(
+              onPressed: _busy ? null : _choose,
+              child: Text(has ? 'Replace photo...' : 'Choose photo...'),
+            ),
+          InventoryButton(
+            primary: true,
             onPressed: _busy ? null : () => Navigator.pop(context),
             child: const Text('Done'),
           ),

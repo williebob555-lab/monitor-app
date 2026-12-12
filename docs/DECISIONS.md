@@ -778,3 +778,7 @@ Render the scene on one high-definition pixel grid. Keep one piece of geometry t
 ### Desktop inventory and grouped cable connectors
 
 Expose equipment and cables from the existing ModelStore in the desktop. Record each cable connector as a normal port with end a or b in its existing metadata. Keep earlier ports without an end editable as unassigned. A custom connector label can be found by search or a connector filter. Compatibility confidence depends on a connector library definition and matching signal declarations. A multi-connector end alone is insufficient to infer the cable's internal wiring.
+
+### Inventory model pictures
+
+Prefer the user's attached item photo. Resolve an automatic model preview from an explicit shape, linked placement or observed item, a linked product, or an unambiguous exact model identity. Label generated previews and draw them at screen resolution. Opening inventory reads the model library without taking in room assets from the inbox.

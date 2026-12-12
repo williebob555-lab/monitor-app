@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
 import 'cable_preview.dart';
-import 'connector_library.dart';
 import 'inventory_catalog.dart';
+import 'inventory_retro.dart';
 
 class InventoryItemEditor extends StatefulWidget {
   const InventoryItemEditor({
@@ -70,6 +70,7 @@ class _InventoryItemEditorState extends State<InventoryItemEditor> {
   Future<void> _connector({int? index, String? end}) async {
     final record = await showDialog<Map<String, Object?>>(
       context: context,
+      barrierColor: Colors.transparent,
       builder: (_) => _PortEditor(
         library: widget.library,
         existing: index == null ? null : _ports[index],
@@ -210,7 +211,7 @@ class _InventoryItemEditorState extends State<InventoryItemEditor> {
               child: Text(label, style: Theme.of(context).textTheme.titleSmall),
             ),
             if (code != null || _kind != 'cable')
-              TextButton(
+              InventoryButton(
                 onPressed: () => _connector(end: code),
                 child: Text(code == null ? 'Add port' : 'Add to $label'),
               ),
@@ -231,11 +232,137 @@ class _InventoryItemEditorState extends State<InventoryItemEditor> {
     );
   }
 
+  List<int> _indices(CableArea area) => [
+    for (final (index, port) in _ports.indexed)
+      if (port['end'] == area.name) index,
+  ];
+
+  Future<void> _openCableArea(CableArea area) async {
+    setState(() => _cableArea = area);
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.transparent,
+      builder: (dialog) => StatefulBuilder(
+        builder: (context, redraw) {
+          void change([VoidCallback? update]) {
+            setState(update ?? () {});
+            redraw(() {});
+          }
+
+          final body = area == CableArea.body;
+          final title = body ? 'Cable body' : 'End ${area.name.toUpperCase()}';
+          return InventoryDialog(
+            title: Text(title),
+            alignment: Alignment.bottomCenter,
+            width: 420,
+            scrollable: true,
+            content: body
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: _field(
+                              _length,
+                              'Length',
+                              limit: 16,
+                              number: true,
+                              changed: (_) => change(),
+                            ),
+                          ),
+                          SizedBox(
+                            width: 90,
+                            child: inventoryChoice(
+                              'Unit',
+                              _unit,
+                              [if (!units.contains(_unit)) _unit, ...units],
+                              (v) => change(() => _unit = v),
+                              labels: (v) => v,
+                            ),
+                          ),
+                        ],
+                      ),
+                      _field(
+                        _color,
+                        'Color',
+                        limit: 80,
+                        changed: (_) => change(),
+                      ),
+                      Wrap(
+                        spacing: 5,
+                        runSpacing: 3,
+                        children: [
+                          for (final entry in cableColors.entries)
+                            Tooltip(
+                              message: entry.key,
+                              child: InventoryTab(
+                                label: Container(
+                                  width: 14,
+                                  height: 12,
+                                  color: entry.value,
+                                ),
+                                selected:
+                                    _color.text.trim().toLowerCase() ==
+                                    entry.key.toLowerCase(),
+                                onSelected: (_) =>
+                                    change(() => _color.text = entry.key),
+                              ),
+                            ),
+                        ],
+                      ),
+                      _field(
+                        _modifiers,
+                        'Modifiers',
+                        hint: 'For example, right-angle or braided',
+                        limit: 180,
+                        changed: (_) => change(),
+                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final index in _indices(area))
+                        InventoryButton(
+                          onPressed: () async {
+                            await _connector(index: index, end: area.name);
+                            if (dialog.mounted) redraw(() {});
+                          },
+                          child: Text(
+                            '${_ports[index]['label'] ?? _ports[index]['kind']} · ${connectorLabel(widget.library, '${_ports[index]['kind']}')}',
+                          ),
+                        ),
+                      if (_indices(area).isEmpty)
+                        const Text('This end has no connectors yet.'),
+                    ],
+                  ),
+            actions: [
+              if (!body)
+                InventoryButton(
+                  onPressed: () async {
+                    await _connector(end: area.name);
+                    if (dialog.mounted) redraw(() {});
+                  },
+                  child: Text('Add to $title'),
+                ),
+              InventoryButton(
+                primary: true,
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Done'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _cableBuilder() {
-    List<String> connectors(String end) => [
-      for (final port in _ports)
-        if (port['end'] == end)
-          connectorLabel(widget.library, '${port['kind'] ?? 'Unknown'}'),
+    List<String> connectors(CableArea area) => [
+      for (final index in _indices(area))
+        connectorLabel(widget.library, '${_ports[index]['kind'] ?? 'Unknown'}'),
     ];
     final body = [
       if (_length.text.trim().isNotEmpty) '${_length.text.trim()} $_unit',
@@ -245,68 +372,19 @@ class _InventoryItemEditorState extends State<InventoryItemEditor> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 12),
+        const SizedBox(height: 9),
         CablePreview(
-          a: connectors('a'),
-          b: connectors('b'),
+          a: connectors(CableArea.a),
+          b: connectors(CableArea.b),
           jacket: cableJacket(_color.text),
           body: body.isEmpty ? 'Edit cable details' : body,
           selected: _cableArea,
-          onArea: (area) => setState(() => _cableArea = area),
+          onArea: _openCableArea,
+          onPlug: (area, row) {
+            setState(() => _cableArea = area);
+            _connector(index: _indices(area)[row], end: area.name);
+          },
         ),
-        if (_cableArea == CableArea.a) _end('End A', 'a'),
-        if (_cableArea == CableArea.b) _end('End B', 'b'),
-        if (_cableArea == CableArea.body) ...[
-          Row(
-            spacing: 8,
-            children: [
-              Expanded(
-                child: _field(
-                  _length,
-                  'Length',
-                  limit: 16,
-                  number: true,
-                  changed: (_) => setState(() {}),
-                ),
-              ),
-              SizedBox(
-                width: 100,
-                child: inventoryChoice(
-                  'Unit',
-                  _unit,
-                  [if (!units.contains(_unit)) _unit, ...units],
-                  (v) => setState(() => _unit = v),
-                  labels: (v) => v,
-                ),
-              ),
-            ],
-          ),
-          _field(_color, 'Color', limit: 80, changed: (_) => setState(() {})),
-          Wrap(
-            spacing: 5,
-            runSpacing: 3,
-            children: [
-              for (final entry in cableColors.entries)
-                Tooltip(
-                  message: entry.key,
-                  child: ChoiceChip(
-                    label: Container(width: 13, height: 13, color: entry.value),
-                    selected:
-                        _color.text.trim().toLowerCase() ==
-                        entry.key.toLowerCase(),
-                    onSelected: (_) => setState(() => _color.text = entry.key),
-                  ),
-                ),
-            ],
-          ),
-          _field(
-            _modifiers,
-            'Modifiers',
-            hint: 'For example, right-angle, braided, patch lead',
-            limit: 180,
-            changed: (_) => setState(() {}),
-          ),
-        ],
         if (_ports.any((p) => !const ['a', 'b'].contains(p['end'])))
           _end('Unassigned connectors', null),
       ],
@@ -317,7 +395,7 @@ class _InventoryItemEditorState extends State<InventoryItemEditor> {
   Widget build(BuildContext context) {
     final original = widget.original;
     final cable = _kind == 'cable';
-    return AlertDialog(
+    return InventoryDialog(
       title: Text(
         original == null
             ? (cable ? 'Add a cable' : 'Add a thing')
@@ -332,13 +410,15 @@ class _InventoryItemEditorState extends State<InventoryItemEditor> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TextFormField(
-                initialValue: _name,
-                maxLength: 100,
-                decoration: const InputDecoration(labelText: 'Name'),
-                onChanged: (value) => _name = value,
-                validator: (value) =>
-                    value?.trim().isNotEmpty == true ? null : 'Enter a name.',
+              InventoryInset(
+                child: TextFormField(
+                  initialValue: _name,
+                  maxLength: 100,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  onChanged: (value) => _name = value,
+                  validator: (value) =>
+                      value?.trim().isNotEmpty == true ? null : 'Enter a name.',
+                ),
               ),
               if (!cable || !widget.cable)
                 inventoryChoice('Kind', _kind, [
@@ -386,11 +466,15 @@ class _InventoryItemEditorState extends State<InventoryItemEditor> {
         ),
       ),
       actions: [
-        TextButton(
+        InventoryButton(
           onPressed: () => Navigator.pop(context, false),
           child: const Text('Cancel'),
         ),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        InventoryButton(
+          primary: true,
+          onPressed: _save,
+          child: const Text('Save'),
+        ),
       ],
     );
   }
@@ -403,17 +487,22 @@ Widget _field(
   int? limit,
   bool number = false,
   ValueChanged<String>? changed,
-}) => TextField(
-  controller: controller,
-  onChanged: changed,
-  maxLength: limit,
-  keyboardType: number
-      ? const TextInputType.numberWithOptions(decimal: true)
-      : TextInputType.text,
-  decoration: InputDecoration(
-    labelText: label,
-    hintText: hint,
-    counterText: '',
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: 4),
+  child: InventoryInset(
+    child: TextField(
+      controller: controller,
+      onChanged: changed,
+      maxLength: limit,
+      keyboardType: number
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : TextInputType.text,
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        counterText: '',
+      ),
+    ),
   ),
 );
 
@@ -423,28 +512,99 @@ Widget inventoryChoice(
   Iterable<String> values,
   ValueChanged<String> update, {
   String Function(String)? labels,
-}) => InputDecorator(
-  decoration: InputDecoration(labelText: label, isDense: true),
-  child: DropdownButtonHideUnderline(
-    child: DropdownButton<String>(
-      value: value,
-      isDense: true,
-      isExpanded: true,
-      items: [
-        for (final v in values)
-          DropdownMenuItem(
-            value: v,
-            child: Text(
-              (labels ?? inventoryLabel)(v),
-              overflow: TextOverflow.ellipsis,
+}) => Padding(
+  padding: const EdgeInsets.only(bottom: 4),
+  child: InventoryCombo<String>(
+    label: label,
+    value: value,
+    items: [
+      for (final v in values)
+        DropdownMenuItem(
+          value: v,
+          child: Text(
+            (labels ?? inventoryLabel)(v),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+    ],
+    onChanged: (v) {
+      if (v != null) update(v);
+    },
+  ),
+);
+
+Future<ConnectorDef?> _chooseInventoryConnector(
+  BuildContext context,
+  Library library,
+) => showDialog<ConnectorDef>(
+  context: context,
+  barrierColor: Colors.transparent,
+  builder: (context) {
+    var query = '';
+    return StatefulBuilder(
+      builder: (context, redraw) {
+        final options =
+            library.connectors.values
+                .where(
+                  (c) => '${c.label} ${c.id} ${c.family}'
+                      .toLowerCase()
+                      .contains(query),
+                )
+                .toList()
+              ..sort((a, b) => a.label.compareTo(b.label));
+        return InventoryDialog(
+          title: const Text('Choose connector type'),
+          content: SizedBox(
+            height: 280,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 5,
+              children: [
+                InventoryInset(
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      labelText: 'Find connector',
+                    ),
+                    onChanged: (value) =>
+                        redraw(() => query = value.trim().toLowerCase()),
+                  ),
+                ),
+                Expanded(
+                  child: InventoryInset(
+                    child: options.isEmpty
+                        ? const Center(child: Text('No matching connectors.'))
+                        : Scrollbar(
+                            child: ListView.builder(
+                              itemCount: options.length,
+                              itemBuilder: (context, index) {
+                                final option = options[index];
+                                return InventoryButton(
+                                  onPressed: () =>
+                                      Navigator.pop(context, option),
+                                  child: Text(
+                                    option.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                  ),
+                ),
+              ],
             ),
           ),
-      ],
-      onChanged: (v) {
-        if (v != null) update(v);
+          actions: [
+            InventoryButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+          ],
+        );
       },
-    ),
-  ),
+    );
+  },
 );
 
 class _PortEditor extends StatefulWidget {
@@ -538,7 +698,7 @@ class _PortEditorState extends State<_PortEditor> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => InventoryDialog(
     title: Text(widget.existing == null ? 'Add connector' : 'Edit connector'),
     scrollable: true,
     content: SizedBox(
@@ -555,12 +715,11 @@ class _PortEditorState extends State<_PortEditor> {
           ),
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton(
+            child: InventoryButton(
               onPressed: () async {
-                final c = await chooseConnector(
+                final c = await _chooseInventoryConnector(
                   context,
                   widget.library,
-                  'Choose connector type',
                 );
                 if (c != null && mounted) {
                   setState(() => _connector.text = c.id);
@@ -610,7 +769,7 @@ class _PortEditorState extends State<_PortEditor> {
               runSpacing: 3,
               children: [
                 for (final id in known.signals)
-                  ActionChip(
+                  InventoryOption(
                     label: Text(widget.library.signals[id]?.label ?? id),
                     onPressed: () {
                       final values = _signals.text
@@ -629,11 +788,15 @@ class _PortEditorState extends State<_PortEditor> {
       ),
     ),
     actions: [
-      TextButton(
+      InventoryButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(onPressed: _apply, child: const Text('Keep connector')),
+      InventoryButton(
+        primary: true,
+        onPressed: _apply,
+        child: const Text('Keep connector'),
+      ),
     ],
   );
 }
@@ -658,7 +821,7 @@ class _PortNeedDialogState extends State<PortNeedDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
+  Widget build(BuildContext context) => InventoryDialog(
     title: const Text('Require a connector'),
     scrollable: true,
     content: SizedBox(
@@ -668,12 +831,11 @@ class _PortNeedDialogState extends State<PortNeedDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _field(_connector, 'Connector type', limit: 80),
-          TextButton(
+          InventoryButton(
             onPressed: () async {
-              final c = await chooseConnector(
+              final c = await _chooseInventoryConnector(
                 context,
                 widget.library,
-                'Choose connector type',
               );
               if (c != null && mounted) setState(() => _connector.text = c.id);
             },
@@ -699,11 +861,12 @@ class _PortNeedDialogState extends State<PortNeedDialog> {
       ),
     ),
     actions: [
-      TextButton(
+      InventoryButton(
         onPressed: () => Navigator.pop(context),
         child: const Text('Cancel'),
       ),
-      FilledButton(
+      InventoryButton(
+        primary: true,
         onPressed: () {
           final connector = _connector.text.trim();
           if (connector.isEmpty) {

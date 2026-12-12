@@ -32,7 +32,7 @@ class ShapeCatalog {
 
 /// Loads the catalog, taking in anything waiting in `shapes/inbox/` first,
 /// and makes it the library every room draws with.
-Future<ShapeCatalog> loadShapes(String? root, String me) async {
+Future<ShapeCatalog> loadShapes(String? root, String me, {bool publishToRoom = true}) async {
   final groups = <(String, List<ShapeDef>)>[('Furniture and basics', ShapeCatalog._builtinGroup())];
   final lib = ShapeLibrary();
   try {
@@ -51,14 +51,14 @@ Future<ShapeCatalog> loadShapes(String? root, String me) async {
   }
   if (root != null) {
     try {
-      takeInShapes(root, me);
+      if (publishToRoom) takeInShapes(root, me);
       final mine = ShapeStore(root, me).list();
       lib.addAll(mine);
       _overrides(groups, mine);
       if (mine.isNotEmpty) groups.add(('Your shapes', mine));
     } catch (_) {}
   }
-  ShapeLibrary.active = lib;
+  if (publishToRoom) ShapeLibrary.active = lib;
   return ShapeCatalog(lib, groups);
 }
 
