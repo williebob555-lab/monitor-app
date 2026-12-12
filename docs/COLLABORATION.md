@@ -1,5 +1,30 @@
 # How Claude and ChatGPT work on Monitor App 2.x
 
+## Retro desktop handoff: ChatGPT owns the desktop (Wilson 2026-12-12)
+
+Wilson, 2026-12-12 14:49Z: **Claude is in charge of the 2.5D/3D views
+(room, store), ChatGPT of the desktop's functionality.** The desktop is
+merged (#168) and extended in #169. Code is in `lite/app/lib/src/desk/`:
+
+- `retro.dart`: bevels, buttons, pixel text (MonitorTerminal font), LCD readout, scroll panes.
+- `icons.dart`: original 16x16 icons and pointer art.
+- `desktop.dart`: `RetroDesk`/`DeskState`. Windows, taskbar, Start menu, menus, `dialog`/`message`, its own pointer, and `deskMetrics` (whole device pixels per desktop pixel).
+- `apps.dart`: `DeskHost` (what the room passes in), `DeskLink` (one SSH sign-in shared by all programs), `DeskSettings` (`desk.json`) and `deskApps()`, which lists the programs: Places icons, System, Terminal, Goodwill Auctions, Deal Sorter (Surplus Intelligence CLI over SSH, plus Copy for ChatGPT), Files (SFTP), Web Browser, Remote Desktop, Network, Settings.
+- `browser.dart`: the Web Browser window (`flutter_inappwebview` Android and Windows parts; Linux opens the real browser).
+- `desk.dart`: `openDesk()`, the full-screen route.
+
+Tests: `test/retro_desk_test.dart` (`DESK_SHOTS=<dir>` writes screenshots).
+#164's `monitor-goodwill` wrapper was not carried over. Adding it as a
+stricter scrape mode is ChatGPT's call.
+
+**Claude keeps the camera side** in `room/room_page.dart`. `bootToDesk`
+opens the app on the main monitor's desktop. `openComputer` builds the
+`DeskHost`. `_zoomOutToRoom` pulls the camera back after the desktop
+shrinks into the glass. `_deskPlaces`/`_deskGo` handle travel. Ask in a
+PR before changing these. Never run `dart format` on `room_page.dart`.
+New room or store destinations reach the desktop through
+`DeskHost.places`.
+
 ## Modeling handoff: Claude models, ChatGPT supplies the facts (Wilson 2026-12-05)
 
 Wilson approved this on 2026-12-05. **From now on Claude builds every 3D
