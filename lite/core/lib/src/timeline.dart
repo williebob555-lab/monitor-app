@@ -125,3 +125,45 @@ Moment topologyAt(String root, DateTime t, {DateTime? now, Duration slack = cons
   }
   return Moment(t, out, fromHourly: hourly);
 }
+
+/// What every device and thing wrote nearest [t] (the VCR replay of the
+/// room): its history line by id, for those that wrote one close enough
+/// to count as up then (as [topologyAt] decides). Devices and things with
+/// no line then were down or detached.
+Map<String, Map<String, Object?>> linesAt(String root, DateTime t, {DateTime? now, Duration slack = const Duration(minutes: 3), int detailDays = 7}) {
+  final folder = SyncFolder(root);
+  final hourly = (now ?? DateTime.now().toUtc()).difference(t) > Duration(days: detailDays);
+  final out = <String, Map<String, Object?>>{};
+  final dir = Directory(folder.devicesPath);
+  if (!dir.existsSync()) return out;
+  for (final d in dir.listSync().whereType<Directory>()) {
+    final id = d.uri.pathSegments.where((x) => x.isNotEmpty).last;
+    if (_near(d.path, t, slack, hourly) case final line?) out[id] = line;
+    for (final th in folder.thingIds(id)) {
+      if (_near(folder.thingDir(id, th), t, slack, hourly) case final line?) out[th] = line;
+    }
+  }
+  return out;
+}
+
+/// The oldest moment any device has detail history for (whole hours,
+/// from the file names), at most [detailDays] back; null with none.
+DateTime? historyStart(String root, {DateTime? now, int detailDays = 7}) {
+  final floor = (now ?? DateTime.now().toUtc()).subtract(Duration(days: detailDays));
+  final name = RegExp(r'^(\d{4})-(\d{2})-(\d{2})-(\d{2})\.jsonl$');
+  DateTime? first;
+  final dir = Directory(SyncFolder(root).devicesPath);
+  if (!dir.existsSync()) return null;
+  for (final d in dir.listSync().whereType<Directory>()) {
+    final h = Directory('${d.path}${Platform.pathSeparator}history${Platform.pathSeparator}detail');
+    if (!h.existsSync()) continue;
+    for (final f in h.listSync().whereType<File>()) {
+      final m = name.firstMatch(f.uri.pathSegments.last);
+      if (m == null) continue;
+      final at = DateTime.utc(int.parse(m[1]!), int.parse(m[2]!), int.parse(m[3]!), int.parse(m[4]!));
+      if (first == null || at.isBefore(first)) first = at;
+    }
+  }
+  if (first == null) return null;
+  return first.isBefore(floor) ? floor : first;
+}

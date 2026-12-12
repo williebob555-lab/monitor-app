@@ -34,4 +34,25 @@ void main() {
     expect(after.up, ['phone'], reason: 'the phone writes every 9 min, so 50 min is near its 54 min line');
     expect(after.devices['phone']!.reach, {'srv': false});
   });
+
+  test('the replay reads each device and thing line nearest a moment, and where the tape starts', () {
+    final t0 = DateTime.utc(2026, 11, 27, 3);
+    lines('srv/history/detail/${detailName(t0)}', [
+      for (var m = 0; m < 40; m++) {'t': s(t0.add(Duration(minutes: m))), 'cpu': m.toDouble()},
+    ]);
+    lines('srv/things/ctr-srv-pihole/history/detail/${detailName(t0)}', [
+      for (var m = 0; m < 20; m++) {'t': s(t0.add(Duration(minutes: m))), 'ct.cpu': 1.5},
+    ]);
+    final now = DateTime.utc(2026, 11, 27, 12);
+    final at = linesAt(tmp.path, t0.add(const Duration(minutes: 10, seconds: 20)), now: now);
+    expect(at['srv']?['cpu'], 10.0);
+    expect(at['ctr-srv-pihole']?['ct.cpu'], 1.5);
+    // Half an hour in, the container had stopped writing; after the power
+    // cut nothing had.
+    expect(linesAt(tmp.path, t0.add(const Duration(minutes: 30)), now: now).keys, ['srv']);
+    expect(linesAt(tmp.path, t0.add(const Duration(minutes: 50)), now: now), isEmpty);
+    expect(historyStart(tmp.path, now: now), t0);
+    // Never further back than the detail window.
+    expect(historyStart(tmp.path, now: now.add(const Duration(days: 30))), now.add(const Duration(days: 23)));
+  });
 }

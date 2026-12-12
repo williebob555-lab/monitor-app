@@ -27,6 +27,7 @@ import 'inventory_sort.dart';
 import 'panel_art.dart';
 import 'palette.dart';
 import 'pixels.dart';
+import 'replay.dart';
 import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
@@ -531,6 +532,8 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     WidgetsBinding.instance.removeObserver(this);
     _spinTimer?.cancel();
     st.removeListener(_changed);
+    _tapeTimer?.cancel();
+    tape.dispose();
     _glide.dispose();
     _walker.dispose();
     _noticeTimer?.cancel();
@@ -1298,11 +1301,83 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
   }
 
-  RoomLive get live => liveFrom(st);
+  RoomLive get live => replay?.live(st, (id) => servicesOf(st, id)) ?? liveFrom(st);
+
+  // ---- VCR replay ----
+
+  /// The room as it was at a past moment, while replaying; null live.
+  ReplayFrame? replay;
+
+  /// Where the tape starts (the oldest history), and how fast it is being
+  /// wound (-1 to 1, 0 at rest); [_phase] runs the picture's roll.
+  DateTime? replayStart;
+
+  /// The tape's (wind, phase): only the TV picture repaints with it, not
+  /// the room.
+  final tape = ValueNotifier<(double, double)>((0, 0));
+  double get wind => tape.value.$1;
+  Timer? _tapeTimer;
+  DateTime? _wanted;
+  List<DateTime> outages = const [];
+
+  /// Starts the replay an hour back (or at the oldest history there is).
+  void startReplay() {
+    final root = st.folder.exists ? st.folder.root : null;
+    if (root == null) return _notify('No Monitor folder yet: nothing to replay.');
+    final now = DateTime.now().toUtc();
+    final start = historyStart(root, now: now);
+    if (start == null) return _notify('No history in the Monitor folder yet to replay.');
+    final t = now.subtract(const Duration(hours: 1));
+    setState(() {
+      replayStart = start;
+      replay = ReplayFrame.load(root, t.isBefore(start) ? start : t, now: now);
+      outages = _outages(root, start, now);
+      editing = false;
+    });
+    _tapeTimer ??= Timer.periodic(const Duration(milliseconds: 50), (_) => _tapeTick());
+  }
+
+  void stopReplay() {
+    _tapeTimer?.cancel();
+    _tapeTimer = null;
+    tape.value = (0, 0);
+    setState(() => replay = null);
+  }
+
+  /// The timeline dragged to [t] at [speed]: the picture tears while it
+  /// winds, and the room catches up a few times a second.
+  void windTo(DateTime t, double speed) {
+    _wanted = t;
+    if (speed != 0) tape.value = (speed, tape.value.$2);
+  }
+
+  void _tapeTick() {
+    if (!mounted || replay == null) return;
+    final root = st.folder.root;
+    final want = _wanted;
+    _wanted = null;
+    final (w, phase) = tape.value;
+    tape.value = (w.abs() < 0.02 ? 0 : w * 0.82, phase + 0.05);
+    if (want != null && want.difference(replay!.t).inSeconds.abs() >= 30) setState(() => replay = ReplayFrame.load(root, want));
+  }
+
+  /// When devices stopped writing or went onto battery, for red marks on
+  /// the tape: from every device's events.
+  List<DateTime> _outages(String root, DateTime from, DateTime to) {
+    try {
+      return [
+        for (final e in readEvents(root, from, to))
+          if (e.type.contains('down') || e.type.contains('battery') || e.type.contains('offline') || e.type == 'container.stopped') e.time,
+      ];
+    } catch (_) {
+      return const [];
+    }
+  }
 
   /// Opens the creative inventory: editing, with the palette open as the
   /// full grid of everything that can go in the room.
   void openInventory() {
+    if (replay != null) stopReplay();
     RoomPalette.full.value = true;
     if (editing) return;
     setState(() {
@@ -2154,7 +2229,15 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
             if (!editing && stack.length == 1) ...widget.roomActions,
             if (terminal != null)
               IconButton(tooltip: 'Close the session', onPressed: closeTerminal, icon: const RoomIcon(RoomGlyph.close))
+            else if (replay != null)
+              IconButton(key: const ValueKey('stop-replay'), tooltip: 'Back to now', onPressed: stopReplay, icon: const RoomIcon(RoomGlyph.close))
             else if (!editing) ...[
+              IconButton(
+                key: const ValueKey('replay'),
+                tooltip: 'Replay: the room as it was',
+                icon: const RoomIcon(RoomGlyph.tape),
+                onPressed: startReplay,
+              ),
               IconButton(
                 key: const ValueKey('open-inventory'),
                 tooltip: 'Things to put in the room (E)',
@@ -2393,7 +2476,30 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                 ),
               )
             else if (!editing && o != null)
-              Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
+              Positioned(left: 12, right: 12, bottom: replay != null ? 64 : 12, child: replay != null ? _ReplayCard(page: this, object: o, focus: f) : _InfoCard(page: this, object: o, focus: f)),
+            // The VCR: the picture behind scanlines, the tape counter, and
+            // the timeline to wind it.
+            if (replay case final r?) ...[
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(painter: ReplayScreen(tape, dpr: MediaQuery.devicePixelRatioOf(context))),
+                ),
+              ),
+              Positioned(left: 16, top: 12, child: IgnorePointer(child: ValueListenableBuilder(valueListenable: tape, builder: (_, v, _) => TapeCounter(t: r.t, wind: v.$1)))),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: 8,
+                child: ReplayTimeline(
+                  start: replayStart!,
+                  end: DateTime.now().toUtc(),
+                  t: r.t,
+                  outages: outages,
+                  onWind: windTo,
+                  onRest: () => setState(() {}),
+                ),
+              ),
+            ],
           ]);
         });
 }
@@ -2606,6 +2712,43 @@ String _plain(String detail) => detail.replaceAll(RegExp(r'\s*\d+ of \d+ reading
 /// readout, the buttons it has (its own settings, opening its page or
 /// files, a terminal on a screen, take home from the store), and a small
 /// link to everything recorded about it.
+/// Up close while replaying: what the thing read at that moment, and the
+/// alerts that had fired about it; nothing to press but Back.
+class _ReplayCard extends StatelessWidget {
+  const _ReplayCard({required this.page, required this.object, required this.focus});
+  final RoomPageState page;
+  final RoomObject object;
+  final RoomFocus focus;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = page.st;
+    final r = page.replay!;
+    final slot = focus.slot;
+    final id = page.crate ?? slot?.observes ?? (object.kind == 'monitor' && object.shows != null ? object.shows : page.live.running(object.ids));
+    final title = id == null ? object.name : (st.names[id] ?? object.name).replaceFirst(RegExp(r'^ctr-[0-9a-f]+-'), '');
+    final level = id == null ? null : r.level(id, known: st.statusOf(id) != null);
+    return Container(
+      key: const ValueKey('replay-card'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 6),
+      decoration: const BoxDecoration(color: C.surface, border: panelBorder),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Row(children: [
+          if (level != null) ...[SizedBox.square(dimension: 8, child: ColoredBox(color: C.of(level))), const SizedBox(width: 8)],
+          Expanded(child: Text('$title at ${tapeTime(r.t)}', style: pixelTitle)),
+        ]),
+        if (id == null)
+          Text('Not linked to a device: nothing recorded for it.', style: TextStyle(color: px('grey', 10), fontSize: 13))
+        else ...[
+          ReadoutStrip(r.readouts(id)),
+          for (final n in (r.notes[id] ?? const <String>[]).take(3)) Text('Alert then: $n', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: C.of(Level.warn), fontSize: 13)),
+        ],
+        Align(alignment: Alignment.centerRight, child: PxButton('Back', quiet: true, onPressed: page.crate != null ? page.clearCrate : page.back)),
+      ]),
+    );
+  }
+}
+
 class _InfoCard extends StatelessWidget {
   const _InfoCard({required this.page, required this.object, required this.focus});
   final RoomPageState page;
