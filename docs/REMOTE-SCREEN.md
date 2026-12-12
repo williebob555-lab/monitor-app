@@ -36,6 +36,15 @@ the glass (Guacamole's own protocol) is a later step.
 
 ## What Wilson gets
 
+> **Since 2026-12-11** (Wilson: a mock desktop instead of a direct SSH
+> session): tapping the screen boots a full-screen retro desktop for the
+> computer (`lite/app/lib/src/desk`). The SSH terminal below is its
+> Terminal program, and the same sign-in also drives Files (SFTP),
+> Goodwill Auctions (runs the scraper on the computer) and Deal Sorter
+> (Surplus Intelligence's CLI). The keys and confirmation rules below
+> are unchanged: the sign-in box is drawn in the desktop's style and
+> host keys are still pinned on first use with an in-app confirm.
+
 1. In the room, tap a monitor: the camera glides to its screen (built).
 2. Tap the screen: it becomes a live session, drawn on the monitor's glass,
    filling the screen. Back glides out to the room; the session can stay
