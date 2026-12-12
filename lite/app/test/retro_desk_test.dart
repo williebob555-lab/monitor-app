@@ -10,6 +10,7 @@ import 'package:monitor_lite/src/desk/apps.dart';
 import 'package:monitor_lite/src/desk/browser.dart';
 import 'package:monitor_lite/src/desk/desk.dart';
 import 'package:monitor_lite/src/desk/desktop.dart';
+import 'package:monitor_lite/src/desk/goodwill_files.dart';
 import 'package:monitor_lite/src/desk/retro.dart';
 import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_core/monitor_core.dart';
@@ -26,7 +27,9 @@ void main() {
         }
       });
 
-  DeskHost host({void Function(DeskPlace)? goTo}) => DeskHost(
+  DeskHost host({void Function(DeskPlace)? goTo, String? folder}) => DeskHost(
+        folder: folder,
+        device: 'Pixel',
         computer: 'wc-beta',
         level: Level.ok,
         readouts: const [
@@ -168,6 +171,60 @@ void main() {
     await tester.pump();
     expect(find.text('Fender-style electric bass, sunburst #0'), findsOneWidget);
     await shot(tester, 'laptop-5-auctions');
+  });
+
+  testWidgets('Run scrape asks the server through the shared folder, never SSH', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('goodwill');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final g = GoodwillFiles(dir.path);
+    // The server's heartbeat, as goodwill_worker.py writes it.
+    Directory(g.dir).createSync(recursive: true);
+    File('${g.dir}/status.json').writeAsStringSync(jsonEncode({'by': 'wc-beta', 't': DateTime.now().millisecondsSinceEpoch ~/ 1000, 'state': 'idle'}));
+    await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['auctions']);
+    final st = tester.state<AuctionsViewState>(find.byType(AuctionsView));
+    st.runScrape();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('wc-beta is ready'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText).first, 'computers-electronics');
+    await tester.tap(find.text('Run'));
+    await tester.pump();
+    // No sign-in box: this host has no SSH at all, and none was asked for.
+    expect(find.text('Connect'), findsNothing);
+    final reqs = Directory('${g.dir}/requests').listSync().whereType<File>().toList();
+    expect(reqs, hasLength(1));
+    final req = jsonDecode(reqs.single.readAsStringSync()) as Map;
+    expect(req['category'], 'computers-electronics');
+    expect(req['from'], 'Pixel');
+    expect(st.running, isTrue);
+    // The worker answers and the results sync in.
+    final id = req['id'] as String;
+    Directory('${g.dir}/results').createSync();
+    File('${g.dir}/results/computers-electronics-20261212-215421.json').writeAsStringSync(jsonEncode([
+      {'title': 'Dell OptiPlex 7050 SFF i5', 'price': '\$41.00', 'bids': '6', 'time_left': '1d 2h', 'url': 'https://shopgoodwill.com/item/286448586', 'page': 1},
+    ]));
+    Directory('${g.dir}/answers').createSync();
+    File('${g.dir}/answers/$id.json').writeAsStringSync(jsonEncode({'id': id, 'ok': true, 'category': 'computers-electronics', 'file': 'computers-electronics-20261212-215421.json', 'count': 1}));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(st.running, isFalse);
+    expect(find.text('Dell OptiPlex 7050 SFF i5'), findsOneWidget);
+  });
+
+  test('newest Goodwill results by the name\'s stamp; odd names are never read', () {
+    final dir = Directory.systemTemp.createTempSync('goodwill');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final g = GoodwillFiles(dir.path);
+    expect(g.latest(), isNull);
+    Directory('${g.dir}/results').createSync(recursive: true);
+    File('${g.dir}/results/guitars-basses-20261212-090000.json').writeAsStringSync('[1]');
+    File('${g.dir}/results/computers-20261211-230000.json').writeAsStringSync('[2]');
+    File('${g.dir}/results/.computers-20261213-000000.json.tmp').writeAsStringSync('[3]');
+    expect(g.latest()!.$1, 'guitars-basses-20261212-090000.json');
+    expect(g.latest(name: 'computers-20261211-230000.json')!.$2, '[2]');
+    expect(g.latest(name: '../status.json'), isNull);
+    final id = g.request('guitars', '2', from: 'laptop', now: DateTime.utc(2026, 12, 12));
+    expect(jsonDecode(File('${g.dir}/requests/$id.json').readAsStringSync()), {'id': id, 'category': 'guitars', 'pages': '2', 'from': 'laptop', 't': 1797033600});
+    expect(g.statusAge(), isNull);
   });
 
   test('scraper reports: only ShopGoodwill item links open; bad rows are dropped', () {

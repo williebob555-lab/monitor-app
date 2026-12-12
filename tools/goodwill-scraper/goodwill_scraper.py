@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import sys
 import time
@@ -31,7 +32,7 @@ from pathlib import Path
 
 from playwright.sync_api import Browser, Page, sync_playwright
 
-BASE = "https://shopgoodwill.com"
+BASE = os.environ.get("GOODWILL_BASE", "https://shopgoodwill.com")  # override only for tests
 SITE_TIMEOUT_MS = 30_000
 
 # ---------------------------------------------------------------------------
@@ -198,46 +199,55 @@ FIELDS = ["title", "price", "bids", "time_left", "ends_approx_utc", "buy_it_now"
           "url", "item_id", "price_value", "page", "category", "captured_utc"]
 
 
+SLUG_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)+")
+
+
+def find_category(cats: list[dict], wanted: str) -> tuple[dict | None, list[dict]]:
+    """Resolve a number, name, slug or search word.
+
+    Returns (match, candidates): match is set when exactly one fits; otherwise
+    candidates lists what the word matched (empty when nothing did).
+    """
+    wanted = wanted.strip()
+    if wanted.isdigit() and 1 <= int(wanted) <= len(cats):
+        return cats[int(wanted) - 1], []
+    w = wanted.lower()
+    exact = [c for c in cats if w in (c["slug"].lower(), c["name"].lower())]
+    if exact:
+        return exact[0], []
+    # A whole group (e.g. computers-electronics) is not a menu link, but the
+    # site serves it at categories/<slug>; take a slug-looking value as-is.
+    if SLUG_RE.fullmatch(w):
+        return {"group": "(by slug)", "name": wanted, "slug": w}, []
+    hits = [c for c in cats if w in c["name"].lower() or w in c["slug"] or w in c["group"].lower()]
+    return (hits[0], []) if len(hits) == 1 else (None, hits)
+
+
 def pick_category(cats: list[dict], wanted: str | None) -> dict:
     def show(items):
         group = None
-        for i, c in items:
+        for c in items:
             if c["group"] != group:
                 group = c["group"]
                 print(f"\n  {group}")
-            print(f"    {i:>3}. {c['name']}  ({c['slug']})")
+            print(f"    {cats.index(c) + 1:>3}. {c['name']}  ({c['slug']})")
 
-    numbered = list(enumerate(cats, 1))
     while True:
-        if wanted is None:
-            show(numbered)
+        if not wanted:
+            show(cats)
             wanted = input("\nCategory number, name or slug (or part of a name to search): ").strip()
-            if not wanted:
-                continue
-        if wanted.isdigit() and 1 <= int(wanted) <= len(cats):
-            return cats[int(wanted) - 1]
-        w = wanted.lower()
-        exact = [c for c in cats if w in (c["slug"].lower(), c["name"].lower())]
-        if exact:
-            return exact[0]
-        # A whole group (e.g. computers-electronics) is not a menu link, but the
-        # site serves it at categories/<slug>; take a slug-looking value as-is.
-        if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", wanted):
-            return {"group": "(by slug)", "name": wanted, "slug": wanted}
-        hits = [(i, c) for i, c in numbered if w in c["name"].lower() or w in c["slug"]
-                or w in c["group"].lower()]
-        if len(hits) == 1:
-            return hits[0][1]
+            continue
+        match, hits = find_category(cats, wanted)
+        if match:
+            return match
         if not hits:
             print(f"No category matches '{wanted}'.")
-            if not sys.stdin.isatty():
-                sys.exit(1)
         else:
             print(f"'{wanted}' matches {len(hits)} categories:")
             show(hits)
-            if not sys.stdin.isatty():
-                sys.exit("Be more specific.")
-        wanted = None if not hits else input("\nPick a number: ").strip()
+        if not sys.stdin.isatty():
+            sys.exit("Be more specific.")
+        wanted = input("\nPick a number (or type another word): ").strip()
 
 
 def save(rows: list[dict], slug: str, out_dir: Path) -> tuple[Path, Path]:

@@ -38,6 +38,13 @@ Linux: `./run.sh` with the same options.
 Results print on screen and land in `goodwill-output\<category>-<date-time>.csv`
 (opens in Excel) and `.json`.
 
+## On the server, for every device (no SSH)
+
+`goodwill_worker.py` runs this scraper on wc-beta in Docker and answers
+requests that any device writes into the shared Monitor folder. The app's
+Goodwill Auctions window uses it. Setup and update steps:
+[server/README.md](server/README.md).
+
 ## Notes
 
 - `time_left` is what the site shows when captured; `ends_approx_utc` is
@@ -45,4 +52,5 @@ Results print on screen and land in `goodwill-output\<category>-<date-time>.csv`
 - Pages are read about 1.5 s apart (`--delay`) to stay polite to the site.
 - Listings shift while paging (items end, new ones list), so repeats are skipped
   by item id.
-- From code: `list_categories(page)` and `scrape_category(page, slug, max_pages)`.
+- From code: `list_categories(page)`, `find_category(cats, word)` and
+  `scrape_category(page, slug, max_pages)`.

@@ -1028,7 +1028,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
 
   Future<void> openComputer(RoomObject? monitor, {bool boot = false}) async {
     if (monitor == null) {
-      await openDesk(context, DeskHost(computer: st.host.name, stateDir: st.host.stateDir, openSettings: widget.onSettings, openNetwork: widget.onNetwork, places: _deskPlaces(), goTo: _deskGo), instant: boot);
+      await openDesk(context, DeskHost(computer: st.host.name, stateDir: st.host.stateDir, folder: st.host.folder, device: st.host.name, openSettings: widget.onSettings, openNetwork: widget.onNetwork, places: _deskPlaces(), goTo: _deskGo), instant: boot);
       return;
     }
     final (t, why) = remoteFor(monitor);
@@ -1056,6 +1056,8 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         openRemoteDesktop: () => openDesktop(monitor),
         stateDir: st.host.stateDir,
         log: st.host.log,
+        folder: st.host.folder,
+        device: st.host.name,
       ),
       from: g,
       instant: boot,

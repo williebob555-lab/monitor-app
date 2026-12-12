@@ -134,6 +134,19 @@ shown as text and never run. Discover request ids must be letters, digits,
 - Its own state lives outside the project folder. It never touches other
   containers.
 
+## Goodwill worker
+
+The Goodwill scrape worker (`tools/goodwill-scraper/server/`) runs on one
+always-on server in its own container: your user id, all capabilities
+dropped, `no-new-privileges`, 1 GB memory cap, and only the Monitor folder's
+`goodwill/` subfolder mounted (it cannot read or change any device's files).
+It reads only public shopgoodwill.com pages and sends nothing but page
+loads there. A request file can only name a category (checked against a
+plain character set) and a page count (capped at 60); nothing in a request
+reaches a shell. Result links open only as `https://shopgoodwill.com/item/<number>`.
+The desktop's Goodwill window uses no SSH: SSH is only for the Terminal,
+Files and Deal Sorter's Surplus Intelligence commands.
+
 ## Known limits
 
 - Anyone with a device in the Syncthing folder can read all telemetry,
