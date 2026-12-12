@@ -363,6 +363,9 @@ class ShapeThumb extends StatelessWidget {
 /// computer").
 class SideWheel extends StatelessWidget {
   const SideWheel({super.key, required this.controller, required this.child});
+
+  /// The strip under the list that the bar runs in.
+  static const barGap = 6.0;
   final ScrollController controller;
   final Widget child;
 
@@ -380,8 +383,17 @@ class SideWheel extends StatelessWidget {
           });
         },
         // A mouse drag on a tile carries it into the room, so the mouse
-        // scrolls with the wheel and the bar instead.
-        child: Scrollbar(controller: controller, thumbVisibility: true, interactive: true, child: child),
+        // scrolls with the wheel and the bar instead. The bar runs in its
+        // own strip under the list, thin and square, clear of the tiles'
+        // names and the tabs' underline (it sat on top of them).
+        child: Scrollbar(
+          controller: controller,
+          thumbVisibility: true,
+          interactive: true,
+          thickness: 3,
+          radius: Radius.zero,
+          child: Padding(padding: const EdgeInsets.only(bottom: barGap), child: child),
+        ),
       );
 }
 

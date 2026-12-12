@@ -2760,6 +2760,10 @@ class _InfoCard extends StatelessWidget {
     } else {
       id = page.live.running(object.ids);
       title = object.name;
+      // Which device it is, when its name doesn't say ("Laptop" that is
+      // wc-beta): the readings are that device's.
+      final device = id == null ? null : (st.names[id] ?? id).replaceFirst(RegExp(r'^wc-'), '');
+      if (device != null && !object.name.toLowerCase().contains(device.toLowerCase())) title = '${object.name} · $device';
     }
     final status = id == null ? null : st.statusOf(id);
     final report = status?.report;
