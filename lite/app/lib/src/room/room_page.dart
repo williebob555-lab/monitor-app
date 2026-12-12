@@ -523,8 +523,14 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
     // The GPU draws the room where this device can (CPU otherwise).
     GpuRoomRenderer.load().then((r) {
+      _logGpuOnce(r == null ? 'off, the CPU draws the room (${GpuRoomRenderer.whyNot ?? 'unknown'})' : 'on');
       if (!mounted || r == null) return;
       r.onDrop = (what) => st.host.log('GPU room: turned off $what');
+      // Once per run: which kinds of draw this GPU accepts, for the log.
+      r.probe().then((p) {
+        debugPrint('GPU room: self-test: $p');
+        st.host.log('GPU room: self-test: $p');
+      }, onError: (Object e) => st.host.log('GPU room: self-test failed: $e'));
       r.onReady = () {
         if (mounted) setState(() {});
       };
@@ -537,6 +543,18 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       setState(() => catalog = c);
       _loadPanels();
     });
+  }
+
+  /// Says once per run whether the GPU draws the room, so a slow room can
+  /// be told apart in the device log without asking (CPU path ~10x slower).
+  static bool _gpuLogged = false;
+  void _logGpuOnce(String how) {
+    if (_gpuLogged) return;
+    _gpuLogged = true;
+    try {
+      st.host.log('GPU room: $how');
+    } catch (_) {} // a test's stand-in host may not log
+
   }
 
   @override
@@ -576,6 +594,9 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     if (want && _spinTimer == null) {
       _spinTimer = Timer.periodic(const Duration(milliseconds: 125), (_) {
         if (!mounted) return;
+        // Nothing to turn while the desktop (or any page) covers the room:
+        // each tick redraws the whole room.
+        if (ModalRoute.of(context)?.isCurrent == false) return;
         setState(() => spin = (spin + 0.05) % 1);
       });
     } else if (!want && _spinTimer != null) {
@@ -1035,6 +1056,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         hasRemoteDesktop: hasDesktop(monitor),
         openRemoteDesktop: () => openDesktop(monitor),
         stateDir: st.host.stateDir,
+        log: st.host.log,
       ),
       from: g,
       instant: boot,
