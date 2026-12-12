@@ -143,6 +143,20 @@ void main() {
     await shot(tester, 'phone-2-system');
   });
 
+  testWidgets('phone drawn edge to edge: the desk stays clear of the status and gesture bars', (tester) async {
+    const dpr = 2.625;
+    tester.view.padding = const FakeViewPadding(top: 24 * dpr, bottom: 48 * dpr);
+    await boot(tester, const Size(412, 915), dpr);
+    await shot(tester, 'phone-3-insets');
+    final start = tester.getRect(find.byKey(const ValueKey('start')));
+    final icon = tester.getRect(find.byKey(const ValueKey('icon-system')));
+    expect(start.bottom, lessThanOrEqualTo(915 - 48));
+    expect(icon.top, greaterThanOrEqualTo(24));
+    await tester.tap(find.byKey(const ValueKey('start')));
+    await tester.pumpAndSettle();
+    expect(find.text('Shut Down...'), findsOneWidget);
+  });
+
   testWidgets('scraper results fill the auctions table', (tester) async {
     await boot(tester, const Size(1400, 900), 1, open: ['auctions']);
     final st = tester.state<AuctionsViewState>(find.byType(AuctionsView));
