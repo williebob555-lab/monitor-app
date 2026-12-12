@@ -1070,4 +1070,37 @@ void main() {
     expect(page(tester).room.objects.last.kind, 'guitar');
     keepsRules(tester);
   });
+
+  testWidgets('editing lists devices that are in no room and puts them in, with Undo', (tester) async {
+    final st = fixture(tester);
+    await open(tester, st);
+    final s = page(tester);
+    // A rebuilt room that lost the UPS (its rack slot) and the server.
+    for (final r in s.room.objects.where((o) => o.kind == 'rack')) {
+      r.slots.clear();
+    }
+    s.save();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('to-place')), findsNothing, reason: 'only while editing');
+    await tester.tap(find.byTooltip('Edit the room'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('to-place')), findsOneWidget);
+    expect(find.textContaining('CPS UPS OR500'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('open-to-place')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('put-all-in')));
+    await tester.pumpAndSettle();
+    final slots = [for (final r in page(tester).room.objects.where((o) => o.kind == 'rack')) ...r.slots];
+    expect(slots.map((x) => x.observes), containsAll(['usb-0764-0601-port15', 'beta']));
+    expect(find.byKey(const ValueKey('to-place')), findsNothing);
+    expect(find.textContaining('Put '), findsOneWidget);
+    expect(page(tester).room.check(), isEmpty);
+
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect([for (final r in page(tester).room.objects.where((o) => o.kind == 'rack')) ...r.slots], isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+    expect(find.byKey(const ValueKey('to-place')), findsOneWidget);
+  });
 }
