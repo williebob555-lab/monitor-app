@@ -3185,6 +3185,93 @@
       ]
     },
     {
+      "v": 1,
+      "id": "charging-dock",
+      "name": "Charging dock",
+      "kind": "charging-dock",
+      "size": [260, 110, 156],
+      "basis": "estimated",
+      "sources": [
+        {
+          "what": "dimensions",
+          "note": "Original design for the room view, sized like a two-device desk charging stand"
+        }
+      ],
+      "palette": {
+        "body": "grey.4",
+        "pad": "grey.2",
+        "window": "grey.1"
+      },
+      "parts": [
+        {
+          "id": "base",
+          "shape": "rbox",
+          "at": [0, -3, 0],
+          "size": [260, 104, 36],
+          "color": "body",
+          "r": 10
+        },
+        {
+          "id": "back-l",
+          "shape": "rbox",
+          "at": [-62, -42, 36],
+          "size": [96, 14, 120],
+          "color": "body",
+          "r": 5
+        },
+        {
+          "id": "lip-l",
+          "shape": "box",
+          "at": [-62, 28, 36],
+          "size": [96, 14, 12],
+          "color": "body"
+        },
+        {
+          "id": "pad-l",
+          "shape": "box",
+          "at": [-62, -8, 36],
+          "size": [90, 54, 3],
+          "color": "pad"
+        },
+        {
+          "id": "window-l",
+          "shape": "panel",
+          "at": [-70, 50, 9],
+          "size": [72, 4, 18],
+          "color": "window"
+        },
+        {
+          "id": "back-r",
+          "shape": "rbox",
+          "at": [62, -42, 36],
+          "size": [96, 14, 120],
+          "color": "body",
+          "r": 5
+        },
+        {
+          "id": "lip-r",
+          "shape": "box",
+          "at": [62, 28, 36],
+          "size": [96, 14, 12],
+          "color": "body"
+        },
+        {
+          "id": "pad-r",
+          "shape": "box",
+          "at": [62, -8, 36],
+          "size": [90, 54, 3],
+          "color": "pad"
+        },
+        {
+          "id": "window-r",
+          "shape": "panel",
+          "at": [54, 50, 9],
+          "size": [72, 4, 18],
+          "color": "window"
+        }
+      ]
+    },
+    {
       "ports": [
         {
           "id": "outlet-1",
@@ -3457,6 +3544,148 @@
           "size": [90, 90, 100],
           "color": "leaf-dark",
           "sides": 6
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "desk-radio",
+      "name": "Desk radio",
+      "kind": "radio",
+      "size": [300, 140, 430],
+      "basis": "estimated",
+      "sources": [
+        {
+          "what": "dimensions",
+          "note": "Original design for the room view, sized like a tabletop AM/FM radio with a telescopic antenna"
+        }
+      ],
+      "palette": {
+        "wood": "warm.3",
+        "cloth": "brown.3",
+        "dial": "warm.5",
+        "dark": "grey.2",
+        "knob": "grey.10",
+        "metal": "grey.9",
+        "green": "green.4",
+        "amber": "amber.4",
+        "red": "red.3"
+      },
+      "parts": [
+        {
+          "id": "foot-l",
+          "shape": "box",
+          "at": [-120, -6, 0],
+          "size": [30, 110, 8],
+          "color": "dark"
+        },
+        {
+          "id": "foot-r",
+          "shape": "box",
+          "at": [120, -6, 0],
+          "size": [30, 110, 8],
+          "color": "dark"
+        },
+        {
+          "id": "body",
+          "shape": "rbox",
+          "at": [0, -6, 8],
+          "size": [300, 128, 172],
+          "color": "wood",
+          "r": 20
+        },
+        {
+          "id": "grille",
+          "shape": "panel",
+          "at": [-62, 60, 26],
+          "size": [150, 4, 136],
+          "color": "cloth",
+          "faces": {
+            "front": "grille"
+          }
+        },
+        {
+          "id": "dial",
+          "shape": "panel",
+          "at": [80, 60, 104],
+          "size": [112, 4, 56],
+          "color": "dial"
+        },
+        {
+          "id": "scale-green",
+          "shape": "box",
+          "at": [45, 63, 108],
+          "size": [40, 2, 6],
+          "color": "green"
+        },
+        {
+          "id": "scale-amber",
+          "shape": "box",
+          "at": [87, 63, 108],
+          "size": [34, 2, 6],
+          "color": "amber"
+        },
+        {
+          "id": "scale-red",
+          "shape": "box",
+          "at": [121, 63, 108],
+          "size": [24, 2, 6],
+          "color": "red"
+        },
+        {
+          "id": "bar-plate",
+          "shape": "panel",
+          "at": [80, 60, 64],
+          "size": [112, 4, 30],
+          "color": "dark"
+        },
+        {
+          "id": "knob-l",
+          "shape": "cylinder",
+          "at": [52, 64, 22],
+          "size": [30, 12, 30],
+          "color": "knob",
+          "sides": 10
+        },
+        {
+          "id": "knob-r",
+          "shape": "cylinder",
+          "at": [108, 64, 22],
+          "size": [30, 12, 30],
+          "color": "knob",
+          "sides": 10
+        },
+        {
+          "id": "handle",
+          "shape": "rbox",
+          "at": [0, -20, 180],
+          "size": [180, 24, 14],
+          "color": "dark",
+          "r": 6
+        },
+        {
+          "id": "antenna-foot",
+          "shape": "cylinder",
+          "at": [125, -50, 180],
+          "size": [16, 16, 12],
+          "color": "metal",
+          "sides": 8
+        },
+        {
+          "id": "antenna",
+          "shape": "cylinder",
+          "at": [125, -50, 192],
+          "size": [6, 6, 228],
+          "color": "metal",
+          "sides": 6
+        },
+        {
+          "id": "antenna-tip",
+          "shape": "cylinder",
+          "at": [125, -50, 420],
+          "size": [12, 12, 10],
+          "color": "metal",
+          "sides": 8
         }
       ]
     },
@@ -35590,6 +35819,73 @@
     },
     {
       "v": 1,
+      "id": "wall-calendar",
+      "name": "Outage calendar",
+      "kind": "calendar",
+      "size": [400, 24, 576],
+      "basis": "estimated",
+      "sources": [
+        {
+          "what": "dimensions",
+          "note": "Original design for the room view, sized like a large wall calendar"
+        }
+      ],
+      "palette": {
+        "paper": "grey.12",
+        "band": "red.3",
+        "nail": "grey.5"
+      },
+      "parts": [
+        {
+          "id": "grid-page",
+          "shape": "panel",
+          "at": [0, -6, 0],
+          "size": [400, 6, 340],
+          "color": "paper"
+        },
+        {
+          "id": "weekdays",
+          "shape": "box",
+          "at": [0, -2, 300],
+          "size": [372, 3, 24],
+          "color": "band"
+        },
+        {
+          "id": "photo-page",
+          "shape": "panel",
+          "at": [0, -6, 340],
+          "size": [400, 6, 220],
+          "color": "paper",
+          "faces": {
+            "front": "picture"
+          }
+        },
+        {
+          "id": "binding",
+          "shape": "box",
+          "at": [0, -2, 548],
+          "size": [400, 10, 14],
+          "color": "band"
+        },
+        {
+          "id": "nail",
+          "shape": "cylinder",
+          "at": [0, -5, 562],
+          "size": [14, 14, 14],
+          "color": "nail",
+          "sides": 8
+        }
+      ],
+      "snaps": [
+        {
+          "id": "wall",
+          "kind": "wall",
+          "at": [0, -12, 0]
+        }
+      ]
+    },
+    {
+      "v": 1,
       "id": "wall-clock",
       "name": "Wall clock",
       "kind": "clock",
@@ -35614,6 +35910,172 @@
           "faces": {
             "front": "clock"
           }
+        }
+      ],
+      "snaps": [
+        {
+          "id": "wall",
+          "kind": "wall",
+          "at": [0, -20, 0]
+        }
+      ]
+    },
+    {
+      "v": 1,
+      "id": "wall-thermometer",
+      "name": "Wall thermometer",
+      "kind": "thermometer",
+      "size": [160, 40, 760],
+      "basis": "estimated",
+      "sources": [
+        {
+          "what": "dimensions",
+          "note": "Original design for the room view, sized like a large wooden wall thermometer (about 76 cm) so it reads across the room"
+        }
+      ],
+      "palette": {
+        "board": "warm.4",
+        "plate": "grey.12",
+        "groove": "grey.4",
+        "cap": "amber.3",
+        "tick": "grey.2",
+        "hot": "red.3"
+      },
+      "parts": [
+        {
+          "id": "board",
+          "shape": "rbox",
+          "at": [0, -12, 0],
+          "size": [160, 16, 760],
+          "color": "board",
+          "r": 8
+        },
+        {
+          "id": "plate",
+          "shape": "panel",
+          "at": [0, -2, 40],
+          "size": [104, 4, 680],
+          "color": "plate"
+        },
+        {
+          "id": "groove",
+          "shape": "box",
+          "at": [0, 2, 130],
+          "size": [18, 4, 560],
+          "color": "groove"
+        },
+        {
+          "id": "cap",
+          "shape": "cylinder",
+          "at": [0, 3, 690],
+          "size": [24, 6, 14],
+          "color": "cap",
+          "sides": 8
+        },
+        {
+          "id": "hook",
+          "shape": "box",
+          "at": [0, -12, 742],
+          "size": [40, 6, 18],
+          "color": "cap"
+        },
+        {
+          "id": "tick-20",
+          "shape": "box",
+          "at": [-27, 1, 127],
+          "size": [26, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-r-20",
+          "shape": "box",
+          "at": [27, 1, 127],
+          "size": [26, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-30",
+          "shape": "box",
+          "at": [-21, 1, 197],
+          "size": [14, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-40",
+          "shape": "box",
+          "at": [-27, 1, 267],
+          "size": [26, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-r-40",
+          "shape": "box",
+          "at": [27, 1, 267],
+          "size": [26, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-50",
+          "shape": "box",
+          "at": [-21, 1, 337],
+          "size": [14, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-60",
+          "shape": "box",
+          "at": [-27, 1, 407],
+          "size": [26, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-r-60",
+          "shape": "box",
+          "at": [27, 1, 407],
+          "size": [26, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-70",
+          "shape": "box",
+          "at": [-21, 1, 477],
+          "size": [14, 2, 6],
+          "color": "tick"
+        },
+        {
+          "id": "tick-80",
+          "shape": "box",
+          "at": [-27, 1, 547],
+          "size": [26, 2, 6],
+          "color": "hot"
+        },
+        {
+          "id": "tick-r-80",
+          "shape": "box",
+          "at": [27, 1, 547],
+          "size": [26, 2, 6],
+          "color": "hot"
+        },
+        {
+          "id": "tick-90",
+          "shape": "box",
+          "at": [-21, 1, 617],
+          "size": [14, 2, 6],
+          "color": "hot"
+        },
+        {
+          "id": "tick-100",
+          "shape": "box",
+          "at": [-27, 1, 687],
+          "size": [26, 2, 6],
+          "color": "hot"
+        },
+        {
+          "id": "tick-r-100",
+          "shape": "box",
+          "at": [27, 1, 687],
+          "size": [26, 2, 6],
+          "color": "hot"
         }
       ],
       "snaps": [
