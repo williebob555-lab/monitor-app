@@ -156,7 +156,7 @@ List<OfferSource> sourcesFrom(String localDir, {Map<String, String>? env}) {
   String? k(String key, String envName) => (keys[key] as String?) ?? e[envName];
   return [
     EbaySource(k('ebay.clientId', 'MONITOR_EBAY_CLIENT_ID'), k('ebay.secret', 'MONITOR_EBAY_SECRET')),
-    KeyedSource('amazon', 'Amazon needs Product Advertising API keys (an Amazon Associates account)'),
+    KeyedSource('amazon', 'Amazon needs Creators API keys (an Amazon Associates account; the old Product Advertising API closed in April 2026)'),
     KeyedSource('walmart', 'Walmart needs affiliate API keys (Walmart Affiliate Program)'),
   ];
 }
