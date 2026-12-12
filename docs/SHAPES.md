@@ -230,6 +230,13 @@ A room file has `layout`: `corner` (two walls, the main room) or `open`
 room's name at the top; "New project space" makes an open one. Spaces are
 separate files in `model/rooms/`, the corner room listed first.
 
+Each room has a `place` (`home` unless the file says otherwise). "New
+place" makes a corner room in a new place (`dorm`), and the switcher
+groups rooms by place once there are two. A device belongs to the place
+whose room has it (`placeOfDevice`); the editor's suitcase button moves a
+thing and what stands on it to another place's main room
+(`moveToRoom`, core `places.dart`).
+
 ## Checking and seeing a shape without the app
 
 ```
