@@ -3,6 +3,7 @@ import 'package:monitor_core/monitor_core.dart';
 
 import 'apps.dart';
 import 'desktop.dart';
+import 'inventory_window.dart';
 import 'retro.dart';
 
 export 'apps.dart' show DeskHost, DeskPlace;
@@ -42,7 +43,10 @@ class DeskPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopScope(
         child: RetroDesk(
-          apps: deskApps(host, link, settings),
+          apps: [
+            ...deskApps(host, link, settings),
+            if (InventoryScope.maybeOf(context) case final state?) inventoryDeskApp(state),
+          ],
           machine: host.computer,
           trayLevel: switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, Level.inactive => W.shadow, null => null },
           onShutDown: () => Navigator.of(context).maybePop(),

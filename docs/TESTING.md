@@ -527,3 +527,7 @@ Run `flutter test test/solid_art_test.dart test/shapes_page_test.dart` from `lit
 Set `SHAPE_SHEET_DETAIL=1` for a larger capture. Set `SHAPE_SHEET_PITCH` to a negative angle to inspect the bottom, and change `SHAPE_SHEET_YAW` to check the rear. Judge each new model with the same room painter, at room distance and close up.
 
 Set `ROOM_SHOTS` to a Monitor folder and `ROOM_SHOTS_OUT` to a local output directory to render `flutter test test/room_shots_test.dart` from real reports. `ROOM_SHOTS_SIZE` sets the logical window size, and `ROOM_SHOTS_DPR` sets the pixel density. Check the layout and gestures separately on an installed phone and tablet.
+
+### Desktop inventory gallery and cable editor
+
+From lite/app, run flutter test test/desktop_inventory_test.dart test/inventory_page_test.dart test/retro_desk_test.dart test/connections_page_test.dart. The tests use real ModelStore inventory, cover independent ends and repeated connector needs, check direct and cable-assisted matches and missing specs, and open the same inventory view from the retro desktop. The photo test verifies that the saved original bytes survive and the thumbnail and viewer preserve the full image. Use installed platform tests for the native photo chooser.
