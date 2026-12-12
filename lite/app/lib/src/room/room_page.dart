@@ -525,6 +525,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       _logGpuOnce(r == null ? 'off, the CPU draws the room (${GpuRoomRenderer.whyNot ?? 'unknown'})' : 'on');
       if (!mounted || r == null) return;
       r.onDrop = (what) => st.host.log('GPU room: turned off $what');
+      r.onNote = (note) {
+        try {
+          st.host.log('GPU room: $note');
+        } catch (_) {} // a test's stand-in host may not log
+      };
       // Once per run: which kinds of draw this GPU accepts, for the log.
       r.probe().then((p) {
         debugPrint('GPU room: self-test: $p');

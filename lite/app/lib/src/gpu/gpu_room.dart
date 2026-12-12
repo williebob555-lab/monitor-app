@@ -247,6 +247,7 @@ class GpuRoomRenderer {
       return gpu.Texture.fromImage(gpu.gpuContext, image);
     } catch (e) {
       debugPrint('GPU room: image texture not available ($e)');
+      _imageWhyNot = '$e'.split('\n').first;
       return null;
     }
   }
@@ -262,6 +263,17 @@ class GpuRoomRenderer {
   /// Told each time a pass is turned off (what, and the error): the app
   /// writes it to the device's log, so a phone's failure can be read.
   void Function(String what)? onDrop;
+
+  /// One-off notes for the device log: which atlas the room is drawn with,
+  /// and why an upload failed (these used to go only to debugPrint, so a
+  /// computer showing no textures left nothing to read; Wilson 2026-12-12).
+  void Function(String note)? onNote;
+  final _noted = <String>{};
+  void _note(String key, String text) {
+    if (_noted.add(key)) onNote?.call(text);
+  }
+
+  static String? _imageWhyNot;
   final dropped = <String>[];
 
   /// Which pass was being recorded (named in an error).
@@ -301,16 +313,23 @@ class GpuRoomRenderer {
       _atlas = atlas;
     } catch (e) {
       _atlas = null;
+      _note('host-atlas', 'host atlas texture failed: ${'$e'.split('\n').first}');
     }
     // A moment later, and only if this mesh is still the one drawn (while
     // something is dragged, or pictures arrive, meshes follow each other
     // fast; each upload is 16 MB).
     Future<void>.delayed(const Duration(milliseconds: 250)).then((_) => identical(_mesh, mesh) ? _imageTexture(mesh.atlas, atlasSize, atlasSize) : null).then((t) {
-      if (t == null || !identical(_mesh, mesh)) return;
+      if (t == null) {
+        if (identical(_mesh, mesh)) _note('image-atlas', 'atlas image upload failed (${_imageWhyNot ?? 'unknown'}), drawing with the host atlas');
+        return;
+      }
+      if (!identical(_mesh, mesh)) return;
       try {
         _atlasImage = t.mipLevelCount > 1 ? _oneLevel(t) : t;
+        _note('atlas-ok', 'atlas uploaded as an image texture (${t.width}x${t.height}, ${t.mipLevelCount} mips, copied to 1)');
       } catch (e) {
         debugPrint('GPU room: could not copy the atlas ($e)');
+        _note('atlas-copy', 'could not copy the atlas: ${'$e'.split('\n').first}');
         return;
       }
       onReady?.call();
