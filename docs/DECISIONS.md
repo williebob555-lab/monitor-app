@@ -774,3 +774,11 @@ With the shared planning contract available, an explicit save writes a project r
 Use published views to fix the silhouette and visible hardware before detailing a product. Keep part dimensions and placement in millimetres. Use authored pixel faces for identifying details and material textures, and draw a shared outer outline for compound shapes with a continuous surface.
 
 Render the scene on one high-definition pixel grid. Keep one piece of geometry through the zoom and filter surface detail gradually as it becomes smaller. Existing visual extensions carry contours, rods and closed meshes. Resolve visibility per pixel among those surfaces, and reuse the same painter for authoring previews and the room. Review the silhouette, contact shadows, material clusters and legibility at room distance and in close-ups, including on a phone and tablet.
+
+### Desktop inventory and grouped cable connectors
+
+Expose equipment and cables from the existing ModelStore in the desktop. Record each cable connector as a normal port with end a or b in its existing metadata. Keep earlier ports without an end editable as unassigned. A custom connector label can be found by search or a connector filter. Compatibility confidence depends on a connector library definition and matching signal declarations. A multi-connector end alone is insufficient to infer the cable's internal wiring.
+
+### Inventory model pictures
+
+Prefer the user's attached item photo. Resolve an automatic model preview from an explicit shape, linked placement or observed item, a linked product, or an unambiguous exact model identity. Label generated previews and draw them at screen resolution. Opening inventory reads the model library without taking in room assets from the inbox.
