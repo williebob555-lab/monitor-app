@@ -145,10 +145,22 @@ class Textures {
   /// How many shape face pictures are loaded (the GPU mesh is built again
   /// when more arrive).
   static int get shapeFaceCount => _shapePixels.length;
+
+  /// True once every shape face picture is loaded: the GPU mesh is built
+  /// again once then, not once per picture (each build uploads its atlas).
+  static bool shapeFacesDone = false;
   static double floorMm(String id) => floorPattern(id).$3;
   static double wallMm(String id) => wallPattern(id).$3;
 
   static Future<void> loadShapeFaces() async {
+    try {
+      await _loadShapeFaces();
+    } finally {
+      shapeFacesDone = true;
+    }
+  }
+
+  static Future<void> _loadShapeFaces() async {
     const prefix = 'assets/shape_faces/';
     final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
     for (final asset in manifest.listAssets()) {
