@@ -85,6 +85,138 @@ class GpuRoomRenderer {
     });
   }
 
+  /// A self-test of which kinds of draw this GPU accepts, one tiny draw
+  /// each, in words for the device log: the Pixel (Vulkan) refuses some
+  /// ("Failed to append draw") that OpenGL ES draws, and this narrows down
+  /// which ingredient it is (a depth buffer, a uniform in either stage, a
+  /// texture, and which kind of texture).
+  Future<String> probe() async {
+    const n = 4;
+    final results = <String>[];
+    final image = await _imageTexture(Uint8List.fromList(List.filled(n * n * 4, 200)), n, n);
+    gpu.Texture? copied;
+    try {
+      if (image != null) copied = image.mipLevelCount > 1 ? _oneLevel(image) : image;
+      results.add('copy ${image == null ? 'no image' : 'ok (image mips ${image.mipLevelCount})'}');
+    } catch (e) {
+      results.add('copy FAIL $e');
+    }
+    gpu.Texture? host;
+    try {
+      host = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, n, n)..overwrite(ByteData.sublistView(Uint8List.fromList(List.filled(n * n * 4, 200))));
+    } catch (e) {
+      results.add('host texture FAIL $e');
+    }
+    final target = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, n, n);
+    final depth = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, n, n, format: gpu.gpuContext.defaultDepthStencilFormat);
+    // One triangle over the target, in the room vertex format.
+    final tri = Float32List(3 * gpuVertexFloats);
+    for (final (i, (x, y)) in [(-1.0, -1.0), (3.0, -1.0), (-1.0, 3.0)].indexed) {
+      final o = i * gpuVertexFloats;
+      tri
+        ..[o] = x
+        ..[o + 1] = y
+        ..[o + 5] = 1 // normal up
+        ..[o + 6] = 1
+        ..[o + 7] = 1
+        ..[o + 8] = 1
+        ..[o + 9] = 1 // owner
+        ..[o + 12] = 1
+        ..[o + 13] = 1
+        ..[o + 16] = 1
+        ..[o + 17] = 1
+        ..[o + 19] = 1; // mode: art
+    }
+    final verts = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(tri));
+    final frame = ByteData(_frameSlot.sizeInBytes ?? 96);
+    final mvp = _frameSlot.getMemberOffsetInBytes('mvp') ?? 0;
+    for (final i in [0, 5, 10, 15]) {
+      frame.setFloat32(mvp + i * 4, 1, Endian.little);
+    }
+    final probeFrag = _lib['ProbeUniformFragment'];
+    final probePipeline = probeFrag == null ? null : gpu.gpuContext.createRenderPipeline(_lib['StoreVertex']!, probeFrag);
+    final probeSlot = probeFrag?.getUniformSlot('ProbeInfo');
+    void one(String name, {required bool withDepth, required void Function(gpu.RenderPass p) bind, bool quad = false}) {
+      try {
+        final cmd = gpu.gpuContext.createCommandBuffer();
+        final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(
+          gpu.ColorAttachment(texture: target),
+          depthStencilAttachment: withDepth ? gpu.DepthStencilAttachment(texture: depth, depthClearValue: 1) : null,
+        ));
+        if (withDepth) {
+          pass
+            ..setDepthWriteEnable(true)
+            ..setDepthCompareOperation(gpu.CompareFunction.less);
+        }
+        bind(pass);
+        if (quad) {
+          pass
+            ..bindVertexBuffer(gpu.BufferView(_quad, offsetInBytes: 0, lengthInBytes: _quad.sizeInBytes))
+            ..draw(6);
+        } else {
+          pass
+            ..bindVertexBuffer(gpu.BufferView(verts, offsetInBytes: 0, lengthInBytes: verts.sizeInBytes))
+            ..draw(3);
+        }
+        cmd.submit();
+        _host.reset();
+        results.add('$name ok');
+      } catch (e) {
+        _host.reset();
+        results.add('$name FAIL ${'$e'.replaceAll('Exception: ', '')}');
+      }
+    }
+
+    ByteData info(int size) => ByteData(size)
+      ..setFloat32(0, 1, Endian.little)
+      ..setFloat32(4, 1, Endian.little)
+      ..setFloat32(8, 1, Endian.little)
+      ..setFloat32(12, 1, Endian.little);
+    for (final withDepth in [true, false]) {
+      final d = withDepth ? 'depth' : 'no depth';
+      one('flat $d', withDepth: withDepth, bind: (p) => p
+        ..bindPipeline(_flatPipeline)
+        ..bindUniform(_frameSlot, _host.emplace(frame)));
+      if (probePipeline != null && probeSlot != null) {
+        one('frag uniform $d', withDepth: withDepth, bind: (p) => p
+          ..bindPipeline(probePipeline)
+          ..bindUniform(_frameSlot, _host.emplace(frame))
+          ..bindUniform(probeSlot, _host.emplace(info(probeSlot.sizeInBytes ?? 16))));
+      }
+      for (final (kind, tex) in [('image', copied), ('host', host), ('target', _probeTarget(n))]) {
+        if (tex == null) continue;
+        one('texture($kind) $d', withDepth: withDepth, bind: (p) => p
+          ..bindPipeline(_plainPipeline)
+          ..bindUniform(_frameSlot, _host.emplace(frame))
+          ..bindTexture(_plainAtlas, tex));
+        one('quad texture($kind) $d', withDepth: withDepth, quad: true, bind: (p) => p
+          ..bindPipeline(_copyPipeline)
+          ..bindTexture(_copySrc, tex));
+      }
+    }
+    if (copied != null) {
+      one('outline (quad, uniform, 2 textures)', withDepth: false, quad: true, bind: (p) => p
+        ..bindPipeline(_outlinePipeline)
+        ..bindUniform(_outlineInfo, _host.emplace(info(_outlineInfo.sizeInBytes ?? 32)))
+        ..bindTexture(_colourTex, copied!)
+        ..bindTexture(_idTex, copied));
+    }
+    return results.join('; ');
+  }
+
+  /// A small render target with something drawn in it (to sample).
+  gpu.Texture? _probeTarget(int n) {
+    try {
+      final t = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, n, n);
+      final cmd = gpu.gpuContext.createCommandBuffer();
+      cmd.createRenderPass(gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: t, clearValue: vm.Vector4(.5, .5, .5, 1))));
+      cmd.submit();
+      return t;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// [src] copied texel for texel into a texture with one level (images
   /// come with a mip chain; the GPU would pick a level by itself where
   /// the shader jumps between the atlas's images, smearing them).
