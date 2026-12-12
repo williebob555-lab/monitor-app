@@ -403,3 +403,7 @@ This file records completed user-visible, operational, architectural, packaging,
 - The original M-Audio Studiophile BX5a is available in the shape catalog with modeled drivers and separate front and rear artwork.
 
 - **Desktop inventory.** Browse and sort equipment or cables, combine function and connector filters, and check compatibility with another item. Attach a full-color equipment photo and open it larger. Tap a cable diagram to configure its body and each end independently.
+
+- **Inventory desktop style.** Inventory controls and property sheets use the desktop's classic frames. Edit a cable by clicking its drawn plug, end, or jacket. The preview shows curved branches.
+
+- **Inventory pictures.** Existing room and product models automatically fill inventory image slots. An attached photo takes precedence. Model previews are labelled and can be enlarged.

@@ -1,8 +1,8 @@
 import 'package:monitor_core/monitor_core.dart';
 
 enum InventoryOrder {
-  name('Name A–Z'),
-  reverse('Name Z–A'),
+  name('Name A-Z'),
+  reverse('Name Z-A'),
   recentlyUpdated('Recently updated'),
   kind('Kind');
 
