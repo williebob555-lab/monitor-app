@@ -183,11 +183,16 @@ List<String> servicesOf(AppState st, String id) {
 }
 
 class RoomPage extends StatefulWidget {
-  const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts, this.onSettings, this.onNetwork});
+  const RoomPage(this.state, {super.key, this.initial, this.roomActions = const [], this.roomReadouts, this.onSettings, this.onNetwork, this.bootToDesk = false});
   final AppState state;
 
   /// Setup and the devices map, opened from the monitor's desktop.
   final VoidCallback? onSettings, onNetwork;
+
+  /// Opens on the main monitor's desktop, already zoomed in (Wilson
+  /// 2026-12-12: the app "should open to the desktop", and going to the
+  /// room "will just zoom out").
+  final bool bootToDesk;
 
   /// A room to show instead of the saved one (tests, previews).
   final Room? initial;
@@ -519,6 +524,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       if (mounted && r != null) setState(() => _gpu = r);
     });
     if (review) _review();
+    if (widget.bootToDesk && !review) WidgetsBinding.instance.addPostFrameCallback((_) => _bootDesk());
     loadShapes(st.folder.exists ? st.folder.root : null, st.host.id).then((c) {
       if (!mounted) return;
       setState(() => catalog = c);
@@ -847,16 +853,47 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   /// 2026-12-11: the monitor opens "a mock desktop" instead of a direct
   /// SSH session, and "going through the computer should be the main
   /// interface for the app": places, the store and settings are on it).
-  Future<void> openComputer(RoomObject monitor) async {
+  /// The monitor the desktop boots on: the one showing this device, else
+  /// one showing any computer, else any monitor.
+  RoomObject? get mainMonitor {
+    final mons = room.objects.where((o) => o.kind == 'monitor').toList();
+    bool mine(RoomObject o) => o.shows != null && live.running([o.shows!, ...?room.objectFor(o.shows!)?.ids]) == st.host.id;
+    return mons.where(mine).firstOrNull ?? mons.where((o) => o.shows != null).firstOrNull ?? mons.firstOrNull;
+  }
+
+  /// At launch: straight onto the main monitor's screen, its desktop
+  /// already up full screen, with no camera move to see.
+  void _bootDesk() {
+    if (!mounted) return;
+    final m = room.closed ? null : mainMonitor;
+    if (m != null) {
+      setState(() {
+        stack
+          ..removeRange(1, stack.length)
+          ..add(RoomFocus.screen(m.id));
+        cam = viewFor(focus);
+      });
+    }
+    openComputer(m, boot: true);
+  }
+
+  /// Back from the desktop to the room: the desktop has shrunk into the
+  /// glass; the camera keeps pulling back to the whole room, one move.
+  void _zoomOutToRoom() {
+    if (!mounted || stack.length <= 1) return;
+    stack.removeRange(1, stack.length);
+    glideTo(stack.last, push: false);
+  }
+
+  Future<void> openComputer(RoomObject? monitor, {bool boot = false}) async {
+    if (monitor == null) {
+      await openDesk(context, DeskHost(computer: st.host.name, stateDir: st.host.stateDir, openSettings: widget.onSettings, openNetwork: widget.onNetwork, places: _deskPlaces(), goTo: _deskGo), instant: boot);
+      return;
+    }
     final (t, why) = remoteFor(monitor);
     final id = monitor.shows == null ? null : live.running([monitor.shows!, ...?room.objectFor(monitor.shows!)?.ids]);
     final r = id == null ? null : st.reports[id];
     final names = {for (final x in st.reports.values) x.id: x.name};
-    final rooms = spaces();
-    final places = <DeskPlace>[
-      for (final x in rooms) DeskPlace(x.id, x.name.isEmpty ? x.id : x.name, icon: x.id == storeId ? DeskIcon.store : DeskIcon.room, here: x.id == room.id),
-      if (!rooms.any((x) => x.id == storeId)) const DeskPlace(storeId, 'Music store', icon: DeskIcon.store),
-    ];
     final g = glassRect(monitor);
     await openDesk(
       context,
@@ -870,16 +907,8 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         keys: remoteKeys,
         pins: hostPins,
         phone: st.host.kind == 'android',
-        places: places,
-        goTo: (p) {
-          Navigator.of(context).pop();
-          if (p.id == storeId) {
-            openStore();
-          } else {
-            final to = rooms.where((x) => x.id == p.id).firstOrNull;
-            if (to != null && to.id != room.id) switchTo(to);
-          }
-        },
+        places: _deskPlaces(),
+        goTo: _deskGo,
         openSettings: widget.onSettings,
         openNetwork: widget.onNetwork,
         hasRemoteDesktop: hasDesktop(monitor),
@@ -887,7 +916,36 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         stateDir: st.host.stateDir,
       ),
       from: g,
+      instant: boot,
     );
+    // Shut Down, Esc or the Room icon: zoom on out to the room.
+    if (!_travelled) _zoomOutToRoom();
+    _travelled = false;
+  }
+
+  bool _travelled = false;
+
+  List<DeskPlace> _deskPlaces() {
+    final rooms = spaces();
+    // The starter room isn't saved yet, but it is still a place to go.
+    if (!room.closed && !rooms.any((x) => x.id == room.id)) rooms.insert(0, room);
+    return [
+      for (final x in rooms) DeskPlace(x.id, x.name.isEmpty ? x.id : x.name, icon: x.id == storeId ? DeskIcon.store : DeskIcon.room, here: x.id == room.id),
+      if (!rooms.any((x) => x.id == storeId)) const DeskPlace(storeId, 'Music store', icon: DeskIcon.store),
+    ];
+  }
+
+  void _deskGo(DeskPlace p) {
+    final here = p.id == room.id;
+    _travelled = !here;
+    Navigator.of(context).pop();
+    if (here) return; // the room you are in: zoom out to it
+    if (p.id == storeId) {
+      openStore();
+    } else {
+      final to = spaces().where((x) => x.id == p.id).firstOrNull;
+      if (to != null) switchTo(to);
+    }
   }
 
   /// Whether something answers at Guacamole's address (tests replace it).
