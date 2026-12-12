@@ -254,7 +254,17 @@ class DeskState extends State<RetroDesk> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, box) => _build(context, box.biggest));
+    // Keep the desk inside the safe area: on phones drawn edge to edge the
+    // status bar, camera cutout and gesture bar would otherwise sit on top of
+    // the taskbar and the top of windows. The margins stay desk-dark.
+    final safe = MediaQuery.paddingOf(context);
+    return ColoredBox(
+      color: W.dark,
+      child: Padding(
+        padding: safe,
+        child: LayoutBuilder(builder: (context, box) => _build(context, box.biggest)),
+      ),
+    );
   }
 
   Widget _build(BuildContext context, Size room) {
