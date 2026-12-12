@@ -31,6 +31,7 @@ import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
 import 'acks.dart';
+import 'alert_controls.dart';
 import 'up_close.dart';
 
 const _musicPlacements = <(String, String, double, double, String?)>[
@@ -2643,6 +2644,12 @@ class _InfoCard extends StatelessWidget {
       if (object.kind == 'rack' && slot == null) '${object.slots.length} in ${object.units ?? '?'}U. Tap a unit to look closer.',
       if (poster && status != null) 'Tap a crate to look at that container.',
       if (id != null) for (final n in page.live.notes(id).take(3)) 'Note: $n',
+      // The whole network's verdict (down, isolated, split, DNS, internet)
+      // on every device up close while it is not all fine.
+      if (id != null && !poster && page.crate == null && st.assessment.network.level != Level.ok)
+        'Network: ${st.assessment.network.title}. ${_plain(st.assessment.network.detail)}',
+      // What it has learned about itself, when nothing is wrong.
+      if (id != null && !trouble) for (final l in logbookOf(patternsAt(st.dirOf(id)), max: poster ? 1 : 2)) 'Logbook: $l',
       if (focus.screen && page.remoteNote != null) page.remoteNote!,
       if (focus.screen && page.remoteNote == null && page.remoteFor(object).$2 != null) page.remoteFor(object).$2!,
       if (object.ownership == 'buy') page.priceLine(object),
@@ -2699,6 +2706,8 @@ class _InfoCard extends StatelessWidget {
                           ),
                         ),
                   if (!poster) ReadoutStrip(readouts),
+                  if (!poster && report != null && page.crate == null) ReadoutStrip(networkOf(report)),
+                  if (!poster && id != null && page.crate == null) ReadoutStrip(drivesOf(disksOf(st.things.values, id))),
                   for (final l in lines)
                     Text(
                       l,
@@ -2707,6 +2716,7 @@ class _InfoCard extends StatelessWidget {
                       style: TextStyle(color: px('grey', 10), fontSize: 13),
                     ),
                   if (report != null && !poster) ObjectControls(st, report),
+                  if (report != null && !poster) AlertControls(st, report, key: ValueKey('alerts-${report.id}')),
                 ],
               ),
             ),

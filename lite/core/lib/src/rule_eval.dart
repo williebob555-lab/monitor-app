@@ -235,6 +235,11 @@ class RuleEngine {
     for (final a in rule.then) {
       switch (a['type']) {
         case 'notify':
+          if (rule.quietAt(now)) {
+            // Quieted from the room: recorded, nobody told.
+            did.add('quiet until ${_hm(rule.quietUntil!)}');
+            continue;
+          }
           notify = a['text'] is String ? a['text'] as String : why;
           if (a['on'] is List) notifyOn = [...?notifyOn, for (final x in a['on'] as List) '$x'];
           did.add('notify');
@@ -267,6 +272,32 @@ class RuleEngine {
     _appendFired(folder.root, rule.id, me, f.toJson(me));
     return f;
   }
+}
+
+/// The rules that can be about [r] (a device or a thing), for its
+/// readout in the room: in its scope, and about something it has (a disk
+/// rule needs a disk reading, a UPS event a UPS, a container event a
+/// container; "offline" and "unusual" are about devices).
+List<Rule> rulesFor(RuleSet set, Report r) => [
+      for (final rule in set.rules)
+        if (rule.covers(r.id, _typeOf(r), isThing: r.isThing) && _about(rule, r)) rule,
+    ];
+
+bool _about(Rule rule, Report r) {
+  final w = rule.when;
+  switch (rule.trigger) {
+    case 'value':
+      return ruleValue(r, '${w['path']}') != null;
+    case 'offline' || 'unusual':
+      return !r.isThing;
+    case 'event':
+      final e = '${w['event']}';
+      if (e.startsWith('power.')) return r.readings.any((x) => x.key.startsWith('ups.'));
+      if (e.startsWith('container.')) return r.node?.type == 'container';
+      if (e.startsWith('price.')) return false;
+      return !r.isThing;
+  }
+  return false;
 }
 
 /// A value by path for rules: any [fieldAt] path, plus `disk.pct` and

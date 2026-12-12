@@ -78,4 +78,72 @@ void main() {
     await show('battery');
     expect(find.text('On battery'), findsOneWidget);
   });
+
+  test("a device's network up close: router, DNS, internet, tailnet; a router that ignores checks while the internet works is quiet, not a problem", () {
+    Report dev(List<Reading> rs) => Report(id: 'pixel', name: 'pixel', kind: 'android', time: DateTime.now(), readings: rs);
+    final ok = {
+      for (final x in networkOf(dev([
+        Reading(key: 'net.gateway', value: 'no answer', note: '10.172.0.1 ignores the check; the internet works through it'),
+        Reading(key: 'net.dns', value: 'answers'),
+        Reading(key: 'net.internet', value: 'reachable'),
+        Reading(key: 'ts.state', value: 'Running'),
+      ])))
+        x.label: x
+    };
+    expect(ok['ROUTER']!.value, 'QUIET');
+    expect(ok['ROUTER']!.level, Level.ok);
+    expect(ok['TAILNET']!.value, 'RUNNING');
+    final down = {
+      for (final x in networkOf(dev([
+        Reading(key: 'net.gateway', value: 'no answer', level: 'warn'),
+        Reading(key: 'net.dns', value: 'no answer', level: 'warn'),
+        Reading(key: 'net.internet', value: 'no', level: 'warn'),
+      ])))
+        x.label: x
+    };
+    expect(down['ROUTER']!.value, 'NO ANSWER');
+    expect(down['INTERNET']!.value, 'DOWN');
+    expect(down['DNS']!.level, Level.warn);
+    expect(networkOf(dev(const [])), isEmpty);
+  });
+
+  test('the logbook up close leads with when a device is on and how busy it gets', () {
+    final f = PatternsFile(DateTime.now(), const [
+      Pattern(key: 'mem.usual', group: 'Memory', text: 'Memory is usually 12 %', hours: 300),
+      Pattern(key: 'net.perDay', group: 'Network', text: 'Downloads 1 GB a day', hours: 300),
+      Pattern(key: 'cpu.busiest', group: 'Processor', text: 'CPU is busiest in the afternoon', hours: 300),
+      Pattern(key: 'on.hours', group: 'Power', text: 'On around the clock', hours: 300),
+    ]);
+    expect(logbookOf(f), ['On around the clock', 'CPU is busiest in the afternoon', 'Downloads 1 GB a day']);
+    expect(logbookOf(null), isEmpty);
+  });
+
+  test("a computer's drives up close: health and temperature per drive, wear on SSDs; failing is red, asleep and stale are grey", () {
+    final ok = _thing('disk-nvme-1', type: 'disk', [
+      Reading(key: 'disk.health', value: 'passed', src: 'measured'),
+      Reading(key: 'disk.temp', value: 38.0, src: 'measured'),
+      Reading(key: 'disk.wear', value: 3, src: 'measured'),
+    ]);
+    final bad = _thing('disk-hdd-2', type: 'disk', [
+      Reading(key: 'disk.health', value: 'FAILING', level: 'fault', src: 'measured'),
+      Reading(key: 'disk.temp', value: 44.0, src: 'measured'),
+    ]);
+    final hot = _thing('disk-hdd-3', type: 'disk', [
+      Reading(key: 'disk.health', value: 'passed', src: 'measured'),
+      Reading(key: 'disk.temp', value: 61.0, level: 'warn', src: 'measured'),
+    ]);
+    final asleep = _thing('disk-hdd-4', type: 'disk', [Reading(key: 'disk.health', value: 'asleep', src: 'measured')]);
+    final stale = _thing('disk-hdd-5', type: 'disk', [Reading(key: 'disk.health', value: null, src: 'unknown', note: 'last export 90 min ago')]);
+    final out = {for (final x in drivesOf([ok, bad, hot, asleep, stale])) x.label: x};
+    expect(out['DISK-NVME-1']!.value, 'PASSED 38°C WEAR 3%');
+    expect(out['DISK-NVME-1']!.level, Level.ok);
+    expect(out['DISK-HDD-2']!.level, Level.fault);
+    expect(out['DISK-HDD-3']!.level, Level.warn);
+    expect(out['DISK-HDD-4']!.value, 'ASLEEP');
+    expect(out['DISK-HDD-5']!.value, 'NO DATA');
+    expect(out['DISK-HDD-5']!.level, Level.inactive);
+    // Only this computer's drives.
+    final things = [Thing(ok, 'alpha'), Thing(bad, 'beta'), Thing(_thing('ups', const []), 'alpha')];
+    expect(disksOf(things, 'alpha').map((r) => r.id), ['disk-nvme-1']);
+  });
 }
