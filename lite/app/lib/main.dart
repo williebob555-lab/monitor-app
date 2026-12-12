@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'src/desk/inventory_window.dart';
 import 'src/home.dart';
 import 'src/host.dart';
 import 'src/state.dart';
@@ -21,6 +22,7 @@ class MonitorApp extends StatelessWidget {
         title: 'Monitor App',
         debugShowCheckedModeBanner: false,
         theme: buildTheme(),
+        builder: (context, child) => InventoryScope(state: state, child: child!),
         home: RoomHome(state),
       );
 }
