@@ -46,6 +46,7 @@ Room musicStore(ShapeLibrary lib) {
     put('$id-hanger', 'store-guitar-hanger', a, 25 + 60, z: z + hold - 49, own: 'virtual');
     put(id, shapeId, a, 25 + 85 - neckY, z: z);
   }
+
   for (var k = 0; k < 10; k++) {
     hang('acoustic-${k + 1}', acoustics[k % 3], 300 + k * 460, 2300);
   }
@@ -59,9 +60,14 @@ Room musicStore(ShapeLibrary lib) {
   if (r.object('rack-cabinet') != null) {
     var u = 0;
     for (final (id, shapeId, units) in [
-      ('power-amp-1', 'store-power-amp-2u', 2), ('power-amp-2', 'store-power-amp-2u', 2), ('eq-1', 'store-eq-2u', 2),
-      ('mixer-1', 'store-mixer-1u', 1), ('wireless-1', 'store-wireless-1u', 1), ('wireless-2', 'store-wireless-1u', 1),
-      ('power-amp-3', 'store-power-amp-2u', 2), ('mixer-2', 'store-mixer-1u', 1),
+      ('power-amp-1', 'store-power-amp-2u', 2),
+      ('power-amp-2', 'store-power-amp-2u', 2),
+      ('eq-1', 'store-eq-2u', 2),
+      ('mixer-1', 'store-mixer-1u', 1),
+      ('wireless-1', 'store-wireless-1u', 1),
+      ('wireless-2', 'store-wireless-1u', 1),
+      ('power-amp-3', 'store-power-amp-2u', 2),
+      ('mixer-2', 'store-mixer-1u', 1),
     ]) {
       final g = lib[shapeId];
       if (g == null) continue;
@@ -169,6 +175,133 @@ bool standable(Room r, double a, double b, {double clearance = standClearance}) 
     last = p;
   }
   return last;
+}
+
+/// The way a person walks from [from] to [to]: the turns of a path around
+/// whatever stands in the way (shelves, cases, amps), ending at [to], or
+/// at the nearest spot to it a person can stand on when [to] is inside
+/// something. Searched on a [cell] mm grid, then pulled straight wherever
+/// the way is clear, so an open floor is one straight walk. Empty when
+/// there is no way there (walled in), so the walk falls back to
+/// [walkTarget].
+List<(double, double)> walkPath(Room r, (double, double) from, (double, double) to, {double cell = 100}) {
+  bool clear((double, double) p, (double, double) q) {
+    final len = math.sqrt((q.$1 - p.$1) * (q.$1 - p.$1) + (q.$2 - p.$2) * (q.$2 - p.$2));
+    final n = math.max(1, (len / 40).ceil());
+    for (var i = 1; i <= n; i++) {
+      final t = i / n;
+      if (!standable(r, p.$1 + (q.$1 - p.$1) * t, p.$2 + (q.$2 - p.$2) * t)) return false;
+    }
+    return true;
+  }
+
+  final startFree = standable(r, from.$1, from.$2);
+  if (startFree && standable(r, to.$1, to.$2) && clear(from, to)) return [to];
+  final nx = (r.left / cell).ceil(), ny = (r.right / cell).ceil();
+  if (nx <= 0 || ny <= 0 || nx * ny > 400000) return const [];
+  final ok = List<bool>.generate(nx * ny, (i) => standable(r, (i % nx + .5) * cell, (i ~/ nx + .5) * cell));
+  int idx((double, double) p) => (p.$2 / cell).floor().clamp(0, ny - 1) * nx + (p.$1 / cell).floor().clamp(0, nx - 1);
+  (double, double) at(int i) => ((i % nx + .5) * cell, (i ~/ nx + .5) * cell);
+  // The goal cell: the free cell nearest the tapped spot.
+  var goal = idx(to);
+  if (!ok[goal]) {
+    var best = -1, bestD = double.infinity;
+    for (var i = 0; i < ok.length; i++) {
+      if (!ok[i]) continue;
+      final (a, b) = at(i);
+      final d = (a - to.$1) * (a - to.$1) + (b - to.$2) * (b - to.$2);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) return const [];
+    goal = best;
+  }
+  // Starting somewhere tight (up against a rack): start from the nearest
+  // free cell next to it.
+  var start = idx(from);
+  if (!ok[start]) {
+    var best = -1, bestD = double.infinity;
+    for (var i = 0; i < ok.length; i++) {
+      if (!ok[i]) continue;
+      final (a, b) = at(i);
+      final d = (a - from.$1) * (a - from.$1) + (b - from.$2) * (b - from.$2);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    if (best < 0) return const [];
+    start = best;
+  }
+  // A* over the 8 neighbours (no corner cutting).
+  final g = List<double>.filled(ok.length, double.infinity);
+  final came = List<int>.filled(ok.length, -1);
+  final done = List<bool>.filled(ok.length, false);
+  final (ga, gb) = at(goal);
+  double h(int i) {
+    final (a, b) = at(i);
+    return math.sqrt((a - ga) * (a - ga) + (b - gb) * (b - gb));
+  }
+
+  final open = <(double, int)>[(h(start), start)];
+  g[start] = 0;
+  var found = false;
+  while (open.isNotEmpty) {
+    var m = 0;
+    for (var k = 1; k < open.length; k++) {
+      if (open[k].$1 < open[m].$1) m = k;
+    }
+    final (_, i) = open.removeAt(m);
+    if (done[i]) continue;
+    done[i] = true;
+    if (i == goal) {
+      found = true;
+      break;
+    }
+    final x = i % nx, y = i ~/ nx;
+    for (var dy = -1; dy <= 1; dy++) {
+      for (var dx = -1; dx <= 1; dx++) {
+        if (dx == 0 && dy == 0) continue;
+        final x2 = x + dx, y2 = y + dy;
+        if (x2 < 0 || y2 < 0 || x2 >= nx || y2 >= ny) continue;
+        final j = y2 * nx + x2;
+        if (!ok[j] || done[j]) continue;
+        if (dx != 0 && dy != 0 && (!ok[y * nx + x2] || !ok[y2 * nx + x])) continue;
+        final cost = g[i] + (dx != 0 && dy != 0 ? cell * math.sqrt2 : cell);
+        if (cost < g[j]) {
+          g[j] = cost;
+          came[j] = i;
+          open.add((cost + h(j), j));
+        }
+      }
+    }
+  }
+  if (!found) return const [];
+  final cells = <(double, double)>[];
+  for (var i = goal; i != -1; i = came[i]) {
+    cells.add(at(i));
+  }
+  // From where they stand, through the cells (the start cell only when
+  // they stand off the grid's free cells), to the tapped spot itself when
+  // it can be stood on, else to the goal cell.
+  final mid = cells.reversed.toList()..removeLast();
+  if (startFree && mid.isNotEmpty) mid.removeAt(0);
+  final end = standable(r, to.$1, to.$2) ? to : at(goal);
+  final pts = [from, ...mid, end];
+  // Pull it straight: from each turn, go to the farthest point in clear view.
+  final out = <(double, double)>[];
+  var k = 0;
+  while (k < pts.length - 1) {
+    var j = pts.length - 1;
+    while (j > k + 1 && !clear(pts[k], pts[j])) {
+      j--;
+    }
+    out.add(pts[j]);
+    k = j;
+  }
+  return out;
 }
 
 /// Walking up to [o]: where to stand, which way to look and how far down,
