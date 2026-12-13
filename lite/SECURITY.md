@@ -134,18 +134,18 @@ shown as text and never run. Discover request ids must be letters, digits,
 - Its own state lives outside the project folder. It never touches other
   containers.
 
-## Goodwill worker
+## Goodwill scrapes
 
-The Goodwill scrape worker (`tools/goodwill-scraper/server/`) runs on one
-always-on server in its own container: your user id, all capabilities
-dropped, `no-new-privileges`, 1 GB memory cap, and only the Monitor folder's
-`goodwill/` subfolder mounted (it cannot read or change any device's files).
-It reads only public shopgoodwill.com pages and sends nothing but page
-loads there. A request file can only name a category (checked against a
-plain character set) and a page count (capped at 60); nothing in a request
-reaches a shell. Result links open only as `https://shopgoodwill.com/item/<number>`.
-The desktop's Goodwill window uses no SSH: SSH is only for the Terminal,
-Files and Deal Sorter's Surplus Intelligence commands.
+Goodwill Auctions scrapes on the device in use, in a hidden copy of the
+app's own browser engine (Android WebView, Windows WebView2) with images
+off. It loads only shopgoodwill.com pages (the home page for the category
+menu, then `categories/<slug>?p=N`), reads the page elements with a fixed
+script, and sends nothing but page loads. The category typed is matched
+against the site's own menu or a plain slug pattern before it is put in a
+URL. Results are written only to `goodwill/results/` in the shared folder;
+links from them open only as `https://shopgoodwill.com/item/<number>`. No
+SSH: SSH is only for the Terminal, Files and Deal Sorter's Surplus
+Intelligence commands.
 
 ## Known limits
 

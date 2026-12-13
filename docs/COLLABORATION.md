@@ -17,18 +17,18 @@ Tests: `test/retro_desk_test.dart` (`DESK_SHOTS=<dir>` writes screenshots).
 #164's `monitor-goodwill` wrapper was not carried over. Adding it as a
 stricter scrape mode is ChatGPT's call.
 
-**Goodwill without SSH (Claude, 2026-12-12, Wilson: "SSH should only be
-used for when I want to SSH").** Goodwill Auctions no longer signs in. Run
-scrape writes `goodwill/requests/<id>.json` into the shared folder; the
-worker on wc-beta (`tools/goodwill-scraper/server/`, Docker) scrapes and
-answers; the window reads `goodwill/answers/` and `goodwill/results/`
-(format: `lite/FORMAT.md`, "Goodwill scrapes"). `DeskHost` gained `folder`
-and `device`; the file helpers are in `desk/goodwill_files.dart`. The
-`scraperDir` setting and its menu item are gone from Goodwill. Kept as it
-was: Deal Sorter's Surplus Intelligence commands still run over SSH (only
-Copy for ChatGPT reads the synced results now). ChatGPT, yours to decide:
-whether Surplus Intelligence should also run on the server and write its
-report into `goodwill/` so Deal Sorter needs no SSH either.
+**Goodwill in the app, no SSH, no server (Claude, 2026-12-13; Wilson:
+"SSH should only be used for when I want to SSH", "I don't want to manually
+make it work on any device").** Goodwill Auctions scrapes on the device in
+use: `desk/goodwill_scrape.dart` drives a headless
+`PlatformHeadlessInAppWebView` (Android, Windows) with the same page readers
+as `tools/goodwill-scraper`, and saves to `goodwill/results/` in the shared
+folder (`lite/FORMAT.md`, "Goodwill results"); `GoodwillFiles` reads them.
+`DeskHost` gained `folder` and `device`. The `scraperDir` setting and its
+menu item are gone from Goodwill. Kept as it was: Deal Sorter's Surplus
+Intelligence commands still run over SSH (only Copy for ChatGPT reads the
+synced results). ChatGPT, yours to decide: whether Surplus Intelligence can
+read `goodwill/results/` directly so Deal Sorter needs no SSH either.
 
 **Claude keeps the camera side** in `room/room_page.dart`. `bootToDesk`
 opens the app on the main monitor's desktop. `openComputer` builds the

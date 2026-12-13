@@ -38,12 +38,12 @@ Linux: `./run.sh` with the same options.
 Results print on screen and land in `goodwill-output\<category>-<date-time>.csv`
 (opens in Excel) and `.json`.
 
-## On the server, for every device (no SSH)
+## In the app
 
-`goodwill_worker.py` runs this scraper on wc-beta in Docker and answers
-requests that any device writes into the shared Monitor folder. The app's
-Goodwill Auctions window uses it. Setup and update steps:
-[server/README.md](server/README.md).
+Monitor App's Goodwill Auctions window does the same scrape itself on
+Android and Windows (no Python, no setup) and saves to the shared folder:
+`lite/app/lib/src/desk/goodwill_scrape.dart`. Keep its page readers and
+this script's in step.
 
 ## Notes
 
