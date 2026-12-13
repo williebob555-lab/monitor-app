@@ -220,8 +220,34 @@ class GpuRoomRenderer {
   /// [src] copied texel for texel into a texture with one level (images
   /// come with a mip chain; the GPU would pick a level by itself where
   /// the shader jumps between the atlas's images, smearing them).
-  gpu.Texture _oneLevel(gpu.Texture src) {
-    final out = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, src.width, src.height);
+  /// Flutter GPU frees textures and buffers only when Dart's collector
+  /// finalizes their handles, and it can't see GPU memory, so every new
+  /// one is kept for a long while: the laptop grew to 2.7 GB (2026-12-12).
+  /// Everything big is made once and written over: the vertex buffer
+  /// (grown by half when too small), the host atlas, the shade map, the
+  /// atlas copy.
+  gpu.DeviceBuffer? _vertexStore;
+  gpu.DeviceBuffer _vertexBuffer(ByteData data) {
+    try {
+      var b = _vertexStore;
+      if (b == null || b.sizeInBytes < data.lengthInBytes) {
+        b = _vertexStore = gpu.gpuContext.createDeviceBuffer(gpu.StorageMode.hostVisible, (data.lengthInBytes * 1.5).ceil());
+      }
+      if (b.overwrite(data)) return b;
+    } catch (e) {
+      _note('vertex-store', 'reusable vertex buffer failed (${'$e'.split('\n').first}), making one per mesh');
+    }
+    _vertexStore = null;
+    return gpu.gpuContext.createDeviceBufferWithCopy(data);
+  }
+
+  /// Meshes and atlases made since the start (for the device log).
+  static int meshBuilds = 0, atlasUploads = 0;
+
+  gpu.Texture? _atlasCopy, _heightsMap, _heightsDepth;
+
+  gpu.Texture _oneLevel(gpu.Texture src, {gpu.Texture? into}) {
+    final out = into != null && into.width == src.width && into.height == src.height ? into : gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, src.width, src.height);
     final cmd = gpu.gpuContext.createCommandBuffer();
     final pass = cmd.createRenderPass(gpu.RenderTarget.singleColor(gpu.ColorAttachment(texture: out)));
     pass
@@ -244,9 +270,17 @@ class GpuRoomRenderer {
       final done = Completer<ui.Image>();
       ui.decodeImageFromPixels(rgba, w, h, ui.PixelFormat.rgba8888, done.complete);
       final image = await done.future;
-      return gpu.Texture.fromImage(gpu.gpuContext, image);
+      try {
+        return gpu.Texture.fromImage(gpu.gpuContext, image);
+      } finally {
+        // The texture holds its own reference; the picture's handle would
+        // otherwise keep 16+ MB until a garbage collection that may not
+        // come (GPU memory is invisible to Dart's collector).
+        image.dispose();
+      }
     } catch (e) {
       debugPrint('GPU room: image texture not available ($e)');
+      _imageWhyNot = '$e'.split('\n').first;
       return null;
     }
   }
@@ -262,6 +296,17 @@ class GpuRoomRenderer {
   /// Told each time a pass is turned off (what, and the error): the app
   /// writes it to the device's log, so a phone's failure can be read.
   void Function(String what)? onDrop;
+
+  /// One-off notes for the device log: which atlas the room is drawn with,
+  /// and why an upload failed (these used to go only to debugPrint, so a
+  /// computer showing no textures left nothing to read; Wilson 2026-12-12).
+  void Function(String note)? onNote;
+  final _noted = <String>{};
+  void _note(String key, String text) {
+    if (_noted.add(key)) onNote?.call(text);
+  }
+
+  static String? _imageWhyNot;
   final dropped = <String>[];
 
   /// Which pass was being recorded (named in an error).
@@ -282,7 +327,8 @@ class GpuRoomRenderer {
   void setMesh(GpuMesh mesh, String key) {
     _mesh = mesh;
     _meshKey = key;
-    _vertices = gpu.gpuContext.createDeviceBufferWithCopy(ByteData.sublistView(mesh.vertices));
+    meshBuilds++;
+    _vertices = _vertexBuffer(ByteData.sublistView(mesh.vertices));
     // The atlas as an image texture; until it is ready (a few frames),
     // a host-written copy, whose failure doesn't count against the GPU.
     // The same pictures in the same places (a thing moved): keep the
@@ -296,21 +342,29 @@ class GpuRoomRenderer {
     }
     _atlasImage = null;
     try {
-      final atlas = gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, atlasSize, atlasSize);
+      final atlas = _atlas ?? gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, atlasSize, atlasSize);
       atlas.overwrite(ByteData.sublistView(mesh.atlas));
       _atlas = atlas;
+      atlasUploads++;
     } catch (e) {
       _atlas = null;
+      _note('host-atlas', 'host atlas texture failed: ${'$e'.split('\n').first}');
     }
     // A moment later, and only if this mesh is still the one drawn (while
     // something is dragged, or pictures arrive, meshes follow each other
     // fast; each upload is 16 MB).
     Future<void>.delayed(const Duration(milliseconds: 250)).then((_) => identical(_mesh, mesh) ? _imageTexture(mesh.atlas, atlasSize, atlasSize) : null).then((t) {
-      if (t == null || !identical(_mesh, mesh)) return;
+      if (t == null) {
+        if (identical(_mesh, mesh)) _note('image-atlas', 'atlas image upload failed (${_imageWhyNot ?? 'unknown'}), drawing with the host atlas');
+        return;
+      }
+      if (!identical(_mesh, mesh)) return;
       try {
-        _atlasImage = t.mipLevelCount > 1 ? _oneLevel(t) : t;
+        _atlasImage = t.mipLevelCount > 1 ? (_atlasCopy = _oneLevel(t, into: _atlasCopy)) : t;
+        _note('atlas-ok', 'atlas uploaded as an image texture (${t.width}x${t.height}, ${t.mipLevelCount} mips, copied to 1)');
       } catch (e) {
         debugPrint('GPU room: could not copy the atlas ($e)');
+        _note('atlas-copy', 'could not copy the atlas: ${'$e'.split('\n').first}');
         return;
       }
       onReady?.call();
@@ -447,8 +501,8 @@ class GpuRoomRenderer {
   /// per mesh.
   void _drawHeights(gpu.CommandBuffer cmd, GpuMesh mesh) {
     const size = 2048;
-    final map = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, size, size);
-    final depth = gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, size, size, format: gpu.gpuContext.defaultDepthStencilFormat);
+    final map = _heightsMap ??= gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, size, size);
+    final depth = _heightsDepth ??= gpu.gpuContext.createTexture(gpu.StorageMode.devicePrivate, size, size, format: gpu.gpuContext.defaultDepthStencilFormat);
     final (l, r, _) = mesh.room;
     // Room a across, b up the map; higher z nearer (depth 1 - z / 4 m).
     // Column-major.
