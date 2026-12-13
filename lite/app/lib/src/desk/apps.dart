@@ -14,6 +14,7 @@ import '../room/up_close.dart';
 import 'browser.dart';
 import 'desktop.dart';
 import 'goodwill_files.dart';
+import 'goodwill_scrape.dart';
 import 'icons.dart';
 import 'retro.dart';
 
@@ -71,8 +72,8 @@ class DeskHost {
   /// Where the desktop keeps its own settings (desk.json).
   final String? stateDir;
 
-  /// The shared Monitor folder and this device's name: Goodwill scrapes go
-  /// through files there (goodwill_files.dart), never over SSH.
+  /// The shared Monitor folder (Goodwill results are saved there for every
+  /// device) and this device's name.
   final String? folder, device;
 }
 
@@ -608,7 +609,6 @@ class AuctionsViewState extends State<AuctionsView> {
   bool running = false;
   int? selected;
   final log = <String>[];
-  Timer? _poll;
 
   @override
   void initState() {
@@ -616,13 +616,11 @@ class AuctionsViewState extends State<AuctionsView> {
     widget.win.data['view'] = this;
     final cached = widget.win.data['items'];
     if (cached is List<Listing>) items = cached;
-    final waiting = widget.win.data['waiting'];
-    if (waiting is String) _watch(waiting);
   }
 
   @override
   void dispose() {
-    _poll?.cancel();
+    _scraper?.stop(); // finishes the page it is on, then saves
     super.dispose();
   }
 
@@ -649,7 +647,7 @@ class AuctionsViewState extends State<AuctionsView> {
       final r = g.latest(name: name);
       if (!mounted) return;
       if (r == null) {
-        setState(() => note = 'No results yet. Run a scrape, or wait for the server\'s schedule.');
+        setState(() => note = 'No results yet. Run a scrape.');
         return;
       }
       final (list, dropped) = readListings(r.$2);
@@ -662,22 +660,15 @@ class AuctionsViewState extends State<AuctionsView> {
     }
   }
 
-  /// One line on the server: who answers and when it was last heard from.
-  String _serverLine() {
-    final g = _files, st = g?.status(), age = g?.statusAge();
-    if (st == null || age == null) return 'No server is answering scrape requests yet (see tools/goodwill-scraper/server).';
-    final who = '${st['by'] ?? 'The server'}';
-    if (age > GoodwillFiles.stale) return '$who was last heard from ${ago(age)} ago; the request waits until it is back.';
-    final cur = st['current'];
-    if (st['state'] == 'running' && cur is Map) return '$who: ${cur['category']} page ${cur['page']} of ${cur['pages']}, ${cur['count']} listings';
-    return '$who is ready (heard from ${ago(age)} ago)';
-  }
+  GoodwillScraper? _scraper;
 
+  /// Runs the scrape here, in a hidden copy of the app's browser engine,
+  /// and saves the results to the shared folder for every device.
   Future<void> runScrape() async {
     if (running) return;
-    final g = _files;
-    if (g == null) {
-      await widget.desk.message('Run scrape', 'This device has no shared Monitor folder, so it can\'t ask the server.', icon: DeskIcon.warn);
+    final folder = widget.host.folder;
+    if (!canScrapeHere()) {
+      await widget.desk.message('Run scrape', 'This computer has no page engine for scraping yet. Run it on your phone, tablet or Windows laptop; the results show up here.', icon: DeskIcon.warn);
       return;
     }
     final cat = TextEditingController(text: '${widget.win.data['category'] ?? 'guitars'}');
@@ -689,7 +680,7 @@ class AuctionsViewState extends State<AuctionsView> {
         child: SizedBox(
           width: 280,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            RText('The server runs it and the results sync here. It reads shopgoodwill.com about 1.5 s a page.\n${_serverLine()}', maxLines: null),
+            const RText('Reads shopgoodwill.com on this device, about 1.5 s a page. The results sync to your other devices.', maxLines: null),
             const SizedBox(height: 8),
             Row(children: [const SizedBox(width: 64, child: RText('Category:')), Expanded(child: RTextBox(cat, autofocus: true))]),
             const SizedBox(height: 4),
@@ -704,54 +695,57 @@ class AuctionsViewState extends State<AuctionsView> {
         ),
       ),
     );
-    if (go != true || cat.text.trim().isEmpty) return;
-    widget.win.data['category'] = cat.text.trim();
-    widget.win.data['pages'] = pg.text.trim();
-    try {
-      final id = g.request(cat.text.trim(), pg.text.trim().isEmpty ? '1' : pg.text.trim(), from: widget.host.device ?? 'this device');
-      widget.win.data['waiting'] = id;
-      log.clear();
-      _watch(id);
-    } catch (e) {
-      setState(() => note = 'Could not write the request: $e');
-    }
-  }
-
-  /// Follows request [id] until its answer arrives (every 2 s, only while
-  /// this window is open; the server works on either way).
-  void _watch(String id) {
-    _poll?.cancel();
+    final want = cat.text.trim(), pgs = pg.text.trim().toLowerCase();
+    if (go != true || want.isEmpty) return;
+    final maxPages = pgs == 'all' ? 60 : (int.tryParse(pgs) ?? 1).clamp(1, 60);
+    widget.win.data['category'] = want;
+    widget.win.data['pages'] = pgs;
     setState(() {
       running = true;
-      note = 'Asked the server for a scrape...';
+      log.clear();
+      pages = 0;
+      note = 'Opening shopgoodwill.com...';
     });
-    void tick() {
-      final g = _files;
-      if (!mounted || g == null) return;
-      final a = g.answer(id);
-      if (a == null) {
-        final line = _serverLine();
-        setState(() {
-          note = line;
-          if (log.isEmpty || log.last != line) log.add(line);
-          final cur = g.status()?['current'];
-          if (cur is Map && cur['id'] == id && cur['page'] is num) pages = (cur['page'] as num).toInt();
-        });
+    final page = newScrapePage();
+    final s = _scraper = GoodwillScraper(page);
+    try {
+      var cats = widget.win.data['categories'];
+      if (cats is! List<GoodwillCategory>) widget.win.data['categories'] = cats = await s.categories();
+      final (match, hits) = findCategory(cats, want);
+      if (match == null) {
+        if (mounted) setState(() => note = hits.isEmpty ? 'No category matches "$want".' : '"$want" matches ${hits.length}: ${hits.take(6).map((c) => c.name).join(', ')}');
         return;
       }
-      _poll?.cancel();
-      widget.win.data.remove('waiting');
-      setState(() => running = false);
-      if (a['ok'] == true && a['file'] is String) {
-        if (a['category'] is String) widget.win.data['category'] = a['category'];
-        loadLatest(name: a['file'] as String);
-      } else {
-        setState(() => note = 'The server could not scrape: ${a['error'] ?? 'no reason given'}');
+      if (mounted) setState(() => note = 'Scraping ${match.name}...');
+      final rows = await s.scrape(match.slug, maxPages: maxPages, onPage: (n, added, summary) {
+        if (!mounted) return;
+        setState(() {
+          pages = n;
+          log.add('page $n: $summary');
+          if (log.length > 200) log.removeAt(0);
+        });
+      });
+      final list = [for (final r in rows) Listing(r)];
+      widget.win.data['category'] = match.slug;
+      var name = '${match.slug} (not saved: no shared folder)';
+      if (folder != null) {
+        try {
+          name = saveResults(folder, match.slug, rows);
+        } catch (e) {
+          name = '${match.slug} (not saved: $e)';
+        }
       }
+      widget.host.log?.call('goodwill: ${rows.length} listings from ${match.slug}, saved as $name');
+      widget.win.data['items'] = list;
+      if (mounted) show(list, file: name);
+    } catch (e) {
+      widget.host.log?.call('goodwill: scrape failed: $e');
+      if (mounted) setState(() => note = 'The scrape stopped: $e');
+    } finally {
+      _scraper = null;
+      await page.close();
+      if (mounted) setState(() => running = false);
     }
-
-    tick();
-    _poll = Timer.periodic(const Duration(seconds: 2), (_) => tick());
   }
 
   @override

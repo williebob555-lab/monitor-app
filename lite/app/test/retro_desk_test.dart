@@ -11,6 +11,7 @@ import 'package:monitor_lite/src/desk/browser.dart';
 import 'package:monitor_lite/src/desk/desk.dart';
 import 'package:monitor_lite/src/desk/desktop.dart';
 import 'package:monitor_lite/src/desk/goodwill_files.dart';
+import 'package:monitor_lite/src/desk/goodwill_scrape.dart';
 import 'package:monitor_lite/src/desk/retro.dart';
 import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_core/monitor_core.dart';
@@ -173,58 +174,64 @@ void main() {
     await shot(tester, 'laptop-5-auctions');
   });
 
-  testWidgets('Run scrape asks the server through the shared folder, never SSH', (tester) async {
+  testWidgets('Run scrape reads the site on this device and saves to the shared folder, no SSH', (tester) async {
     final dir = Directory.systemTemp.createTempSync('goodwill');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final g = GoodwillFiles(dir.path);
-    // The server's heartbeat, as goodwill_worker.py writes it.
-    Directory(g.dir).createSync(recursive: true);
-    File('${g.dir}/status.json').writeAsStringSync(jsonEncode({'by': 'wc-beta', 't': DateTime.now().millisecondsSinceEpoch ~/ 1000, 'state': 'idle'}));
+    final fake = FakeGoodwillPage(lastPage: 3);
+    newScrapePage = () => fake;
+    canScrapeHere = () => true;
+    addTearDown(() {
+      newScrapePage = WebPage.new;
+      canScrapeHere = () => Platform.isAndroid || Platform.isWindows;
+    });
     await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['auctions']);
     final st = tester.state<AuctionsViewState>(find.byType(AuctionsView));
     st.runScrape();
     await tester.pumpAndSettle();
-    expect(find.textContaining('wc-beta is ready'), findsOneWidget);
     await tester.enterText(find.byType(EditableText).first, 'computers-electronics');
+    await tester.enterText(find.byType(EditableText).at(1), 'all');
     await tester.tap(find.text('Run'));
-    await tester.pump();
-    // No sign-in box: this host has no SSH at all, and none was asked for.
-    expect(find.text('Connect'), findsNothing);
-    final reqs = Directory('${g.dir}/requests').listSync().whereType<File>().toList();
-    expect(reqs, hasLength(1));
-    final req = jsonDecode(reqs.single.readAsStringSync()) as Map;
-    expect(req['category'], 'computers-electronics');
-    expect(req['from'], 'Pixel');
-    expect(st.running, isTrue);
-    // The worker answers and the results sync in.
-    final id = req['id'] as String;
-    Directory('${g.dir}/results').createSync();
-    File('${g.dir}/results/computers-electronics-20261212-215421.json').writeAsStringSync(jsonEncode([
-      {'title': 'Dell OptiPlex 7050 SFF i5', 'price': '\$41.00', 'bids': '6', 'time_left': '1d 2h', 'url': 'https://shopgoodwill.com/item/286448586', 'page': 1},
-    ]));
-    Directory('${g.dir}/answers').createSync();
-    File('${g.dir}/answers/$id.json').writeAsStringSync(jsonEncode({'id': id, 'ok': true, 'category': 'computers-electronics', 'file': 'computers-electronics-20261212-215421.json', 'count': 1}));
-    await tester.pump(const Duration(seconds: 2));
-    await tester.pump();
+    // The fake page answers at once; the waits and 1.5 s pauses are test time.
+    for (var i = 0; i < 40 && st.running; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
     expect(st.running, isFalse);
-    expect(find.text('Dell OptiPlex 7050 SFF i5'), findsOneWidget);
+    // No sign-in box: nothing here uses SSH.
+    expect(find.text('Connect'), findsNothing);
+    expect(fake.opened.map((u) => '${u.path}${u.hasQuery ? '?${u.query}' : ''}'), ['/home', '/categories/computers-electronics', '/categories/computers-electronics?p=2', '/categories/computers-electronics?p=3']);
+    expect(fake.closed, isTrue);
+    expect(st.items, hasLength(5)); // 6 cards, one repeated across a page turn
+    expect(find.text('Dell OptiPlex 7050 #1-0'), findsOneWidget);
+    final saved = Directory('${dir.path}/goodwill/results').listSync().map((f) => f.uri.pathSegments.last).toList()..sort();
+    expect(saved, hasLength(2));
+    expect(saved.first, matches(r'^computers-electronics-\d{8}-\d{6}\.csv$'));
+    final rows = jsonDecode(File('${dir.path}/goodwill/results/${saved.last}').readAsStringSync()) as List;
+    expect(rows.first['page'], 1);
+    expect(rows.first['price_value'], 41.0);
+    expect(rows.first['category'], 'computers-electronics');
+    expect(GoodwillFiles(dir.path).latest()!.$1, saved.last);
   });
 
-  test('newest Goodwill results by the name\'s stamp; odd names are never read', () {
+  test('Goodwill helpers: categories by word, time left, CSV like the Python tool', () {
+    const cats = [GoodwillCategory('Musical Instruments', 'Guitars & Basses', 'guitars-basses'), GoodwillCategory('Computers & Electronics', 'Computers', 'computers'), GoodwillCategory('Computers & Electronics', 'Computer Components', 'computer-components')];
+    expect(findCategory(cats, 'guitars').$1?.slug, 'guitars-basses');
+    expect(findCategory(cats, '2').$1?.slug, 'computers');
+    expect(findCategory(cats, 'Computers').$1?.slug, 'computers');
+    expect(findCategory(cats, 'computers-electronics').$1?.slug, 'computers-electronics');
+    expect(findCategory(cats, 'comp').$2.length, 2);
+    expect(findCategory(cats, 'zzz').$2, isEmpty);
+    expect(parseTimeLeft('1d 3h'), const Duration(days: 1, hours: 3));
+    expect(parseTimeLeft('1m 23s'), const Duration(minutes: 1, seconds: 23));
+    expect(parseTimeLeft(''), isNull);
+    expect(parsePrice(r' $1,066.50 '), 1066.5);
     final dir = Directory.systemTemp.createTempSync('goodwill');
     addTearDown(() => dir.deleteSync(recursive: true));
-    final g = GoodwillFiles(dir.path);
-    expect(g.latest(), isNull);
-    Directory('${g.dir}/results').createSync(recursive: true);
-    File('${g.dir}/results/guitars-basses-20261212-090000.json').writeAsStringSync('[1]');
-    File('${g.dir}/results/computers-20261211-230000.json').writeAsStringSync('[2]');
-    File('${g.dir}/results/.computers-20261213-000000.json.tmp').writeAsStringSync('[3]');
-    expect(g.latest()!.$1, 'guitars-basses-20261212-090000.json');
-    expect(g.latest(name: 'computers-20261211-230000.json')!.$2, '[2]');
-    expect(g.latest(name: '../status.json'), isNull);
-    final id = g.request('guitars', '2', from: 'laptop', now: DateTime.utc(2026, 12, 12));
-    expect(jsonDecode(File('${g.dir}/requests/$id.json').readAsStringSync()), {'id': id, 'category': 'guitars', 'pages': '2', 'from': 'laptop', 't': 1797033600});
-    expect(g.statusAge(), isNull);
+    final name = saveResults(dir.path, 'guitars-basses', [
+      {'title': 'Mark II 41" Guitar, natural', 'price': r'$59.99', 'buy_it_now': true, 'url': 'https://shopgoodwill.com/item/1'},
+    ], at: DateTime(2026, 12, 13, 1, 2, 3));
+    expect(name, 'guitars-basses-20261213-010203.json');
+    final csv = File('${dir.path}/goodwill/results/guitars-basses-20261213-010203.csv').readAsStringSync();
+    expect(csv.split('\r\n')[1], r'"Mark II 41"" Guitar, natural",$59.99,,,,True,https://shopgoodwill.com/item/1,,,,,');
   });
 
   test('scraper reports: only ShopGoodwill item links open; bad rows are dropped', () {
@@ -270,4 +277,38 @@ void main() {
     expect((browser.data['view'] as BrowserViewState).url.host, 'chatgpt.com');
     await shot(tester, 'laptop-6-browser');
   });
+}
+
+/// shopgoodwill.com as the scraper sees it: answers the page readers'
+/// JavaScript like the live site did on 2026-12-11/13.
+class FakeGoodwillPage implements ScrapePage {
+  FakeGoodwillPage({required this.lastPage});
+  final int lastPage;
+  final opened = <Uri>[];
+  bool closed = false;
+  int get _page => int.tryParse(opened.last.queryParameters['p'] ?? '') ?? 1;
+
+  @override
+  Future<void> open(Uri url) async => opened.add(url);
+
+  @override
+  Future<String?> eval(String js) async {
+    if (js.contains('pager:')) return jsonEncode({'cards': 2, 'pager': true, 'menu': 214});
+    if (js.contains('nav-item-category .dropdown-menu')) {
+      return jsonEncode([{'group': 'Computers & Electronics', 'name': 'Computers', 'slug': 'computers'}]);
+    }
+    final p = _page;
+    // The first card of page 2 is page 1's last (a listing ended meanwhile).
+    final ids = p == 2 ? ['1-1', '2-1'] : ['$p-0', '$p-1'];
+    return jsonEncode({
+      'items': [
+        for (final id in ids) {'item_id': id, 'title': 'Dell OptiPlex 7050 #$id', 'price': r'$41.00', 'bids': '6', 'time_left': '1d 2h', 'buy_it_now': false, 'url': 'https://shopgoodwill.com/item/${id.hashCode.abs()}'},
+      ],
+      'summary': 'Showing ${p * 40 - 39} to ${p * 40} of 120 entries',
+      'has_next': p < lastPage,
+    });
+  }
+
+  @override
+  Future<void> close() async => closed = true;
 }
