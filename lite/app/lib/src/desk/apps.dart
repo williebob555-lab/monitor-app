@@ -13,6 +13,7 @@ import '../remote/terminal.dart';
 import '../room/up_close.dart';
 import 'browser.dart';
 import 'desktop.dart';
+import 'goodwill_files.dart';
 import 'icons.dart';
 import 'retro.dart';
 
@@ -40,6 +41,8 @@ class DeskHost {
     this.hasRemoteDesktop = false,
     this.stateDir,
     this.log,
+    this.folder,
+    this.device,
   });
 
   final String computer;
@@ -67,6 +70,10 @@ class DeskHost {
 
   /// Where the desktop keeps its own settings (desk.json).
   final String? stateDir;
+
+  /// The shared Monitor folder and this device's name: Goodwill scrapes go
+  /// through files there (goodwill_files.dart), never over SSH.
+  final String? folder, device;
 }
 
 class DeskPlace {
@@ -269,14 +276,12 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
         title: 'Goodwill Auctions',
         icon: DeskIcon.auctions,
         size: const Size(520, 320),
-        build: (d, w) => AuctionsView(desk: d, win: w, link: link, settings: settings),
+        build: (d, w) => AuctionsView(desk: d, win: w, host: host),
         menus: (d, w) => [
           DeskMenu('File', [DeskMenuItem('Close', () => d.close(w))]),
           DeskMenu('Scrape', [
             DeskMenuItem('Run scrape...', () => (w.data['view'] as AuctionsViewState?)?.runScrape()),
             DeskMenuItem('Open latest results', () => (w.data['view'] as AuctionsViewState?)?.loadLatest()),
-            null,
-            DeskMenuItem('Where the scraper is...', () => _askSetting(d, settings, 'scraperDir', 'Scraper folder on ${host.computer}', settings.scraperDir)),
           ]),
         ],
       ),
@@ -588,11 +593,10 @@ ${items.map((r) => '- ${r.title} | ${r.price} | ${r.bids} bids | ${r.buyNow ? 'B
 ''';
 
 class AuctionsView extends StatefulWidget {
-  const AuctionsView({super.key, required this.desk, required this.win, required this.link, required this.settings});
+  const AuctionsView({super.key, required this.desk, required this.win, required this.host});
   final DeskState desk;
   final DeskWindow win;
-  final DeskLink link;
-  final DeskSettings settings;
+  final DeskHost host;
   @override
   State<AuctionsView> createState() => AuctionsViewState();
 }
@@ -604,6 +608,7 @@ class AuctionsViewState extends State<AuctionsView> {
   bool running = false;
   int? selected;
   final log = <String>[];
+  Timer? _poll;
 
   @override
   void initState() {
@@ -611,9 +616,18 @@ class AuctionsViewState extends State<AuctionsView> {
     widget.win.data['view'] = this;
     final cached = widget.win.data['items'];
     if (cached is List<Listing>) items = cached;
+    final waiting = widget.win.data['waiting'];
+    if (waiting is String) _watch(waiting);
   }
 
-  String get _dir => _q(widget.settings.scraperDir);
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  /// The shared folder's goodwill/ files, or null on a desktop without one.
+  GoodwillFiles? get _files => widget.host.folder == null ? null : GoodwillFiles(widget.host.folder!);
 
   /// Fills the table with [list] (the scraper's JSON rows).
   void show(List<Listing> list, {required String file}) => setState(() {
@@ -624,26 +638,48 @@ class AuctionsViewState extends State<AuctionsView> {
         note = '${items.length} listings from $file';
       });
 
-  Future<void> loadLatest() async {
+  /// Reads the newest result set (or [name]) from the shared folder.
+  Future<void> loadLatest({String? name}) async {
+    final g = _files;
+    if (g == null) {
+      setState(() => note = 'No shared Monitor folder on this device.');
+      return;
+    }
     try {
-      setState(() => note = 'Reading the latest results...');
-      final (code, out) = await widget.desk.withBusy(() => widget.link.output(widget.desk, 'cd $_dir && f=\$(ls -t goodwill-output/*.json 2>/dev/null | head -1) && echo "\$f" && cat "\$f"'));
+      final r = g.latest(name: name);
       if (!mounted) return;
-      if (code != 0 || out.trim().isEmpty) {
-        setState(() => note = 'No results in ${widget.settings.scraperDir}/goodwill-output yet.');
+      if (r == null) {
+        setState(() => note = 'No results yet. Run a scrape, or wait for the server\'s schedule.');
         return;
       }
-      final nl = out.indexOf('\n');
-      final (list, dropped) = readListings(out.substring(nl + 1));
-      show(list, file: out.substring(0, nl).split('/').last);
+      final (list, dropped) = readListings(r.$2);
+      final cat = r.$1.replaceFirst(RegExp(r'-\d{8}-\d{6}\.json$'), '');
+      widget.win.data['category'] ??= cat;
+      show(list, file: r.$1);
       if (dropped > 0) setState(() => note = '$note ($dropped skipped: not ShopGoodwill items)');
     } catch (e) {
       if (mounted) setState(() => note = 'Could not read results: $e');
     }
   }
 
+  /// One line on the server: who answers and when it was last heard from.
+  String _serverLine() {
+    final g = _files, st = g?.status(), age = g?.statusAge();
+    if (st == null || age == null) return 'No server is answering scrape requests yet (see tools/goodwill-scraper/server).';
+    final who = '${st['by'] ?? 'The server'}';
+    if (age > GoodwillFiles.stale) return '$who was last heard from ${ago(age)} ago; the request waits until it is back.';
+    final cur = st['current'];
+    if (st['state'] == 'running' && cur is Map) return '$who: ${cur['category']} page ${cur['page']} of ${cur['pages']}, ${cur['count']} listings';
+    return '$who is ready (heard from ${ago(age)} ago)';
+  }
+
   Future<void> runScrape() async {
     if (running) return;
+    final g = _files;
+    if (g == null) {
+      await widget.desk.message('Run scrape', 'This device has no shared Monitor folder, so it can\'t ask the server.', icon: DeskIcon.warn);
+      return;
+    }
     final cat = TextEditingController(text: '${widget.win.data['category'] ?? 'guitars'}');
     final pg = TextEditingController(text: '${widget.win.data['pages'] ?? '2'}');
     final go = await widget.desk.dialog<bool>(
@@ -653,7 +689,7 @@ class AuctionsViewState extends State<AuctionsView> {
         child: SizedBox(
           width: 280,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            RText('Runs the scraper on ${widget.link.host.computer}. It reads shopgoodwill.com about 1.5 s a page.', maxLines: null),
+            RText('The server runs it and the results sync here. It reads shopgoodwill.com about 1.5 s a page.\n${_serverLine()}', maxLines: null),
             const SizedBox(height: 8),
             Row(children: [const SizedBox(width: 64, child: RText('Category:')), Expanded(child: RTextBox(cat, autofocus: true))]),
             const SizedBox(height: 4),
@@ -671,36 +707,51 @@ class AuctionsViewState extends State<AuctionsView> {
     if (go != true || cat.text.trim().isEmpty) return;
     widget.win.data['category'] = cat.text.trim();
     widget.win.data['pages'] = pg.text.trim();
+    try {
+      final id = g.request(cat.text.trim(), pg.text.trim().isEmpty ? '1' : pg.text.trim(), from: widget.host.device ?? 'this device');
+      widget.win.data['waiting'] = id;
+      log.clear();
+      _watch(id);
+    } catch (e) {
+      setState(() => note = 'Could not write the request: $e');
+    }
+  }
+
+  /// Follows request [id] until its answer arrives (every 2 s, only while
+  /// this window is open; the server works on either way).
+  void _watch(String id) {
+    _poll?.cancel();
     setState(() {
       running = true;
-      log.clear();
-      note = 'Scraping ${cat.text.trim()}...';
+      note = 'Asked the server for a scrape...';
     });
-    try {
-      final code = await widget.desk.withBusy(() => widget.link.run(widget.desk, 'cd $_dir && ./run.sh ${_sq(cat.text.trim())} --pages ${_sq(pg.text.trim())} 2>&1', line: (l) {
-            if (!mounted) return;
-            setState(() {
-              log.add(l);
-              if (log.length > 200) log.removeAt(0);
-              final m = RegExp(r'[Pp]age (\d+)').firstMatch(l);
-              if (m != null) pages = int.parse(m.group(1)!);
-            });
-          }));
-      if (!mounted) return;
-      setState(() => running = false);
-      if (code == 0) {
-        await loadLatest();
-      } else {
-        setState(() => note = 'The scraper stopped (exit $code). See the log.');
-      }
-    } catch (e) {
-      if (mounted) {
+    void tick() {
+      final g = _files;
+      if (!mounted || g == null) return;
+      final a = g.answer(id);
+      if (a == null) {
+        final line = _serverLine();
         setState(() {
-          running = false;
-          note = 'Could not run the scraper: $e';
+          note = line;
+          if (log.isEmpty || log.last != line) log.add(line);
+          final cur = g.status()?['current'];
+          if (cur is Map && cur['id'] == id && cur['page'] is num) pages = (cur['page'] as num).toInt();
         });
+        return;
+      }
+      _poll?.cancel();
+      widget.win.data.remove('waiting');
+      setState(() => running = false);
+      if (a['ok'] == true && a['file'] is String) {
+        if (a['category'] is String) widget.win.data['category'] = a['category'];
+        loadLatest(name: a['file'] as String);
+      } else {
+        setState(() => note = 'The server could not scrape: ${a['error'] ?? 'no reason given'}');
       }
     }
+
+    tick();
+    _poll = Timer.periodic(const Duration(seconds: 2), (_) => tick());
   }
 
   @override
@@ -863,14 +914,24 @@ class SorterViewState extends State<SorterView> {
   /// into ChatGPT (works without Surplus Intelligence installed).
   Future<void> copyForChatGpt() async {
     final w = widget.desk.windows.where((x) => x.app.id == 'auctions').firstOrNull;
-    final items = w?.data['items'];
+    var items = w?.data['items'];
+    var category = w?.data['category'] as String?;
+    if ((items is! List<Listing> || items.isEmpty) && widget.link.host.folder != null) {
+      // Goodwill isn't open: the newest results synced from the server.
+      final r = GoodwillFiles(widget.link.host.folder!).latest();
+      if (r != null) {
+        items = readListings(r.$2).$1;
+        category = r.$1.replaceFirst(RegExp(r'-\d{8}-\d{6}\.json$'), '');
+      }
+    }
     if (items is! List<Listing> || items.isEmpty) {
-      await widget.desk.message('Copy for ChatGPT', 'Open Goodwill Auctions and load or run a scrape first.', icon: DeskIcon.auctions);
+      await widget.desk.message('Copy for ChatGPT', 'No Goodwill results yet. Run a scrape in Goodwill Auctions first.', icon: DeskIcon.auctions);
       return;
     }
-    await Clipboard.setData(ClipboardData(text: chatGptPrompt(items, category: w!.data['category'] as String?)));
-    setState(() => note = 'Copied ${items.length} listings for ChatGPT');
-    final r = await widget.desk.message('Copy for ChatGPT', '${items.length} listings and a review prompt are on the clipboard. Paste them into ChatGPT with your budget and what you need.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
+    final list = items;
+    await Clipboard.setData(ClipboardData(text: chatGptPrompt(list, category: category)));
+    setState(() => note = 'Copied ${list.length} listings for ChatGPT');
+    final r = await widget.desk.message('Copy for ChatGPT', '${list.length} listings and a review prompt are on the clipboard. Paste them into ChatGPT with your budget and what you need.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
     if (r == 'Open ChatGPT') await browse(widget.desk, Uri.https('chatgpt.com', '/'), external: launchBrowser);
   }
 

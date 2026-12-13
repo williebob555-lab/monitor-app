@@ -1089,6 +1089,39 @@ two ports; that is never better than `estimated`. Up to three candidates per
 part, not known to fail, best verdict and then cheapest first. Requests
 older than two days are ignored; each is answered once.
 
+## Goodwill scrapes (`goodwill/`)
+
+ShopGoodwill listings, scraped on one always-on computer (wc-beta, Docker:
+`tools/goodwill-scraper/server/`) for any device, so no device needs SSH for
+it. Only the worker writes here, except `requests/` and `schedule.json`.
+
+* `goodwill/requests/<id>.json`: a device asks
+  `{"id", "category", "pages", "from", "t"}`. `category` is a site slug
+  (`computers-electronics`) or a menu name or word (`guitars`). `pages` is a
+  number or `"all"`; the worker stops at 60. `id` = 24 random hex characters.
+* `goodwill/answers/<id>.json`: answered once, `{"id", "by", "t", "ok",
+  "category", "name", "file", "csv", "count", "pages"}`, or `"ok": false`
+  with `"error"` (no such category, bad pages, the site failed). Requests
+  older than 2 days are answered with an error; both folders are pruned
+  after 2 days. A request that isn't valid JSON after 10 minutes (not just
+  half-synced) is answered as broken.
+* `goodwill/results/<slug>-<YYYYMMDD-HHMMSS>.json` and `.csv`: the listings,
+  newest 40 sets kept. Each row: `title, price, bids, time_left,
+  ends_approx_utc, buy_it_now, url, item_id, price_value, page, category,
+  captured_utc`. `time_left` is as shown when captured; `ends_approx_utc` is
+  capture time plus that (estimated).
+* `goodwill/status.json`: the heartbeat, rewritten every minute and on
+  every page: `{"v", "by", "version", "t", "next", "state" (idle | running |
+  stopped), "current" {"id", "category", "page", "pages", "count", ...},
+  "last" {...}, "lastScheduledT", "nextScheduledT", "queued"}`. Older than 5
+  minutes means the worker is off or not syncing.
+* `goodwill/schedule.json`: `{"every_hours", "runs": [{"category",
+  "pages"}]}`, editable from any device; `every_hours` 0 = off.
+* `goodwill/categories.json`: the site's category menu
+  (`{"by", "t", "categories": [{"group", "name", "slug"}]}`), refreshed daily.
+
+In the app: `GoodwillFiles` (`lite/app/lib/src/desk/goodwill_files.dart`).
+
 ## Optional AI (`ai/`, 2.7.1, roadmap row 37)
 
 Never required. Any computer that has a local Ollama (127.0.0.1:11434)
