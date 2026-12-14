@@ -49,7 +49,7 @@ class DeskPage extends StatelessWidget {
           ],
           machine: host.computer,
           trayLevel: switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, Level.inactive => W.shadow, null => null },
-          onShutDown: () => Navigator.of(context).maybePop(),
+          onShutDown: () => Navigator.of(context).pop(),
           startOpen: startOpen,
         ),
       );

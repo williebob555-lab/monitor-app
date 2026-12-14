@@ -68,7 +68,7 @@ object Installer {
         // same prompt each time the app comes to the front.
         val prefs = act.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val now = System.currentTimeMillis()
-        if (now - prefs.getLong("askedAt", 0L) < 6 * 3600_000L) return
+        if (now - prefs.getLong("askedAt", 0L) < INSTALL_RETRY_MS) return
         prefs.edit().putLong("askedAt", now).apply()
         Thread {
             val r = runCatching { install(act.applicationContext, f) }.getOrElse { "ERROR $it" }
@@ -78,6 +78,7 @@ object Installer {
 
     /** "permission": Install unknown apps is off for this app and its
      *  settings page was opened. "started": Android has the update. */
+    @Synchronized
     fun install(ctx: Context, f: File, auto: Boolean = false): String {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
             Collector.logToFolder(ctx, "install needs Install unknown apps for Monitor App${if (auto) "" else "; opening that setting"}")
@@ -91,26 +92,48 @@ object Installer {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
         }
-        val id = pi.createSession(params)
-        pi.openSession(id).use { s ->
-            s.openWrite("update.apk", 0, f.length()).use { out ->
-                f.inputStream().use { it.copyTo(out) }
-                s.fsync(out)
+        // Clean up before creating anything: older versions can already
+        // have exhausted the tablet's session quota.
+        val now = System.currentTimeMillis()
+        for (old in pi.mySessions) {
+            val age = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) now - old.createdMillis else null
+            if (canRetireInstall(ctx.packageName, old.appPackageName, old.isActive, old.isSealed, age)) {
+                runCatching { pi.abandonSession(old.sessionId) }
+                    .onFailure { Collector.logToFolder(ctx, "update: could not retire old session: $it") }
             }
-            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-            val intent = Intent(ctx, InstallReceiver::class.java).setAction(ACTION).setPackage(ctx.packageName)
-                .putExtra(EXTRA_AUTO, auto)
-                .putExtra(EXTRA_FILE, f.absolutePath)
-            s.commit(PendingIntent.getBroadcast(ctx, id, intent, flags).intentSender)
+        }
+        val id = pi.createSession(params)
+        stageInstall(id, pi::abandonSession) {
+            pi.openSession(id).use { s ->
+                s.openWrite("update.apk", 0, f.length()).use { out ->
+                    f.inputStream().use { it.copyTo(out) }
+                    s.fsync(out)
+                }
+                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val intent = Intent(ctx, InstallReceiver::class.java).setAction(ACTION).setPackage(ctx.packageName)
+                    .putExtra(EXTRA_AUTO, auto)
+                    .putExtra(EXTRA_FILE, f.absolutePath)
+                val sender = PendingIntent.getBroadcast(ctx, id, intent, flags).intentSender
+                ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("session", id).apply()
+                s.commit(sender)
+            }
         }
         Collector.logToFolder(ctx, "install handed to Android (${f.length() / 1024} KB)")
         return "started"
+    }
+
+    // Abandoning an older install can deliver its failure after the new
+    // confirmation has arrived. Never clear the newer prompt in that case.
+    fun isCurrent(ctx: Context, intent: Intent): Boolean {
+        val id = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+        return ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("session", id) == id
     }
 }
 
 class InstallReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
+        if (!Installer.isCurrent(ctx, intent)) return
         val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, Int.MIN_VALUE)
         val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
         when (status) {
