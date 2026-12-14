@@ -6,6 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 
+import 'gpu/gpu_room.dart';
 import 'host.dart';
 import 'planning_draft.dart';
 
@@ -235,6 +236,14 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
 
   // ---- frame times, so lag shows in the device log ----
 
+  /// Memory and GPU churn for the 5-minute line: the laptop's app grew to
+  /// 2.7 GB on the GPU room (2026-12-12), so each line says how big it is
+  /// and how many meshes and atlases were made in total.
+  String get _memoryNote {
+    final rss = ProcessInfo.currentRss / (1024 * 1024);
+    return ', rss ${rss.toStringAsFixed(0)} MB, gpu meshes ${GpuRoomRenderer.meshBuilds} atlases ${GpuRoomRenderer.atlasUploads}';
+  }
+
   bool _timing = false;
   int _frameCount = 0, _slowFrames = 0;
   Duration _worstBuild = Duration.zero, _worstRaster = Duration.zero, _worstTotal = Duration.zero;
@@ -260,7 +269,10 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     if (span < const Duration(minutes: 5)) return;
     if (_slowFrames > 0) {
       host.log('frames: $_frameCount in ${span.inSeconds} s, $_slowFrames slow (>33 ms), worst ${_worstTotal.inMilliseconds} ms '
-          '(build ${_worstBuild.inMilliseconds} ms, raster ${_worstRaster.inMilliseconds} ms)');
+          '(build ${_worstBuild.inMilliseconds} ms, raster ${_worstRaster.inMilliseconds} ms)$_memoryNote');
+    } else {
+      final rss = ProcessInfo.currentRss / (1024 * 1024);
+      if (rss > budgetAppRssMb) host.log('memory:${_memoryNote.substring(1)}');
     }
     _frameCount = _slowFrames = 0;
     _worstBuild = _worstRaster = _worstTotal = Duration.zero;

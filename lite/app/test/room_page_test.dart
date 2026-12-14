@@ -192,6 +192,7 @@ void main() {
     addTearDown(() => tester.binding.setSurfaceSize(null));
     st.showMap = true;
     await tester.pumpWidget(MonitorApp(st));
+    await leaveDesk(tester);
     await tester.tap(find.byTooltip('Devices and network map'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
@@ -250,6 +251,19 @@ void main() {
     await tester.tap(find.byTooltip('Setup and updates'));
     await tester.pumpAndSettle();
     expect(find.byType(SetupPage), findsOneWidget);
+  });
+
+  testWidgets('Back from the desktop opens a saved room without a monitor', (tester) async {
+    final st = fixture(tester, android: true);
+    final empty = Room(id: 'empty', name: 'Empty');
+    await tester.pumpWidget(MaterialApp(home: RoomPage(st, initial: empty, bootToDesk: true)));
+    await tester.pumpAndSettle();
+    expect(find.byType(RetroDesk), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(RetroDesk), findsNothing);
+    expect(tester.widget<CustomPaint>(find.byKey(RoomPage.sceneKey)).painter, isA<RoomPainter>());
+    expect(page(tester).cam, isNotNull);
   });
 
   testWidgets('a missing Monitor folder leaves setup accessible', (tester) async {
@@ -324,11 +338,13 @@ void main() {
     await tester.binding.setSurfaceSize(const Size(400, 820));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(MaterialApp(theme: buildTheme(), home: RoomPage(st, bootToDesk: true)));
+    expect(find.byKey(RoomPage.sceneKey, skipOffstage: false), findsNothing);
     await tester.pump();
     await tester.pump();
     await tester.pumpAndSettle();
     expect(find.byType(RetroDesk), findsOneWidget);
     final s = page(tester);
+    expect(find.byKey(RoomPage.sceneKey, skipOffstage: false), findsNothing);
     expect(s.focus.screen, isTrue);
     expect(s.focus.object, s.mainMonitor!.id);
     // The room's own icon on the desktop: back out to the whole room.
@@ -338,6 +354,7 @@ void main() {
     expect(find.byType(RetroDesk), findsNothing);
     expect(s.focus.object, isNull);
     expect(s.room.id, home.id);
+    expect(find.byKey(RoomPage.sceneKey), findsOneWidget);
   });
 
   testWidgets('a monitor shows its computer, and tapping it again goes to the screen', (tester) async {
