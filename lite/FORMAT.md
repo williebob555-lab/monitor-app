@@ -1089,6 +1089,23 @@ two ports; that is never better than `estimated`. Up to three candidates per
 part, not known to fail, best verdict and then cheapest first. Requests
 older than two days are ignored; each is answered once.
 
+## Goodwill results (`goodwill/results/`)
+
+ShopGoodwill listings. Whichever device runs a scrape (Goodwill Auctions on
+the desktop; Android and Windows, in a hidden copy of the app's browser
+engine) writes them here, and every device reads them. No server and no SSH.
+
+* `goodwill/results/<slug>-<YYYYMMDD-HHMMSS>.json` and `.csv`: the listings,
+  newest 40 sets kept (the writer prunes). Each row: `title, price, bids,
+  time_left, ends_approx_utc, buy_it_now, url, item_id, price_value, page,
+  category, captured_utc`. `time_left` is as shown when captured;
+  `ends_approx_utc` is capture time plus that (estimated). The same rows as
+  the standalone `tools/goodwill-scraper`.
+* Readers open only links of the form `https://shopgoodwill.com/item/<number>`.
+
+In the app: `goodwill_scrape.dart` (scrape and save) and `GoodwillFiles`
+(read), in `lite/app/lib/src/desk/`.
+
 ## Optional AI (`ai/`, 2.7.1, roadmap row 37)
 
 Never required. Any computer that has a local Ollama (127.0.0.1:11434)

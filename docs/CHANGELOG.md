@@ -46,6 +46,8 @@ This file records completed user-visible, operational, architectural, packaging,
 - Projects have a parts list (T084, P1 and P2). A project card in Things lists everything linked "Part of" it or put inside it, each marked to buy, ordered or in hand, with a line like "1 of 5 in hand, 1 ordered, 3 to buy" and what the rest costs ("To buy: $153.50 (1 price unknown)"). Totals stay per currency and nothing is converted; estimated prices say "about".
 - Typed values named Price ($45, 39.99 EUR), Quantity (2), Width and Depth (70 mm) and Rack units (2U) are now stored as real values with units, so parts lists, racks and boards use them. Other names stay your own text values.
 - A thing quick-added as owned can be moved back to planned or ordered, so something you still have to buy can be marked that way.
+- Added `tools/goodwill-scraper/`: standalone shopgoodwill.com category scraper (title, price, bids, time left, link; turns pages; CSV/JSON). Browser-driven, no API.
+- **Goodwill scrapes run in the app on the device you use, no SSH and no setup (Wilson 2026-12-12/13: "SSH should only be used for when I want to SSH", "I don't want to manually make it work on any device").** Goodwill Auctions opens shopgoodwill.com in a hidden copy of the app's browser engine (Android, Windows), reads the listings page by page and saves them to `goodwill/results/` in the shared folder, so every device sees them. Linux computers show the results but don't scrape yet. Deal Sorter's Copy for ChatGPT uses the newest results. The wc-beta worker from the day before is removed.
 
 ### Fixed
 - Phone `[data]` lines report the app's own CPU time per minute and whether the screen is on, to measure how much of the battery drain is the app's work and whether reads continue with the screen off.
@@ -413,3 +415,10 @@ This file records completed user-visible, operational, architectural, packaging,
 - **Inventory desktop style.** Inventory controls and property sheets use the desktop's classic frames. Edit a cable by clicking its drawn plug, end, or jacket. The preview shows curved branches.
 
 - **Inventory pictures.** Existing room and product models automatically fill inventory image slots. An attached photo takes precedence. Model previews are labelled and can be enlarged.
+
+## T401 · Desktop, room and Android reliability
+
+- The desktop uses the system mouse pointer. Back dismisses a dialog or menu, then minimizes the active window. Restoring it keeps the contents. The Start menu and crowded taskbar scroll on small screens.
+- The room waits until you leave the startup desktop to draw. Moving equipment reuses the same 16 MiB texture atlas. Changes to rack slots and fractional positions refresh the mesh.
+- Goodwill Auctions opens the guitar category directly by default, waits for listing cards, shows progress and builds visible rows on demand. Loading another result set clears the previous selection.
+- Android releases failed installer sessions and retires stale inactive sessions for this app before retrying an update.

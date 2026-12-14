@@ -17,6 +17,19 @@ Tests: `test/retro_desk_test.dart` (`DESK_SHOTS=<dir>` writes screenshots).
 #164's `monitor-goodwill` wrapper was not carried over. Adding it as a
 stricter scrape mode is ChatGPT's call.
 
+**Goodwill in the app, no SSH, no server (Claude, 2026-12-13; Wilson:
+"SSH should only be used for when I want to SSH", "I don't want to manually
+make it work on any device").** Goodwill Auctions scrapes on the device in
+use: `desk/goodwill_scrape.dart` drives a headless
+`PlatformHeadlessInAppWebView` (Android, Windows) with the same page readers
+as `tools/goodwill-scraper`, and saves to `goodwill/results/` in the shared
+folder (`lite/FORMAT.md`, "Goodwill results"); `GoodwillFiles` reads them.
+`DeskHost` gained `folder` and `device`. The `scraperDir` setting and its
+menu item are gone from Goodwill. Kept as it was: Deal Sorter's Surplus
+Intelligence commands still run over SSH (only Copy for ChatGPT reads the
+synced results). ChatGPT, yours to decide: whether Surplus Intelligence can
+read `goodwill/results/` directly so Deal Sorter needs no SSH either.
+
 **Claude keeps the camera side** in `room/room_page.dart`. `bootToDesk`
 opens the app on the main monitor's desktop. `openComputer` builds the
 `DeskHost`. `_zoomOutToRoom` pulls the camera back after the desktop
@@ -751,3 +764,7 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
   no USB HID access by design): its UPS thing shows unknown values with a
   reason. Show the reason, not an error.
 * Windows and Android write no things (USB devices) yet.
+
+- 2026-12-14 T401, ChatGPT (chatgpt/T401-room-performance), claimed at Wilson's request. Android startup and stalled updates, GPU texture churn, desktop navigation.
+- T401 handoff for [draft PR 179](https://github.com/williebob555-lab/monitor-app/pull/179). Android 15 x64 emulator opened the desktop, saved 80 distinct listings over two pages and loaded the GPU store. The installed 2.12.4 Windows app still writes scrape requests for the retired worker. The synced Pixel log has no crash trace. Verify physical Vulkan launch and tablet update recovery separately. No signed release made.
+- T401 verification update. Windows x64 client built and launched with a separate profile. The production scraper ran in a standalone WebView2 test with 80 distinct results. All 48 targeted Flutter tests passed together after isolating the cold-start fixture. The optional export was skipped.
