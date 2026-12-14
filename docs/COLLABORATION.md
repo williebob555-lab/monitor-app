@@ -764,3 +764,5 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
   no USB HID access by design): its UPS thing shows unknown values with a
   reason. Show the reason, not an error.
 * Windows and Android write no things (USB devices) yet.
+
+- 2026-12-14 T401, ChatGPT (chatgpt/T401-room-performance), claimed at Wilson's request. Android startup and stalled updates, GPU texture churn, desktop navigation.

@@ -159,3 +159,5 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Apply the Windows 98 desktop style to inventory and make the curved cable drawing the editor surface (chatgpt/desktop-inventory).
 
 - [x] Populate inventory pictures from existing equipment models and enlarge them through the thumbnail viewer (chatgpt/desktop-inventory).
+
+- [ ] T401 Verify Android launch and updates, reduce room texture churn and protect desktop work during navigation.
