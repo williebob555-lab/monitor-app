@@ -64,3 +64,7 @@ jobs:
           gh release create "$tag" out/*.png out/review-log.txt --prerelease --target "${{ github.event.pull_request.head.sha || github.sha }}" \
             --title "GPU room review ${{ github.run_number }}" \
             --notes "Screenshots only: Monitor App's room and music store drawn by the GPU renderer on a CI emulator."
+          # Keep only the newest 3 test builds: every updater reads just the newest
+          # 30 releases, so piles of test builds would hide Monitor App releases.
+          gh api "repos/${{ github.repository }}/releases?per_page=100" --jq '[.[] | select(.tag_name | startswith("gpu-app-"))] | sort_by(.created_at) | reverse | .[3:] | .[].id' \
+            | while read -r id; do gh api -X DELETE "repos/${{ github.repository }}/releases/$id" || true; done

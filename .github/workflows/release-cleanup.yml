@@ -1,0 +1,59 @@
+name: Release cleanup
+
+# Tidies the releases page. Run by hand (Actions > Release cleanup > Run
+# workflow). Without "apply" it only prints what it would do.
+#
+# Deletes releases, never git tags: every version can still be rebuilt.
+# Keeps the newest KEEP_LITE Monitor App releases (lite-v*) and the newest
+# KEEP_TEST of each test-build series (gpu-app-*, gpu-spike-*). Deletes
+# the retired .NET app's releases (preview-*, dev-*). Marks the newest
+# lite-v release as the full "Latest" release.
+#
+# Why test builds must stay few: every updater (Android, Windows/Linux app,
+# Linux packages, Docker) reads only the newest 30 releases. If 30 test
+# builds land after a Monitor App release, devices stop seeing it.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: 'Really delete (unticked = dry run, prints the plan only)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+env:
+  KEEP_LITE: 2
+  KEEP_TEST: 3
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Tidy releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APPLY: ${{ inputs.apply }}
+        run: |
+          set -eu
+          repo="${{ github.repository }}"
+          gh api --paginate "repos/$repo/releases?per_page=100" \
+            --jq '.[] | select(.draft|not) | [.id, .tag_name, .created_at] | @tsv' > all.tsv
+          echo "$(wc -l < all.tsv) releases"
+          : > delete.tsv
+          # Newest first within a series; keep the first N.
+          keep_newest() { grep -P "\t$1" all.tsv | sort -t "$(printf '\t')" -k3,3r | tail -n +"$(( $2 + 1 ))" >> delete.tsv || true; }
+          keep_newest 'lite-v' "$KEEP_LITE"
+          keep_newest 'gpu-app-' "$KEEP_TEST"
+          keep_newest 'gpu-spike-' "$KEEP_TEST"
+          keep_newest 'preview-' 0
+          keep_newest 'dev-' 0
+          echo "Would delete $(wc -l < delete.tsv):"; cut -f2 delete.tsv | tr '\n' ' '; echo
+          echo "Keeps:"; cut -f2 all.tsv | grep -vxF -f <(cut -f2 delete.tsv) | tr '\n' ' '; echo
+          newest=$(grep -P '\tlite-v' all.tsv | sort -t "$(printf '\t')" -k3,3r | head -n1 | cut -f1)
+          if [ "$APPLY" != true ]; then echo "Dry run: nothing changed."; exit 0; fi
+          while IFS="$(printf '\t')" read -r id tag _; do
+            gh api -X DELETE "repos/$repo/releases/$id" && echo "deleted $tag"
+          done < delete.tsv
+          gh api -X PATCH "repos/$repo/releases/$newest" -F prerelease=false -f make_latest=true --jq '"latest: " + .tag_name'

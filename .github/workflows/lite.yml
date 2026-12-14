@@ -237,4 +237,4 @@ jobs:
           Each file installs over the old Monitor App and removes it completely. Later updates: open Monitor App > Setup and updates > Install (Docker servers: rebuild, see its README). Every file is listed in SHA256SUMS.
           EOF
           sed -i 's/^          //' notes.md
-          gh release create "lite-v$VERSION" out/* --target "$GITHUB_SHA" --prerelease --title "Monitor App $VERSION" --notes-file notes.md
+          gh release create "lite-v$VERSION" out/* --target "$GITHUB_SHA" --latest --title "Monitor App $VERSION" --notes-file notes.md
