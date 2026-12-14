@@ -10,6 +10,8 @@ import 'package:monitor_lite/src/desk/apps.dart';
 import 'package:monitor_lite/src/desk/browser.dart';
 import 'package:monitor_lite/src/desk/desk.dart';
 import 'package:monitor_lite/src/desk/desktop.dart';
+import 'package:monitor_lite/src/desk/goodwill_files.dart';
+import 'package:monitor_lite/src/desk/goodwill_scrape.dart';
 import 'package:monitor_lite/src/desk/retro.dart';
 import 'package:monitor_lite/src/room/up_close.dart';
 import 'package:monitor_core/monitor_core.dart';
@@ -18,6 +20,34 @@ import 'package:monitor_core/monitor_core.dart';
 /// programs, travels to places, and shuts down back to where it came from.
 /// Set `DESK_SHOTS=<dir>` to also write screenshots at laptop and phone sizes.
 void main() {
+  testWidgets('Back and Escape dismiss overlays, Back preserves work on the taskbar', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: RetroDesk(machine: 'Phone', apps: [
+      DeskApp(id: 'notes', title: 'Notes', icon: DeskIcon.file, build: (_, _) => const TextField()),
+    ])));
+    final desk = tester.state<DeskState>(find.byType(RetroDesk));
+    final win = desk.open('notes')!;
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'unsaved');
+    final answer = desk.message('Cancel', 'Leave?');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(await answer, isNull);
+    expect(desk.active, win);
+    final second = desk.message('Cancel', 'Leave?');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(await second, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(win.minimized, isTrue);
+    desk.open('notes');
+    await tester.pump();
+    expect(find.text('unsaved'), findsOneWidget);
+  });
+
   final shots = Platform.environment['DESK_SHOTS'];
 
   Future<void> fonts(WidgetTester tester) => tester.runAsync(() async {
@@ -26,7 +56,9 @@ void main() {
         }
       });
 
-  DeskHost host({void Function(DeskPlace)? goTo}) => DeskHost(
+  DeskHost host({void Function(DeskPlace)? goTo, String? folder}) => DeskHost(
+        folder: folder,
+        device: 'Pixel',
         computer: 'wc-beta',
         level: Level.ok,
         readouts: const [
@@ -109,6 +141,32 @@ void main() {
     expect(find.text('room'), findsOneWidget);
   });
 
+  testWidgets('small screen keeps Start and crowded taskbar reachable', (tester) async {
+    await boot(tester, const Size(360, 700), 2);
+    final desk = tester.state<DeskState>(find.byType(RetroDesk));
+    for (final id in ['system', 'auctions', 'places', 'settings', 'remote']) {
+      desk.open(id);
+    }
+    await tester.pump();
+    expect(desk.windows.length, greaterThanOrEqualTo(5));
+    final top = desk.windows.last;
+    final last = find.byKey(ValueKey('task-${top.serial}'));
+    await tester.ensureVisible(last);
+    await tester.pump();
+    await tester.tap(last);
+    await tester.pump();
+    expect(top.minimized, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('start')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Shut Down...'));
+    await tester.pump();
+    await tester.tap(find.text('Shut Down...'));
+    await tester.pumpAndSettle();
+    expect(find.text('room'), findsOneWidget);
+  });
+
   testWidgets('a place leaves the desktop and goes there', (tester) async {
     DeskPlace? went;
     late BuildContext root;
@@ -168,6 +226,86 @@ void main() {
     await tester.pump();
     expect(find.text('Fender-style electric bass, sunburst #0'), findsOneWidget);
     await shot(tester, 'laptop-5-auctions');
+    await tester.tap(find.text('Fender-style electric bass, sunburst #2'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(st.selected, 2);
+    st.show(list.take(1).toList(), file: 'new.json');
+    await tester.pump();
+    expect(st.selected, isNull);
+  });
+
+  testWidgets('Run scrape reads the site on this device and saves to the shared folder, no SSH', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('goodwill');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final fake = FakeGoodwillPage(lastPage: 3);
+    newScrapePage = () => fake;
+    canScrapeHere = () => true;
+    addTearDown(() {
+      newScrapePage = WebPage.new;
+      canScrapeHere = () => Platform.isAndroid || Platform.isWindows;
+    });
+    await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['auctions']);
+    final st = tester.state<AuctionsViewState>(find.byType(AuctionsView));
+    st.runScrape();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).first, 'computers-electronics');
+    await tester.enterText(find.byType(EditableText).at(1), 'all');
+    await tester.tap(find.text('Run'));
+    // The fake page answers at once; the waits and 1.5 s pauses are test time.
+    for (var i = 0; i < 40 && st.running; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(st.running, isFalse);
+    // No sign-in box: nothing here uses SSH.
+    expect(find.text('Connect'), findsNothing);
+    expect(fake.opened.map((u) => '${u.path}${u.hasQuery ? '?${u.query}' : ''}'), ['/categories/computers-electronics', '/categories/computers-electronics?p=2', '/categories/computers-electronics?p=3']);
+    expect(fake.closed, isTrue);
+    expect(st.items, hasLength(5)); // 6 cards, one repeated across a page turn
+    expect(find.text('Dell OptiPlex 7050 #1-0'), findsOneWidget);
+    final saved = Directory('${dir.path}/goodwill/results').listSync().map((f) => f.uri.pathSegments.last).toList()..sort();
+    expect(saved, hasLength(2));
+    expect(saved.first, matches(r'^computers-electronics-\d{8}-\d{6}\.csv$'));
+    final rows = jsonDecode(File('${dir.path}/goodwill/results/${saved.last}').readAsStringSync()) as List;
+    expect(rows.first['page'], 1);
+    expect(rows.first['price_value'], 41.0);
+    expect(rows.first['category'], 'computers-electronics');
+    expect(GoodwillFiles(dir.path).latest()!.$1, saved.last);
+  });
+
+  testWidgets('a paginator without cards must wait for the listings', (tester) async {
+    final page = FakeGoodwillPage(lastPage: 1)..emptyPolls = 12;
+    final scraper = GoodwillScraper(page);
+    final pending = scraper.scrape('guitars-basses');
+    for (var i = 0; i < 18; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(await pending, hasLength(2));
+    expect(page.emptyPolls, 0);
+    await expectLater(scraper.scrape('../home'), throwsArgumentError);
+    expect(page.opened, hasLength(1));
+  });
+
+  test('Goodwill helpers: categories by word, time left, CSV like the Python tool', () {
+    const cats = [GoodwillCategory('Musical Instruments', 'Guitars & Basses', 'guitars-basses'), GoodwillCategory('Computers & Electronics', 'Computers', 'computers'), GoodwillCategory('Computers & Electronics', 'Computer Components', 'computer-components')];
+    expect(findCategory(cats, 'guitars').$1?.slug, 'guitars-basses');
+    expect(findCategory(cats, '2').$1?.slug, 'computers');
+    expect(findCategory(cats, 'Computers').$1?.slug, 'computers');
+    expect(findCategory(cats, 'computers-electronics').$1?.slug, 'computers-electronics');
+    expect(findCategory(cats, 'comp').$2.length, 2);
+    expect(findCategory(cats, 'zzz').$2, isEmpty);
+    expect(parseTimeLeft('1d 3h'), const Duration(days: 1, hours: 3));
+    expect(parseTimeLeft('1m 23s'), const Duration(minutes: 1, seconds: 23));
+    expect(parseTimeLeft(''), isNull);
+    expect(parsePrice(r' $1,066.50 '), 1066.5);
+    final dir = Directory.systemTemp.createTempSync('goodwill');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final name = saveResults(dir.path, 'guitars-basses', [
+      {'title': 'Mark II 41" Guitar, natural', 'price': r'$59.99', 'buy_it_now': true, 'url': 'https://shopgoodwill.com/item/1'},
+    ], at: DateTime(2026, 12, 13, 1, 2, 3));
+    expect(name, 'guitars-basses-20261213-010203.json');
+    final csv = File('${dir.path}/goodwill/results/guitars-basses-20261213-010203.csv').readAsStringSync();
+    expect(csv.split('\r\n')[1], r'"Mark II 41"" Guitar, natural",$59.99,,,,True,https://shopgoodwill.com/item/1,,,,,');
   });
 
   test('scraper reports: only ShopGoodwill item links open; bad rows are dropped', () {
@@ -213,4 +351,43 @@ void main() {
     expect((browser.data['view'] as BrowserViewState).url.host, 'chatgpt.com');
     await shot(tester, 'laptop-6-browser');
   });
+}
+
+/// shopgoodwill.com as the scraper sees it: answers the page readers'
+/// JavaScript like the live site did on 2026-12-11/13.
+class FakeGoodwillPage implements ScrapePage {
+  FakeGoodwillPage({required this.lastPage});
+  final int lastPage;
+  int emptyPolls = 0;
+  final opened = <Uri>[];
+  bool closed = false;
+  int get _page => int.tryParse(opened.last.queryParameters['p'] ?? '') ?? 1;
+
+  @override
+  Future<void> open(Uri url) async => opened.add(url);
+
+  @override
+  Future<String?> eval(String js) async {
+    if (js.contains('pager:') && emptyPolls > 0) {
+      emptyPolls--;
+      return jsonEncode({'cards': 0, 'pager': true});
+    }
+    if (js.contains('pager:')) return jsonEncode({'cards': 2, 'pager': true, 'menu': 214});
+    if (js.contains('nav-item-category .dropdown-menu')) {
+      return jsonEncode([{'group': 'Computers & Electronics', 'name': 'Computers', 'slug': 'computers'}]);
+    }
+    final p = _page;
+    // The first card of page 2 is page 1's last (a listing ended meanwhile).
+    final ids = p == 2 ? ['1-1', '2-1'] : ['$p-0', '$p-1'];
+    return jsonEncode({
+      'items': [
+        for (final id in ids) {'item_id': id, 'title': 'Dell OptiPlex 7050 #$id', 'price': r'$41.00', 'bids': '6', 'time_left': '1d 2h', 'buy_it_now': false, 'url': 'https://shopgoodwill.com/item/${id.hashCode.abs()}'},
+      ],
+      'summary': 'Showing ${p * 40 - 39} to ${p * 40} of 120 entries',
+      'has_next': p < lastPage,
+    });
+  }
+
+  @override
+  Future<void> close() async => closed = true;
 }

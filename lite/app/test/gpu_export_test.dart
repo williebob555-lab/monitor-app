@@ -6,7 +6,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:monitor_core/monitor_core.dart' show ShapeLibrary;
+import 'package:monitor_core/monitor_core.dart' show ShapeLibrary, Room, RoomObject, RackSlot;
 import 'package:monitor_lite/src/gpu/gpu_mesh.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/shapes.dart';
@@ -15,6 +15,25 @@ import 'store_stress_test.dart' show packedStore;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  test('moving equipment reuses pixels but changes vertices and finish changes pixels', () {
+    final rack = RoomObject(id: 'r', name: 'Rack', kind: 'rack', a: 800, b: 900, w: 600, d: 600, h: 1200);
+    final room = Room(id: 'r', name: 'Room', floor: 'planks-oak', objects: [rack]);
+    final signature = GpuMesh.signature(room);
+    final first = GpuMesh.build(room);
+    rack.a += .25;
+    expect(GpuMesh.signature(room), isNot(signature));
+    final moved = GpuMesh.build(room, previous: first);
+    expect(moved.atlas, same(first.atlas));
+    expect(moved.vertices, isNot(orderedEquals(first.vertices)));
+    final beforeSlot = GpuMesh.signature(room);
+    rack.slots.add(RackSlot(u: (1, 2)));
+    expect(GpuMesh.signature(room), isNot(beforeSlot));
+    room.floor = 'checker';
+    final changed = GpuMesh.build(room, previous: moved);
+    expect(changed.atlas, isNot(same(first.atlas)));
+    expect(changed.atlas.take(4096), isNot(orderedEquals(first.atlas.take(4096))));
+  });
+
   final out = Platform.environment['GPU_EXPORT'];
 
   test('export the packed store for the GPU spike', () async {
