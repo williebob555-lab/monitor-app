@@ -147,6 +147,8 @@ This file contains active and near-term tasks only. Read it with the required do
 - [ ] Match the reference Fender amp and handheld XLR shape to Wilson's exact amp and an owned microphone once identified.
 - [ ] Test a consistent scene pixel grid and material style across a furnished room at phone and tablet sizes before changing the default view.
 - [ ] Add owned cable entry and match the three music setup links to available stock by connector ends and routed length. Persist each assignment and show missing or unknown requirements.
+  - [x] Plug an owned Inventory cable between two room sockets by connector fit, at its Inventory length; one place per cable; too short reported (claude/project-thread-bcamsc).
+  - [ ] Socket genders on shapes (XLR male/female), the three music links suggested automatically, dragging plug ends in the scene.
 - [x] Add a reusable solid geometry workflow for pixel art, use depth-tested hardware in the Studio-5, and let people trace a shape and the local model draft it from the same format.
 - [ ] Reauthor the remaining catalog in the new art style and inspect each model's silhouette, ports, supports and surface materials at room distance and close up.
 - [ ] Benchmark the new room image and verify continuous camera motion and readability on Wilson's installed phone and tablet.
@@ -159,3 +161,7 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Apply the Windows 98 desktop style to inventory and make the curved cable drawing the editor surface (chatgpt/desktop-inventory).
 
 - [x] Populate inventory pictures from existing equipment models and enlarge them through the thumbnail viewer (chatgpt/desktop-inventory).
+
+### T401 · Launch, rendering and desktop reliability
+- [x] T401 Defer the hidden launch scene, reuse room textures, restore native mouse tracking, preserve minimized windows, and verify the two-page Goodwill flow on an Android emulator and Windows WebView2.
+- [ ] T401 Recheck the reported launch crash on the physical Pixel, and tablet session recovery with a signed build.

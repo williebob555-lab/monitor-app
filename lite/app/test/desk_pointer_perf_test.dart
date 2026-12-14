@@ -1,15 +1,13 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_lite/src/desk/desktop.dart';
 import 'package:monitor_lite/src/desk/icons.dart';
-import 'package:monitor_lite/src/desk/retro.dart';
 
-/// Moving the mouse over the retro desktop moves only its pixel pointer:
-/// open windows are not rebuilt (Wilson 2026-12-12: "laggy piece of
-/// garbage"; every hover used to rebuild every window's contents).
+/// Native cursor motion must not wait for a Flutter frame.
 void main() {
-  testWidgets('mouse moves rebuild the pointer, not the windows', (tester) async {
+  testWidgets('mouse moves use the system cursor and leave windows alone', (tester) async {
     var builds = 0;
     final apps = [
       DeskApp(
@@ -36,8 +34,11 @@ void main() {
       await tester.pump();
     }
     expect(builds, before, reason: 'window contents rebuilt ${builds - before} times for 60 mouse moves');
-    // The pointer itself is drawn where the mouse is.
-    expect(find.byType(PixelArt), findsWidgets);
+    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.basic);
+    final grip = find.byWidgetPredicate((w) => w is MouseRegion && w.cursor == SystemMouseCursors.resizeUpLeftDownRight);
+    await mouse.moveTo(tester.getCenter(grip));
+    await tester.pump();
+    expect(RendererBinding.instance.mouseTracker.debugDeviceActiveCursor(1), SystemMouseCursors.resizeUpLeftDownRight);
     await mouse.removePointer();
   });
 }
