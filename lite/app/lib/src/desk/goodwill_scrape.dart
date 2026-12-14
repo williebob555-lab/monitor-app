@@ -36,7 +36,7 @@ class WebPage implements ScrapePage {
     _loaded = Completer<void>();
     _view = PlatformHeadlessInAppWebView(PlatformHeadlessInAppWebViewCreationParams(
       // A laptop-sized page: the site's full listing grid.
-      initialSize: const Size(1400, 900),
+      initialSize: const Size(1080, 480),
       initialUrlRequest: URLRequest(url: WebUri.uri(url)),
       initialSettings: InAppWebViewSettings(javaScriptEnabled: true, blockNetworkImage: true, loadsImagesAutomatically: false),
       onWebViewCreated: (c) {
@@ -47,7 +47,7 @@ class WebPage implements ScrapePage {
         if (!(_loaded?.isCompleted ?? true)) _loaded!.complete();
       },
     ));
-    await _view!.run();
+    await _view!.run().timeout(const Duration(seconds: 20));
     await ready.future.timeout(const Duration(seconds: 20));
   }
 
@@ -66,8 +66,8 @@ class WebPage implements ScrapePage {
 
   @override
   Future<String?> eval(String js) async {
-    final v = await _c?.evaluateJavascript(source: 'JSON.stringify($js)');
-    return v is String ? v : null;
+    final v = await _c!.evaluateJavascript(source: 'JSON.stringify($js)').timeout(const Duration(seconds: 10));
+    return v is String ? v : (v == null ? null : jsonEncode(v));
   }
 
   @override
@@ -129,7 +129,7 @@ const _itemsJs = r'''(() => {
 // Ready = listing cards on screen, or a paginator (an empty category).
 const _readyJs = r'''(() => ({cards: document.querySelectorAll('.feat-item a.feat-item_name').length,
   pager: !!document.querySelector('.p-paginator-left-content'),
-  menu: document.querySelectorAll("li.nav-item-category a[href^='categories/']").length}))()''';
+  menu: document.querySelectorAll("li.nav-item-category a[href^='categories/'], li.nav-item-category a[href^='/categories/']").length}))()''';
 
 class GoodwillCategory {
   const GoodwillCategory(this.group, this.name, this.slug);
@@ -191,11 +191,12 @@ class GoodwillScraper {
     for (var i = 0; i < 120; i++) {
       final r = await _read(_readyJs);
       final cards = (r['cards'] as num? ?? 0).toInt();
-      if (menu ? (r['menu'] as num? ?? 0) > 0 : (cards > 0 || r['pager'] == true)) {
-        same = cards == last ? same + 1 : 0;
-        if (same >= 2 || (cards == 0 && i > 8)) return;
-      }
-      last = cards;
+      final count = menu ? (r['menu'] as num? ?? 0).toInt() : cards;
+      // The paginator may appear several seconds before the listings.
+      // Never treat its placeholder as a successful empty scrape.
+      same = count > 0 && count == last ? same + 1 : 0;
+      if (same >= 2) return;
+      last = count;
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
     throw TimeoutException('shopgoodwill.com did not show ${menu ? 'its category menu' : 'any listings'} in 30 s');
@@ -216,6 +217,9 @@ class GoodwillScraper {
   /// Every listing of [slug], page by page, up to [maxPages] (null = all).
   /// [onPage] reports each page's number, new rows and the site's summary.
   Future<List<Map<String, Object?>>> scrape(String slug, {int? maxPages, void Function(int page, int rows, String summary)? onPage}) async {
+    if (!RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(slug)) {
+      throw ArgumentError('Invalid category');
+    }
     final rows = <Map<String, Object?>>[];
     final seen = <String>{};
     for (var n = 1;; n++) {
@@ -239,8 +243,9 @@ class GoodwillScraper {
         });
         added++;
       }
+      if (items.isEmpty) throw const FormatException('No listing details were readable. Try again.');
       onPage?.call(n, added, '${d['summary'] ?? ''}');
-      if (items.isEmpty || d['has_next'] != true || _stop || (maxPages != null && n >= maxPages)) break;
+      if (added == 0 || d['has_next'] != true || _stop || (maxPages != null && n >= maxPages)) break;
       await Future<void>.delayed(delay);
     }
     return rows;

@@ -630,6 +630,7 @@ class AuctionsViewState extends State<AuctionsView> {
   /// Fills the table with [list] (the scraper's JSON rows).
   void show(List<Listing> list, {required String file}) => setState(() {
         this.file = file;
+        selected = null;
         items = list;
         widget.win.data['items'] = items;
         pages = items.fold<int>(0, (m, x) => (x.j['page'] as num? ?? 0).toInt() > m ? (x.j['page'] as num).toInt() : m);
@@ -671,7 +672,7 @@ class AuctionsViewState extends State<AuctionsView> {
       await widget.desk.message('Run scrape', 'This computer has no page engine for scraping yet. Run it on your phone, tablet or Windows laptop; the results show up here.', icon: DeskIcon.warn);
       return;
     }
-    final cat = TextEditingController(text: '${widget.win.data['category'] ?? 'guitars'}');
+    final cat = TextEditingController(text: '${widget.win.data['category'] ?? 'guitars-basses'}');
     final pg = TextEditingController(text: '${widget.win.data['pages'] ?? '2'}');
     final go = await widget.desk.dialog<bool>(
       'Run scrape',
@@ -680,7 +681,7 @@ class AuctionsViewState extends State<AuctionsView> {
         child: SizedBox(
           width: 280,
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const RText('Reads shopgoodwill.com on this device, about 1.5 s a page. The results sync to your other devices.', maxLines: null),
+            const RText('Enter a category name or slug. Read up to 60 pages on this device and sync the results.', maxLines: null),
             const SizedBox(height: 8),
             Row(children: [const SizedBox(width: 64, child: RText('Category:')), Expanded(child: RTextBox(cat, autofocus: true))]),
             const SizedBox(height: 4),
@@ -696,8 +697,12 @@ class AuctionsViewState extends State<AuctionsView> {
       ),
     );
     final want = cat.text.trim(), pgs = pg.text.trim().toLowerCase();
-    if (go != true || want.isEmpty) return;
-    final maxPages = pgs == 'all' ? 60 : (int.tryParse(pgs) ?? 1).clamp(1, 60);
+    if (!mounted || go != true) return;
+    final maxPages = pgs == 'all' ? 60 : int.tryParse(pgs);
+    if (want.isEmpty || maxPages == null || maxPages < 1 || maxPages > 60) {
+      setState(() => note = 'Enter a category and 1–60 pages or "all".');
+      return;
+    }
     widget.win.data['category'] = want;
     widget.win.data['pages'] = pgs;
     setState(() {
@@ -709,8 +714,16 @@ class AuctionsViewState extends State<AuctionsView> {
     final page = newScrapePage();
     final s = _scraper = GoodwillScraper(page);
     try {
+      // A known slug goes straight to the listings, even if the site's
+      // navigation menu fails to load on this device.
       var cats = widget.win.data['categories'];
-      if (cats is! List<GoodwillCategory>) widget.win.data['categories'] = cats = await s.categories();
+      if (cats is! List<GoodwillCategory>) {
+        if (findCategory(const [], want).$1 == null) {
+          widget.win.data['categories'] = cats = await s.categories();
+        } else {
+          cats = const <GoodwillCategory>[];
+        }
+      }
       final (match, hits) = findCategory(cats, want);
       if (match == null) {
         if (mounted) setState(() => note = hits.isEmpty ? 'No category matches "$want".' : '"$want" matches ${hits.length}: ${hits.take(6).map((c) => c.name).join(', ')}');
@@ -740,11 +753,17 @@ class AuctionsViewState extends State<AuctionsView> {
       if (mounted) show(list, file: name);
     } catch (e) {
       widget.host.log?.call('goodwill: scrape failed: $e');
-      if (mounted) setState(() => note = 'The scrape stopped: $e');
+      if (mounted) {
+        setState(() => note = 'The scrape stopped: $e');
+        if (items.isNotEmpty) widget.desk.message('Run scrape', note, icon: DeskIcon.warn);
+      }
     } finally {
       _scraper = null;
-      await page.close();
-      if (mounted) setState(() => running = false);
+      try {
+        await page.close();
+      } finally {
+        if (mounted) setState(() => running = false);
+      }
     }
   }
 
@@ -776,8 +795,8 @@ class AuctionsViewState extends State<AuctionsView> {
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: RField(
             padding: EdgeInsets.zero,
-            child: running && items.isEmpty
-                ? RScroll(child: Padding(padding: const EdgeInsets.all(3), child: RText(log.join('\n'), maxLines: null)))
+            child: running || items.isEmpty
+                ? RScroll(child: Padding(padding: const EdgeInsets.all(6), child: RText([note, if (running) ...log].join('\n'), maxLines: null)))
                 : _table(),
           ),
         ),
@@ -795,10 +814,11 @@ class AuctionsViewState extends State<AuctionsView> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Row(children: [Expanded(child: head('Title', null)), head('Price', 56), head('Bids', 34), head('Left', 56)]),
       Expanded(
-        child: RScroll(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            for (var i = 0; i < items.length; i++)
-              GestureDetector(
+        child: ListView.builder(
+          key: ObjectKey(items),
+          itemCount: items.length,
+          padding: const EdgeInsets.only(right: 14),
+          itemBuilder: (context, i) => GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () => setState(() => selected = i),
                 onDoubleTap: () => _openItem(items[i]),
@@ -814,7 +834,6 @@ class AuctionsViewState extends State<AuctionsView> {
                   ]),
                 ),
               ),
-          ]),
         ),
       ),
     ]);

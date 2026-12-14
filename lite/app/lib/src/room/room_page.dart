@@ -516,6 +516,21 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     WidgetsBinding.instance.addObserver(this);
     _load();
     st.addListener(_changed);
+    _waitingForDesk = widget.bootToDesk && !review;
+    if (_waitingForDesk) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _bootDesk());
+    } else {
+      _startScene();
+    }
+  }
+
+  // A cold launch goes straight to the desktop. Do not allocate a room,
+  // upload textures or start animation timers behind that opaque route.
+  bool _waitingForDesk = false;
+  bool _bootStore = false;
+  late final _shapes = loadShapes(st.folder.exists ? st.folder.root : null, st.host.id);
+
+  void _startScene() {
     WidgetsBinding.instance.addPostFrameCallback((_) => _spinWhenNeeded());
     Textures.loadFor(room.floor, room.wallLeft, room.wallRight).then((_) {
       if (mounted) setState(() {});
@@ -530,19 +545,17 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
           st.host.log('GPU room: $note');
         } catch (_) {} // a test's stand-in host may not log
       };
-      // Once per run: which kinds of draw this GPU accepts, for the log.
-      r.probe().then((p) {
-        debugPrint('GPU room: self-test: $p');
-        st.host.log('GPU room: self-test: $p');
-      }, onError: (Object e) => st.host.log('GPU room: self-test failed: $e'));
+      if (review) {
+        r.probe().then((p) => debugPrint('GPU room: self-test: $p'),
+            onError: (Object e) => debugPrint('GPU room: self-test failed: $e'));
+      }
       r.onReady = () {
         if (mounted) setState(() {});
       };
       setState(() => _gpu = r);
     });
     if (review) _review();
-    if (widget.bootToDesk && !review) WidgetsBinding.instance.addPostFrameCallback((_) => _bootDesk());
-    loadShapes(st.folder.exists ? st.folder.root : null, st.host.id).then((c) {
+    _shapes.then((c) {
       if (!mounted) return;
       setState(() => catalog = c);
       _loadPanels();
@@ -569,11 +582,12 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     _glide.dispose();
     _walker.dispose();
     _noticeTimer?.cancel();
+    _gpu?.dispose();
     super.dispose();
   }
 
   void _changed() {
-    if (!mounted) return;
+    if (!mounted || _waitingForDesk) return;
     _loadPanels();
     setState(() {});
     _spinWhenNeeded();
@@ -594,7 +608,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   /// About 8 frames a second, and none at all when nothing is wrong, the
   /// app is in the background or the screen is off.
   void _spinWhenNeeded() {
-    final want = _onScreen && mounted && !editing && (alertsIn(room, live).isNotEmpty || signsIn(room, live).any((s) => s.moves));
+    final want = !_waitingForDesk && _onScreen && mounted && !editing && (alertsIn(room, live).isNotEmpty || signsIn(room, live).any((s) => s.moves));
     if (want && _spinTimer == null) {
       _spinTimer = Timer.periodic(const Duration(milliseconds: 125), (_) {
         if (!mounted) return;
@@ -816,7 +830,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       starter = true;
     }
     _history();
-    _loadPanels();
+    if (!widget.bootToDesk || review) _loadPanels();
   }
 
   // ---- undo ----
@@ -1009,7 +1023,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
 
   /// At launch: straight onto the main monitor's screen, its desktop
   /// already up full screen, with no camera move to see.
-  void _bootDesk() {
+  Future<void> _bootDesk() async {
     if (!mounted) return;
     final m = room.closed ? null : mainMonitor;
     if (m != null) {
@@ -1020,7 +1034,23 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         cam = viewFor(focus);
       });
     }
-    openComputer(m, boot: true);
+    try {
+      await openComputer(m, boot: true);
+    } finally {
+      if (mounted && _bootStore) {
+        // A new store is persisted on first entry. Stock it only after
+        // the bundled instruments are available.
+        final loaded = await _shapes;
+        if (mounted) {
+          catalog = loaded;
+          openStore();
+        }
+      }
+      if (mounted) {
+        setState(() => _waitingForDesk = false);
+        _startScene();
+      }
+    }
   }
 
   /// Back from the desktop to the room: the desktop has shrunk into the
@@ -1040,7 +1070,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     final id = monitor.shows == null ? null : live.running([monitor.shows!, ...?room.objectFor(monitor.shows!)?.ids]);
     final r = id == null ? null : st.reports[id];
     final names = {for (final x in st.reports.values) x.id: x.name};
-    final g = glassRect(monitor);
+    final g = boot ? null : glassRect(monitor);
     await openDesk(
       context,
       DeskHost(
@@ -1068,7 +1098,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       instant: boot,
     );
     // Shut Down, Esc or the Room icon: zoom on out to the room.
-    if (!_travelled) _zoomOutToRoom();
+    if (mounted && !_travelled) _zoomOutToRoom();
     _travelled = false;
   }
 
@@ -1090,7 +1120,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     Navigator.of(context).pop();
     if (here) return; // the room you are in: zoom out to it
     if (p.id == storeId) {
-      openStore();
+      if (_waitingForDesk) {
+        setState(() => _bootStore = true);
+      } else {
+        openStore();
+      }
     } else {
       final to = spaces().where((x) => x.id == p.id).firstOrNull;
       if (to != null) switchTo(to);
@@ -1308,7 +1342,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     final k = key.toString();
     if (g.meshKey == k) return;
     final clock = Stopwatch()..start();
-    g.setMesh(GpuMesh.build(room, isOn: on, priceTags: tags), k);
+    g.setMesh(GpuMesh.build(room, isOn: on, priceTags: tags, previous: g.mesh), k);
     debugPrint('GPU room: mesh ${g.mesh!.triangles} triangles, ${g.mesh!.lights.length} lamps, ${clock.elapsedMilliseconds} ms');
   }
 
@@ -2208,6 +2242,10 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     var r = s?.get(storeId);
     if (r == null) {
       r = musicStore(catalog.library);
+      if (r.objects.isEmpty) {
+        _notify('Store models are still loading. Try again in a moment.');
+        return;
+      }
       if (s != null) {
         if (starter) save(); // keep the main room before leaving it
         r = s.put(r);
@@ -2313,6 +2351,14 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
 
   @override
   Widget build(BuildContext context) {
+    if (_waitingForDesk) {
+      _size = MediaQuery.sizeOf(context);
+      _dpr = MediaQuery.devicePixelRatioOf(context);
+      return ColoredBox(
+        color: C.surface,
+        child: _bootStore ? const Center(child: CircularProgressIndicator()) : null,
+      );
+    }
     if (onGpu) {
       try {
         _gpuMesh();
@@ -2443,7 +2489,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       LayoutBuilder(builder: (context, box) {
           final size = Size(box.maxWidth, box.maxHeight);
           _dpr = MediaQuery.devicePixelRatioOf(context);
-          if (size != _size) {
+          if (size != _size || cam == null) {
             _size = size;
             if (!_glide.isAnimating) cam = viewFor(focus);
           }

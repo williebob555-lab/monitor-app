@@ -535,3 +535,9 @@ From lite/app, run flutter test test/desktop_inventory_test.dart test/inventory_
 The desktop inventory suite clicks the drawn jacket, each end and an individual plug to verify that the corresponding editor opens. Set CABLE_BUILDER_SHOT or INVENTORY_WINDOW_SHOT to a PNG path to capture the live cable editor or the inventory window.
 
 The inventory model-preview suite (flutter test test/inventory_model_preview_test.dart) loads bundled equipment models, matches an inventory item through a saved room placement, checks a unique catalog-name match, and opens the enlarged model from its thumbnail.
+
+## T401 · Desktop launch, room graphics and auctions
+
+From `lite/app`, run `flutter test test/desk_pointer_perf_test.dart test/retro_desk_test.dart test/desktop_inventory_test.dart test/gpu_export_test.dart test/room_page_test.dart test/store_walk_test.dart`. The optional GPU export writes fixtures only when GPU_EXPORT is set. From `lite/app/android`, run `./gradlew :app:testDebugUnitTest --tests app.monitor.lite.InstallSessionsTest` for the session cleanup rules and failed staging.
+
+On an emulator, cold-launch with an empty Monitor folder and again with access to a configured folder. Confirm that GPU setup waits until leaving the desktop. Open Goodwill Auctions, run two pages of guitars-basses, check the table and saved JSON and CSV, then use Back to minimize and return to the room. Verify the texture log and that the process stays alive. The widget tests use a page fixture and cannot establish WebView plugin registration, current site markup or driver behavior. Check Vulkan on a physical Pixel and upgrade a tablet with existing pending sessions before claiming those fixes on hardware.

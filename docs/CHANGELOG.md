@@ -414,3 +414,10 @@ This file records completed user-visible, operational, architectural, packaging,
 - **Inventory desktop style.** Inventory controls and property sheets use the desktop's classic frames. Edit a cable by clicking its drawn plug, end, or jacket. The preview shows curved branches.
 
 - **Inventory pictures.** Existing room and product models automatically fill inventory image slots. An attached photo takes precedence. Model previews are labelled and can be enlarged.
+
+## T401 · Desktop, room and Android reliability
+
+- The desktop uses the system mouse pointer. Back dismisses a dialog or menu, then minimizes the active window. Restoring it keeps the contents. The Start menu and crowded taskbar scroll on small screens.
+- The room waits until you leave the startup desktop to draw. Moving equipment reuses the same 16 MiB texture atlas. Changes to rack slots and fractional positions refresh the mesh.
+- Goodwill Auctions opens the guitar category directly by default, waits for listing cards, shows progress and builds visible rows on demand. Loading another result set clears the previous selection.
+- Android releases failed installer sessions and retires stale inactive sessions for this app before retrying an update.
