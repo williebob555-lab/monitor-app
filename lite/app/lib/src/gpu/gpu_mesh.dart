@@ -84,7 +84,10 @@ class GpuMesh {
   static String signature(Room room) {
     final key = StringBuffer('${room.id}|${room.left}|${room.right}|${room.height}|${room.layout}|${room.floor}|${room.wallLeft}|${room.wallRight}|${room.extra['ceiling']}');
     for (final o in room.objects) {
-      key.write('|${o.id},${o.shape},${o.kind},${o.a.round()},${o.b.round()},${o.z.round()},${o.rot.round()},${o.w.round()},${o.d.round()},${o.h.round()},${o.on},${o.own}');
+      key.write('|${o.id},${o.shape},${o.kind},${o.a},${o.b},${o.z},${o.rot},${o.w},${o.d},${o.h},${o.on},${o.own}');
+      for (final slot in o.slots) {
+        key.write('|slot:${slot.toJson()}');
+      }
     }
     return key.toString();
   }
@@ -93,7 +96,7 @@ class GpuMesh {
   /// (a screen, a lamp without a modelled bulb) is lit.
   /// [priceTags] by object id: what each tag on a thing that could be
   /// bought says (the price, and how old it is).
-  static GpuMesh build(Room room, {bool Function(RoomObject o)? isOn, Map<String, (String, String)> priceTags = const {}}) {
+  static GpuMesh build(Room room, {GpuMesh? previous, bool Function(RoomObject o)? isOn, Map<String, (String, String)> priceTags = const {}}) {
     final b = _Builder();
     final (l, r, h) = (room.left, room.right, room.height);
 
@@ -178,7 +181,7 @@ class GpuMesh {
       b.owner = o;
       b.face(f, px('cyan', 4), paint: (4, (1.0, 1.0), (0, 0, 1, 1)));
     }
-    return GpuMesh._(b.done(), b.triangles, b.triangles - opaque, b.atlas.bake(), lights, owners, (l, r, h), footprints, b.atlas.key);
+    return GpuMesh._(b.done(), b.triangles, b.triangles - opaque, b.atlas.bake(previous), lights, owners, (l, r, h), footprints, b.atlas.key);
   }
 
   /// A paper price tag, as the CPU renderer hangs it (RoomPainter
@@ -392,6 +395,8 @@ class _Builder {
   }
 
   (int, int, int, int) pattern(String key, Pattern p) {
+    final hit = atlas.rects[key];
+    if (hit != null) return hit;
     final (w, h, _, at) = p;
     final px = Uint8List(w * h * 4);
     for (var y = 0; y < h; y++) {
@@ -467,7 +472,7 @@ class _Atlas {
   int _x = 0, _y = 0, _row = 0;
 
   String get key => [for (final e in rects.entries) '${e.key}=${e.value}'].join('|');
-  final _rows = <(int, int, int, int, Uint8List)>[];
+  final _sources = <(int, int, int, int, Uint8List, bool)>[];
 
   /// Adds [w] x [h] pixels [src] (RGBA) under [key]; [wrap] for tiling
   /// finishes (their filtered levels wrap around). An image that no longer
@@ -475,9 +480,31 @@ class _Atlas {
   (int, int, int, int) add(String key, int w, int h, Uint8List src, {bool wrap = false}) {
     final hit = rects[key];
     if (hit != null) return hit;
-    var levels = <(int, int, Uint8List)>[(w, h, src)];
+    var span = 0, width = w;
+    for (var k = 0; k < atlasLevels; k++) {
+      span += width;
+      width = math.max(1, width ~/ 2);
+    }
+    if (span > atlasSize) return rects[key] = (0, 0, 1, 1);
+    if (_x + span > atlasSize) {
+      _x = 0;
+      _y += _row;
+      _row = 0;
+    }
+    if (_y + h > atlasSize) return rects[key] = (0, 0, 1, 1);
+    _sources.add((_x, _y, w, h, src, wrap));
+    final rect = (_x, _y, w, h);
+    _x += span;
+    _row = math.max(_row, h);
+    return rects[key] = rect;
+  }
+
+  // Layout needs only dimensions. Filter and pack pixels only when the
+  // picture set changes, never for a move or a lighting change.
+  Iterable<(int, int, Uint8List)> _levels(int w, int h, Uint8List src, bool wrap) sync* {
+    yield (w, h, src);
     for (var k = 1; k < atlasLevels; k++) {
-      final (pw, ph, p) = levels.last;
+      final (pw, ph, p) = (w, h, src);
       final nw = math.max(1, pw ~/ 2), nh = math.max(1, ph ~/ 2);
       final out = Uint8List(nw * nh * 4);
       for (var y = 0; y < nh; y++) {
@@ -506,36 +533,24 @@ class _Atlas {
           out[o + 3] = a ~/ 4;
         }
       }
-      levels.add((nw, nh, out));
+      yield (nw, nh, out);
+      w = nw;
+      h = nh;
+      src = out;
     }
-    final span = levels.fold(0, (s, l) => s + l.$1);
-    if (span > atlasSize) return (0, 0, 1, 1);
-    var x0 = _x, y0 = _y, row = _row;
-    if (x0 + span > atlasSize) {
-      x0 = 0;
-      y0 += row;
-      row = 0;
-    }
-    if (y0 + h > atlasSize) return rects[key] = (0, 0, 1, 1);
-    _x = x0;
-    _y = y0;
-    _row = row;
-    var x = _x;
-    for (final (lw, lh, p) in levels) {
-      _rows.add((x, _y, lw, lh, p));
-      x += lw;
-    }
-    final rect = (_x, _y, w, h);
-    _x += span;
-    _row = math.max(_row, h);
-    return rects[key] = rect;
   }
 
-  Uint8List bake() {
+  Uint8List bake(GpuMesh? previous) {
+    if (previous != null && previous.atlasKey == key) return previous.atlas;
     final out = Uint8List(atlasSize * atlasSize * 4);
-    for (final (x0, y0, w, h, p) in _rows) {
-      for (var y = 0; y < h; y++) {
-        out.setRange(((y0 + y) * atlasSize + x0) * 4, ((y0 + y) * atlasSize + x0 + w) * 4, p, y * w * 4);
+    for (final (x0, y0, width, height, pixels, wrap) in _sources) {
+      var x = x0;
+      for (final (w, h, p) in _levels(width, height, pixels, wrap)) {
+        for (var y = 0; y < h; y++) {
+          final offset = ((y0 + y) * atlasSize + x) * 4;
+          out.setRange(offset, offset + w * 4, p, y * w * 4);
+        }
+        x += w;
       }
     }
     return out;
