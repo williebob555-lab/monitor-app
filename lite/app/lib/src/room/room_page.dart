@@ -524,7 +524,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
   }
 
-  // A cold launch goes straight to the desktop. Do not allocate a room,
+  // A cold launch goes straight to the desktop. Do not draw the room,
   // upload textures or start animation timers behind that opaque route.
   bool _waitingForDesk = false;
   bool _bootStore = false;

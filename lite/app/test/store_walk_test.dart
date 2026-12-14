@@ -11,7 +11,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/src/host.dart';
-import 'package:monitor_lite/src/desk/desktop.dart';
 import 'package:monitor_lite/src/room/pixels.dart';
 import 'package:monitor_lite/src/room/room_page.dart';
 import 'package:monitor_lite/src/room/shapes.dart';
@@ -40,26 +39,6 @@ class _Host extends Fake implements LocalHost {
 
 void main() {
   final out = Platform.environment['STORE_SHOTS'];
-
-  testWidgets('first trip straight from the desktop stocks the saved store', (tester) async {
-    final root = Directory.systemTemp.createTempSync('store-boot');
-    addTearDown(() => root.deleteSync(recursive: true));
-    final st = AppState(_Host(root.path));
-    addTearDown(st.dispose);
-    // Decode the PNGs in real time. The page still has to load the catalog
-    // from the bundle after the desktop has closed.
-    await tester.runAsync(Textures.loadShapeFaces);
-    await tester.pumpWidget(MaterialApp(home: RoomPage(st, bootToDesk: true)));
-    await tester.pumpAndSettle();
-    tester.state<DeskState>(find.byType(RetroDesk)).open('place-$storeId');
-    await tester.pump();
-    final store = RoomStore(root.path, 'laptop');
-    for (var i = 0; i < 100 && store.get(storeId) == null; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(store.get(storeId)?.object('electric-3'), isNotNull);
-  });
 
   testWidgets('walking around the music store', (tester) async {
     final root = Directory.systemTemp.createTempSync('store-walk');

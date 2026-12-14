@@ -365,9 +365,7 @@ class GpuRoomRenderer {
       _atlas = null;
       _note('host-atlas', 'host atlas texture failed: ${'$e'.split('\n').first}');
     }
-    // A moment later, and only if this mesh is still the one drawn (while
-    // something is dragged, or pictures arrive, meshes follow each other
-    // fast; each upload is 16 MB).
+    // Debounce artwork changes. Moving geometry can use the same pending upload.
     final pixels = mesh.atlas;
     _upload = Timer(const Duration(milliseconds: 250), () async {
       final t = await _imageTexture(pixels, atlasSize, atlasSize);

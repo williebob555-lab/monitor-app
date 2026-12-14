@@ -126,7 +126,7 @@ const _itemsJs = r'''(() => {
   return { items, summary, has_next: !!next && !next.disabled && !next.classList.contains('p-disabled') };
 })()''';
 
-// Ready = listing cards on screen, or a paginator (an empty category).
+// Readiness follows the requested content. A paginator alone can precede the cards.
 const _readyJs = r'''(() => ({cards: document.querySelectorAll('.feat-item a.feat-item_name').length,
   pager: !!document.querySelector('.p-paginator-left-content'),
   menu: document.querySelectorAll("li.nav-item-category a[href^='categories/'], li.nav-item-category a[href^='/categories/']").length}))()''';

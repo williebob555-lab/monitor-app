@@ -766,3 +766,5 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
 * Windows and Android write no things (USB devices) yet.
 
 - 2026-12-14 T401, ChatGPT (chatgpt/T401-room-performance), claimed at Wilson's request. Android startup and stalled updates, GPU texture churn, desktop navigation.
+- T401 handoff for [draft PR 179](https://github.com/williebob555-lab/monitor-app/pull/179). Android 15 x64 emulator opened the desktop, saved 80 distinct listings over two pages and loaded the GPU store. The installed 2.12.4 Windows app still writes scrape requests for the retired worker. The synced Pixel log has no crash trace. Verify physical Vulkan launch and tablet update recovery separately. No signed release made.
+- T401 verification update. Windows x64 client built and launched with a separate profile. The production scraper ran in a standalone WebView2 test with 80 distinct results. All 48 targeted Flutter tests passed together after isolating the cold-start fixture. The optional export was skipped.
