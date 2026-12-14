@@ -165,3 +165,6 @@ This file contains active and near-term tasks only. Read it with the required do
 ### T401 · Launch, rendering and desktop reliability
 - [x] T401 Defer the hidden launch scene, reuse room textures, restore native mouse tracking, preserve minimized windows, and verify the two-page Goodwill flow on an Android emulator and Windows WebView2.
 - [ ] T401 Recheck the reported launch crash on the physical Pixel, and tablet session recovery with a signed build.
+- [x] Web Browser: thin toolbar, opens full, page zoom, own wheel and trackpad scrolling on Windows (Wilson 2026-12-14).
+- [ ] Confirm trackpad scrolling and zoom on Wilson's Windows laptop from its log and his use.
+- [x] Desktop size setting and smaller default; Terminal keyboard focus after sign-in (Wilson 2026-12-14).

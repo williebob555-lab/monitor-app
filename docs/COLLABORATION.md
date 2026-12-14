@@ -782,3 +782,4 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
 - T401 verification update. Windows x64 client built and launched with a separate profile. The production scraper ran in a standalone WebView2 test with 80 distinct results. All 48 targeted Flutter tests passed together after isolating the cold-start fixture. The optional export was skipped.
 
 - 2026-12-14 Claude (claude/project-thread-bcamsc), at Wilson's request to continue ChatGPT's work: room cables from the desktop Inventory (core cable_inventory.dart, room Cables button, room/cable_sheet.dart). Next on the same thread: desktop Web Browser zoom, compact frame, trackpad scrolling (desk/browser.dart).
+- 2026-12-14 Claude (claude/browser-zoom-*), Wilson asked: desktop Web Browser zoom, thin frame, trackpad scrolling (desk/browser.dart, DeskApp.maximized).

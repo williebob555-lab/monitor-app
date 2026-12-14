@@ -786,3 +786,11 @@ Prefer the user's attached item photo. Resolve an automatic model preview from a
 ## T401 · Desktop pointer
 
 Use the operating system cursor, including its busy and resize shapes. A pointer painted in Flutter visibly trailed physical mouse movement during slow frames. Icon activation uses the device kind from the tap itself so touch still opens with one tap and mouse clicks keep the double-click convention.
+
+## Desktop browser scrolling on Windows
+
+On Windows the page is a WebView2 texture and the plugin turns each wheel or trackpad move into a whole-number wheel delta, so a trackpad's small two-finger moves round to nothing. The Web Browser window sets the plugin's scroll multiplier to 0 and scrolls itself: it adds up wheel and pan deltas as fractions of the page view, once a frame, and scrolls the innermost scrollable element under the pointer (else the page) by script. Zoom is CSS zoom on the document, which both page engines (Chromium) support, reapplied after each load.
+
+## Desktop size and window focus
+
+The desktop keeps whole device pixels per desktop pixel. Automatic: about 360 desktop pixels on a phone's short side, at least 450 on bigger screens (1080p: 2, 960x540), never under 2; a person's choice (1 up to short side / 240) is kept in desk.json as `pixelScale`. Each desktop window body is its own FocusScope so autofocus inside a window works after the desktop already holds focus.

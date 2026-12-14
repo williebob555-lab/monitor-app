@@ -304,6 +304,7 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
         title: 'Web Browser',
         icon: DeskIcon.browser,
         size: const Size(560, 380),
+        maximized: true,
         single: false,
         // Where pages can't open inside the app, the icon opens the real browser.
         action: inAppBrowser() ? null : (d) => launchBrowser(Uri.https('shopgoodwill.com', '/')),
@@ -315,6 +316,36 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
       DeskApp(id: 'settings', title: 'Settings', icon: DeskIcon.settings, size: const Size(320, 210), build: (d, w) => _SettingsView(desk: d, host: host, settings: settings)),
       DeskApp(id: 'shutdown', title: 'Shut Down', icon: DeskIcon.shutdown, onDesktop: false, action: (d) => d.shutDown(), build: (_, _) => const SizedBox()),
     ];
+
+/// Settings > Display: the desktop's size (also Ctrl +/- and Ctrl 0, Ctrl
+/// and the wheel, a trackpad pinch).
+Future<void> _displaySize(DeskState d) => d.dialog<void>(
+      'Display',
+      (done) => StatefulBuilder(
+        builder: (context, set) => Padding(
+          padding: const EdgeInsets.all(8),
+          child: SizedBox(
+            width: 250,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              RText('Desktop size: ${d.pixels}x${d.wantPixels == null ? ' (automatic)' : ''}, ${d.size.width.round()} x ${d.size.height.round()}', key: const ValueKey('display-size')),
+              const SizedBox(height: 4),
+              const RText('Ctrl + and Ctrl - (or Ctrl and the wheel, or a pinch) do this anywhere on the desktop.', maxLines: null, color: W.shadow),
+              const SizedBox(height: 8),
+              Row(children: [
+                RButton.text('Smaller', key: const ValueKey('display-smaller'), onPressed: d.pixels > 1 ? () => set(() => d.sizeStep(-1)) : null),
+                const SizedBox(width: 4),
+                RButton.text('Bigger', key: const ValueKey('display-bigger'), onPressed: d.pixels < d.mostPixels ? () => set(() => d.sizeStep(1)) : null),
+                const SizedBox(width: 4),
+                RButton.text('Automatic', onPressed: d.wantPixels == null ? null : () => set(() => d.setPixels(null))),
+              ]),
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerRight, child: RButton.text('OK', onPressed: done)),
+            ]),
+          ),
+        ),
+      ),
+      icon: DeskIcon.system,
+    );
 
 /// A toolbar: flat buttons with an icon over a label, like the reference.
 class _Toolbar extends StatelessWidget {
@@ -1290,6 +1321,7 @@ class _SettingsView extends StatelessWidget {
           child: Wrap(spacing: 6, runSpacing: 10, children: [
             item(DeskIcon.settings, 'Setup', 'Folder, updates', host.openSettings),
             item(DeskIcon.network, 'Network', 'Devices map', host.openNetwork),
+            item(DeskIcon.system, 'Display', 'Size ${desk.pixels}x${desk.wantPixels == null ? ' (auto)' : ''}', () => _displaySize(desk)),
           ]),
         ),
       ),
