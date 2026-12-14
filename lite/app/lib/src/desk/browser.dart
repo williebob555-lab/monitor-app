@@ -287,7 +287,8 @@ class BrowserScroller extends StatelessWidget {
             onPointerSignal: (e) {
               if (e is! PointerScrollEvent) return;
               if (HardwareKeyboard.instance.isControlPressed) {
-                if (e.scrollDelta.dy != 0) view.zoomStep(e.scrollDelta.dy < 0 ? 1 : -1);
+                // The page's zoom, not the desktop's size.
+                if (e.scrollDelta.dy != 0) GestureBinding.instance.pointerSignalResolver.register(e, (_) => view.zoomStep(e.scrollDelta.dy < 0 ? 1 : -1));
                 return;
               }
               final k = perLocal();

@@ -60,18 +60,29 @@ class DeskWindow {
 }
 
 /// Desktop pixel size of the screen: one desktop pixel is a whole number
-/// of device pixels, about 360 desktop pixels across the short side (so a
-/// laptop shows about 640x360 and the Pixel 360x800), and the font's
-/// pixels land on device pixels.
-({double scale, Size size}) deskMetrics(Size logical, double ratio) {
+/// of device pixels ([pixels], so the font's pixels land on device
+/// pixels). Unless chosen ([want], clamped to what fits), a phone gets
+/// about 360 desktop pixels across its short side and a bigger screen at
+/// least 450 (a 1080p laptop 960x540: Wilson 2026-12-14, 640x360 made
+/// "everything way too big"), never under 2 device pixels each.
+({double scale, Size size, int pixels, int most}) deskMetrics(Size logical, double ratio, {int? want}) {
   final short = math.min(logical.width, logical.height) * ratio;
-  final s = math.max(2, (short / 360).floor()).toDouble();
-  return (scale: s / ratio, size: Size((logical.width * ratio / s).floorToDouble(), (logical.height * ratio / s).floorToDouble()));
+  final most = math.max(1, (short / 240).floor());
+  final auto = math.max(2, (short / (math.min(logical.width, logical.height) < 600 ? 360 : 450)).floor());
+  final s = (want ?? auto).clamp(1, most);
+  return (scale: s / ratio, size: Size((logical.width * ratio / s).floorToDouble(), (logical.height * ratio / s).floorToDouble()), pixels: s, most: most);
 }
 
 class RetroDesk extends StatefulWidget {
-  const RetroDesk({super.key, required this.apps, required this.machine, this.trayLevel, this.onShutDown, this.welcome, this.startOpen = const []});
+  const RetroDesk({super.key, required this.apps, required this.machine, this.trayLevel, this.onShutDown, this.welcome, this.startOpen = const [], this.pixelScale, this.onPixelScale});
   final List<DeskApp> apps;
+
+  /// Device pixels per desktop pixel, as chosen (null: automatic).
+  final int? pixelScale;
+
+  /// Keeps a new choice (Ctrl +/-, Ctrl and the wheel, a trackpad pinch,
+  /// Settings > Display).
+  final ValueChanged<int?>? onPixelScale;
 
   /// The computer this screen belongs to (shown on the Start menu banner).
   final String machine;
@@ -95,6 +106,21 @@ class DeskState extends State<RetroDesk> {
   (DeskWindow, int)? openMenu;
   int _serial = 0, busy = 0;
   Size size = const Size(640, 360);
+
+  /// The desktop's size: device pixels per desktop pixel, chosen (null:
+  /// automatic), what it is now and the most this screen takes.
+  late int? wantPixels = widget.pixelScale;
+  int pixels = 2, mostPixels = 4;
+
+  /// Bigger (+1: bigger pixels, so bigger everything) or smaller.
+  void sizeStep(int by) => setPixels((pixels + by).clamp(1, mostPixels));
+
+  void setPixels(int? p) {
+    setState(() => wantPixels = p);
+    widget.onPixelScale?.call(p);
+  }
+
+  double _pinch = 1;
   final _dialogs = <_DialogFrame>[];
   Timer? _clock;
   DateTime now = DateTime.now();
@@ -246,6 +272,21 @@ class DeskState extends State<RetroDesk> {
       if (!_dismissOverlay()) shutDown();
       return KeyEventResult.handled;
     }
+    if (HardwareKeyboard.instance.isControlPressed) {
+      final k = e.logicalKey;
+      if (k == LogicalKeyboardKey.equal || k == LogicalKeyboardKey.add || k == LogicalKeyboardKey.numpadAdd) {
+        sizeStep(1);
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.minus || k == LogicalKeyboardKey.numpadSubtract) {
+        sizeStep(-1);
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.digit0 || k == LogicalKeyboardKey.numpad0) {
+        setPixels(null);
+        return KeyEventResult.handled;
+      }
+    }
     return KeyEventResult.ignored;
   }
 
@@ -273,8 +314,10 @@ class DeskState extends State<RetroDesk> {
 
   Widget _build(BuildContext context, Size room) {
     final mq = MediaQuery.of(context);
-    final m = deskMetrics(room, mq.devicePixelRatio);
+    final m = deskMetrics(room, mq.devicePixelRatio, want: wantPixels);
     size = m.size;
+    pixels = m.pixels;
+    mostPixels = m.most;
     return Material(
       type: MaterialType.transparency,
       child: MouseRegion(
@@ -296,7 +339,23 @@ class DeskState extends State<RetroDesk> {
                   size: m.size,
                   child: MediaQuery(
                     data: mq.copyWith(size: m.size, padding: EdgeInsets.zero, viewPadding: EdgeInsets.zero, viewInsets: EdgeInsets.zero, textScaler: TextScaler.noScaling),
-                    child: RepaintBoundary(child: _screen()),
+                    child: Listener(
+                      // Ctrl and the wheel, or a pinch on a trackpad, size
+                      // the desktop (a page in the Web Browser takes them
+                      // first, for its own zoom).
+                      onPointerSignal: (e) {
+                        if (e is! PointerScrollEvent || !HardwareKeyboard.instance.isControlPressed || e.scrollDelta.dy == 0) return;
+                        GestureBinding.instance.pointerSignalResolver.register(e, (_) => sizeStep(e.scrollDelta.dy < 0 ? 1 : -1));
+                      },
+                      onPointerPanZoomStart: (_) => _pinch = 1,
+                      onPointerPanZoomUpdate: (e) => _pinch = e.scale,
+                      onPointerPanZoomEnd: (_) {
+                        if (_pinch > 1.25) sizeStep(1);
+                        if (_pinch < 0.8) sizeStep(-1);
+                        _pinch = 1;
+                      },
+                      child: RepaintBoundary(child: _screen()),
+                    ),
                   ),
                 ),
               ),
@@ -397,7 +456,11 @@ class DeskState extends State<RetroDesk> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             _titleBar(w, isActive),
             if (menus.isNotEmpty) _menuBar(w, menus),
-            Expanded(child: ClipRect(child: KeyedSubtree(key: ValueKey('body-${w.serial}'), child: w.app.build(this, w)))),
+            // Each window its own focus scope: a field or terminal that asks
+            // for the keys when it appears gets them, though the desktop
+            // already has the focus (Wilson 2026-12-14: typing in the
+            // Terminal after signing in went nowhere; the desktop kept it).
+            Expanded(child: ClipRect(child: KeyedSubtree(key: ValueKey('body-${w.serial}'), child: FocusScope(debugLabel: 'window ${w.serial}', child: w.app.build(this, w))))),
             if (!w.maximized)
               Align(
                 alignment: Alignment.centerRight,

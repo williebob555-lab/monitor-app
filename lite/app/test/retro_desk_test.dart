@@ -105,6 +105,13 @@ void main() {
     final pixel = deskMetrics(const Size(412, 915), 2.625);
     expect(pixel.scale * 2.625, 3);
     expect(pixel.size.width, 360);
+    // A 1080p laptop at 125 %: 960x540, not 640x360 (Wilson 2026-12-14:
+    // "way too big"), and it can go smaller or bigger.
+    final hd = deskMetrics(const Size(1536, 864), 1.25);
+    expect((hd.pixels, hd.size), (2, const Size(960, 540)));
+    expect(deskMetrics(const Size(1536, 864), 1.25, want: 1).size, const Size(1920, 1080));
+    expect(deskMetrics(const Size(1536, 864), 1.25, want: 9).pixels, hd.most);
+    expect(hd.most, 4);
   });
 
   testWidgets('laptop: boots, opens programs from icons and Start, Esc leaves', (tester) async {
@@ -406,10 +413,9 @@ void main() {
     final dy = scripts.map((j) => double.parse(RegExp(r'\}\)\(([^,]+), ([^,]+), ([^,]+), ([^)]+)\)').firstMatch(j)!.group(4)!)).reduce((a, b) => a + b);
     expect(double.parse(m.group(2)!), closeTo(0.5, 0.05)); // at the pointer
     // 4 screen pixels of finger travel: the page moves 4 screen pixels
-    // (the desktop draws each of its pixels 2 x 2 here).
+    // (however big the desktop draws its pixels).
     final box = tester.renderObject<RenderBox>(find.byType(BrowserScroller));
     final perLocal = (box.localToGlobal(const Offset(1, 0)) - box.localToGlobal(Offset.zero)).dx;
-    expect(perLocal, 2);
     expect(dy * box.size.height * perLocal, closeTo(4.0, 0.01));
     expect(dy, greaterThan(0)); // fingers up: the page scrolls down
   });

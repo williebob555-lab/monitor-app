@@ -51,6 +51,8 @@ class DeskPage extends StatelessWidget {
           trayLevel: switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, Level.inactive => W.shadow, null => null },
           onShutDown: () => Navigator.of(context).pop(),
           startOpen: startOpen,
+          pixelScale: int.tryParse(settings.get('pixelScale', '')),
+          onPixelScale: (p) => settings.set('pixelScale', p == null ? '' : '$p'),
         ),
       );
 }
