@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_lite/src/desk/apps.dart';
@@ -350,6 +351,67 @@ void main() {
     expect(tester.state<DeskState>(find.byType(RetroDesk)).windows.where((w) => w.app.id == 'browser').single, same(browser));
     expect((browser.data['view'] as BrowserViewState).url.host, 'chatgpt.com');
     await shot(tester, 'laptop-6-browser');
+  });
+
+  testWidgets('the Web Browser: one thin toolbar, opens full, zooms, and the trackpad scrolls the page', (tester) async {
+    inAppBrowser = () => true;
+    browserOwnScroll = () => true;
+    browserEngine = (start, view) => ColoredBox(color: const Color(0xFFFFFFFF), child: RText('page $start', key: const ValueKey('page')));
+    addTearDown(() {
+      inAppBrowser = () => false;
+      browserOwnScroll = () => Platform.isWindows;
+    });
+    await boot(tester, const Size(1400, 900), 1, open: ['browser']);
+    final desk = tester.state<DeskState>(find.byType(RetroDesk));
+    final w = desk.windows.single;
+    expect(w.maximized, isTrue);
+    final view = w.data['view'] as BrowserViewState;
+    final scripts = <String>[];
+    view.scripts = (js) async => scripts.add(js);
+    // The page gets nearly all of the window (Wilson 2026-12-14).
+    final page = tester.getRect(find.byKey(const ValueKey('page')).first);
+    final win = tester.getRect(find.byType(BrowserView));
+    expect(page.height / win.height, greaterThan(0.88));
+    expect(page.top - win.top, lessThan(28 * desk.context.size!.height / desk.size.height));
+
+    // Zoom: + steps to 110 %, Ctrl and the wheel too, and the % resets.
+    await tester.tap(find.byKey(const ValueKey('zoom-in')));
+    await tester.pump();
+    expect(view.zoom, 1.1);
+    expect(find.text('110%'), findsOneWidget);
+    expect(scripts.last, contains("style.zoom = '1.1'"));
+    final mid = tester.getCenter(find.byKey(const ValueKey('page')).first);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    tester.binding.handlePointerEvent(PointerScrollEvent(position: mid, scrollDelta: const Offset(0, -50)));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pump();
+    expect(view.zoom, 1.25);
+    await tester.tap(find.byKey(const ValueKey('zoom-reset')));
+    await tester.pump();
+    expect(view.zoom, 1.0);
+    expect(scripts.last, contains("style.zoom = ''"));
+
+    // A two-finger move up of a few pixels at a time scrolls the page down
+    // by the same share of the view: small moves add up, none are lost.
+    scripts.clear();
+    tester.binding.handlePointerEvent(PointerPanZoomStartEvent(pointer: 7, position: mid));
+    for (var i = 0; i < 10; i++) {
+      tester.binding.handlePointerEvent(PointerPanZoomUpdateEvent(pointer: 7, position: mid, pan: Offset(0, -0.4 * (i + 1)), panDelta: const Offset(0, -0.4)));
+    }
+    tester.binding.handlePointerEvent(PointerPanZoomEndEvent(pointer: 7, position: mid));
+    await tester.pump(const Duration(milliseconds: 40));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(scripts, isNotEmpty);
+    final m = RegExp(r'\}\)\(([^,]+), ([^,]+), ([^,]+), ([^)]+)\)').firstMatch(scripts.join())!;
+    final dy = scripts.map((j) => double.parse(RegExp(r'\}\)\(([^,]+), ([^,]+), ([^,]+), ([^)]+)\)').firstMatch(j)!.group(4)!)).reduce((a, b) => a + b);
+    expect(double.parse(m.group(2)!), closeTo(0.5, 0.05)); // at the pointer
+    // 4 screen pixels of finger travel: the page moves 4 screen pixels
+    // (the desktop draws each of its pixels 2 x 2 here).
+    final box = tester.renderObject<RenderBox>(find.byType(BrowserScroller));
+    final perLocal = (box.localToGlobal(const Offset(1, 0)) - box.localToGlobal(Offset.zero)).dx;
+    expect(perLocal, 2);
+    expect(dy * box.size.height * perLocal, closeTo(4.0, 0.01));
+    expect(dy, greaterThan(0)); // fingers up: the page scrolls down
   });
 }
 

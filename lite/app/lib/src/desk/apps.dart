@@ -311,6 +311,7 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
         title: 'Web Browser',
         icon: DeskIcon.browser,
         size: const Size(560, 380),
+        maximized: true,
         single: false,
         // Where pages can't open inside the app, the icon opens the real browser.
         action: inAppBrowser() ? null : (d) => launchBrowser(Uri.https('shopgoodwill.com', '/')),

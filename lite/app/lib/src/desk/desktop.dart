@@ -11,7 +11,7 @@ import 'retro.dart';
 /// One program on the desktop: its icon, name, first window size and what
 /// fills its window.
 class DeskApp {
-  const DeskApp({required this.id, required this.title, required this.icon, required this.build, this.size = const Size(420, 300), this.menus, this.onDesktop = true, this.single = true, this.action});
+  const DeskApp({required this.id, required this.title, required this.icon, required this.build, this.size = const Size(420, 300), this.menus, this.onDesktop = true, this.single = true, this.action, this.maximized = false});
   final String id, title;
   final DeskIcon icon;
   final Size size;
@@ -26,6 +26,10 @@ class DeskApp {
 
   /// Runs instead of opening a window (Shut Down, travel).
   final void Function(DeskState desk)? action;
+
+  /// Opens filling the desktop on every screen (the Web Browser: pages
+  /// want the room).
+  final bool maximized;
 }
 
 class DeskMenu {
@@ -137,7 +141,7 @@ class DeskState extends State<RetroDesk> {
     final x = math.max(4.0, math.min(40.0 + n * 18, size.width - w0 - 4)), y = math.max(4.0, math.min(16.0 + n * 18, size.height - 30 - h0));
     final w = DeskWindow(a, Rect.fromLTWH(x.floorToDouble(), y.floorToDouble(), w0, h0), _serial++)..title = title;
     // A narrow screen (the phone) opens windows filling the desktop.
-    w.maximized = size.width < 480;
+    w.maximized = a.maximized || size.width < 480;
     setState(() {
       windows.add(w);
       active = w;
