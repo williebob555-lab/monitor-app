@@ -535,7 +535,11 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   `cables[]`, for things nothing reports (a bass into a pedal):
   `{"id", "from": {"object", "port"}, "to": {...}, "via", "length",
   "lengthSrc": "nominal|measured|estimated", "item", "clips": [[a, b, z]],
-  "diameter"}` (`plugCable`, `unplugCable`, `roomCableDecls`). Every cable
+  "diameter"}` (`plugCable`, `unplugCable`, `roomCableDecls`). `item` is
+  the Inventory record (`model/items/`, type `cable`, one `a` and one `b`
+  end) the cable is: its length comes from the record (mm, cm, m, in, ft),
+  and one record is plugged in at most one place (`ownedCablesBetween`,
+  `cableDeclFor`, `cablesInUse`). Every cable
   starts at its ports (a shape's `ports`, else the back of the object),
   leaves each plug straight out, and settles under gravity around and over
   what is in the room (`settleCable`, same boxes as drawing and picking);
