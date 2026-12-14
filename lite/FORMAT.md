@@ -535,7 +535,11 @@ and time-travel rules as items (`RoomStore(root, deviceId)`: `list()`,
   `cables[]`, for things nothing reports (a bass into a pedal):
   `{"id", "from": {"object", "port"}, "to": {...}, "via", "length",
   "lengthSrc": "nominal|measured|estimated", "item", "clips": [[a, b, z]],
-  "diameter"}` (`plugCable`, `unplugCable`, `roomCableDecls`). Every cable
+  "diameter"}` (`plugCable`, `unplugCable`, `roomCableDecls`). `item` is
+  the Inventory record (`model/items/`, type `cable`, one `a` and one `b`
+  end) the cable is: its length comes from the record (mm, cm, m, in, ft),
+  and one record is plugged in at most one place (`ownedCablesBetween`,
+  `cableDeclFor`, `cablesInUse`). Every cable
   starts at its ports (a shape's `ports`, else the back of the object),
   leaves each plug straight out, and settles under gravity around and over
   what is in the room (`settleCable`, same boxes as drawing and picking);
@@ -1088,6 +1092,23 @@ read from its title and checked with the compatibility engine against the
 two ports; that is never better than `estimated`. Up to three candidates per
 part, not known to fail, best verdict and then cheapest first. Requests
 older than two days are ignored; each is answered once.
+
+## Goodwill results (`goodwill/results/`)
+
+ShopGoodwill listings. Whichever device runs a scrape (Goodwill Auctions on
+the desktop; Android and Windows, in a hidden copy of the app's browser
+engine) writes them here, and every device reads them. No server and no SSH.
+
+* `goodwill/results/<slug>-<YYYYMMDD-HHMMSS>.json` and `.csv`: the listings,
+  newest 40 sets kept (the writer prunes). Each row: `title, price, bids,
+  time_left, ends_approx_utc, buy_it_now, url, item_id, price_value, page,
+  category, captured_utc`. `time_left` is as shown when captured;
+  `ends_approx_utc` is capture time plus that (estimated). The same rows as
+  the standalone `tools/goodwill-scraper`.
+* Readers open only links of the form `https://shopgoodwill.com/item/<number>`.
+
+In the app: `goodwill_scrape.dart` (scrape and save) and `GoodwillFiles`
+(read), in `lite/app/lib/src/desk/`.
 
 ## Optional AI (`ai/`, 2.7.1, roadmap row 37)
 
