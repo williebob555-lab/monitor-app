@@ -85,8 +85,7 @@ class DeskPlace {
   final bool here;
 }
 
-/// The desktop's settings, in `<state>/desk.json`: where the scraper and
-/// Surplus Intelligence live on the computer.
+/// The desktop's settings, in `<state>/desk.json`.
 class DeskSettings {
   DeskSettings(this.dir);
   final String? dir;
