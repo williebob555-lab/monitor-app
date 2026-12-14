@@ -32,6 +32,7 @@ import 'room_icon.dart';
 import 'scene.dart';
 import 'shapes.dart';
 import 'acks.dart';
+import 'cable_sheet.dart';
 import 'up_close.dart';
 
 const _musicPlacements = <(String, String, double, double, String?)>[
@@ -2183,6 +2184,44 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     });
   }
 
+  /// The cables on [o]: plug one of your Inventory cables (or one not in
+  /// it) from a socket here to one elsewhere, or unplug one. The room hangs
+  /// it at its own length and says when it's too short.
+  Future<void> cablesFor(RoomObject o) async {
+    var items = const <Item>[];
+    try {
+      if (st.folder.exists) items = ModelStore(st.folder.root, st.host.id).list();
+    } catch (e) {
+      debugPrint('room: inventory unreadable: $e');
+    }
+    if (!mounted) return;
+    final action = await showCableSheet(context, room: room, object: o, items: items);
+    if (!mounted || action == null) return;
+    switch (action) {
+      case PlugAction(:final cable):
+        setState(() => plugCable(room, cable));
+        save();
+        final hung = cables.where((c) => c.id == cable.id).firstOrNull;
+        final why = cableProblems(room)[cable.id];
+        final short = hung?.route?.shortBy ?? 0;
+        _notify(
+            why != null
+                ? 'That cable can\'t go there: $why'
+                : short > 0
+                    ? 'Plugged in, but it\'s ${lengthText(short)} too short for that route'
+                    : 'Plugged in${cable.length == null ? ' (length estimated)' : ', ${lengthText(cable.length)}'}',
+            undo: () {
+          if (mounted) undo();
+        });
+      case UnplugAction(:final id):
+        setState(() => unplugCable(room, id));
+        save();
+        _notify('Unplugged', undo: () {
+          if (mounted) undo();
+        });
+    }
+  }
+
   /// Puts a new [kind] in the middle of the floor, selected, ready to drag.
   void addObject(String kind) {
     final (w, d, h) = defaultSizes[kind] ?? (400.0, 400.0, 400.0);
@@ -2790,6 +2829,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                   root: st.folder.exists ? st.folder.root : null,
                   onEdit: () => editObject(room.object(selected!)!),
                   onRemove: () => removeObject(room.object(selected!)!),
+                  onCables: selected == null || room.object(selected!) == null || socketsOf(room, room.object(selected!)!).isEmpty ? null : () => cablesFor(room.object(selected!)!),
                   onTurn: (deg) => turnObject(room.object(selected!)!, deg),
                   onTurning: (deg) => turnTo(room.object(selected!)!, deg),
                   onTurned: save,
@@ -2907,6 +2947,7 @@ class _EditBar extends StatelessWidget {
     required this.onAdd,
     required this.onMore,
     required this.onEdit,
+    this.onCables,
     required this.onTurn,
     required this.onTurning,
     required this.onTurned,
@@ -2930,6 +2971,9 @@ class _EditBar extends StatelessWidget {
   final bool putAway;
   final String? root;
   final VoidCallback onMore, onEdit, onRemove, onTurned;
+
+  /// Plug or unplug cables on the selected thing (null: it has no sockets).
+  final VoidCallback? onCables;
   final ValueChanged<double> onTurn, onTurning;
   final ValueChanged<int> onStep;
 
@@ -2965,6 +3009,7 @@ class _EditBar extends StatelessWidget {
               Flexible(child: Text(where!, key: const ValueKey('where'), overflow: TextOverflow.ellipsis, style: TextStyle(color: px('grey', 11), fontSize: 13))),
               IconButton(key: const ValueKey('step-up'), tooltip: 'A place higher (Page Up)', visualDensity: VisualDensity.compact, onPressed: () => onStep(1), icon: const Icon(Icons.keyboard_double_arrow_up, size: 20)),
             ],
+            if (onCables != null) IconButton(key: const ValueKey('cables'), tooltip: 'Cables', onPressed: onCables, icon: const Icon(Icons.cable)),
             IconButton(tooltip: 'Change', onPressed: onEdit, icon: const Icon(Icons.tune)),
             IconButton(tooltip: 'Remove', onPressed: onRemove, icon: Icon(Icons.delete_outline, color: px('red', 3))),
           ]),
