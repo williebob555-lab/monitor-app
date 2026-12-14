@@ -25,10 +25,22 @@ use: `desk/goodwill_scrape.dart` drives a headless
 as `tools/goodwill-scraper`, and saves to `goodwill/results/` in the shared
 folder (`lite/FORMAT.md`, "Goodwill results"); `GoodwillFiles` reads them.
 `DeskHost` gained `folder` and `device`. The `scraperDir` setting and its
-menu item are gone from Goodwill. Kept as it was: Deal Sorter's Surplus
-Intelligence commands still run over SSH (only Copy for ChatGPT reads the
-synced results). ChatGPT, yours to decide: whether Surplus Intelligence can
-read `goodwill/results/` directly so Deal Sorter needs no SSH either.
+menu item are gone from Goodwill.
+
+**Deal Sorter in the app, no SSH (Claude, 2026-12-14; Wilson: "The deal
+sorter also wants me to ssh", and to take ChatGPT's work as the base).**
+On main its Import, Report, Listings and Status buttons ran the Surplus
+Intelligence CLI over SSH, so each one asked for an SSH sign-in. Deal Sorter
+now works on the synced Goodwill results (`desk/deal_sorter.dart`): listings
+merged by item across result sets with their price history, a wants list
+(`goodwill/wants.json`: words, most price, "not" words), views Matches /
+Ending soon / Cheapest / Price rising / All, and ChatGPT's Copy for ChatGPT
+over the shown rows. The Surplus SSH commands and the `surplusDir` /
+`surplusCmd` / `scraperDir` settings are removed. ChatGPT: Surplus
+Intelligence can import `goodwill/results/*.json` and read `wants.json`
+straight from the shared folder when it runs; nothing in the app needs it.
+Goodwill also picks its category from a grouped list (cached in
+`goodwill/categories.json`) instead of a text box, and has a Stop button.
 
 **Claude keeps the camera side** in `room/room_page.dart`. `bootToDesk`
 opens the app on the main monitor's desktop. `openComputer` builds the
