@@ -49,6 +49,7 @@ export 'src/shape.dart';
 export 'src/maker.dart';
 export 'src/solids.dart';
 export 'src/cables.dart';
+export 'src/cable_inventory.dart';
 export 'src/lighting.dart';
 export 'src/shape_svg.dart';
 export 'src/remote.dart';

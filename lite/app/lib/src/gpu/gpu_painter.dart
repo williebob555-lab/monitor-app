@@ -39,7 +39,9 @@ class GpuRoomPainter extends CustomPainter {
     final art = Size(w / k, h / k);
     final ui.Image? image = renderer.render(w, h, cam, art, ambient: ambient, extra: extra?.call());
     if (image == null) {
-      onMissed?.call();
+      // An upload wakes the page itself. Retrying every frame while
+      // waiting for it just repeats the same failed submission.
+      if (!renderer.waitingForAtlas) onMissed?.call();
       return;
     }
     try {

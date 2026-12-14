@@ -147,3 +147,7 @@ Order: R1, R2, R6 and R4 ship together first (0.1.28). R3 next, then R5 as soon 
 
 - Each finished item ships in a signed release. You get a short note saying what you'll see.
 - This table is updated in the same change that finishes an item.
+
+### T401 · Reliability pass (in review)
+
+Desktop pointer and window state, Android start and installer cleanup, room texture reuse, and Goodwill listing retrieval. Physical phone and tablet checks remain open.
