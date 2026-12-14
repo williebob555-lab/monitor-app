@@ -782,3 +782,7 @@ Expose equipment and cables from the existing ModelStore in the desktop. Record 
 ### Inventory model pictures
 
 Prefer the user's attached item photo. Resolve an automatic model preview from an explicit shape, linked placement or observed item, a linked product, or an unambiguous exact model identity. Label generated previews and draw them at screen resolution. Opening inventory reads the model library without taking in room assets from the inbox.
+
+## T401 · Desktop pointer
+
+Use the operating system cursor, including its busy and resize shapes. A pointer painted in Flutter visibly trailed physical mouse movement during slow frames. Icon activation uses the device kind from the tap itself so touch still opens with one tap and mouse clicks keep the double-click convention.
