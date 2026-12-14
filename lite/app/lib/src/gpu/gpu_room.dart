@@ -317,6 +317,18 @@ class GpuRoomRenderer {
   gpu.DeviceBuffer? _vertices;
   gpu.Texture? _atlas, _atlasImage, _heights, _noCoverImage;
   String? _atlasKey;
+  Timer? _upload;
+  int _generation = 0;
+  bool _uploadPending = false;
+  bool get waitingForAtlas => _uploadPending;
+
+  void dispose() {
+    _upload?.cancel();
+    _generation++;
+    onReady = null;
+    onDrop = null;
+    onNote = null;
+  }
   ByteData? _fragInfo;
 
   /// The mesh drawn; [key] names what it was built from (the room's
@@ -333,7 +345,7 @@ class GpuRoomRenderer {
     // a host-written copy, whose failure doesn't count against the GPU.
     // The same pictures in the same places (a thing moved): keep the
     // uploaded atlas.
-    final keep = _atlasImage != null && _atlasKey == mesh.atlasKey;
+    final keep = _atlasKey == mesh.atlasKey && (_atlasImage != null || _uploadPending || _atlas != null);
     _atlasKey = mesh.atlasKey;
     if (keep) {
       _heights = null;
@@ -341,6 +353,9 @@ class GpuRoomRenderer {
       return;
     }
     _atlasImage = null;
+    _upload?.cancel();
+    final generation = ++_generation;
+    _uploadPending = true;
     try {
       final atlas = _atlas ?? gpu.gpuContext.createTexture(gpu.StorageMode.hostVisible, atlasSize, atlasSize);
       atlas.overwrite(ByteData.sublistView(mesh.atlas));
@@ -350,25 +365,26 @@ class GpuRoomRenderer {
       _atlas = null;
       _note('host-atlas', 'host atlas texture failed: ${'$e'.split('\n').first}');
     }
-    // A moment later, and only if this mesh is still the one drawn (while
-    // something is dragged, or pictures arrive, meshes follow each other
-    // fast; each upload is 16 MB).
-    Future<void>.delayed(const Duration(milliseconds: 250)).then((_) => identical(_mesh, mesh) ? _imageTexture(mesh.atlas, atlasSize, atlasSize) : null).then((t) {
-      if (t == null) {
-        if (identical(_mesh, mesh)) _note('image-atlas', 'atlas image upload failed (${_imageWhyNot ?? 'unknown'}), drawing with the host atlas');
-        return;
-      }
-      if (!identical(_mesh, mesh)) return;
+    // Debounce artwork changes. Moving geometry can use the same pending upload.
+    final pixels = mesh.atlas;
+    _upload = Timer(const Duration(milliseconds: 250), () async {
+      final t = await _imageTexture(pixels, atlasSize, atlasSize);
+      if (generation != _generation) return;
+      _uploadPending = false;
       try {
+        if (t == null) throw StateError(_imageWhyNot ?? 'image upload failed');
         _atlasImage = t.mipLevelCount > 1 ? (_atlasCopy = _oneLevel(t, into: _atlasCopy)) : t;
         _note('atlas-ok', 'atlas uploaded as an image texture (${t.width}x${t.height}, ${t.mipLevelCount} mips, copied to 1)');
       } catch (e) {
         debugPrint('GPU room: could not copy the atlas ($e)');
         _note('atlas-copy', 'could not copy the atlas: ${'$e'.split('\n').first}');
-        return;
+        if (_atlas == null) {
+          failed = true;
+          _drop('both texture uploads failed, using CPU');
+        }
       }
       onReady?.call();
-    }, onError: (_) {});
+    });
     _heights = null;
     _fragInfo = _packLights(mesh);
   }
@@ -387,11 +403,12 @@ class GpuRoomRenderer {
 
   ui.Image? render(int w, int h, RoomCamera cam, ui.Size logical, {double ambient = .36, Float32List? extra}) {
     if (failed || _mesh == null) return null;
-    final settled = _atlasImage != null;
+    final settled = !_uploadPending;
     if (!settled && _atlas == null) return null;
     try {
       return _render(w, h, cam, logical, ambient, extra);
     } catch (e) {
+      _host.reset();
       final at = stage;
       debugPrint('GPU room: failed in $at: $e');
       // Still on the host-written textures: wait for the image ones

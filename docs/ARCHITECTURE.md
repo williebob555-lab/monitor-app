@@ -451,3 +451,7 @@ The desktop window and the overview open the same inventory gallery over ModelSt
 Cable records use existing properties for length, color, and modifiers and mark each port with its cable end. Each end holds a list of independent connectors. The interactive editor shows a shortened diagram. Photographs selected by the user are stored locally by inventory item ID. The gallery uses uncropped thumbnails and the photo viewer uses the original.
 
 Inventory also resolves model previews from explicit shape references, linked room placements or observed devices, and exact product identities or a unique exact catalog name. The preview reads existing models without importing inbox files. An attached photo supersedes the model preview. Both views keep the full image or model in frame.
+
+## T401 · Desktop startup and room resources
+
+When the Monitor folder is available, the room resolves the main monitor and opens the desktop first. The scene, shape pictures, GPU pipelines and animation timer start on leaving that desktop. A first visit to the music store waits for the catalog before persisting stock. The mesh builder reuses the previous pixel buffer for identical atlas layouts and artwork keys. The renderer retains an upload across geometry changes and cancels obsolete work when the artwork changes or the page closes. Only room review builds run the GPU diagnostic draws.

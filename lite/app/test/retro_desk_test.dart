@@ -20,6 +20,34 @@ import 'package:monitor_core/monitor_core.dart';
 /// programs, travels to places, and shuts down back to where it came from.
 /// Set `DESK_SHOTS=<dir>` to also write screenshots at laptop and phone sizes.
 void main() {
+  testWidgets('Back and Escape dismiss overlays, Back preserves work on the taskbar', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: RetroDesk(machine: 'Phone', apps: [
+      DeskApp(id: 'notes', title: 'Notes', icon: DeskIcon.file, build: (_, _) => const TextField()),
+    ])));
+    final desk = tester.state<DeskState>(find.byType(RetroDesk));
+    final win = desk.open('notes')!;
+    await tester.pump();
+    await tester.enterText(find.byType(TextField), 'unsaved');
+    final answer = desk.message('Cancel', 'Leave?');
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(await answer, isNull);
+    expect(desk.active, win);
+    final second = desk.message('Cancel', 'Leave?');
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    expect(await second, isNull);
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(TextField), findsNothing);
+    expect(win.minimized, isTrue);
+    desk.open('notes');
+    await tester.pump();
+    expect(find.text('unsaved'), findsOneWidget);
+  });
+
   final shots = Platform.environment['DESK_SHOTS'];
 
   Future<void> fonts(WidgetTester tester) => tester.runAsync(() async {
@@ -113,6 +141,32 @@ void main() {
     expect(find.text('room'), findsOneWidget);
   });
 
+  testWidgets('small screen keeps Start and crowded taskbar reachable', (tester) async {
+    await boot(tester, const Size(360, 700), 2);
+    final desk = tester.state<DeskState>(find.byType(RetroDesk));
+    for (final id in ['system', 'auctions', 'places', 'settings', 'remote']) {
+      desk.open(id);
+    }
+    await tester.pump();
+    expect(desk.windows.length, greaterThanOrEqualTo(5));
+    final top = desk.windows.last;
+    final last = find.byKey(ValueKey('task-${top.serial}'));
+    await tester.ensureVisible(last);
+    await tester.pump();
+    await tester.tap(last);
+    await tester.pump();
+    expect(top.minimized, isTrue);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 900);
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('start')));
+    await tester.pump();
+    await tester.ensureVisible(find.text('Shut Down...'));
+    await tester.pump();
+    await tester.tap(find.text('Shut Down...'));
+    await tester.pumpAndSettle();
+    expect(find.text('room'), findsOneWidget);
+  });
+
   testWidgets('a place leaves the desktop and goes there', (tester) async {
     DeskPlace? went;
     late BuildContext root;
@@ -172,6 +226,13 @@ void main() {
     await tester.pump();
     expect(find.text('Fender-style electric bass, sunburst #0'), findsOneWidget);
     await shot(tester, 'laptop-5-auctions');
+    await tester.tap(find.text('Fender-style electric bass, sunburst #2'));
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    expect(st.selected, 2);
+    st.show(list.take(1).toList(), file: 'new.json');
+    await tester.pump();
+    expect(st.selected, isNull);
   });
 
   testWidgets('Run scrape reads the site on this device and saves to the shared folder, no SSH', (tester) async {
@@ -198,7 +259,7 @@ void main() {
     expect(st.running, isFalse);
     // No sign-in box: nothing here uses SSH.
     expect(find.text('Connect'), findsNothing);
-    expect(fake.opened.map((u) => '${u.path}${u.hasQuery ? '?${u.query}' : ''}'), ['/home', '/categories/computers-electronics', '/categories/computers-electronics?p=2', '/categories/computers-electronics?p=3']);
+    expect(fake.opened.map((u) => '${u.path}${u.hasQuery ? '?${u.query}' : ''}'), ['/categories/computers-electronics', '/categories/computers-electronics?p=2', '/categories/computers-electronics?p=3']);
     expect(fake.closed, isTrue);
     expect(st.items, hasLength(5)); // 6 cards, one repeated across a page turn
     expect(find.text('Dell OptiPlex 7050 #1-0'), findsOneWidget);
@@ -210,6 +271,19 @@ void main() {
     expect(rows.first['price_value'], 41.0);
     expect(rows.first['category'], 'computers-electronics');
     expect(GoodwillFiles(dir.path).latest()!.$1, saved.last);
+  });
+
+  testWidgets('a paginator without cards must wait for the listings', (tester) async {
+    final page = FakeGoodwillPage(lastPage: 1)..emptyPolls = 12;
+    final scraper = GoodwillScraper(page);
+    final pending = scraper.scrape('guitars-basses');
+    for (var i = 0; i < 18; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(await pending, hasLength(2));
+    expect(page.emptyPolls, 0);
+    await expectLater(scraper.scrape('../home'), throwsArgumentError);
+    expect(page.opened, hasLength(1));
   });
 
   test('Goodwill helpers: categories by word, time left, CSV like the Python tool', () {
@@ -284,6 +358,7 @@ void main() {
 class FakeGoodwillPage implements ScrapePage {
   FakeGoodwillPage({required this.lastPage});
   final int lastPage;
+  int emptyPolls = 0;
   final opened = <Uri>[];
   bool closed = false;
   int get _page => int.tryParse(opened.last.queryParameters['p'] ?? '') ?? 1;
@@ -293,6 +368,10 @@ class FakeGoodwillPage implements ScrapePage {
 
   @override
   Future<String?> eval(String js) async {
+    if (js.contains('pager:') && emptyPolls > 0) {
+      emptyPolls--;
+      return jsonEncode({'cards': 0, 'pager': true});
+    }
     if (js.contains('pager:')) return jsonEncode({'cards': 2, 'pager': true, 'menu': 214});
     if (js.contains('nav-item-category .dropdown-menu')) {
       return jsonEncode([{'group': 'Computers & Electronics', 'name': 'Computers', 'slug': 'computers'}]);
