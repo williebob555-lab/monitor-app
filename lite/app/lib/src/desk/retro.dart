@@ -260,11 +260,11 @@ class RField extends StatelessWidget {
 
 /// A one-line text box.
 class RTextBox extends StatelessWidget {
-  const RTextBox(this.controller, {super.key, this.width, this.obscure = false, this.onSubmitted, this.autofocus = false});
+  const RTextBox(this.controller, {super.key, this.width, this.obscure = false, this.onSubmitted, this.onChanged, this.autofocus = false});
   final TextEditingController controller;
   final double? width;
   final bool obscure, autofocus;
-  final ValueChanged<String>? onSubmitted;
+  final ValueChanged<String>? onSubmitted, onChanged;
   @override
   Widget build(BuildContext context) => SizedBox(
         width: width,
@@ -282,6 +282,7 @@ class RTextBox extends StatelessWidget {
             autofocus: autofocus,
             selectionColor: W.navy.withValues(alpha: 0.4),
             onSubmitted: onSubmitted,
+            onChanged: onChanged,
           ),
         ),
       );
