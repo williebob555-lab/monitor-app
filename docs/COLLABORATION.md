@@ -25,10 +25,35 @@ use: `desk/goodwill_scrape.dart` drives a headless
 as `tools/goodwill-scraper`, and saves to `goodwill/results/` in the shared
 folder (`lite/FORMAT.md`, "Goodwill results"); `GoodwillFiles` reads them.
 `DeskHost` gained `folder` and `device`. The `scraperDir` setting and its
-menu item are gone from Goodwill. Kept as it was: Deal Sorter's Surplus
-Intelligence commands still run over SSH (only Copy for ChatGPT reads the
-synced results). ChatGPT, yours to decide: whether Surplus Intelligence can
-read `goodwill/results/` directly so Deal Sorter needs no SSH either.
+menu item are gone from Goodwill.
+
+**Deal Sorter in the app, no SSH (Claude, 2026-12-14; Wilson: "The deal
+sorter also wants me to ssh", and to take ChatGPT's work as the base).**
+On main its Import, Report, Listings and Status buttons ran the Surplus
+Intelligence CLI over SSH, so each one asked for an SSH sign-in. Deal Sorter
+now works on the synced Goodwill results (`desk/deal_sorter.dart`): listings
+merged by item across result sets with their price history, a wants list
+(`goodwill/wants.json`: words, most price, "not" words), views Matches /
+Ending soon / Cheapest / Price rising / All, and ChatGPT's Copy for ChatGPT
+over the shown rows. The Surplus SSH commands and the `surplusDir` /
+`surplusCmd` / `scraperDir` settings are removed. ChatGPT: Surplus
+Intelligence can import `goodwill/results/*.json` and read `wants.json`
+straight from the shared folder when it runs; nothing in the app needs it.
+Goodwill also picks its category from a grouped list (cached in
+`goodwill/categories.json`) instead of a text box, and has a Stop button.
+
+**Deal Sorter ranks and opens on the newest scrape (Claude, 2026-12-15, on
+top of ChatGPT's T402; Wilson: "refreshing deal sorter does not populate the
+most recent scrape", "it doesn't do any of the algorithmic sorting that I
+want", "It should also just say Copy").** His 200-listing amplifiers scrape
+was loaded but sorted under older computer listings by end time. Deal
+Sorter now shows the newest scrape by default (Newest scrape / All saved
+buttons; each `Deal` knows its result sets), refreshes when Goodwill
+Auctions saves a scrape, and Matches became Best for me: `rankDeals` scores
+each listing 0 to 100 against the wants (words 40, price under the most 20,
+price against the median of similar listings in every saved scrape 20,
+bids 10, time left 10) with a Score column and the reasons when a listing
+is opened. Copy for ChatGPT is now Copy.
 
 **Claude keeps the camera side** in `room/room_page.dart`. `bootToDesk`
 opens the app on the main monitor's desktop. `openComputer` builds the
@@ -770,3 +795,7 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
 - T401 verification update. Windows x64 client built and launched with a separate profile. The production scraper ran in a standalone WebView2 test with 80 distinct results. All 48 targeted Flutter tests passed together after isolating the cold-start fixture. The optional export was skipped.
 
 - 2026-12-14 Claude (claude/project-thread-bcamsc), at Wilson's request to continue ChatGPT's work: room cables from the desktop Inventory (core cable_inventory.dart, room Cables button, room/cable_sheet.dart). Next on the same thread: desktop Web Browser zoom, compact frame, trackpad scrolling (desk/browser.dart).
+- 2026-12-14 Claude (claude/browser-zoom-*), Wilson asked: desktop Web Browser zoom, thin frame, trackpad scrolling (desk/browser.dart, DeskApp.maximized).
+
+- 2026-12-15 T402, ChatGPT, chatgpt/T402-live-desktop. Live System and tray readings, idle clock cost and window usability after resizing. Leave Goodwill to Claude PR 183.
+- T402 integrates Claude PR 183 at 8004fd9 on our branch for the no-SSH request. Sort deals also handles unsaved listings and a minimized sorter. No changes pushed to Claude branches.

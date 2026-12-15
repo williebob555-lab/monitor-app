@@ -175,8 +175,9 @@ class GoodwillScraper {
   final DateTime Function() _now;
   bool _stop = false;
 
-  /// Stops after the page being read.
+  /// Stops as soon as it can; [scrape] returns what it has read so far.
   void stop() => _stop = true;
+  bool get stopping => _stop;
 
   Future<Map<String, Object?>> _read(String js) async {
     final v = await page.eval(js);
@@ -189,6 +190,7 @@ class GoodwillScraper {
   Future<void> _settle({bool menu = false}) async {
     var last = -1, same = 0;
     for (var i = 0; i < 120; i++) {
+      if (_stop) throw const _Stopped();
       final r = await _read(_readyJs);
       final cards = (r['cards'] as num? ?? 0).toInt();
       final count = menu ? (r['menu'] as num? ?? 0).toInt() : cards;
@@ -222,9 +224,13 @@ class GoodwillScraper {
     }
     final rows = <Map<String, Object?>>[];
     final seen = <String>{};
-    for (var n = 1;; n++) {
+    for (var n = 1; !_stop; n++) {
       await page.open(Uri.parse('$_base/categories/$slug${n > 1 ? '?p=$n' : ''}'));
-      await _settle();
+      try {
+        await _settle();
+      } on _Stopped {
+        break;
+      }
       final d = await _read(_itemsJs);
       final items = (d['items'] as List? ?? const []).whereType<Map>();
       final now = _now().toUtc();
@@ -246,10 +252,75 @@ class GoodwillScraper {
       if (items.isEmpty) throw const FormatException('No listing details were readable. Try again.');
       onPage?.call(n, added, '${d['summary'] ?? ''}');
       if (added == 0 || d['has_next'] != true || _stop || (maxPages != null && n >= maxPages)) break;
-      await Future<void>.delayed(delay);
+      // The pause between pages, cut short by Stop.
+      for (var waited = Duration.zero; waited < delay && !_stop; waited += const Duration(milliseconds: 250)) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
     }
     return rows;
   }
+}
+
+class _Stopped implements Exception {
+  const _Stopped();
+}
+
+/// Whole groups the site serves at `categories/<slug>`, checked on the live
+/// site 2026-12-14 (Gaming Systems and Games has no group page).
+const goodwillGroups = [
+  ('Movies & Music', 'movies-music'), ('Books', 'books'), ('Collectibles', 'collectibles'),
+  ('Jewelry & Gemstones', 'jewelry-gemstones'), ('Computers & Electronics', 'computers-electronics'),
+  ('Crafts & Hobbies', 'crafts-hobbies'), ('Toys/Dolls/Games', 'toys-dolls-games'), ('Clothing', 'clothing'),
+  ('Sports', 'sports'), ('Musical Instruments', 'musical-instruments'), ('Glass', 'glass'), ('Art', 'art'),
+  ('Tableware and Kitchenware', 'tableware-and-kitchenware'), ('Transportation', 'transportation'),
+  ('Miscellaneous', 'miscellaneous'), ('Tools', 'tools'), ('Cameras & Camcorders', 'cameras-camcorders'),
+  ('For The Home', 'for-the-home'), ('Office Supplies', 'office-supplies'), ('Bath & Body', 'bath-body'),
+  ('Science & Education', 'science-education'), ('Travel/Luggage', 'travel-luggage'), ('Wedding', 'wedding'), ('Bulk', 'bulk'),
+];
+
+/// The category list to pick from: each group's "All ..." first, then its
+/// categories from the site's menu ([menu], may be empty).
+List<GoodwillCategory> pickList(List<GoodwillCategory> menu) {
+  final groups = <String>[];
+  for (final c in menu) {
+    if (!groups.contains(c.group)) groups.add(c.group);
+  }
+  for (final (g, _) in goodwillGroups) {
+    if (!groups.contains(g)) groups.add(g);
+  }
+  return [
+    for (final g in groups) ...[
+      for (final (name, slug) in goodwillGroups)
+        if (name == g) GoodwillCategory(g, 'All $g', slug),
+      for (final c in menu)
+        if (c.group == g && !(c.name == g && goodwillGroups.any((x) => x.$2 == c.slug))) c,
+    ],
+  ];
+}
+
+/// The site's category menu as last read on any device
+/// (`goodwill/categories.json`), or empty.
+List<GoodwillCategory> cachedCategories(String folder) {
+  try {
+    final j = jsonDecode(File('$folder/goodwill/categories.json').readAsStringSync());
+    final list = j is Map ? j['categories'] : null;
+    return [
+      for (final c in (list is List ? list : const []))
+        if (c is Map && c['slug'] is String && RegExp(r'^[a-z0-9]+(?:-[a-z0-9]+)*$').hasMatch(c['slug'] as String)) GoodwillCategory('${c['group']}', '${c['name']}', c['slug'] as String),
+    ];
+  } catch (_) {
+    return const [];
+  }
+}
+
+void saveCategories(String folder, List<GoodwillCategory> cats) {
+  final dir = Directory('$folder/goodwill')..createSync(recursive: true);
+  final tmp = File('${dir.path}/.categories.json.tmp')
+    ..writeAsStringSync(const JsonEncoder.withIndent('  ').convert({
+      't': DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000,
+      'categories': [for (final c in cats) {'group': c.group, 'name': c.name, 'slug': c.slug}],
+    }));
+  tmp.renameSync('${dir.path}/categories.json');
 }
 
 String _iso(DateTime t) => '${t.toUtc().toIso8601String().split('.').first}+00:00';
