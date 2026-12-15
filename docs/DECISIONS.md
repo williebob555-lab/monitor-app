@@ -794,3 +794,7 @@ On Windows the page is a WebView2 texture and the plugin turns each wheel or tra
 ## Desktop size and window focus
 
 The desktop keeps whole device pixels per desktop pixel. Automatic: about 360 desktop pixels on a phone's short side, at least 450 on bigger screens (1080p: 2, 960x540), never under 2; a person's choice (1 up to short side / 240) is kept in desk.json as `pixelScale`. Each desktop window body is its own FocusScope so autofocus inside a window works after the desktop already holds focus.
+
+## T402 · Deal Sorter is local
+
+Wilson requested that finding deals never require SSH. Keep auction retrieval and sorting independent of remote sign-in, remote programs and shell commands. Only the optional Terminal and Files programs use the desktop SSH session. Listing history comes from the shared folder and the current open auction results, including rows that could not be saved.

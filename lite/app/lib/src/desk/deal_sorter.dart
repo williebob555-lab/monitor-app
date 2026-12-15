@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'goodwill_scrape.dart' show parsePrice;
 
@@ -50,7 +51,7 @@ class Deal {
   String get title => '${row['title'] ?? ''}';
   String get priceText => '${row['price'] ?? ''}';
   double? get price => row['price_value'] is num ? (row['price_value'] as num).toDouble() : parsePrice(priceText);
-  int get bids => int.tryParse('${row['bids'] ?? ''}') ?? 0;
+  int? get bids => int.tryParse('${row['bids'] ?? ''}');
   bool get buyNow => row['buy_it_now'] == true;
   String get category => '${row['category'] ?? ''}';
   DateTime? get ends => DateTime.tryParse('${row['ends_approx_utc'] ?? ''}');
@@ -77,10 +78,9 @@ class DealBook {
   String get _dir => '$folder/goodwill';
 
   /// Every listing in the synced result sets, merged by item.
-  List<Deal> load() {
+  Iterable<Map<String, Object?>> _saved() sync* {
     final d = Directory('$_dir/results');
-    if (!d.existsSync()) return [];
-    final byId = <String, Deal>{};
+    if (!d.existsSync()) return;
     final files = d.listSync().whereType<File>().where((f) => RegExp(r'^[a-z0-9-]+-\d{8}-\d{6}\.json$').hasMatch(f.uri.pathSegments.last)).toList()
       ..sort((a, b) => a.uri.pathSegments.last.substring(a.uri.pathSegments.last.length - 20).compareTo(b.uri.pathSegments.last.substring(b.uri.pathSegments.last.length - 20)));
     for (final f in files) {
@@ -93,18 +93,34 @@ class DealBook {
       }
       if (j is! List) continue;
       for (final x in j.whereType<Map>()) {
-        final r = x.cast<String, Object?>();
-        final u = Uri.tryParse('${r['url'] ?? ''}');
-        if (u == null || u.scheme != 'https' || u.host != 'shopgoodwill.com' || !RegExp(r'^/item/[0-9]+$').hasMatch(u.path)) continue;
-        final deal = byId.putIfAbsent('${r['item_id'] ?? u.path}', () => Deal(r));
-        final c = DateTime.tryParse('${r['captured_utc'] ?? ''}');
-        final p = r['price_value'] is num ? (r['price_value'] as num).toDouble() : parsePrice('${r['price'] ?? ''}');
-        if (c != null && (deal.captured == null || !c.isBefore(deal.captured!))) deal.row = r;
-        if (c != null && p != null && (deal.seen.isEmpty || deal.seen.last.$1 != c)) deal.seen.add((c, p));
+        yield x.cast<String, Object?>();
       }
+    }
+  }
+
+  List<Deal> load() => merge(_saved());
+
+  // Only send plain listing data and a path to the worker. Reading and
+  // decoding the synced history must not block pointer or keyboard input.
+  static Future<List<Deal>> read(String? folder, List<Map<String, Object?>> current) =>
+      Isolate.run(() => merge(folder == null ? current : DealBook(folder)._saved().followedBy(current)));
+
+  static List<Deal> merge(Iterable<Map<String, Object?>> rows) {
+    final byId = <String, Deal>{};
+    for (final r in rows) {
+      final u = Uri.tryParse('${r['url'] ?? ''}');
+      if (u == null || u.scheme != 'https' || u.host != 'shopgoodwill.com' || u.userInfo.isNotEmpty || u.hasPort || !RegExp(r'^/item/[0-9]+$').hasMatch(u.path)) continue;
+      final deal = byId.putIfAbsent(u.path, () => Deal(r));
+      final c = DateTime.tryParse('${r['captured_utc'] ?? ''}');
+      final p = r['price_value'] is num ? (r['price_value'] as num).toDouble() : parsePrice('${r['price'] ?? ''}');
+      if (c != null && (deal.captured == null || !c.isBefore(deal.captured!))) deal.row = r;
+      if (c != null && p != null && (deal.seen.isEmpty || deal.seen.last.$1 != c)) deal.seen.add((c, p));
     }
     for (final x in byId.values) {
       x.seen.sort((a, b) => a.$1.compareTo(b.$1));
+      for (var i = x.seen.length - 1; i > 0; i--) {
+        if (x.seen[i].$1 == x.seen[i - 1].$1) x.seen.removeAt(i);
+      }
     }
     return byId.values.toList();
   }

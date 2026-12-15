@@ -169,4 +169,4 @@ This file contains active and near-term tasks only. Read it with the required do
 - [ ] Confirm trackpad scrolling and zoom on Wilson's Windows laptop from its log and his use.
 - [x] Desktop size setting and smaller default; Terminal keyboard focus after sign-in (Wilson 2026-12-14).
 
-- [ ] T402 Keep the open desktop current and preserve usable windows across display changes.
+- [x] T402 Refresh System and the tray, keep scaled windows reachable and sort current or saved Goodwill results without SSH.
