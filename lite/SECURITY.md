@@ -144,7 +144,7 @@ script, and sends nothing but page loads. The category is picked from
 the site's own menu (cached in `goodwill/categories.json`) and checked
 against a plain slug pattern before it is put in a URL. Results are written only to `goodwill/results/` in the shared folder;
 links from them open only as `https://shopgoodwill.com/item/<number>`. Deal
-Sorter only reads those results and `goodwill/wants.json`; it never bids or
+Sorter combines current listings and synced results locally. It saves preferences to `goodwill/wants.json` when a folder is available and never bids or
 buys. No SSH: SSH is only for the Terminal and Files.
 
 ## Known limits

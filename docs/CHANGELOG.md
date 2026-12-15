@@ -427,3 +427,9 @@ This file records completed user-visible, operational, architectural, packaging,
 - The room waits until you leave the startup desktop to draw. Moving equipment reuses the same 16 MiB texture atlas. Changes to rack slots and fractional positions refresh the mesh.
 - Goodwill Auctions opens the guitar category directly by default, waits for listing cards, shows progress and builds visible rows on demand. Loading another result set clears the previous selection.
 - Android releases failed installer sessions and retires stale inactive sessions for this app before retrying an update.
+
+## T402 · Desktop and Deal Sorter
+
+- System and the tray follow new, missing and stale reports while the desktop stays open. Window controls and menus stay reachable after changing display size, and clock ticks no longer rebuild every window.
+- Deal Sorter runs on this device. It includes unsaved results from the open Goodwill window and refreshes when brought forward with Sort deals. It shows all current listings before you add wants. Empty filters no longer copy unrelated results, and invalid price limits prompt for correction.
+- When every saved auction appears to have ended, Deal Sorter explains what happened and offers a button to open Goodwill Auctions.

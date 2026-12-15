@@ -381,6 +381,61 @@ void main() {
     expect(squier.leftAt(now), '3h 0m');
   });
 
+  Future<void> waitForDeals(WidgetTester tester, SorterViewState sorter) async {
+    for (var i = 0; i < 100 && sorter.loading != null; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
+    expect(sorter.loading, isNull);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('Sort deals follows unsaved results when reopened, without a host or SSH', (tester) async {
+    await boot(tester, const Size(360, 740), 2, open: ['auctions']);
+    final desk = tester.state<DeskState>(find.byType(RetroDesk));
+    final auctions = tester.state<AuctionsViewState>(find.byType(AuctionsView));
+    Future<void> sort(int id) async {
+      auctions.show([Listing({'title': 'Bass $id', 'url': 'https://shopgoodwill.com/item/$id'})], file: 'unsaved');
+      await tester.pump();
+      await tester.tap(find.text('Sort deals'));
+      await tester.pumpAndSettle();
+      final sorter = tester.state<SorterViewState>(find.byType(SorterView));
+      await waitForDeals(tester, sorter);
+      expect(sorter.shown.single.title, 'Bass $id');
+      expect(sorter.shown.single.bids, isNull);
+      expect(find.text('Connect'), findsNothing);
+    }
+    await sort(1);
+    desk.minimize(desk.active!);
+    await tester.pump();
+    await sort(2);
+    expect(desk.windows.where((w) => w.app.id == 'sorter'), hasLength(1));
+    await tester.tap(find.text('Matches'));
+    await tester.pump();
+    await tester.tap(find.text('Copy for ChatGPT'));
+    await tester.pump();
+    expect(find.textContaining('No listings in this view'), findsOneWidget);
+  });
+
+  testWidgets('expired deals explain the empty view and lead back to Auctions', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('expired-deals');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    saveResults(dir.path, 'guitars-basses', [
+      for (var i = 1; i <= 2; i++)
+        {'title': 'Old guitar $i', 'url': 'https://shopgoodwill.com/item/$i', 'ends_approx_utc': '2020-12-14T00:00:00Z'},
+    ]);
+    await boot(tester, const Size(360, 740), 2, h: host(folder: dir.path), open: ['sorter']);
+    final sorter = tester.state<SorterViewState>(find.byType(SorterView));
+    await waitForDeals(tester, sorter);
+    expect(sorter.all, hasLength(2), reason: sorter.note);
+    expect(find.textContaining('All 2 saved listings appear to have ended'), findsWidgets, reason: sorter.note);
+    await tester.tap(find.text('Open Goodwill Auctions'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AuctionsView), findsOneWidget);
+    expect(find.text('Run scrape'), findsOneWidget);
+    expect(find.text('Connect'), findsNothing);
+  });
+
   testWidgets('Deal Sorter opens on the synced results, no SSH', (tester) async {
     final dir = Directory.systemTemp.createTempSync('deals');
     addTearDown(() => dir.deleteSync(recursive: true));
@@ -393,15 +448,24 @@ void main() {
     await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['sorter']);
     await tester.pump();
     final st = tester.state<SorterViewState>(find.byType(SorterView));
+    await waitForDeals(tester, st);
+    expect(st.shown.single.title, 'Fender Squier bass');
     expect(find.text('Connect'), findsNothing);
     expect(st.all, hasLength(1));
     await tester.tap(find.text('Wants...').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText).first, 'squier');
+    await tester.enterText(find.byType(EditableText).at(1), '3..5');
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.text('Enter a valid maximum price.'), findsOneWidget);
+    expect(DealBook(dir.path).wants(), isEmpty);
+    await tester.enterText(find.byType(EditableText).at(1), r'$40');
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
     expect(find.text('Connect'), findsNothing);
     expect(DealBook(dir.path).wants().single.words, 'squier');
+    expect(DealBook(dir.path).wants().single.max, 40);
     st.show(DealView.matches);
     await tester.pump();
     expect(st.shown.single.title, 'Fender Squier bass');

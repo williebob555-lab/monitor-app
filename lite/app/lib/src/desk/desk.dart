@@ -48,7 +48,25 @@ class DeskPage extends StatelessWidget {
             if (InventoryScope.maybeOf(context) case final state?) inventoryDeskApp(state),
           ],
           machine: host.computer,
-          trayLevel: switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, Level.inactive => W.shadow, null => null },
+          tray: host.watch((context) {
+            final status = host.status;
+            final level = host.state == null ? host.level : status?.level;
+            final colour = switch (level) {
+              Level.fault => W.fault,
+              Level.warn => W.warn,
+              Level.ok when status?.fresh != false => W.ok,
+              _ => W.shadow,
+            };
+            return Semantics(
+              label: '${host.computer}: ${status?.title ?? level?.name ?? 'No report'}',
+              child: Container(
+                key: const ValueKey('desk-status'),
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: colour, border: Border.all(color: W.dark)),
+              ),
+            );
+          }),
           onShutDown: () => Navigator.of(context).pop(),
           startOpen: startOpen,
           pixelScale: int.tryParse(settings.get('pixelScale', '')),

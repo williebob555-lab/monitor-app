@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,6 +8,7 @@ import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../remote/session.dart';
+import '../state.dart';
 import '../remote/terminal.dart';
 import '../room/up_close.dart';
 import 'browser.dart';
@@ -27,6 +27,8 @@ import 'retro.dart';
 class DeskHost {
   DeskHost({
     required this.computer,
+    this.state,
+    this.deviceId,
     this.report,
     this.readouts = const [],
     this.level,
@@ -48,6 +50,19 @@ class DeskHost {
   });
 
   final String computer;
+
+  // Keep the identity chosen when the desktop opened. A newly active
+  // installation must not silently replace this session's computer.
+  final AppState? state;
+  final String? deviceId;
+  DeviceStatus? get status => deviceId == null ? null : state?.statusOf(deviceId!);
+
+  Widget watch(WidgetBuilder builder) {
+    final source = state;
+    return source == null
+        ? Builder(builder: builder)
+        : ListenableBuilder(listenable: source, builder: (context, _) => builder(context));
+  }
   final Report? report;
   final List<Readout> readouts;
   final Level? level;
@@ -115,9 +130,7 @@ class DeskSettings {
 
 }
 
-/// The desktop's one sign-in to the computer, shared by Terminal, Files,
-/// Goodwill and Deal Sorter. Asked once in a desktop-style box (no
-/// biometrics, Wilson has none), then reused until the desktop shuts down.
+/// Terminal and Files share a sign-in until the desktop closes.
 class DeskLink {
   DeskLink(this.host);
   final DeskHost host;
@@ -229,28 +242,7 @@ class DeskLink {
     return _client!;
   }
 
-  /// Runs [command] on the computer, giving each output line to [line];
-  /// returns the exit code.
-  Future<int?> run(DeskState desk, String command, {void Function(String)? line}) async {
-    final c = await client(desk);
-    final s = await c.execute(command);
-    final done = <Future>[];
-    for (final stream in [s.stdout, s.stderr]) {
-      done.add(stream.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).forEach((l) => line?.call(l)));
-    }
-    await Future.wait(done);
-    await s.done;
-    return s.exitCode;
-  }
-
-  /// Runs [command] and gives back everything it printed.
-  Future<(int?, String)> output(DeskState desk, String command) async {
-    final b = StringBuffer();
-    final code = await run(desk, command, line: (l) => b.writeln(l));
-    return (code, b.toString());
-  }
 }
-
 
 /// The desktop's programs, in Start menu order.
 List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
@@ -356,7 +348,7 @@ class _Toolbar extends StatelessWidget {
         const Groove(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-          child: Row(children: [
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
             for (final (icon, label, on) in items)
               RButton(
                 flat: true,
@@ -369,7 +361,7 @@ class _Toolbar extends StatelessWidget {
                   RText(label, color: on == null ? W.shadow : W.dark),
                 ]),
               ),
-          ]),
+          ])),
         ),
         const Groove(),
       ]);
@@ -401,10 +393,18 @@ class _SystemView extends StatelessWidget {
   const _SystemView(this.host);
   final DeskHost host;
   @override
-  Widget build(BuildContext context) {
-    final r = host.report;
+  Widget build(BuildContext context) => host.watch(_readings);
+
+  Widget _readings(BuildContext context) {
+    final status = host.status;
+    final r = host.state == null ? host.report : status?.report;
+    final level = host.state == null ? host.level : status?.level;
+    final stale = status != null && !status.fresh;
+    final readings = host.state == null
+        ? host.readouts
+        : r == null ? const <Readout>[] : readoutsOf(r, host.state!.names);
     final age = r == null ? null : DateTime.now().toUtc().difference(r.time);
-    final colour = switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.lcdOn, _ => W.shadow };
+    final colour = switch (level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.lcdOn, _ => W.shadow };
     return Padding(
       padding: const EdgeInsets.all(6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -414,11 +414,11 @@ class _SystemView extends StatelessWidget {
           fill: W.lcd,
           padding: const EdgeInsets.all(5),
           child: Row(children: [
-            Lcd(r?.cpuPct == null ? '---' : r!.cpuPct!.round().toString().padLeft(3), colour: colour),
+            Lcd(stale || r?.cpuPct == null ? '---' : r!.cpuPct!.round().toString().padLeft(3), colour: colour),
             const SizedBox(width: 6),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               RText('CPU %', color: colour),
-              RText(switch (host.level) { Level.fault => 'PROBLEM', Level.warn => 'ATTENTION', Level.ok => 'ALL GOOD', _ => 'NOT REPORTING' }, color: colour),
+              RText(stale ? 'STALE REPORT' : switch (level) { Level.fault => 'PROBLEM', Level.warn => 'ATTENTION', Level.ok => 'ALL GOOD', _ => 'NOT REPORTING' }, color: colour),
             ]),
           ]),
         ),
@@ -427,23 +427,29 @@ class _SystemView extends StatelessWidget {
           child: RField(
             child: RScroll(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final x in host.readouts)
+                if (status != null && (stale || level != Level.ok))
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: RText('${status.title}. ${status.detail}', maxLines: null),
+                  ),
+                if (stale) const RText('Last reported values'),
+                for (final x in readings)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Row(children: [
-                      Container(width: 6, height: 6, color: switch (x.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, _ => W.shadow }),
+                      Container(width: 6, height: 6, color: stale ? W.shadow : switch (x.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, _ => W.shadow }),
                       const SizedBox(width: 5),
                       SizedBox(width: 80, child: RText(x.label)),
                       Expanded(child: RText('${x.estimated ? '~' : ''}${x.value}', bold: true)),
                     ]),
                   ),
-                if (host.readouts.isEmpty) const Padding(padding: EdgeInsets.all(4), child: RText('No readings from this computer yet.', maxLines: null)),
+                if (readings.isEmpty) const Padding(padding: EdgeInsets.all(4), child: RText('No readings from this computer yet.', maxLines: null)),
               ]),
             ),
           ),
         ),
         const SizedBox(height: 4),
-        RText(r == null ? 'No report file.' : 'Report written ${age!.inMinutes < 1 ? 'just now' : '${age.inMinutes} min ago'}${r.os == null ? '' : ' by ${r.os}'}', color: W.dark),
+        RText(r == null ? 'No report file.' : 'Report written ${age!.isNegative ? 'in the future' : age.inMinutes < 1 ? 'just now' : '${age.inMinutes} min ago'}${r.os == null ? '' : ' by ${r.os}'}', color: W.dark),
       ]),
     );
   }
@@ -852,7 +858,10 @@ class AuctionsViewState extends State<AuctionsView> {
         (DeskIcon.auctions, 'Run scrape', running ? null : runScrape),
         (DeskIcon.shutdown, 'Stop', running && _scraper != null ? stopScrape : null),
         (DeskIcon.folder, 'Latest', running ? null : loadLatest),
-        (DeskIcon.sorter, 'Sort deals', items.isEmpty ? null : () => widget.desk.open('sorter')),
+        (DeskIcon.sorter, 'Sort deals', items.isEmpty ? null : () {
+          final win = widget.desk.open('sorter');
+          (win?.data['view'] as SorterViewState?)?.refresh();
+        }),
         (DeskIcon.network, 'Open item', selected == null || items[selected!].page == null ? null : () => _openItem(items[selected!])),
       ]),
       Padding(
@@ -966,38 +975,72 @@ class SorterViewState extends State<SorterView> {
     });
   }
 
-  /// Reads the results and wants again and re-sorts.
-  void refresh() {
-    final b = _book;
-    if (b == null) {
-      setState(() => note = 'No shared Monitor folder on this device.');
-      return;
+  Future<void>? loading;
+  int _generation = 0;
+
+  Future<void> refresh() => loading = _refresh(++_generation);
+
+  Future<void> _refresh(int generation) async {
+    final open = widget.desk.windows.where((w) => w.app.id == 'auctions').firstOrNull?.data['items'];
+    final current = <Map<String, Object?>>[if (open is List<Listing>) for (final x in open) x.j];
+    setState(() => note = 'Reading listings...');
+    try {
+      final results = await DealBook.read(widget.host.folder, current);
+      if (!mounted || generation != _generation) return;
+      all = results;
+      wants = _book?.wants() ?? wants;
+      show(view == DealView.matches && wants.isEmpty ? DealView.all : view);
+    } catch (e) {
+      if (mounted && generation == _generation) setState(() => note = 'Could not read listings: $e');
+    } finally {
+      if (generation == _generation) loading = null;
     }
-    all = b.load();
-    wants = b.wants();
-    show(view);
   }
 
   void show(DealView v) => setState(() {
         view = v;
         widget.win.data['dealView'] = v;
         selected = null;
-        shown = sortDeals(all, v, wants, now());
-        note = all.isEmpty
-            ? 'No Goodwill results yet. Run a scrape in Goodwill Auctions.'
-            : v == DealView.matches && wants.isEmpty
-                ? 'Add what you are looking for with Wants.'
-                : '${shown.length} of ${all.length} listings';
+        final t = now();
+        shown = sortDeals(all, v, wants, t);
+        if (all.isEmpty) {
+          note = 'No saved listings yet. Choose Run scrape in Goodwill Auctions.';
+        } else if (shown.isNotEmpty) {
+          note = '${shown.length} of ${all.length} listings';
+        } else if (all.every((d) => d.ends?.isAfter(t) == false)) {
+          note = 'All ${all.length} saved listings appear to have ended. Run a new scrape for current listings.';
+        } else if (v == DealView.matches && wants.isEmpty) {
+          note = 'Add what you are looking for with Wants.';
+        } else {
+          note = 'No active listings match this view. Choose All to see other listings.';
+        }
       });
 
   /// Shows, adds and removes wants (`goodwill/wants.json`, synced).
   Future<void> editWants() async {
     final b = _book;
-    if (b == null) return;
     final words = TextEditingController(), max = TextEditingController(), not = TextEditingController();
-    var list = [...wants];
+    final list = [...wants];
+    String? validation;
+    bool addWant(StateSetter update) {
+      final term = words.text.trim();
+      final amount = max.text.trim().replaceFirst(RegExp(r'^\$\s*'), '');
+      final limit = double.tryParse(amount);
+      if (term.isEmpty || (amount.isNotEmpty && (limit == null || !limit.isFinite || limit < 0))) {
+        update(() => validation = term.isEmpty ? 'Enter words to match.' : 'Enter a valid maximum price.');
+        return false;
+      }
+      update(() {
+        list.add(Want(term, max: limit, not: not.text.trim()));
+        validation = null;
+        words.clear();
+        max.clear();
+        not.clear();
+      });
+      return true;
+    }
     final save = await widget.desk.dialog<bool>(
-      'Wants',
+      b == null ? 'Wants (this window only)' : 'Wants',
       (done) => StatefulBuilder(
         builder: (context, set) => Padding(
           padding: const EdgeInsets.all(10),
@@ -1034,18 +1077,14 @@ class SorterViewState extends State<SorterView> {
                 Expanded(child: RTextBox(not)),
               ]),
               const SizedBox(height: 6),
+              if (validation != null) RText(validation!, color: W.fault),
               Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-                RButton.text('Add', onPressed: () {
-                  if (words.text.trim().isEmpty) return;
-                  set(() {
-                    list.add(Want(words.text.trim(), max: double.tryParse(max.text.replaceAll(RegExp(r'[^0-9.]'), '')), not: not.text.trim()));
-                    words.clear();
-                    max.clear();
-                    not.clear();
-                  });
-                }),
+                RButton.text('Add', onPressed: () => addWant(set)),
                 const SizedBox(width: 6),
-                RButton.text('Save', bold: true, onPressed: () => done(true)),
+                RButton.text('Save', bold: true, onPressed: () {
+                  if ([words, max, not].any((c) => c.text.trim().isNotEmpty) && !addWant(set)) return;
+                  done(true);
+                }),
                 const SizedBox(width: 6),
                 RButton.text('Cancel', onPressed: () => done(false)),
               ]),
@@ -1054,11 +1093,12 @@ class SorterViewState extends State<SorterView> {
         ),
       ),
     );
+    for (final field in [words, max, not]) {
+      field.dispose();
+    }
     if (save != true || !mounted) return;
-    // Words typed but not added yet count too.
-    if (words.text.trim().isNotEmpty) list.add(Want(words.text.trim(), max: double.tryParse(max.text.replaceAll(RegExp(r'[^0-9.]'), '')), not: not.text.trim()));
     try {
-      b.saveWants(list);
+      b?.saveWants(list);
     } catch (e) {
       setState(() => note = 'Could not save wants: $e');
       return;
@@ -1070,13 +1110,15 @@ class SorterViewState extends State<SorterView> {
   /// Copies the listings on screen with a review prompt, for pasting into
   /// ChatGPT.
   Future<void> copyForChatGpt() async {
-    if (all.isEmpty) refresh();
-    final list = [for (final d in (shown.isEmpty ? sortDeals(all, DealView.all, wants, now()) : shown).take(200)) Listing(d.row)];
+    if (loading != null) await loading;
+    if (!mounted || loading != null) return;
+    final list = [for (final d in shown.take(200)) Listing(d.row)];
     if (list.isEmpty) {
-      await widget.desk.message('Copy for ChatGPT', 'No Goodwill results yet. Run a scrape in Goodwill Auctions first.', icon: DeskIcon.auctions);
+      await widget.desk.message('Copy for ChatGPT', 'No listings in this view. Try All or run a scrape.', icon: DeskIcon.auctions);
       return;
     }
     await Clipboard.setData(ClipboardData(text: chatGptPrompt(list, category: view.label)));
+    if (!mounted) return;
     setState(() => note = 'Copied ${list.length} listings for ChatGPT');
     final r = await widget.desk.message('Copy for ChatGPT', '${list.length} listings and a review prompt are on the clipboard. Paste them into ChatGPT with your budget and what you need.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
     if (r == 'Open ChatGPT') await browse(widget.desk, Uri.https('chatgpt.com', '/'), external: launchBrowser);
@@ -1086,7 +1128,7 @@ class SorterViewState extends State<SorterView> {
     final u = Listing(d.row).page;
     if (u == null) return;
     final trend = d.seen.length < 2 ? '' : '\nSeen ${d.seen.length} times: \$${d.seen.first.$2.toStringAsFixed(2)} -> \$${d.seen.last.$2.toStringAsFixed(2)}';
-    final r = await widget.desk.message('Open item', '${d.title}\n${d.priceText} · ${d.bids} bids · ${d.leftAt(now())} left$trend\n\nOpen it in your browser?', icon: DeskIcon.sorter, buttons: const ['Open', 'Cancel']);
+    final r = await widget.desk.message('Open item', '${d.title}\n${d.priceText} · ${d.bids ?? '?'} bids · ${d.leftAt(now())} left$trend\n\nOpen it in your browser?', icon: DeskIcon.sorter, buttons: const ['Open', 'Cancel']);
     if (r == 'Open') await browse(widget.desk, u, external: launchBrowser);
   }
 
@@ -1117,7 +1159,14 @@ class SorterViewState extends State<SorterView> {
           child: RField(
             padding: EdgeInsets.zero,
             child: shown.isEmpty
-                ? Padding(padding: const EdgeInsets.all(6), child: RText(note, maxLines: null))
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      RText(note, maxLines: null),
+                      const SizedBox(height: 8),
+                      RButton.text('Open Goodwill Auctions', width: 155, onPressed: () => widget.desk.open('auctions')),
+                    ]),
+                  )
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [Expanded(child: head('Title', null)), head('Price', 56), head('Bids', 34), head('Left', 56)]),
                     Expanded(
@@ -1139,7 +1188,7 @@ class SorterViewState extends State<SorterView> {
                                 const SizedBox(width: 3),
                                 Expanded(child: RText(d.title, color: c, bold: match)),
                                 SizedBox(width: 56, child: RText(d.rise > 0 ? '${d.priceText}^' : d.priceText, color: c, bold: d.buyNow)),
-                                SizedBox(width: 34, child: RText('${d.bids}', color: c)),
+                                SizedBox(width: 34, child: RText('${d.bids ?? '?'}', color: c)),
                                 SizedBox(width: 42, child: RText(d.leftAt(t), color: c)),
                               ]),
                             ),
