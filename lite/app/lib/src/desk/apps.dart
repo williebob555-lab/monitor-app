@@ -287,7 +287,7 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
             null,
             DeskMenuItem('Wants...', () => (w.data['view'] as SorterViewState?)?.editWants()),
             DeskMenuItem('Refresh', () => (w.data['view'] as SorterViewState?)?.refresh()),
-            DeskMenuItem('Copy listings for ChatGPT', () => (w.data['view'] as SorterViewState?)?.copyForChatGpt()),
+            DeskMenuItem('Copy', () => (w.data['view'] as SorterViewState?)?.copyListings()),
           ]),
         ],
       ),
@@ -835,6 +835,10 @@ class AuctionsViewState extends State<AuctionsView> {
       widget.host.log?.call('goodwill: ${rows.length} listings from ${match.slug}, saved as $name');
       widget.win.data['items'] = list;
       if (mounted) show(list, file: name);
+      // An open Deal Sorter picks the new scrape up at once.
+      for (final w in widget.desk.windows.where((w) => w.app.id == 'sorter')) {
+        (w.data['view'] as SorterViewState?)?.refresh();
+      }
     } catch (e) {
       widget.host.log?.call('goodwill: scrape failed: $e');
       if (mounted) {
@@ -955,8 +959,12 @@ class SorterView extends StatefulWidget {
 class SorterViewState extends State<SorterView> {
   List<Deal> all = [], shown = [];
   List<Want> wants = [];
-  DealView view = DealView.matches;
+  DealView view = DealView.best;
   String note = 'Ready';
+
+  /// Every saved scrape, or (default) only the newest one.
+  bool allSaved = false;
+  String? newest;
   int? selected;
 
   /// The clock (tests replace it).
@@ -970,6 +978,7 @@ class SorterViewState extends State<SorterView> {
     widget.win.data['view'] = this;
     final v = widget.win.data['dealView'];
     if (v is DealView) view = v;
+    allSaved = widget.win.data['allSaved'] == true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) refresh();
     });
@@ -989,7 +998,7 @@ class SorterViewState extends State<SorterView> {
       if (!mounted || generation != _generation) return;
       all = results;
       wants = _book?.wants() ?? wants;
-      show(view == DealView.matches && wants.isEmpty ? DealView.all : view);
+      show(view == DealView.best && wants.isEmpty ? DealView.all : view);
     } catch (e) {
       if (mounted && generation == _generation) setState(() => note = 'Could not read listings: $e');
     } finally {
@@ -1002,19 +1011,27 @@ class SorterViewState extends State<SorterView> {
         widget.win.data['dealView'] = v;
         selected = null;
         final t = now();
-        shown = sortDeals(all, v, wants, t);
+        newest = newestSet(all);
+        final scope = allSaved || newest == null ? all : [for (final d in all) if (d.sets.contains(newest)) d];
+        shown = sortDeals(scope, v, wants, t, pool: all);
         if (all.isEmpty) {
           note = 'No saved listings yet. Choose Run scrape in Goodwill Auctions.';
         } else if (shown.isNotEmpty) {
-          note = '${shown.length} of ${all.length} listings';
+          note = '${shown.length} of ${scope.length} listings${allSaved || newest == null ? ' in all saved scrapes' : ' from ${setLabel(newest!)}'}';
         } else if (all.every((d) => d.ends?.isAfter(t) == false)) {
           note = 'All ${all.length} saved listings appear to have ended. Run a new scrape for current listings.';
-        } else if (v == DealView.matches && wants.isEmpty) {
-          note = 'Add what you are looking for with Wants.';
+        } else if (v == DealView.best && wants.isEmpty) {
+          note = 'Add what you are looking for with Wants, and Best for me ranks the listings against it.';
         } else {
           note = 'No active listings match this view. Choose All to see other listings.';
         }
       });
+
+  void scope(bool everything) {
+    allSaved = everything;
+    widget.win.data['allSaved'] = everything;
+    show(view);
+  }
 
   /// Shows, adds and removes wants (`goodwill/wants.json`, synced).
   Future<void> editWants() async {
@@ -1047,7 +1064,7 @@ class SorterViewState extends State<SorterView> {
           child: SizedBox(
             width: 300,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const RText('Listings whose title has all the words, none of the "not" words, and a price at or under the most.', maxLines: null),
+              const RText('What you are looking for. Best for me ranks listings by how many of the words the title has, price under your most, price against similar listings, bids and time left. "Not" words leave a listing out.', maxLines: null),
               const SizedBox(height: 6),
               RField(
                 padding: const EdgeInsets.all(3),
@@ -1104,23 +1121,23 @@ class SorterViewState extends State<SorterView> {
       return;
     }
     wants = list;
-    show(view == DealView.matches || list.isEmpty ? view : DealView.matches);
+    show(view == DealView.best || list.isEmpty ? view : DealView.best);
   }
 
   /// Copies the listings on screen with a review prompt, for pasting into
   /// ChatGPT.
-  Future<void> copyForChatGpt() async {
+  Future<void> copyListings() async {
     if (loading != null) await loading;
     if (!mounted || loading != null) return;
     final list = [for (final d in shown.take(200)) Listing(d.row)];
     if (list.isEmpty) {
-      await widget.desk.message('Copy for ChatGPT', 'No listings in this view. Try All or run a scrape.', icon: DeskIcon.auctions);
+      await widget.desk.message('Copy', 'No listings in this view. Try All or run a scrape.', icon: DeskIcon.auctions);
       return;
     }
     await Clipboard.setData(ClipboardData(text: chatGptPrompt(list, category: view.label)));
     if (!mounted) return;
-    setState(() => note = 'Copied ${list.length} listings for ChatGPT');
-    final r = await widget.desk.message('Copy for ChatGPT', '${list.length} listings and a review prompt are on the clipboard. Paste them into ChatGPT with your budget and what you need.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
+    setState(() => note = 'Copied ${list.length} listings');
+    final r = await widget.desk.message('Copy', '${list.length} listings and a review prompt are on the clipboard.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
     if (r == 'Open ChatGPT') await browse(widget.desk, Uri.https('chatgpt.com', '/'), external: launchBrowser);
   }
 
@@ -1128,29 +1145,33 @@ class SorterViewState extends State<SorterView> {
     final u = Listing(d.row).page;
     if (u == null) return;
     final trend = d.seen.length < 2 ? '' : '\nSeen ${d.seen.length} times: \$${d.seen.first.$2.toStringAsFixed(2)} -> \$${d.seen.last.$2.toStringAsFixed(2)}';
-    final r = await widget.desk.message('Open item', '${d.title}\n${d.priceText} · ${d.bids ?? '?'} bids · ${d.leftAt(now())} left$trend\n\nOpen it in your browser?', icon: DeskIcon.sorter, buttons: const ['Open', 'Cancel']);
+    final fit = d.score > 0 ? '\nScore ${d.score}: ${d.why}' : '';
+    final r = await widget.desk.message('Open item', '${d.title}\n${d.priceText} · ${d.bids ?? '?'} bids · ${d.leftAt(now())} left$trend$fit\n\nOpen it in your browser?', icon: DeskIcon.sorter, buttons: const ['Open', 'Cancel']);
     if (r == 'Open') await browse(widget.desk, u, external: launchBrowser);
   }
 
   @override
   Widget build(BuildContext context) {
     final t = now();
+    final ranked = view == DealView.best && wants.isNotEmpty;
     Widget head(String s, double? w) => SizedBox(width: w, height: 16, child: Bevelled(bevel: Bevel.raised, padding: const EdgeInsets.only(left: 3, top: 1), child: RText(s)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Toolbar([
-        for (final v in DealView.values) (v == DealView.matches ? DeskIcon.sorter : v == DealView.all ? DeskIcon.folder : DeskIcon.auctions, v.label, v == view ? null : () => show(v)),
+        for (final v in DealView.values) (v == DealView.best ? DeskIcon.sorter : v == DealView.all ? DeskIcon.folder : DeskIcon.auctions, v.label, v == view ? null : () => show(v)),
       ]),
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 3, 4, 0),
-        child: Row(children: [
+        child: Wrap(spacing: 4, runSpacing: 3, children: [
           RButton.text('Wants...', onPressed: editWants),
-          const SizedBox(width: 4),
           RButton.text('Refresh', onPressed: refresh),
-          const SizedBox(width: 4),
-          RButton.text('Copy for ChatGPT', width: 112, onPressed: copyForChatGpt),
-          const SizedBox(width: 6),
-          Expanded(child: RText(wants.isEmpty ? 'No wants yet' : 'Wants: ${wants.map((w) => w.words).join(', ')}', color: W.shadow)),
+          RButton.text('Copy', onPressed: copyListings),
+          RButton.text('Newest scrape', width: 92, onPressed: allSaved ? () => scope(false) : null),
+          RButton.text('All saved', onPressed: allSaved ? null : () => scope(true)),
         ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 3, 4, 0),
+        child: RText(wants.isEmpty ? 'No wants yet' : 'Wants: ${wants.join('; ')}', color: W.shadow),
       ),
       const SizedBox(height: 4),
       Expanded(
@@ -1168,7 +1189,7 @@ class SorterViewState extends State<SorterView> {
                     ]),
                   )
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    Row(children: [Expanded(child: head('Title', null)), head('Price', 56), head('Bids', 34), head('Left', 56)]),
+                    Row(children: [if (ranked) head('Score', 40), Expanded(child: head('Title', null)), head('Price', 56), head('Bids', 34), head('Left', 56)]),
                     Expanded(
                       child: ListView.builder(
                         key: ObjectKey(shown),
@@ -1186,6 +1207,7 @@ class SorterViewState extends State<SorterView> {
                               padding: const EdgeInsets.symmetric(vertical: 1),
                               child: Row(children: [
                                 const SizedBox(width: 3),
+                                if (ranked) SizedBox(width: 37, child: RText('${d.score}', color: c, bold: true)),
                                 Expanded(child: RText(d.title, color: c, bold: match)),
                                 SizedBox(width: 56, child: RText(d.rise > 0 ? '${d.priceText}^' : d.priceText, color: c, bold: d.buyNow)),
                                 SizedBox(width: 34, child: RText('${d.bids ?? '?'}', color: c)),

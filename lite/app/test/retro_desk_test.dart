@@ -373,12 +373,40 @@ void main() {
     book.saveWants(const [Want('bass', max: 40, not: 'parts')]);
     final wants = book.wants();
     expect(wants.single.toString(), 'bass, up to \$40, not parts');
-    expect(sortDeals(all, DealView.matches, wants, now).map((d) => d.id), ['1']);
+    expect(sortDeals(all, DealView.best, wants, now).map((d) => d.id), ['1']);
     expect(sortDeals(all, DealView.endingSoon, wants, now).map((d) => d.id), ['3', '1']);
     expect(sortDeals(all, DealView.cheapest, wants, now).map((d) => d.id), ['3', '2', '1']);
     expect(sortDeals(all, DealView.rising, wants, now).map((d) => d.id), ['1']);
     expect(sortDeals(all, DealView.all, wants, now).map((d) => d.id), isNot(contains('4')));
     expect(squier.leftAt(now), '3h 0m');
+  });
+
+  test('Best for me ranks by the wants: words, price, typical price, bids, time', () {
+    final now = DateTime.utc(2026, 12, 15, 16);
+    Deal deal(int id, String title, double price, {int bids = 0, int hours = 10, String set = 'amplifiers-effects-20261215-105244'}) {
+      final d = Deal({'item_id': '$id', 'title': title, 'price_value': price, 'bids': '$bids', 'ends_approx_utc': now.add(Duration(hours: hours)).toIso8601String()});
+      d.sets.add(set);
+      return d;
+    }
+    final all = [
+      deal(1, 'Fender Frontman 10G Guitar Amplifier', 10),
+      deal(2, 'Fender Frontman 15G Amplifier', 30, bids: 12),
+      deal(3, 'Fender Mustang Amplifier for parts', 5),
+      deal(4, 'Boss DS-1 Distortion Pedal', 20),
+      deal(5, 'Fender Champion 100 Amplifier', 90),
+      deal(6, 'Peavey Amplifier', 8),
+      deal(7, 'Fender Rumble 15 Bass Amp', 12, set: 'computers-20261214-112936'),
+    ];
+    const wants = [Want('fender amp', max: 60, not: 'parts')];
+    final ranked = rankDeals(all, wants, now);
+    // "amp" finds "Amplifier"; parts, over-the-most and non-Fender are out.
+    expect(ranked.map((d) => d.id), ['1', '7', '2']);
+    expect(ranked.first.score, greaterThan(ranked.last.score));
+    expect(ranked.first.why, contains('2 of 2 words'));
+    expect(ranked.first.why, contains('typical'));
+    expect(rankDeals(all, const [], now), isEmpty);
+    expect(newestSet(all), 'amplifiers-effects-20261215-105244');
+    expect(setLabel('amplifiers-effects-20261215-105244'), 'amplifiers-effects, 15 Dec 10:52');
   });
 
   Future<void> waitForDeals(WidgetTester tester, SorterViewState sorter) async {
@@ -410,9 +438,9 @@ void main() {
     await tester.pump();
     await sort(2);
     expect(desk.windows.where((w) => w.app.id == 'sorter'), hasLength(1));
-    await tester.tap(find.text('Matches'));
+    await tester.tap(find.text('Best for me'));
     await tester.pump();
-    await tester.tap(find.text('Copy for ChatGPT'));
+    await tester.tap(find.text('Copy'));
     await tester.pump();
     expect(find.textContaining('No listings in this view'), findsOneWidget);
   });
@@ -445,13 +473,24 @@ void main() {
       ..writeAsStringSync(jsonEncode([
         {'item_id': '1', 'title': 'Fender Squier bass', 'price': r'$35.00', 'price_value': 35.0, 'bids': '3', 'url': 'https://shopgoodwill.com/item/1', 'captured_utc': DateTime.now().toUtc().toIso8601String(), 'ends_approx_utc': ends},
       ]));
+    // An older scrape whose listings haven't ended: only shown under All saved.
+    File('${dir.path}/goodwill/results/computers-20261213-090000.json').writeAsStringSync(jsonEncode([
+      {'item_id': '9', 'title': 'Dell OptiPlex', 'price': r'$20.00', 'price_value': 20.0, 'url': 'https://shopgoodwill.com/item/9', 'captured_utc': '2026-12-13T14:00:00Z', 'ends_approx_utc': ends},
+    ]));
     await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['sorter']);
     await tester.pump();
     final st = tester.state<SorterViewState>(find.byType(SorterView));
     await waitForDeals(tester, st);
     expect(st.shown.single.title, 'Fender Squier bass');
+    expect(st.note, contains('from guitars-basses, 14 Dec 11:00'));
     expect(find.text('Connect'), findsNothing);
-    expect(st.all, hasLength(1));
+    expect(st.all, hasLength(2));
+    await tester.tap(find.text('All saved'));
+    await tester.pump();
+    expect(st.shown, hasLength(2));
+    await tester.tap(find.text('Newest scrape'));
+    await tester.pump();
+    expect(st.shown, hasLength(1));
     await tester.tap(find.text('Wants...').last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(EditableText).first, 'squier');
@@ -466,9 +505,10 @@ void main() {
     expect(find.text('Connect'), findsNothing);
     expect(DealBook(dir.path).wants().single.words, 'squier');
     expect(DealBook(dir.path).wants().single.max, 40);
-    st.show(DealView.matches);
-    await tester.pump();
+    expect(st.view, DealView.best);
     expect(st.shown.single.title, 'Fender Squier bass');
+    expect(st.shown.single.score, greaterThan(50));
+    expect(find.text('Score'), findsOneWidget);
     expect(find.text('Fender Squier bass'), findsOneWidget);
     await shot(tester, 'laptop-6-deal-sorter');
   });
