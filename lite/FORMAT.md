@@ -1114,9 +1114,17 @@ engine) writes them here, and every device reads them. No server and no SSH.
   `ends_approx_utc` is capture time plus that (estimated). The same rows as
   the standalone `tools/goodwill-scraper`.
 * Readers open only links of the form `https://shopgoodwill.com/item/<number>`.
+* `goodwill/categories.json`: `{"t", "categories": [{"group", "name",
+  "slug"}]}`, the site's category menu as last read by any device, so the
+  picker needs no page load. Slugs that are not `[a-z0-9-]` are ignored.
+* `goodwill/wants.json`: `{"wants": [{"words", "max"?, "not"?}]}`, Deal
+  Sorter's wants list. Best for me keeps a listing whose title has at least
+  half of the words in `words` (all of one or two; "amp" also finds
+  "amplifier"), none in `not`, and a price no more than a quarter over
+  `max`, and ranks it 0 to 100 (`rankDeals` in `deal_sorter.dart`).
 
-In the app: `goodwill_scrape.dart` (scrape and save) and `GoodwillFiles`
-(read), in `lite/app/lib/src/desk/`.
+In the app: `goodwill_scrape.dart` (scrape and save), `GoodwillFiles`
+(read) and `deal_sorter.dart` (Deal Sorter), in `lite/app/lib/src/desk/`.
 
 ## Optional AI (`ai/`, 2.7.1, roadmap row 37)
 
