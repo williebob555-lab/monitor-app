@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:monitor_lite/src/desk/apps.dart';
 import 'package:monitor_lite/src/desk/browser.dart';
+import 'package:monitor_lite/src/desk/deal_sorter.dart';
 import 'package:monitor_lite/src/desk/desk.dart';
 import 'package:monitor_lite/src/desk/desktop.dart';
 import 'package:monitor_lite/src/desk/goodwill_files.dart';
@@ -256,8 +257,21 @@ void main() {
     await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['auctions']);
     final st = tester.state<AuctionsViewState>(find.byType(AuctionsView));
     st.runScrape();
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(EditableText).first, 'computers-electronics');
+    // The category list is read once (one page load) and kept for every device.
+    for (var i = 0; i < 20 && find.byKey(const ValueKey('category-list')).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(cachedCategories(dir.path).map((c) => c.slug), ['computers']);
+    // A list to pick from, grouped, with a Find box: no guessing slugs.
+    expect(find.text('All ${goodwillGroups.first.$1}'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText).first, 'electronics');
+    await tester.pump();
+    expect(find.text('All ${goodwillGroups.first.$1}'), findsNothing);
+    expect(find.text('Computers'), findsOneWidget);
+    await tester.tap(find.text('All Computers & Electronics'));
+    await tester.pump(const Duration(milliseconds: 350)); // past the double-tap wait
+    expect(find.text('Category: All Computers & Electronics'), findsOneWidget);
+    await shot(tester, 'laptop-5b-pick-category');
     await tester.enterText(find.byType(EditableText).at(1), 'all');
     await tester.tap(find.text('Run'));
     // The fake page answers at once; the waits and 1.5 s pauses are test time.
@@ -267,7 +281,7 @@ void main() {
     expect(st.running, isFalse);
     // No sign-in box: nothing here uses SSH.
     expect(find.text('Connect'), findsNothing);
-    expect(fake.opened.map((u) => '${u.path}${u.hasQuery ? '?${u.query}' : ''}'), ['/categories/computers-electronics', '/categories/computers-electronics?p=2', '/categories/computers-electronics?p=3']);
+    expect(fake.opened.map((u) => '${u.path}${u.hasQuery ? '?${u.query}' : ''}'), ['/home', '/categories/computers-electronics', '/categories/computers-electronics?p=2', '/categories/computers-electronics?p=3']);
     expect(fake.closed, isTrue);
     expect(st.items, hasLength(5)); // 6 cards, one repeated across a page turn
     expect(find.text('Dell OptiPlex 7050 #1-0'), findsOneWidget);
@@ -279,6 +293,120 @@ void main() {
     expect(rows.first['price_value'], 41.0);
     expect(rows.first['category'], 'computers-electronics');
     expect(GoodwillFiles(dir.path).latest()!.$1, saved.last);
+  });
+
+  testWidgets('Stop ends a scrape early and keeps what was read', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('goodwill');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    saveCategories(dir.path, const [GoodwillCategory('Musical Instruments', 'Guitars & Basses', 'guitars-basses')]);
+    final fake = FakeGoodwillPage(lastPage: 30);
+    newScrapePage = () => fake;
+    canScrapeHere = () => true;
+    addTearDown(() {
+      newScrapePage = WebPage.new;
+      canScrapeHere = () => Platform.isAndroid || Platform.isWindows;
+    });
+    await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['auctions']);
+    final st = tester.state<AuctionsViewState>(find.byType(AuctionsView));
+    st.runScrape();
+    await tester.pump();
+    await tester.pump();
+    // The saved list is used: no page load before the picker.
+    expect(fake.opened, isEmpty);
+    expect(find.text('Category: Guitars & Basses'), findsOneWidget);
+    await tester.enterText(find.byType(EditableText).at(1), 'all');
+    await tester.tap(find.text('Run'));
+    for (var i = 0; i < 40 && st.pages < 2; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(st.running, isTrue);
+    await tester.tap(find.text('Stop').first);
+    for (var i = 0; i < 20 && st.running; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    expect(st.running, isFalse);
+    expect(fake.opened.length, lessThan(5));
+    expect(fake.closed, isTrue);
+    expect(st.items, isNotEmpty);
+    expect(Directory('${dir.path}/goodwill/results').listSync(), hasLength(2));
+  });
+
+  test('category picker list: every group, then its categories; cache rejects bad slugs', () {
+    final list = pickList(const [GoodwillCategory('Musical Instruments', 'Guitars & Basses', 'guitars-basses')]);
+    expect(list.length, goodwillGroups.length + 1);
+    final i = list.indexWhere((c) => c.slug == 'musical-instruments');
+    expect(list[i].name, 'All Musical Instruments');
+    expect(list[i + 1].slug, 'guitars-basses');
+    final dir = Directory.systemTemp.createTempSync('goodwill');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    expect(cachedCategories(dir.path), isEmpty);
+    File('${dir.path}/goodwill/categories.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode({'categories': [{'group': 'A', 'name': 'Ok', 'slug': 'ok-1'}, {'group': 'A', 'name': 'Bad', 'slug': '../x'}]}));
+    expect(cachedCategories(dir.path).map((c) => c.slug), ['ok-1']);
+  });
+
+  test('Deal Sorter merges result sets, tracks prices, sorts by wants', () {
+    final dir = Directory.systemTemp.createTempSync('deals');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final now = DateTime.utc(2026, 12, 14, 12);
+    Map<String, Object?> row(int id, String title, double price, int hoursLeft, DateTime at) => {
+          'item_id': '$id', 'title': title, 'price': '\$${price.toStringAsFixed(2)}', 'price_value': price, 'bids': '1',
+          'url': 'https://shopgoodwill.com/item/$id', 'captured_utc': at.toIso8601String(), 'ends_approx_utc': now.add(Duration(hours: hoursLeft)).toIso8601String(), 'category': 'guitars-basses',
+        };
+    final r = Directory('${dir.path}/goodwill/results')..createSync(recursive: true);
+    final t1 = now.subtract(const Duration(hours: 5)), t2 = now.subtract(const Duration(hours: 1));
+    File('${r.path}/guitars-basses-20261214-070000.json').writeAsStringSync(jsonEncode([row(1, 'Fender Squier bass', 20, 3, t1), row(2, 'Yamaha acoustic guitar', 15, 30, t1)]));
+    File('${r.path}/guitars-basses-20261214-110000.json').writeAsStringSync(jsonEncode([
+      row(1, 'Fender Squier bass', 35, 3, t2),
+      row(3, 'Broken bass for parts', 5, 2, t2),
+      row(4, 'Ended guitar', 1, -1, t2),
+      {'title': 'Elsewhere', 'url': 'https://evil.example/item/9', 'captured_utc': t2.toIso8601String()},
+    ]));
+    File('${r.path}/half-synced-20261214-120000.json').writeAsStringSync('[{"title"');
+    final book = DealBook(dir.path);
+    final all = book.load();
+    expect(all.map((d) => d.id).toSet(), {'1', '2', '3', '4'});
+    final squier = all.firstWhere((d) => d.id == '1');
+    expect(squier.price, 35);
+    expect(squier.rise, 15);
+    book.saveWants(const [Want('bass', max: 40, not: 'parts')]);
+    final wants = book.wants();
+    expect(wants.single.toString(), 'bass, up to \$40, not parts');
+    expect(sortDeals(all, DealView.matches, wants, now).map((d) => d.id), ['1']);
+    expect(sortDeals(all, DealView.endingSoon, wants, now).map((d) => d.id), ['3', '1']);
+    expect(sortDeals(all, DealView.cheapest, wants, now).map((d) => d.id), ['3', '2', '1']);
+    expect(sortDeals(all, DealView.rising, wants, now).map((d) => d.id), ['1']);
+    expect(sortDeals(all, DealView.all, wants, now).map((d) => d.id), isNot(contains('4')));
+    expect(squier.leftAt(now), '3h 0m');
+  });
+
+  testWidgets('Deal Sorter opens on the synced results, no SSH', (tester) async {
+    final dir = Directory.systemTemp.createTempSync('deals');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final ends = DateTime.now().toUtc().add(const Duration(hours: 4)).toIso8601String();
+    File('${dir.path}/goodwill/results/guitars-basses-20261214-110000.json')
+      ..parent.createSync(recursive: true)
+      ..writeAsStringSync(jsonEncode([
+        {'item_id': '1', 'title': 'Fender Squier bass', 'price': r'$35.00', 'price_value': 35.0, 'bids': '3', 'url': 'https://shopgoodwill.com/item/1', 'captured_utc': DateTime.now().toUtc().toIso8601String(), 'ends_approx_utc': ends},
+      ]));
+    await boot(tester, const Size(1400, 900), 1, h: host(folder: dir.path), open: ['sorter']);
+    await tester.pump();
+    final st = tester.state<SorterViewState>(find.byType(SorterView));
+    expect(find.text('Connect'), findsNothing);
+    expect(st.all, hasLength(1));
+    await tester.tap(find.text('Wants...').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).first, 'squier');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('Connect'), findsNothing);
+    expect(DealBook(dir.path).wants().single.words, 'squier');
+    st.show(DealView.matches);
+    await tester.pump();
+    expect(st.shown.single.title, 'Fender Squier bass');
+    expect(find.text('Fender Squier bass'), findsOneWidget);
+    await shot(tester, 'laptop-6-deal-sorter');
   });
 
   testWidgets('a paginator without cards must wait for the listings', (tester) async {
