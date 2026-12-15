@@ -42,6 +42,19 @@ straight from the shared folder when it runs; nothing in the app needs it.
 Goodwill also picks its category from a grouped list (cached in
 `goodwill/categories.json`) instead of a text box, and has a Stop button.
 
+**Deal Sorter ranks and opens on the newest scrape (Claude, 2026-12-15, on
+top of ChatGPT's T402; Wilson: "refreshing deal sorter does not populate the
+most recent scrape", "it doesn't do any of the algorithmic sorting that I
+want", "It should also just say Copy").** His 200-listing amplifiers scrape
+was loaded but sorted under older computer listings by end time. Deal
+Sorter now shows the newest scrape by default (Newest scrape / All saved
+buttons; each `Deal` knows its result sets), refreshes when Goodwill
+Auctions saves a scrape, and Matches became Best for me: `rankDeals` scores
+each listing 0 to 100 against the wants (words 40, price under the most 20,
+price against the median of similar listings in every saved scrape 20,
+bids 10, time left 10) with a Score column and the reasons when a listing
+is opened. Copy for ChatGPT is now Copy.
+
 **Claude keeps the camera side** in `room/room_page.dart`. `bootToDesk`
 opens the app on the main monitor's desktop. `openComputer` builds the
 `DeskHost`. `_zoomOutToRoom` pulls the camera back after the desktop
