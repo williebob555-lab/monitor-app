@@ -151,3 +151,7 @@ Order: R1, R2, R6 and R4 ship together first (0.1.28). R3 next, then R5 as soon 
 ### T401 · Reliability pass (in review)
 
 Desktop pointer and window state, Android start and installer cleanup, room texture reuse, and Goodwill listing retrieval. Physical phone and tablet checks remain open.
+
+### T402 · Live desktop and local deals (in review)
+
+Desktop status stays current. Menus fit the available screen. Deal Sorter reads current and synced auctions on the device without a remote sign-in.

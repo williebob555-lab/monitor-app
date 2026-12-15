@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,10 +8,12 @@ import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../remote/session.dart';
+import '../state.dart';
 import '../remote/terminal.dart';
 import '../room/up_close.dart';
 import 'browser.dart';
 import 'desktop.dart';
+import 'deal_sorter.dart';
 import 'goodwill_files.dart';
 import 'goodwill_scrape.dart';
 import 'icons.dart';
@@ -26,6 +27,8 @@ import 'retro.dart';
 class DeskHost {
   DeskHost({
     required this.computer,
+    this.state,
+    this.deviceId,
     this.report,
     this.readouts = const [],
     this.level,
@@ -47,6 +50,19 @@ class DeskHost {
   });
 
   final String computer;
+
+  // Keep the identity chosen when the desktop opened. A newly active
+  // installation must not silently replace this session's computer.
+  final AppState? state;
+  final String? deviceId;
+  DeviceStatus? get status => deviceId == null ? null : state?.statusOf(deviceId!);
+
+  Widget watch(WidgetBuilder builder) {
+    final source = state;
+    return source == null
+        ? Builder(builder: builder)
+        : ListenableBuilder(listenable: source, builder: (context, _) => builder(context));
+  }
   final Report? report;
   final List<Readout> readouts;
   final Level? level;
@@ -84,8 +100,7 @@ class DeskPlace {
   final bool here;
 }
 
-/// The desktop's settings, in `<state>/desk.json`: where the scraper and
-/// Surplus Intelligence live on the computer.
+/// The desktop's settings, in `<state>/desk.json`.
 class DeskSettings {
   DeskSettings(this.dir);
   final String? dir;
@@ -113,14 +128,9 @@ class DeskSettings {
     } catch (_) {}
   }
 
-  String get scraperDir => get('scraperDir', '~/monitor-app/tools/goodwill-scraper');
-  String get surplusDir => get('surplusDir', '~/surplus-intelligence');
-  String get surplusCmd => get('surplusCmd', 'surplus-intel');
 }
 
-/// The desktop's one sign-in to the computer, shared by Terminal, Files,
-/// Goodwill and Deal Sorter. Asked once in a desktop-style box (no
-/// biometrics, Wilson has none), then reused until the desktop shuts down.
+/// Terminal and Files share a sign-in until the desktop closes.
 class DeskLink {
   DeskLink(this.host);
   final DeskHost host;
@@ -232,30 +242,7 @@ class DeskLink {
     return _client!;
   }
 
-  /// Runs [command] on the computer, giving each output line to [line];
-  /// returns the exit code.
-  Future<int?> run(DeskState desk, String command, {void Function(String)? line}) async {
-    final c = await client(desk);
-    final s = await c.execute(command);
-    final done = <Future>[];
-    for (final stream in [s.stdout, s.stderr]) {
-      done.add(stream.cast<List<int>>().transform(utf8.decoder).transform(const LineSplitter()).forEach((l) => line?.call(l)));
-    }
-    await Future.wait(done);
-    await s.done;
-    return s.exitCode;
-  }
-
-  /// Runs [command] and gives back everything it printed.
-  Future<(int?, String)> output(DeskState desk, String command) async {
-    final b = StringBuffer();
-    final code = await run(desk, command, line: (l) => b.writeln(l));
-    return (code, b.toString());
-  }
 }
-
-String _q(String s) => s.startsWith('~/') ? '"\$HOME"/${_sq(s.substring(2))}' : _sq(s);
-String _sq(String s) => "'${s.replaceAll("'", "'\\''")}'";
 
 /// The desktop's programs, in Start menu order.
 List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
@@ -282,6 +269,7 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
           DeskMenu('File', [DeskMenuItem('Close', () => d.close(w))]),
           DeskMenu('Scrape', [
             DeskMenuItem('Run scrape...', () => (w.data['view'] as AuctionsViewState?)?.runScrape()),
+            DeskMenuItem('Stop', () => (w.data['view'] as AuctionsViewState?)?.stopScrape()),
             DeskMenuItem('Open latest results', () => (w.data['view'] as AuctionsViewState?)?.loadLatest()),
           ]),
         ],
@@ -291,18 +279,15 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
         title: 'Deal Sorter',
         icon: DeskIcon.sorter,
         size: const Size(520, 320),
-        build: (d, w) => SorterView(desk: d, win: w, link: link, settings: settings),
+        build: (d, w) => SorterView(desk: d, win: w, host: host),
         menus: (d, w) => [
           DeskMenu('File', [DeskMenuItem('Close', () => d.close(w))]),
           DeskMenu('Deals', [
-            DeskMenuItem('Import latest scrape + evaluate', () => (w.data['view'] as SorterViewState?)?.importLatest()),
-            DeskMenuItem('Report', () => (w.data['view'] as SorterViewState?)?.report()),
-            DeskMenuItem('Listings', () => (w.data['view'] as SorterViewState?)?.listings()),
-            DeskMenuItem('Status', () => (w.data['view'] as SorterViewState?)?.status()),
-            DeskMenuItem('Copy listings for ChatGPT', () => (w.data['view'] as SorterViewState?)?.copyForChatGpt()),
+            for (final v in DealView.values) DeskMenuItem(v.label, () => (w.data['view'] as SorterViewState?)?.show(v)),
             null,
-            DeskMenuItem('Where Surplus Intelligence is...', () => _askSetting(d, settings, 'surplusDir', 'Surplus Intelligence folder on ${host.computer}', settings.surplusDir)),
-            DeskMenuItem('Its command...', () => _askSetting(d, settings, 'surplusCmd', 'Command (e.g. .venv/bin/surplus-intel)', settings.surplusCmd)),
+            DeskMenuItem('Wants...', () => (w.data['view'] as SorterViewState?)?.editWants()),
+            DeskMenuItem('Refresh', () => (w.data['view'] as SorterViewState?)?.refresh()),
+            DeskMenuItem('Copy', () => (w.data['view'] as SorterViewState?)?.copyListings()),
           ]),
         ],
       ),
@@ -311,6 +296,7 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
         title: 'Web Browser',
         icon: DeskIcon.browser,
         size: const Size(560, 380),
+        maximized: true,
         single: false,
         // Where pages can't open inside the app, the icon opens the real browser.
         action: inAppBrowser() ? null : (d) => launchBrowser(Uri.https('shopgoodwill.com', '/')),
@@ -323,30 +309,35 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
       DeskApp(id: 'shutdown', title: 'Shut Down', icon: DeskIcon.shutdown, onDesktop: false, action: (d) => d.shutDown(), build: (_, _) => const SizedBox()),
     ];
 
-Future<void> _askSetting(DeskState d, DeskSettings s, String key, String label, String current) async {
-  final c = TextEditingController(text: current);
-  final v = await d.dialog<String>(
-    'Properties',
-    (done) => Padding(
-      padding: const EdgeInsets.all(10),
-      child: SizedBox(
-        width: 300,
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          RText(label, maxLines: null),
-          const SizedBox(height: 6),
-          RTextBox(c, autofocus: true, onSubmitted: done),
-          const SizedBox(height: 10),
-          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-            RButton.text('OK', bold: true, onPressed: () => done(c.text)),
-            const SizedBox(width: 6),
-            RButton.text('Cancel', onPressed: () => done()),
-          ]),
-        ]),
+/// Settings > Display: the desktop's size (also Ctrl +/- and Ctrl 0, Ctrl
+/// and the wheel, a trackpad pinch).
+Future<void> _displaySize(DeskState d) => d.dialog<void>(
+      'Display',
+      (done) => StatefulBuilder(
+        builder: (context, set) => Padding(
+          padding: const EdgeInsets.all(8),
+          child: SizedBox(
+            width: 250,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              RText('Desktop size: ${d.pixels}x${d.wantPixels == null ? ' (automatic)' : ''}, ${d.size.width.round()} x ${d.size.height.round()}', key: const ValueKey('display-size')),
+              const SizedBox(height: 4),
+              const RText('Ctrl + and Ctrl - (or Ctrl and the wheel, or a pinch) do this anywhere on the desktop.', maxLines: null, color: W.shadow),
+              const SizedBox(height: 8),
+              Row(children: [
+                RButton.text('Smaller', key: const ValueKey('display-smaller'), onPressed: d.pixels > 1 ? () => set(() => d.sizeStep(-1)) : null),
+                const SizedBox(width: 4),
+                RButton.text('Bigger', key: const ValueKey('display-bigger'), onPressed: d.pixels < d.mostPixels ? () => set(() => d.sizeStep(1)) : null),
+                const SizedBox(width: 4),
+                RButton.text('Automatic', onPressed: d.wantPixels == null ? null : () => set(() => d.setPixels(null))),
+              ]),
+              const SizedBox(height: 8),
+              Align(alignment: Alignment.centerRight, child: RButton.text('OK', onPressed: done)),
+            ]),
+          ),
+        ),
       ),
-    ),
-  );
-  if (v != null && v.trim().isNotEmpty) s.set(key, v.trim());
-}
+      icon: DeskIcon.system,
+    );
 
 /// A toolbar: flat buttons with an icon over a label, like the reference.
 class _Toolbar extends StatelessWidget {
@@ -357,7 +348,7 @@ class _Toolbar extends StatelessWidget {
         const Groove(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-          child: Row(children: [
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
             for (final (icon, label, on) in items)
               RButton(
                 flat: true,
@@ -370,7 +361,7 @@ class _Toolbar extends StatelessWidget {
                   RText(label, color: on == null ? W.shadow : W.dark),
                 ]),
               ),
-          ]),
+          ])),
         ),
         const Groove(),
       ]);
@@ -402,10 +393,18 @@ class _SystemView extends StatelessWidget {
   const _SystemView(this.host);
   final DeskHost host;
   @override
-  Widget build(BuildContext context) {
-    final r = host.report;
+  Widget build(BuildContext context) => host.watch(_readings);
+
+  Widget _readings(BuildContext context) {
+    final status = host.status;
+    final r = host.state == null ? host.report : status?.report;
+    final level = host.state == null ? host.level : status?.level;
+    final stale = status != null && !status.fresh;
+    final readings = host.state == null
+        ? host.readouts
+        : r == null ? const <Readout>[] : readoutsOf(r, host.state!.names);
     final age = r == null ? null : DateTime.now().toUtc().difference(r.time);
-    final colour = switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.lcdOn, _ => W.shadow };
+    final colour = switch (level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.lcdOn, _ => W.shadow };
     return Padding(
       padding: const EdgeInsets.all(6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -415,11 +414,11 @@ class _SystemView extends StatelessWidget {
           fill: W.lcd,
           padding: const EdgeInsets.all(5),
           child: Row(children: [
-            Lcd(r?.cpuPct == null ? '---' : r!.cpuPct!.round().toString().padLeft(3), colour: colour),
+            Lcd(stale || r?.cpuPct == null ? '---' : r!.cpuPct!.round().toString().padLeft(3), colour: colour),
             const SizedBox(width: 6),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               RText('CPU %', color: colour),
-              RText(switch (host.level) { Level.fault => 'PROBLEM', Level.warn => 'ATTENTION', Level.ok => 'ALL GOOD', _ => 'NOT REPORTING' }, color: colour),
+              RText(stale ? 'STALE REPORT' : switch (level) { Level.fault => 'PROBLEM', Level.warn => 'ATTENTION', Level.ok => 'ALL GOOD', _ => 'NOT REPORTING' }, color: colour),
             ]),
           ]),
         ),
@@ -428,23 +427,29 @@ class _SystemView extends StatelessWidget {
           child: RField(
             child: RScroll(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final x in host.readouts)
+                if (status != null && (stale || level != Level.ok))
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: RText('${status.title}. ${status.detail}', maxLines: null),
+                  ),
+                if (stale) const RText('Last reported values'),
+                for (final x in readings)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Row(children: [
-                      Container(width: 6, height: 6, color: switch (x.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, _ => W.shadow }),
+                      Container(width: 6, height: 6, color: stale ? W.shadow : switch (x.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, _ => W.shadow }),
                       const SizedBox(width: 5),
                       SizedBox(width: 80, child: RText(x.label)),
                       Expanded(child: RText('${x.estimated ? '~' : ''}${x.value}', bold: true)),
                     ]),
                   ),
-                if (host.readouts.isEmpty) const Padding(padding: EdgeInsets.all(4), child: RText('No readings from this computer yet.', maxLines: null)),
+                if (readings.isEmpty) const Padding(padding: EdgeInsets.all(4), child: RText('No readings from this computer yet.', maxLines: null)),
               ]),
             ),
           ),
         ),
         const SizedBox(height: 4),
-        RText(r == null ? 'No report file.' : 'Report written ${age!.inMinutes < 1 ? 'just now' : '${age.inMinutes} min ago'}${r.os == null ? '' : ' by ${r.os}'}', color: W.dark),
+        RText(r == null ? 'No report file.' : 'Report written ${age!.isNegative ? 'in the future' : age.inMinutes < 1 ? 'just now' : '${age.inMinutes} min ago'}${r.os == null ? '' : ' by ${r.os}'}', color: W.dark),
       ]),
     );
   }
@@ -665,6 +670,92 @@ class AuctionsViewState extends State<AuctionsView> {
 
   /// Runs the scrape here, in a hidden copy of the app's browser engine,
   /// and saves the results to the shared folder for every device.
+  /// Stops the scrape running here; what it read so far is kept and saved.
+  void stopScrape() {
+    final s = _scraper;
+    if (s == null || s.stopping) return;
+    s.stop();
+    setState(() => note = 'Stopping... the listings read so far are kept.');
+  }
+
+  /// The Run scrape box: a category picked from the site's list (filter by
+  /// typing) and how many pages. Null when cancelled.
+  Future<(GoodwillCategory, int)?> pickCategory(List<GoodwillCategory> choices, String last) {
+    final filter = TextEditingController(), pg = TextEditingController(text: '${widget.win.data['pages'] ?? '2'}');
+    var sel = choices.where((c) => c.slug == last).firstOrNull ?? choices.where((c) => c.slug == 'guitars-basses').firstOrNull;
+    String? problem;
+    return widget.desk.dialog<(GoodwillCategory, int)>(
+      'Run scrape',
+      (done) => StatefulBuilder(builder: (context, set) {
+        final f = filter.text.trim().toLowerCase();
+        final shown = [for (final c in choices) if (f.isEmpty || c.name.toLowerCase().contains(f) || c.group.toLowerCase().contains(f)) c];
+        void go() {
+          final p = pg.text.trim().toLowerCase(), n = p == 'all' ? 60 : int.tryParse(p);
+          if (sel == null) return set(() => problem = 'Pick a category.');
+          if (n == null || n < 1 || n > 60) return set(() => problem = 'Pages: 1 to 60, or "all".');
+          done((sel!, n));
+        }
+
+        final heads = <int>{for (var i = 0; i < shown.length; i++) if (i == 0 || shown[i].group != shown[i - 1].group) i};
+        return Padding(
+          padding: const EdgeInsets.all(10),
+          child: SizedBox(
+            width: 300,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const RText('Pick a category. This device reads it page by page and the results sync to your other devices.', maxLines: null),
+              const SizedBox(height: 6),
+              Row(children: [const SizedBox(width: 44, child: RText('Find:')), Expanded(child: RTextBox(filter, autofocus: true, onChanged: (_) => set(() {})))]),
+              const SizedBox(height: 4),
+              RField(
+                padding: EdgeInsets.zero,
+                child: SizedBox(
+                  height: 150,
+                  child: ListView(key: const ValueKey('category-list'), padding: const EdgeInsets.only(right: 14), children: [
+                    if (shown.isEmpty) const Padding(padding: EdgeInsets.all(3), child: RText('Nothing matches.', color: W.shadow)),
+                    for (final (i, c) in shown.indexed) ...[
+                      if (heads.contains(i)) Padding(padding: const EdgeInsets.fromLTRB(3, 3, 0, 1), child: RText(c.group, bold: true)),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => set(() {
+                          sel = c;
+                          problem = null;
+                        }),
+                        onDoubleTap: () {
+                          sel = c;
+                          go();
+                        },
+                        child: Container(
+                          color: identical(sel, c) ? W.navy : null,
+                          padding: const EdgeInsets.fromLTRB(12, 1, 3, 1),
+                          child: RText(c.name, color: identical(sel, c) ? W.white : W.dark),
+                        ),
+                      ),
+                    ],
+                  ]),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(children: [
+                const SizedBox(width: 44, child: RText('Pages:')),
+                SizedBox(width: 44, child: RTextBox(pg)),
+                const SizedBox(width: 6),
+                const Expanded(child: RText('40 a page, or "all"', color: W.shadow)),
+              ]),
+              const SizedBox(height: 4),
+              RText(problem ?? (sel == null ? ' ' : 'Category: ${sel!.name}'), color: problem == null ? W.dark : W.fault),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                RButton.text('Run', bold: true, onPressed: go),
+                const SizedBox(width: 6),
+                RButton.text('Cancel', onPressed: () => done()),
+              ]),
+            ]),
+          ),
+        );
+      }),
+    );
+  }
+
   Future<void> runScrape() async {
     if (running) return;
     final folder = widget.host.folder;
@@ -672,39 +763,43 @@ class AuctionsViewState extends State<AuctionsView> {
       await widget.desk.message('Run scrape', 'This computer has no page engine for scraping yet. Run it on your phone, tablet or Windows laptop; the results show up here.', icon: DeskIcon.warn);
       return;
     }
-    final cat = TextEditingController(text: '${widget.win.data['category'] ?? 'guitars-basses'}');
-    final pg = TextEditingController(text: '${widget.win.data['pages'] ?? '2'}');
-    final go = await widget.desk.dialog<bool>(
-      'Run scrape',
-      (done) => Padding(
-        padding: const EdgeInsets.all(10),
-        child: SizedBox(
-          width: 280,
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const RText('Enter a category name or slug. Read up to 60 pages on this device and sync the results.', maxLines: null),
-            const SizedBox(height: 8),
-            Row(children: [const SizedBox(width: 64, child: RText('Category:')), Expanded(child: RTextBox(cat, autofocus: true))]),
-            const SizedBox(height: 4),
-            Row(children: [const SizedBox(width: 64, child: RText('Pages:')), SizedBox(width: 50, child: RTextBox(pg)), const SizedBox(width: 6), const RText('or "all"')]),
-            const SizedBox(height: 10),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-              RButton.text('Run', bold: true, onPressed: () => done(true)),
-              const SizedBox(width: 6),
-              RButton.text('Cancel', onPressed: () => done(false)),
-            ]),
-          ]),
-        ),
-      ),
-    );
-    final want = cat.text.trim(), pgs = pg.text.trim().toLowerCase();
-    if (!mounted || go != true) return;
-    final maxPages = pgs == 'all' ? 60 : int.tryParse(pgs);
-    if (want.isEmpty || maxPages == null || maxPages < 1 || maxPages > 60) {
-      setState(() => note = 'Enter a category and 1–60 pages or "all".');
-      return;
+    // The site's categories: from this window, else as last read on any
+    // device, else read now (one page load).
+    var menu = widget.win.data['categories'];
+    if (menu is! List<GoodwillCategory> || menu.isEmpty) {
+      menu = folder == null ? const <GoodwillCategory>[] : cachedCategories(folder);
+      if (menu.isEmpty) {
+        setState(() {
+          running = true;
+          note = 'Loading the category list from shopgoodwill.com...';
+        });
+        final p = newScrapePage();
+        try {
+          menu = await GoodwillScraper(p).categories();
+          if (folder != null && menu.isNotEmpty) saveCategories(folder, menu);
+        } catch (e) {
+          widget.host.log?.call('goodwill: category menu failed: $e');
+          menu = const <GoodwillCategory>[]; // the whole groups still work
+        } finally {
+          await p.close();
+          if (mounted) {
+            setState(() {
+              running = false;
+              note = 'Ready';
+            });
+          }
+        }
+      }
+      widget.win.data['categories'] = menu;
     }
-    widget.win.data['category'] = want;
-    widget.win.data['pages'] = pgs;
+    if (!mounted) return;
+    final choices = pickList(menu);
+    final last = '${widget.win.data['category'] ?? 'guitars-basses'}';
+    final picked = await pickCategory(choices, last);
+    if (!mounted || picked == null) return;
+    final (match, maxPages) = picked;
+    widget.win.data['category'] = match.slug;
+    widget.win.data['pages'] = maxPages == 60 ? 'all' : '$maxPages';
     setState(() {
       running = true;
       log.clear();
@@ -714,21 +809,6 @@ class AuctionsViewState extends State<AuctionsView> {
     final page = newScrapePage();
     final s = _scraper = GoodwillScraper(page);
     try {
-      // A known slug goes straight to the listings, even if the site's
-      // navigation menu fails to load on this device.
-      var cats = widget.win.data['categories'];
-      if (cats is! List<GoodwillCategory>) {
-        if (findCategory(const [], want).$1 == null) {
-          widget.win.data['categories'] = cats = await s.categories();
-        } else {
-          cats = const <GoodwillCategory>[];
-        }
-      }
-      final (match, hits) = findCategory(cats, want);
-      if (match == null) {
-        if (mounted) setState(() => note = hits.isEmpty ? 'No category matches "$want".' : '"$want" matches ${hits.length}: ${hits.take(6).map((c) => c.name).join(', ')}');
-        return;
-      }
       if (mounted) setState(() => note = 'Scraping ${match.name}...');
       final rows = await s.scrape(match.slug, maxPages: maxPages, onPage: (n, added, summary) {
         if (!mounted) return;
@@ -738,6 +818,10 @@ class AuctionsViewState extends State<AuctionsView> {
           if (log.length > 200) log.removeAt(0);
         });
       });
+      if (rows.isEmpty && s.stopping) {
+        if (mounted) setState(() => note = 'Stopped before any listings were read.');
+        return;
+      }
       final list = [for (final r in rows) Listing(r)];
       widget.win.data['category'] = match.slug;
       var name = '${match.slug} (not saved: no shared folder)';
@@ -751,6 +835,10 @@ class AuctionsViewState extends State<AuctionsView> {
       widget.host.log?.call('goodwill: ${rows.length} listings from ${match.slug}, saved as $name');
       widget.win.data['items'] = list;
       if (mounted) show(list, file: name);
+      // An open Deal Sorter picks the new scrape up at once.
+      for (final w in widget.desk.windows.where((w) => w.app.id == 'sorter')) {
+        (w.data['view'] as SorterViewState?)?.refresh();
+      }
     } catch (e) {
       widget.host.log?.call('goodwill: scrape failed: $e');
       if (mounted) {
@@ -772,8 +860,12 @@ class AuctionsViewState extends State<AuctionsView> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Toolbar([
         (DeskIcon.auctions, 'Run scrape', running ? null : runScrape),
+        (DeskIcon.shutdown, 'Stop', running && _scraper != null ? stopScrape : null),
         (DeskIcon.folder, 'Latest', running ? null : loadLatest),
-        (DeskIcon.sorter, 'Sort deals', items.isEmpty ? null : () => widget.desk.open('sorter')),
+        (DeskIcon.sorter, 'Sort deals', items.isEmpty ? null : () {
+          final win = widget.desk.open('sorter');
+          (win?.data['view'] as SorterViewState?)?.refresh();
+        }),
         (DeskIcon.network, 'Open item', selected == null || items[selected!].page == null ? null : () => _openItem(items[selected!])),
       ]),
       Padding(
@@ -850,154 +942,288 @@ class AuctionsViewState extends State<AuctionsView> {
 /// Opens a page in the browser (tests replace it).
 Future<bool> Function(Uri) launchBrowser = (u) => launchUrl(u, mode: LaunchMode.externalApplication);
 
-// ---- Deal Sorter: Surplus Intelligence over the same sign-in ----
+// ---- Deal Sorter: the synced Goodwill results, sorted in the app ----
 
+/// Deal Sorter (Wilson 2026-12-14: no SSH). Reads every Goodwill result set
+/// in the shared folder and the wants list there (deal_sorter.dart), so it
+/// works on any device. It never bids or buys.
 class SorterView extends StatefulWidget {
-  const SorterView({super.key, required this.desk, required this.win, required this.link, required this.settings});
+  const SorterView({super.key, required this.desk, required this.win, required this.host});
   final DeskState desk;
   final DeskWindow win;
-  final DeskLink link;
-  final DeskSettings settings;
+  final DeskHost host;
   @override
   State<SorterView> createState() => SorterViewState();
 }
 
 class SorterViewState extends State<SorterView> {
-  String text = 'Surplus Intelligence ranks the scraped listings against your catalog, owned gear and goals. It never bids or buys.\n\nDeals > Report shows the latest evaluation.';
-  List<Map<String, Object?>> rows = [];
+  List<Deal> all = [], shown = [];
+  List<Want> wants = [];
+  DealView view = DealView.best;
   String note = 'Ready';
-  bool working = false;
+
+  /// Every saved scrape, or (default) only the newest one.
+  bool allSaved = false;
+  String? newest;
+  int? selected;
+
+  /// The clock (tests replace it).
+  DateTime Function() now = DateTime.now;
+
+  DealBook? get _book => widget.host.folder == null ? null : DealBook(widget.host.folder!);
 
   @override
   void initState() {
     super.initState();
     widget.win.data['view'] = this;
-  }
-
-  String get _cmd => 'cd ${_q(widget.settings.surplusDir)} && ${widget.settings.surplusCmd}';
-
-  Future<void> _go(String label, String args, {bool json = false}) async {
-    if (working) return;
-    setState(() {
-      working = true;
-      note = '$label...';
+    final v = widget.win.data['dealView'];
+    if (v is DealView) view = v;
+    allSaved = widget.win.data['allSaved'] == true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) refresh();
     });
+  }
+
+  Future<void>? loading;
+  int _generation = 0;
+
+  Future<void> refresh() => loading = _refresh(++_generation);
+
+  Future<void> _refresh(int generation) async {
+    final open = widget.desk.windows.where((w) => w.app.id == 'auctions').firstOrNull?.data['items'];
+    final current = <Map<String, Object?>>[if (open is List<Listing>) for (final x in open) x.j];
+    setState(() => note = 'Reading listings...');
     try {
-      final (code, out) = await widget.desk.withBusy(() => widget.link.output(widget.desk, '$_cmd $args 2>&1'));
-      if (!mounted) return;
-      setState(() {
-        working = false;
-        note = code == 0 ? '$label done' : '$label failed (exit $code)';
-        rows = json && code == 0 ? _rowsOf(out) : [];
-        text = out.trim().isEmpty ? '(no output)' : out;
-      });
+      final results = await DealBook.read(widget.host.folder, current);
+      if (!mounted || generation != _generation) return;
+      all = results;
+      wants = _book?.wants() ?? wants;
+      show(view == DealView.best && wants.isEmpty ? DealView.all : view);
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          working = false;
-          note = '$label: $e';
-        });
-      }
+      if (mounted && generation == _generation) setState(() => note = 'Could not read listings: $e');
+    } finally {
+      if (generation == _generation) loading = null;
     }
   }
 
-  /// The report's listing rows, whatever its exact shape: the first list
-  /// of objects in the JSON.
-  static List<Map<String, Object?>> _rowsOf(String out) {
-    try {
-      final j = jsonDecode(out.substring(out.indexOf(RegExp(r'[\[{]'))));
-      List? find(Object? v) {
-        if (v is List && v.isNotEmpty && v.first is Map) return v;
-        if (v is Map) {
-          for (final x in v.values) {
-            final f = find(x);
-            if (f != null) return f;
-          }
+  void show(DealView v) => setState(() {
+        view = v;
+        widget.win.data['dealView'] = v;
+        selected = null;
+        final t = now();
+        newest = newestSet(all);
+        final scope = allSaved || newest == null ? all : [for (final d in all) if (d.sets.contains(newest)) d];
+        shown = sortDeals(scope, v, wants, t, pool: all);
+        if (all.isEmpty) {
+          note = 'No saved listings yet. Choose Run scrape in Goodwill Auctions.';
+        } else if (shown.isNotEmpty) {
+          note = '${shown.length} of ${scope.length} listings${allSaved || newest == null ? ' in all saved scrapes' : ' from ${setLabel(newest!)}'}';
+        } else if (all.every((d) => d.ends?.isAfter(t) == false)) {
+          note = 'All ${all.length} saved listings appear to have ended. Run a new scrape for current listings.';
+        } else if (v == DealView.best && wants.isEmpty) {
+          note = 'Add what you are looking for with Wants, and Best for me ranks the listings against it.';
+        } else {
+          note = 'No active listings match this view. Choose All to see other listings.';
         }
-        return null;
-      }
+      });
 
-      return [for (final x in find(j) ?? const []) (x as Map).cast<String, Object?>()];
-    } catch (_) {
-      return [];
-    }
+  void scope(bool everything) {
+    allSaved = everything;
+    widget.win.data['allSaved'] = everything;
+    show(view);
   }
 
-  /// Copies the open Goodwill results with a review prompt, for pasting
-  /// into ChatGPT (works without Surplus Intelligence installed).
-  Future<void> copyForChatGpt() async {
-    final w = widget.desk.windows.where((x) => x.app.id == 'auctions').firstOrNull;
-    var items = w?.data['items'];
-    var category = w?.data['category'] as String?;
-    if ((items is! List<Listing> || items.isEmpty) && widget.link.host.folder != null) {
-      // Goodwill isn't open: the newest results synced from the server.
-      final r = GoodwillFiles(widget.link.host.folder!).latest();
-      if (r != null) {
-        items = readListings(r.$2).$1;
-        category = r.$1.replaceFirst(RegExp(r'-\d{8}-\d{6}\.json$'), '');
+  /// Shows, adds and removes wants (`goodwill/wants.json`, synced).
+  Future<void> editWants() async {
+    final b = _book;
+    final words = TextEditingController(), max = TextEditingController(), not = TextEditingController();
+    final list = [...wants];
+    String? validation;
+    bool addWant(StateSetter update) {
+      final term = words.text.trim();
+      final amount = max.text.trim().replaceFirst(RegExp(r'^\$\s*'), '');
+      final limit = double.tryParse(amount);
+      if (term.isEmpty || (amount.isNotEmpty && (limit == null || !limit.isFinite || limit < 0))) {
+        update(() => validation = term.isEmpty ? 'Enter words to match.' : 'Enter a valid maximum price.');
+        return false;
       }
+      update(() {
+        list.add(Want(term, max: limit, not: not.text.trim()));
+        validation = null;
+        words.clear();
+        max.clear();
+        not.clear();
+      });
+      return true;
     }
-    if (items is! List<Listing> || items.isEmpty) {
-      await widget.desk.message('Copy for ChatGPT', 'No Goodwill results yet. Run a scrape in Goodwill Auctions first.', icon: DeskIcon.auctions);
+    final save = await widget.desk.dialog<bool>(
+      b == null ? 'Wants (this window only)' : 'Wants',
+      (done) => StatefulBuilder(
+        builder: (context, set) => Padding(
+          padding: const EdgeInsets.all(10),
+          child: SizedBox(
+            width: 300,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const RText('What you are looking for. Best for me ranks listings by how many of the words the title has, price under your most, price against similar listings, bids and time left. "Not" words leave a listing out.', maxLines: null),
+              const SizedBox(height: 6),
+              RField(
+                padding: const EdgeInsets.all(3),
+                child: SizedBox(
+                  height: 70,
+                  child: RScroll(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (list.isEmpty) const RText('(none yet)', color: W.shadow),
+                      for (var i = 0; i < list.length; i++)
+                        Row(children: [
+                          Expanded(child: RText(list[i].toString())),
+                          RButton.text('Remove', onPressed: () => set(() => list.removeAt(i))),
+                        ]),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(children: [const SizedBox(width: 52, child: RText('Words:')), Expanded(child: RTextBox(words, autofocus: true))]),
+              const SizedBox(height: 3),
+              Row(children: [
+                const SizedBox(width: 52, child: RText('Most \$:')),
+                SizedBox(width: 60, child: RTextBox(max)),
+                const SizedBox(width: 6),
+                const RText('Not:'),
+                const SizedBox(width: 4),
+                Expanded(child: RTextBox(not)),
+              ]),
+              const SizedBox(height: 6),
+              if (validation != null) RText(validation!, color: W.fault),
+              Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                RButton.text('Add', onPressed: () => addWant(set)),
+                const SizedBox(width: 6),
+                RButton.text('Save', bold: true, onPressed: () {
+                  if ([words, max, not].any((c) => c.text.trim().isNotEmpty) && !addWant(set)) return;
+                  done(true);
+                }),
+                const SizedBox(width: 6),
+                RButton.text('Cancel', onPressed: () => done(false)),
+              ]),
+            ]),
+          ),
+        ),
+      ),
+    );
+    for (final field in [words, max, not]) {
+      field.dispose();
+    }
+    if (save != true || !mounted) return;
+    try {
+      b?.saveWants(list);
+    } catch (e) {
+      setState(() => note = 'Could not save wants: $e');
       return;
     }
-    final list = items;
-    await Clipboard.setData(ClipboardData(text: chatGptPrompt(list, category: category)));
-    setState(() => note = 'Copied ${list.length} listings for ChatGPT');
-    final r = await widget.desk.message('Copy for ChatGPT', '${list.length} listings and a review prompt are on the clipboard. Paste them into ChatGPT with your budget and what you need.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
+    wants = list;
+    show(view == DealView.best || list.isEmpty ? view : DealView.best);
+  }
+
+  /// Copies the listings on screen with a review prompt, for pasting into
+  /// ChatGPT.
+  Future<void> copyListings() async {
+    if (loading != null) await loading;
+    if (!mounted || loading != null) return;
+    final list = [for (final d in shown.take(200)) Listing(d.row)];
+    if (list.isEmpty) {
+      await widget.desk.message('Copy', 'No listings in this view. Try All or run a scrape.', icon: DeskIcon.auctions);
+      return;
+    }
+    await Clipboard.setData(ClipboardData(text: chatGptPrompt(list, category: view.label)));
+    if (!mounted) return;
+    setState(() => note = 'Copied ${list.length} listings');
+    final r = await widget.desk.message('Copy', '${list.length} listings and a review prompt are on the clipboard.', icon: DeskIcon.sorter, buttons: const ['Open ChatGPT', 'OK']);
     if (r == 'Open ChatGPT') await browse(widget.desk, Uri.https('chatgpt.com', '/'), external: launchBrowser);
   }
 
-  Future<void> report() => _go('Report', 'report --format json', json: true);
-  Future<void> listings() => _go('Listings', 'listings');
-  Future<void> status() => _go('Status', 'status');
-
-  /// Run scrape -> import -> evaluate: imports the newest scraper CSV.
-  Future<void> importLatest() async {
-    final dir = _q(widget.settings.scraperDir);
-    await _go('Import + evaluate', 'import "\$(ls -t $dir/goodwill-output/*.csv | head -1)" && $_cmd evaluate');
+  Future<void> _open(Deal d) async {
+    final u = Listing(d.row).page;
+    if (u == null) return;
+    final trend = d.seen.length < 2 ? '' : '\nSeen ${d.seen.length} times: \$${d.seen.first.$2.toStringAsFixed(2)} -> \$${d.seen.last.$2.toStringAsFixed(2)}';
+    final fit = d.score > 0 ? '\nScore ${d.score}: ${d.why}' : '';
+    final r = await widget.desk.message('Open item', '${d.title}\n${d.priceText} · ${d.bids ?? '?'} bids · ${d.leftAt(now())} left$trend$fit\n\nOpen it in your browser?', icon: DeskIcon.sorter, buttons: const ['Open', 'Cancel']);
+    if (r == 'Open') await browse(widget.desk, u, external: launchBrowser);
   }
 
   @override
   Widget build(BuildContext context) {
-    final cols = rows.isEmpty ? const <String>[] : _columns(rows.first);
+    final t = now();
+    final ranked = view == DealView.best && wants.isNotEmpty;
+    Widget head(String s, double? w) => SizedBox(width: w, height: 16, child: Bevelled(bevel: Bevel.raised, padding: const EdgeInsets.only(left: 3, top: 1), child: RText(s)));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _Toolbar([
-        (DeskIcon.auctions, 'Import', working ? null : importLatest),
-        (DeskIcon.sorter, 'Report', working ? null : report),
-        (DeskIcon.file, 'Listings', working ? null : listings),
-        (DeskIcon.help, 'Status', working ? null : status),
-        (DeskIcon.file, 'Copy for ChatGPT', copyForChatGpt),
+        for (final v in DealView.values) (v == DealView.best ? DeskIcon.sorter : v == DealView.all ? DeskIcon.folder : DeskIcon.auctions, v.label, v == view ? null : () => show(v)),
       ]),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 3, 4, 0),
+        child: Wrap(spacing: 4, runSpacing: 3, children: [
+          RButton.text('Wants...', onPressed: editWants),
+          RButton.text('Refresh', onPressed: refresh),
+          RButton.text('Copy', onPressed: copyListings),
+          RButton.text('Newest scrape', width: 92, onPressed: allSaved ? () => scope(false) : null),
+          RButton.text('All saved', onPressed: allSaved ? null : () => scope(true)),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 3, 4, 0),
+        child: RText(wants.isEmpty ? 'No wants yet' : 'Wants: ${wants.join('; ')}', color: W.shadow),
+      ),
       const SizedBox(height: 4),
       Expanded(
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: RField(
-            padding: const EdgeInsets.all(3),
-            child: rows.isNotEmpty
-                ? RScroll(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                      Row(children: [for (final c in cols) Expanded(flex: c == cols.first ? 3 : 1, child: RText(c, bold: true))]),
-                      const Groove(),
-                      for (final r in rows)
-                        Row(children: [for (final c in cols) Expanded(flex: c == cols.first ? 3 : 1, child: RText('${r[c] ?? ''}'))]),
+            padding: EdgeInsets.zero,
+            child: shown.isEmpty
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      RText(note, maxLines: null),
+                      const SizedBox(height: 8),
+                      RButton.text('Open Goodwill Auctions', width: 155, onPressed: () => widget.desk.open('auctions')),
                     ]),
                   )
-                : RScroll(child: SelectableText(text, style: rs())),
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Row(children: [if (ranked) head('Score', 40), Expanded(child: head('Title', null)), head('Price', 56), head('Bids', 34), head('Left', 56)]),
+                    Expanded(
+                      child: ListView.builder(
+                        key: ObjectKey(shown),
+                        itemCount: shown.length,
+                        padding: const EdgeInsets.only(right: 14),
+                        itemBuilder: (context, i) {
+                          final d = shown[i], on = selected == i, c = on ? W.white : W.dark;
+                          final match = wants.any((w) => w.matches(d));
+                          return GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => setState(() => selected = i),
+                            onDoubleTap: () => _open(d),
+                            child: Container(
+                              color: on ? W.navy : null,
+                              padding: const EdgeInsets.symmetric(vertical: 1),
+                              child: Row(children: [
+                                const SizedBox(width: 3),
+                                if (ranked) SizedBox(width: 37, child: RText('${d.score}', color: c, bold: true)),
+                                Expanded(child: RText(d.title, color: c, bold: match)),
+                                SizedBox(width: 56, child: RText(d.rise > 0 ? '${d.priceText}^' : d.priceText, color: c, bold: d.buyNow)),
+                                SizedBox(width: 34, child: RText('${d.bids ?? '?'}', color: c)),
+                                SizedBox(width: 42, child: RText(d.leftAt(t), color: c)),
+                              ]),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ]),
           ),
         ),
       ),
-      _StatusBar([note, rows.isEmpty ? '' : '${rows.length} rows']),
+      _StatusBar([note, selected == null ? 'Double-click opens a listing' : shown[selected!].category]),
     ]);
-  }
-
-  /// A title-like column first, then up to three short ones.
-  static List<String> _columns(Map<String, Object?> r) {
-    final keys = r.keys.where((k) => r[k] is! Map && r[k] is! List).toList();
-    final title = keys.firstWhere((k) => k.contains('title') || k.contains('name'), orElse: () => keys.isEmpty ? '' : keys.first);
-    final rest = keys.where((k) => k != title && (k.contains('score') || k.contains('price') || k.contains('verdict') || k.contains('decision') || k.contains('rank'))).take(3);
-    return [if (title.isNotEmpty) title, ...rest];
   }
 }
 
@@ -1166,8 +1392,7 @@ class _SettingsView extends StatelessWidget {
           child: Wrap(spacing: 6, runSpacing: 10, children: [
             item(DeskIcon.settings, 'Setup', 'Folder, updates', host.openSettings),
             item(DeskIcon.network, 'Network', 'Devices map', host.openNetwork),
-            item(DeskIcon.auctions, 'Scraper', 'Its folder', () => _askSetting(desk, settings, 'scraperDir', 'Scraper folder on ${host.computer}', settings.scraperDir)),
-            item(DeskIcon.sorter, 'Deal Sorter', 'Its folder', () => _askSetting(desk, settings, 'surplusDir', 'Surplus Intelligence folder on ${host.computer}', settings.surplusDir)),
+            item(DeskIcon.system, 'Display', 'Size ${desk.pixels}x${desk.wantPixels == null ? ' (auto)' : ''}', () => _displaySize(desk)),
           ]),
         ),
       ),

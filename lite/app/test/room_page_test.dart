@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:monitor_core/monitor_core.dart';
 import 'package:monitor_lite/main.dart';
 import 'package:monitor_lite/src/desk/desktop.dart';
+import 'package:monitor_lite/src/desk/retro.dart' show Lcd, W;
 import 'package:monitor_lite/src/device_page.dart';
 import 'package:monitor_lite/src/home.dart';
 import 'package:monitor_lite/src/hardware_panel.dart';
@@ -41,6 +42,8 @@ class _Host extends Fake implements LocalHost {
   String get stateDir => '$folder/test-host';
   @override
   String get version => '2.8.1';
+  @override
+  void log(String line) {}
   @override
   Future<Map<String, Object?>> androidPermissions() async => const {};
 }
@@ -252,6 +255,40 @@ void main() {
     await tester.tap(find.byTooltip('Setup and updates'));
     await tester.pumpAndSettle();
     expect(find.byType(SetupPage), findsOneWidget);
+  });
+
+  testWidgets('System follows new, stale and missing reports while the desktop stays open', (tester) async {
+    final st = fixture(tester);
+    await tester.pumpWidget(MaterialApp(home: RoomPage(st, initial: Room(id: 'empty', name: 'Local'), bootToDesk: true)));
+    await tester.pumpAndSettle();
+    final desk = tester.state<DeskState>(find.byType(RetroDesk));
+    final system = desk.open('system')!;
+    await tester.pump();
+    String cpu() => tester.widget<Lcd>(find.byType(Lcd)).text.trim();
+    Color? light() => (tester.widget<Container>(find.byKey(const ValueKey('desk-status'))).decoration as BoxDecoration).color;
+    expect(cpu(), '23');
+    final file = File('${st.folder.deviceDir(st.host.id)}/now.json');
+    final data = jsonDecode(file.readAsStringSync()) as Map;
+    data['cpu']['pct'] = 57.0;
+    file.writeAsStringSync(jsonEncode(data));
+    st.refresh(force: true);
+    await tester.pump();
+    expect(cpu(), '57');
+    data['t'] = DateTime.now().subtract(const Duration(hours: 2)).millisecondsSinceEpoch / 1000;
+    file.writeAsStringSync(jsonEncode(data));
+    st.refresh(force: true);
+    await tester.pump();
+    expect(cpu(), '---');
+    expect(find.text('STALE REPORT'), findsOneWidget);
+    expect(find.text('Last reported values'), findsOneWidget);
+    expect(light(), isNot(W.ok));
+    file.deleteSync();
+    st.refresh(force: true);
+    await tester.pump();
+    expect(find.text('No report file.'), findsOneWidget);
+    expect(find.text('Last reported values'), findsNothing);
+    expect(light(), W.shadow);
+    expect(desk.active, same(system));
   });
 
   testWidgets('Back from the desktop opens a saved room without a monitor', (tester) async {
