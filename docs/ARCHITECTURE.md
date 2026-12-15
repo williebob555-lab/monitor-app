@@ -455,3 +455,9 @@ Inventory also resolves model previews from explicit shape references, linked ro
 ## T401 · Desktop startup and room resources
 
 When the Monitor folder is available, the room resolves the main monitor and opens the desktop first. The scene, shape pictures, GPU pipelines and animation timer start on leaving that desktop. A first visit to the music store waits for the catalog before persisting stock. The mesh builder reuses the previous pixel buffer for identical atlas layouts and artwork keys. The renderer retains an upload across geometry changes and cancels obsolete work when the artwork changes or the page closes. Only room review builds run the GPU diagnostic draws.
+
+## T402 · Live desktop and local deal sorting
+
+The System window and status light listen to AppState for the installation chosen when the desktop opened. Reports pass through the existing assessment and freshness rules. Missing or stale reports cannot keep a green light. No extra collection cycle is involved. The desktop clock redraws independently of other programs.
+
+Deal Sorter processes current Goodwill rows and synced result history in a Dart isolate. It groups validated item URLs by their item path, deduplicates repeated captures and uses the newest data. Without a folder, current rows remain sortable and wants last for the window. A new refresh supersedes any older request.
