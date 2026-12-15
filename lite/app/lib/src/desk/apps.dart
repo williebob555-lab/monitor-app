@@ -1001,12 +1001,19 @@ class SorterViewState extends State<SorterView> {
         view = v;
         widget.win.data['dealView'] = v;
         selected = null;
-        shown = sortDeals(all, v, wants, now());
-        note = all.isEmpty
-            ? 'No Goodwill results yet. Run a scrape in Goodwill Auctions.'
-            : v == DealView.matches && wants.isEmpty
-                ? 'Add what you are looking for with Wants.'
-                : '${shown.length} of ${all.length} listings';
+        final t = now();
+        shown = sortDeals(all, v, wants, t);
+        if (all.isEmpty) {
+          note = 'No saved listings yet. Choose Run scrape in Goodwill Auctions.';
+        } else if (shown.isNotEmpty) {
+          note = '${shown.length} of ${all.length} listings';
+        } else if (all.every((d) => d.ends?.isAfter(t) == false)) {
+          note = 'All ${all.length} saved listings appear to have ended. Run a new scrape for current listings.';
+        } else if (v == DealView.matches && wants.isEmpty) {
+          note = 'Add what you are looking for with Wants.';
+        } else {
+          note = 'No active listings match this view. Choose All to see other listings.';
+        }
       });
 
   /// Shows, adds and removes wants (`goodwill/wants.json`, synced).
@@ -1152,7 +1159,14 @@ class SorterViewState extends State<SorterView> {
           child: RField(
             padding: EdgeInsets.zero,
             child: shown.isEmpty
-                ? Padding(padding: const EdgeInsets.all(6), child: RText(note, maxLines: null))
+                ? SingleChildScrollView(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      RText(note, maxLines: null),
+                      const SizedBox(height: 8),
+                      RButton.text('Open Goodwill Auctions', width: 155, onPressed: () => widget.desk.open('auctions')),
+                    ]),
+                  )
                 : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [Expanded(child: head('Title', null)), head('Price', 56), head('Bids', 34), head('Left', 56)]),
                     Expanded(
