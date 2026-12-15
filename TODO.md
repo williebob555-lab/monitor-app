@@ -168,3 +168,5 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] Web Browser: thin toolbar, opens full, page zoom, own wheel and trackpad scrolling on Windows (Wilson 2026-12-14).
 - [ ] Confirm trackpad scrolling and zoom on Wilson's Windows laptop from its log and his use.
 - [x] Desktop size setting and smaller default; Terminal keyboard focus after sign-in (Wilson 2026-12-14).
+
+- [ ] T402 Keep the open desktop current and preserve usable windows across display changes.

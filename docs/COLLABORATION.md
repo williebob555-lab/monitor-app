@@ -771,3 +771,5 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
 
 - 2026-12-14 Claude (claude/project-thread-bcamsc), at Wilson's request to continue ChatGPT's work: room cables from the desktop Inventory (core cable_inventory.dart, room Cables button, room/cable_sheet.dart). Next on the same thread: desktop Web Browser zoom, compact frame, trackpad scrolling (desk/browser.dart).
 - 2026-12-14 Claude (claude/browser-zoom-*), Wilson asked: desktop Web Browser zoom, thin frame, trackpad scrolling (desk/browser.dart, DeskApp.maximized).
+
+- 2026-12-15 T402, ChatGPT, chatgpt/T402-live-desktop. Live System and tray readings, idle clock cost and window usability after resizing. Leave Goodwill to Claude PR 183.
