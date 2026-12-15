@@ -74,7 +74,7 @@ class DeskWindow {
 }
 
 class RetroDesk extends StatefulWidget {
-  const RetroDesk({super.key, required this.apps, required this.machine, this.trayLevel, this.onShutDown, this.welcome, this.startOpen = const [], this.pixelScale, this.onPixelScale});
+  const RetroDesk({super.key, required this.apps, required this.machine, this.tray, this.onShutDown, this.welcome, this.startOpen = const [], this.pixelScale, this.onPixelScale});
   final List<DeskApp> apps;
 
   /// Device pixels per desktop pixel, as chosen (null: automatic).
@@ -88,7 +88,7 @@ class RetroDesk extends StatefulWidget {
   final String machine;
 
   /// The tray light: green, amber or red for how the computer is doing.
-  final Color? trayLevel;
+  final Widget? tray;
   final VoidCallback? onShutDown;
   final String? welcome;
 
@@ -122,14 +122,11 @@ class DeskState extends State<RetroDesk> {
 
   double _pinch = 1;
   final _dialogs = <_DialogFrame>[];
-  Timer? _clock;
-  DateTime now = DateTime.now();
   final focus = FocusNode(debugLabel: 'desk');
 
   @override
   void initState() {
     super.initState();
-    _clock = Timer.periodic(const Duration(seconds: 10), (_) => setState(() => now = DateTime.now()));
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final id in widget.startOpen) {
         open(id);
@@ -139,7 +136,6 @@ class DeskState extends State<RetroDesk> {
 
   @override
   void dispose() {
-    _clock?.cancel();
     focus.dispose();
     super.dispose();
   }
@@ -434,8 +430,24 @@ class DeskState extends State<RetroDesk> {
 
   // ---- windows ----
 
+  // Project the saved rectangle into the available space. A temporary
+  // keyboard or scale change must not overwrite the user's layout.
+  Rect _fit(Rect rect, Size work) {
+    final width = math.min(rect.width, work.width);
+    final height = math.min(rect.height, work.height);
+    return Rect.fromLTWH(
+      rect.left.clamp(0.0, work.width - width),
+      rect.top.clamp(0.0, work.height - height),
+      width,
+      height,
+    );
+  }
+
+  Rect _bounds(DeskWindow w, Size work) =>
+      w.maximized ? Rect.fromLTWH(-2, -2, work.width + 4, work.height + 4) : _fit(w.rect, work);
+
   Widget _window(DeskWindow w, Size work) {
-    final r = w.maximized ? Rect.fromLTWH(-2, -2, work.width + 4, work.height + 4) : w.rect;
+    final r = _bounds(w, work);
     final isActive = active == w && _dialogs.isEmpty;
     final menus = w.app.menus?.call(this, w) ?? [DeskMenu('File', [DeskMenuItem('Close', () => close(w))])];
     return Positioned.fromRect(
@@ -454,7 +466,7 @@ class DeskState extends State<RetroDesk> {
           bevel: Bevel.window,
           padding: const EdgeInsets.all(1),
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            _titleBar(w, isActive),
+            _titleBar(w, isActive, work),
             if (menus.isNotEmpty) _menuBar(w, menus),
             // Each window its own focus scope: a field or terminal that asks
             // for the keys when it appears gets them, though the desktop
@@ -468,8 +480,12 @@ class DeskState extends State<RetroDesk> {
                   cursor: SystemMouseCursors.resizeUpLeftDownRight,
                   child: GestureDetector(
                     onPanUpdate: (d) => setState(() {
-                      final nr = Rect.fromLTWH(w.rect.left, w.rect.top, math.max(160, w.rect.width + d.delta.dx), math.max(90, w.rect.height + d.delta.dy));
-                      w.rect = nr;
+                      final current = _bounds(w, work);
+                      w.rect = Rect.fromLTWH(
+                        current.left, current.top,
+                        math.min(work.width - current.left, math.max(160, current.width + d.delta.dx)),
+                        math.min(work.height - current.top, math.max(90, current.height + d.delta.dy)),
+                      );
                     }),
                     child: const SizedBox(width: 14, height: 14, child: CustomPaint(painter: _GripPainter())),
                   ),
@@ -482,13 +498,12 @@ class DeskState extends State<RetroDesk> {
     );
   }
 
-  Widget _titleBar(DeskWindow w, bool on) => GestureDetector(
+  Widget _titleBar(DeskWindow w, bool on, Size work) => GestureDetector(
         onDoubleTap: () => toggleMax(w),
         onPanUpdate: w.maximized
             ? null
             : (d) => setState(() {
-                  final nr = w.rect.shift(d.delta);
-                  w.rect = Rect.fromLTWH(nr.left.clamp(-nr.width + 40, size.width - 40), nr.top.clamp(0, size.height - 48), nr.width, nr.height);
+                  w.rect = _fit(_bounds(w, work).shift(d.delta), work);
                 }),
         child: Container(
           height: 18,
@@ -532,16 +547,22 @@ class DeskState extends State<RetroDesk> {
   List<Widget> _menuDrop(DeskWindow w, int i, Size work) {
     final menus = w.app.menus?.call(this, w) ?? [DeskMenu('File', [DeskMenuItem('Close', () => close(w))])];
     if (i >= menus.length || !windows.contains(w)) return const [];
-    final r = w.maximized ? Rect.fromLTWH(-2, -2, work.width + 4, work.height + 4) : w.rect;
+    final r = _bounds(w, work);
     var left = r.left + 3;
     for (var k = 0; k < i; k++) {
       left += _textWidth(menus[k].title) + 12;
     }
+    final items = menus[i].items;
+    final width = math.min(work.width, items.fold<double>(0, (w, item) =>
+        item == null ? w : math.max(w, _textWidth(item.label) + 48)));
+    final height = math.min(work.height, 6.0 + items.length * 17);
     return [
       Positioned(
-        left: math.min(left, size.width - 150),
-        top: r.top + 3 + 18 + 18,
-        child: _Popup(items: [
+        left: left.clamp(0.0, work.width - width),
+        top: (r.top + 39).clamp(0.0, work.height - height),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: width, maxHeight: height),
+          child: SingleChildScrollView(child: _Popup(items: [
           for (final it in menus[i].items)
             if (it == null)
               null
@@ -552,21 +573,22 @@ class DeskState extends State<RetroDesk> {
                       setState(() => openMenu = null);
                       it.onPressed!();
                     }, it.checked)
-        ]),
+          ])),
+        ),
       ),
     ];
   }
 
   double _textWidth(String s) {
     final tp = TextPainter(text: TextSpan(text: s, style: rs()), textDirection: TextDirection.ltr)..layout();
-    return tp.width;
+    final width = tp.width;
+    tp.dispose();
+    return width;
   }
 
   // ---- taskbar + start ----
 
   Widget _taskbar() {
-    final hh = now.hour % 12 == 0 ? 12 : now.hour % 12;
-    final clock = '$hh:${now.minute.toString().padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}';
     return Container(
       decoration: const BoxDecoration(color: W.face, border: Border(top: BorderSide(color: W.light))),
       padding: const EdgeInsets.fromLTRB(2, 3, 2, 2),
@@ -618,11 +640,8 @@ class DeskState extends State<RetroDesk> {
               bevel: Bevel.thinSunken,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (widget.trayLevel != null) ...[
-                  Container(width: 6, height: 6, decoration: BoxDecoration(color: widget.trayLevel, border: Border.all(color: W.dark))),
-                  const SizedBox(width: 5),
-                ],
-                RText(clock),
+                if (widget.tray != null) ...[widget.tray!, const SizedBox(width: 5)],
+                const _DeskClock(),
               ]),
             ),
           ]),
@@ -675,6 +694,44 @@ class DeskState extends State<RetroDesk> {
           const SizedBox(width: 16),
         ]),
       );
+}
+
+class _DeskClock extends StatefulWidget {
+  const _DeskClock();
+
+  @override
+  State<_DeskClock> createState() => _DeskClockState();
+}
+
+class _DeskClockState extends State<_DeskClock> {
+  Timer? timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _schedule();
+  }
+
+  void _schedule() {
+    final now = DateTime.now();
+    timer = Timer(Duration(milliseconds: 60000 - now.millisecondsSinceEpoch % 60000), () {
+      setState(() {});
+      _schedule();
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final hh = now.hour % 12 == 0 ? 12 : now.hour % 12;
+    return RText('$hh:${now.minute.toString().padLeft(2, '0')} ${now.hour < 12 ? 'AM' : 'PM'}');
+  }
 }
 
 class _DeskIconTile extends StatefulWidget {
@@ -738,7 +795,7 @@ class _Popup extends StatelessWidget {
                     padding: const EdgeInsets.only(left: 6, right: 20),
                     child: Row(children: [
                       SizedBox(width: 12, child: it.$4 ? RText('*', color: hot ? W.white : W.dark) : null),
-                      RText(it.$1, color: it.$3 == null ? W.shadow : (hot ? W.white : W.dark)),
+                      Flexible(child: RText(it.$1, color: it.$3 == null ? W.shadow : (hot ? W.white : W.dark))),
                     ]),
                   ),
                 ),

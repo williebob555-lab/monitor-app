@@ -9,6 +9,7 @@ import 'package:monitor_core/monitor_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../remote/session.dart';
+import '../state.dart';
 import '../remote/terminal.dart';
 import '../room/up_close.dart';
 import 'browser.dart';
@@ -26,6 +27,8 @@ import 'retro.dart';
 class DeskHost {
   DeskHost({
     required this.computer,
+    this.state,
+    this.deviceId,
     this.report,
     this.readouts = const [],
     this.level,
@@ -47,6 +50,19 @@ class DeskHost {
   });
 
   final String computer;
+
+  // Keep the identity chosen when the desktop opened. A newly active
+  // installation must not silently replace this session's computer.
+  final AppState? state;
+  final String? deviceId;
+  DeviceStatus? get status => deviceId == null ? null : state?.statusOf(deviceId!);
+
+  Widget watch(WidgetBuilder builder) {
+    final source = state;
+    return source == null
+        ? Builder(builder: builder)
+        : ListenableBuilder(listenable: source, builder: (context, _) => builder(context));
+  }
   final Report? report;
   final List<Readout> readouts;
   final Level? level;
@@ -433,10 +449,18 @@ class _SystemView extends StatelessWidget {
   const _SystemView(this.host);
   final DeskHost host;
   @override
-  Widget build(BuildContext context) {
-    final r = host.report;
+  Widget build(BuildContext context) => host.watch(_readings);
+
+  Widget _readings(BuildContext context) {
+    final status = host.status;
+    final r = host.state == null ? host.report : status?.report;
+    final level = host.state == null ? host.level : status?.level;
+    final stale = status != null && !status.fresh;
+    final readings = host.state == null
+        ? host.readouts
+        : r == null ? const <Readout>[] : readoutsOf(r, host.state!.names);
     final age = r == null ? null : DateTime.now().toUtc().difference(r.time);
-    final colour = switch (host.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.lcdOn, _ => W.shadow };
+    final colour = switch (level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.lcdOn, _ => W.shadow };
     return Padding(
       padding: const EdgeInsets.all(6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -446,11 +470,11 @@ class _SystemView extends StatelessWidget {
           fill: W.lcd,
           padding: const EdgeInsets.all(5),
           child: Row(children: [
-            Lcd(r?.cpuPct == null ? '---' : r!.cpuPct!.round().toString().padLeft(3), colour: colour),
+            Lcd(stale || r?.cpuPct == null ? '---' : r!.cpuPct!.round().toString().padLeft(3), colour: colour),
             const SizedBox(width: 6),
             Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               RText('CPU %', color: colour),
-              RText(switch (host.level) { Level.fault => 'PROBLEM', Level.warn => 'ATTENTION', Level.ok => 'ALL GOOD', _ => 'NOT REPORTING' }, color: colour),
+              RText(stale ? 'STALE REPORT' : switch (level) { Level.fault => 'PROBLEM', Level.warn => 'ATTENTION', Level.ok => 'ALL GOOD', _ => 'NOT REPORTING' }, color: colour),
             ]),
           ]),
         ),
@@ -459,23 +483,29 @@ class _SystemView extends StatelessWidget {
           child: RField(
             child: RScroll(
               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                for (final x in host.readouts)
+                if (status != null && (stale || level != Level.ok))
+                  Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: RText('${status.title}. ${status.detail}', maxLines: null),
+                  ),
+                if (stale) const RText('Last reported values'),
+                for (final x in readings)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     child: Row(children: [
-                      Container(width: 6, height: 6, color: switch (x.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, _ => W.shadow }),
+                      Container(width: 6, height: 6, color: stale ? W.shadow : switch (x.level) { Level.fault => W.fault, Level.warn => W.warn, Level.ok => W.ok, _ => W.shadow }),
                       const SizedBox(width: 5),
                       SizedBox(width: 80, child: RText(x.label)),
                       Expanded(child: RText('${x.estimated ? '~' : ''}${x.value}', bold: true)),
                     ]),
                   ),
-                if (host.readouts.isEmpty) const Padding(padding: EdgeInsets.all(4), child: RText('No readings from this computer yet.', maxLines: null)),
+                if (readings.isEmpty) const Padding(padding: EdgeInsets.all(4), child: RText('No readings from this computer yet.', maxLines: null)),
               ]),
             ),
           ),
         ),
         const SizedBox(height: 4),
-        RText(r == null ? 'No report file.' : 'Report written ${age!.inMinutes < 1 ? 'just now' : '${age.inMinutes} min ago'}${r.os == null ? '' : ' by ${r.os}'}', color: W.dark),
+        RText(r == null ? 'No report file.' : 'Report written ${age!.isNegative ? 'in the future' : age.inMinutes < 1 ? 'just now' : '${age.inMinutes} min ago'}${r.os == null ? '' : ' by ${r.os}'}', color: W.dark),
       ]),
     );
   }
