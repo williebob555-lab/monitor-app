@@ -798,3 +798,4 @@ The desktop keeps whole device pixels per desktop pixel. Automatic: about 360 de
 ## T402 · Deal Sorter is local
 
 Wilson requested that finding deals never require SSH. Keep auction retrieval and sorting independent of remote sign-in, remote programs and shell commands. Only the optional Terminal and Files programs use the desktop SSH session. Listing history comes from the shared folder and the current open auction results, including rows that could not be saved.
+T403 · Use a local review priority score without inferred preferences. Compare snapshot prices within category by model token or identical normalized multiword title when at least three listings qualify. Current bids cannot establish resale value. Ended items provide reference only.
