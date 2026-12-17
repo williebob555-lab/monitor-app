@@ -151,3 +151,7 @@ The peer libraries now validate P-256 SPKI structure and SHA-256 fingerprints, b
 ### Inventory photographs
 
 The inventory photo chooser reads the file the user selects. It caps input at 12 MiB and decoded dimensions at 24 megapixels. The app keeps the original bytes in the current install's private state folder by item ID. The shared inventory records carry no image bytes or local file paths, and browsing inventory does not fetch remote listing images.
+
+## T404 · Desktop rules and report access
+
+Viewing a device, changing window selection and testing a condition grant no control rights. The preview ignores timers and never dispatches actions. Block edits save disabled, including edits of previously enabled rules. Activation requires confirmation. New control blocks offer options from a fresh report, excluding update keys and controls with a confirmation prompt. The receiving device still enforces its existing allow policy. This UI filter cannot authorize or secure rules written elsewhere. The generic viewer displays locally available report and equipment parameter fields. Treat screenshots of personal reports as private.

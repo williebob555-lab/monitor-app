@@ -48,6 +48,8 @@ class DeskPage extends StatelessWidget {
             if (InventoryScope.maybeOf(context) case final state?) inventoryDeskApp(state),
           ],
           machine: host.computer,
+          readPreference: (key) => settings.get(key, ''),
+          writePreference: settings.set,
           tray: host.watch((context) {
             final status = host.status;
             final level = host.state == null ? host.level : status?.level;
