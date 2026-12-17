@@ -799,3 +799,7 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
 
 - 2026-12-15 T402, ChatGPT, chatgpt/T402-live-desktop. Live System and tray readings, idle clock cost and window usability after resizing. Leave Goodwill to Claude PR 183.
 - T402 integrates Claude PR 183 at 8004fd9 on our branch for the no-SSH request. Sort deals also handles unsaved listings and a minimized sorter. No changes pushed to Claude branches.
+
+## T404 · ChatGPT, chatgpt/T404-device-workspace, 2026-12-17
+
+Claimed desktop telemetry tools and window reliability. No changes to room rendering or report formats.
