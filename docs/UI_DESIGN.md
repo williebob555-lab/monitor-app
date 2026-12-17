@@ -240,3 +240,9 @@ Status: built natively as the default Ecosystem workspace (`DiveViewModel` in Cl
 ## Monitor desktop (Wilson, 2026-12-12)
 
 Use Windows 98 styling throughout the desktop and every app that opens inside it. Reuse the desktop primitives for gray bevels, recessed fields, navy title bars, square choices, compact pixel lettering, and visible pressed states. Carry the styling into the app's dialogs, pickers and submenus. Product pictures keep their original colors, proportions and level of detail. The inventory cable diagram is an editor surface: selecting a drawn plug, an end, or the jacket opens controls for that part. Curved strokes show the cable branching naturally into its connectors.
+
+## T404 · Windows 95 desktop and automation
+
+The desktop now uses solid title bars, beveled controls and a solid Start banner. Right-click or hold empty desktop space for Desktop Properties, or open Settings > Desktop. Pin shortcuts, drag them to rearrange and choose a background. Start always lists all programs. The layout, background and window geometry are local. Windows opened on a narrow display start maximized.
+
+The Rules window uses a left-to-right canvas with a parts tray. Blue comparison blocks feed orange logic groups. Green actions send notifications or record history. A request block asks for a declared setting. Tap a tray part to append it or drag it to a compatible slot. Select a block to edit it. The green triangle previews current conditions without sending requests. Save off writes a disabled rule. Review the scope, timing and actions before enabling it.

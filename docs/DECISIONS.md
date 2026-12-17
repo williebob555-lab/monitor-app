@@ -798,3 +798,10 @@ The desktop keeps whole device pixels per desktop pixel. Automatic: about 360 de
 ## T402 · Deal Sorter is local
 
 Wilson requested that finding deals never require SSH. Keep auction retrieval and sorting independent of remote sign-in, remote programs and shell commands. Only the optional Terminal and Files programs use the desktop SSH session. Listing history comes from the shared folder and the current open auction results, including rows that could not be saved.
+T403 · Use a local review priority score without inferred preferences. Compare snapshot prices within category by model token or identical normalized multiword title when at least three listings qualify. Current bids cannot establish resale value. Ended items provide reference only.
+
+## T404 · Windows 95 desktop
+
+The owner's December 17 direction supersedes the previous Windows 98 styling. Keep monitoring in desktop windows. Device choices belong to individual windows, and desktop preferences to the local installation. The room and store remain separate.
+
+Use a distinct logic trigger so older evaluators reject the whole rule. Never flatten a compound condition into independent triggers. A missing comparison is unknown, including beneath NOT. Require an explicit enable step after saving in the block editor. Existing single-value rules edited there convert to logic and need a compatible evaluator.
