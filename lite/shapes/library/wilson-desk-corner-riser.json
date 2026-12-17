@@ -52,23 +52,29 @@
     1200.5,
     260.0
    ]
-  }
- ],
- "x-inset": [
+  },
   {
    "id": "diagonal-face",
-   "fits": "geeekpi-dp-0100",
+   "kind": "mount",
    "at": [
     109.75,
     130.0,
     80.5
    ],
-   "rot": 45,
-   "opening": [
-    224.0,
-    115.0
+   "part": "diagonal-face",
+   "dir": [
+    -0.7071,
+    0.7071,
+    0
    ],
-   "depth": 19.0
+   "up": [
+    0,
+    0,
+    1
+   ],
+   "accepts": [
+    "inset-geeekpi-dp-0100"
+   ]
   }
  ],
  "parts": [

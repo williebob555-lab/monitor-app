@@ -4185,6 +4185,14 @@
           "id": "rack-ears",
           "kind": "rack",
           "at": [0, 14.9, 0]
+        },
+        {
+          "id": "inset",
+          "kind": "mount",
+          "at": [0, 14.9, 66],
+          "dir": [0, -1, 0],
+          "up": [0, 0, 1],
+          "fits": "inset-geeekpi-dp-0100"
         }
       ],
       "tags": [
@@ -36397,16 +36405,6 @@
       ]
     },
     {
-      "x-inset": [
-        {
-          "id": "diagonal-face",
-          "fits": "geeekpi-dp-0100",
-          "at": [109.75, 130.0, 80.5],
-          "rot": 45,
-          "opening": [224.0, 115.0],
-          "depth": 19.0
-        }
-      ],
       "x-pixel-meshes": [
         {
           "part": "top-corner",
@@ -36613,6 +36611,17 @@
           "kind": "surface",
           "at": [0, -110, 180],
           "size": [1200.5, 260]
+        },
+        {
+          "id": "diagonal-face",
+          "kind": "mount",
+          "at": [109.8, 130, 80.5],
+          "dir": [-0.7, 0.7, 0],
+          "up": [0, 0, 1],
+          "accepts": [
+            "inset-geeekpi-dp-0100"
+          ],
+          "part": "diagonal-face"
         }
       ],
       "tags": [

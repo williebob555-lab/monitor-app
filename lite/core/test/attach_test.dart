@@ -89,4 +89,40 @@ void main() {
     expect(validateShape(shape({'id': 'm', 'kind': 'mount', 'at': [0, 0, 50], 'dir': [0, 1, 0], 'up': [0, 0, 1], 'fits': 'x', 'part': 'lid'})), isNotEmpty);
     expect(validateShape(shape({'id': 'm', 'kind': 'surface', 'at': [0, 0, 50], 'fits': 'x'})), isNotEmpty);
   });
+
+  test("the GeeekPi screen seats in the riser's diagonal face, where the desk set was drawn, and follows the riser", () {
+    final room = Room(id: 'r', name: 'R', left: 3600, right: 3200)..shapes = lib;
+    RoomObject put(String id, String shape, double a, double b, {double rot = 0}) {
+      final s = lib.shapes[shape]!;
+      return RoomObject(id: id, kind: s.kind, name: s.name, shape: shape, a: a, b: b, rot: rot, w: s.size.$1, d: s.size.$2, h: s.size.$3);
+    }
+
+    final desk = put('desk', 'wilson-corner-desk', 2337 / 2, 1118 / 2);
+    final riser = put('riser', 'wilson-desk-corner-riser', 2337 / 2 - 568.25, 1118 / 2 - 319)..on = 'desk';
+    final screen = put('screen', 'geeekpi-dp-0100', 600, 1500);
+    room.objects.addAll([desk, riser, screen]);
+    expect(room.baseOf(riser), 762);
+    // Dropped near the opening, it goes in.
+    final face = lib.shapes['wilson-desk-corner-riser']!.snaps.firstWhere((s) => s.id == 'diagonal-face');
+    final at = mountPose(room, riser, face).at;
+    screen
+      ..a = at.$1 + 40
+      ..b = at.$2 - 30;
+    expect(landOn(room, screen), isTrue);
+    expect((screen.on, screen.extra['attach']), ('riser', 'diagonal-face'));
+    // Where desk_shot_test.dart drew it: facing out of the corner at 45
+    // degrees, its plate in the face, centred on the opening.
+    expect(screen.rot, closeTo(45, 0.1));
+    final f = math.sqrt1_2;
+    const plateBack = 34.5 / 2 - 2.4;
+    final mid = (riser.a - 109.75, riser.b + 130.0);
+    expect(screen.a, closeTo(mid.$1 - f * plateBack, 0.5));
+    expect(screen.b, closeTo(mid.$2 - f * plateBack, 0.5));
+    expect(room.baseOf(screen), closeTo(762 + 80.5 - 66, 0.5));
+    expect(collisions(room, screen), isEmpty);
+    // The riser slid along the desk: the screen goes with it.
+    riser.a += 100;
+    reseatAttached(room, riser);
+    expect(screen.a, closeTo(mid.$1 + 100 - f * plateBack, 0.5));
+  });
 }
