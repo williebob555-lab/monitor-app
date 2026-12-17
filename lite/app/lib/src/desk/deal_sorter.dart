@@ -188,11 +188,12 @@ class DealBook {
 }
 
 /// The views Deal Sorter offers.
-enum DealView { best, endingSoon, cheapest, rising, all }
+enum DealView { best, matches, endingSoon, cheapest, rising, all }
 
 extension DealViewLabel on DealView {
   String get label => switch (this) {
-        DealView.best => 'Best for me',
+        DealView.best => 'Best deals',
+        DealView.matches => 'Matches',
         DealView.endingSoon => 'Ending soon',
         DealView.cheapest => 'Cheapest',
         DealView.rising => 'Price rising',
@@ -206,6 +207,9 @@ List<Deal> sortDeals(List<Deal> all, DealView view, List<Want> wants, DateTime n
   int byEnd(Deal a, Deal b) => (a.ends ?? DateTime(9999)).compareTo(b.ends ?? DateTime(9999));
   switch (view) {
     case DealView.best:
+      return rankDeals(live, const [], now, pool: pool);
+    case DealView.matches:
+      if (wants.isEmpty) return [];
       return rankDeals(live, wants, now, pool: pool);
     case DealView.endingSoon:
       return live.where((d) => d.ends != null && d.ends!.difference(now) <= const Duration(hours: 6)).toList()..sort(byEnd);
@@ -232,6 +236,65 @@ double _median(List<double> xs) {
   return s.length.isOdd ? s[m] : (s[m - 1] + s[m]) / 2;
 }
 
+// Compare auction snapshots within a category by model code or full title.
+final _risk = RegExp(r'\b(for parts|parts only|broken|as is|not working|untested|does not work|repair needed|non working)\b');
+final _model = RegExp(r'^[a-z]+[0-9][a-z0-9]*$');
+
+List<Deal> _automatic(List<Deal> live, List<Deal> pool, DateTime now) {
+  final groups = <String, List<double>>{};
+  final keys = <Deal, String>{};
+  final risky = <Deal>{};
+  for (final d in {...pool, ...live}) {
+    final words = d.title.toLowerCase().split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toList();
+    if (_risk.hasMatch(words.join(' '))) {
+      risky.add(d);
+      continue;
+    }
+    final model = words.where(_model.hasMatch).firstOrNull;
+    final signature = model ?? (words.length >= 2 ? words.join(' ') : null);
+    final p = d.price;
+    if (signature == null || d.category.isEmpty || p == null || p <= 0) continue;
+    final key = '${d.category}/$signature';
+    keys[d] = key;
+    (groups[key] ??= []).add(p);
+  }
+  final typical = {for (final g in groups.entries) if (g.value.length >= 3) g.key: _median(g.value)};
+  for (final d in live) {
+    final p = d.price, b = d.bids, end = d.ends;
+    final median = typical[keys[d]];
+    final why = <String>[];
+    var points = 40;
+    if (p == null || p <= 0) {
+      points -= 35;
+      why.add('price unknown');
+    } else if (median != null) {
+      points += (30 * (1 - p / median).clamp(-1, 1)).round();
+      why.add('similar listing median \$${median.toStringAsFixed(2)}');
+    } else {
+      why.add('no similar price comparison');
+    }
+    if (risky.contains(d)) {
+      points -= 30;
+      why.add('condition warning in title');
+    }
+    if (b != null && b >= 0) points += (15 - 3 * b).clamp(0, 15);
+    why.add(b == null ? 'bids unknown' : '$b bids');
+    if (end != null) {
+      final hours = end.difference(now).inHours;
+      points += hours < 6 ? 15 : hours < 24 ? 10 : 3;
+    }
+    why.add(end == null ? 'end unknown' : '${d.leftAt(now)} left');
+    d.score = points.clamp(1, 100);
+    d.why = why.join(', ');
+  }
+  return [...live]..sort((a, b) {
+    final score = b.score.compareTo(a.score);
+    if (score != 0) return score;
+    final time = (a.ends ?? DateTime(9999)).compareTo(b.ends ?? DateTime(9999));
+    return time != 0 ? time : a.id.compareTo(b.id);
+  });
+}
+
 /// Ranks [live] listings against [wants], best first, and sets each one's
 /// [Deal.score] and [Deal.why]. A listing is kept when it fits a want:
 /// at least half of its words (all of them for one or two words), none of
@@ -244,13 +307,13 @@ double _median(List<double> xs) {
 ///   ones too; default [live]);
 /// - bids (10): fewer bids, less competition;
 /// - time (10): ending within a day, so it can be acted on.
-/// With no wants nothing is ranked (the list is empty).
+/// Without wants, rank every listing by the auction evidence alone.
 List<Deal> rankDeals(List<Deal> live, List<Want> wants, DateTime now, {List<Deal>? pool}) {
   for (final d in live) {
     d.score = 0;
     d.why = '';
   }
-  if (wants.isEmpty) return [];
+  if (wants.isEmpty) return _automatic(live, pool ?? live, now);
   final comps = pool ?? live;
   final titles = {for (final d in {...live, ...comps}) d: _tokens(d.title)};
   for (final w in wants) {
