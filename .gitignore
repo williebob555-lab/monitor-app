@@ -1,32 +1,20 @@
 # Build output
-**/bin/
-**/obj/
 artifacts/
 
 # Test output
-TestResults/
 coverage/
 coverage.*
-*.trx
 
 # IDE and editor state
-.vs/
 .vscode/
 .idea/
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
 
 # Local configuration and secrets
 .env
 .env.*
 !.env.example
-appsettings.Local.json
-appsettings.*.local.json
 secrets/
 release-secrets/
-src/MonitorApp.Controller/data/
 
 # Signing credentials and local release material
 *.pfx
@@ -56,7 +44,5 @@ signing.properties
 Thumbs.db
 
 # Package artifacts
-*.nupkg
-*.snupkg
 *.apk
 *.aab

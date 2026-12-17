@@ -8,10 +8,10 @@ Use a risk-based preflight. Do not reread unchanged documents already reviewed i
 
 Always, before editing:
 
-1. Read `docs/README.md` and `TODO.md`.
+1. Read `docs/README.md`, `docs/ROADMAP.md` (the ordered 2.x queue) and `lite/README.md`. `TODO.md` is the old 1.x (.NET) list, kept only as history.
 2. Inspect `git status --short --branch` and the relevant files for overlapping work.
 3. Search `Monitor App Design Specification.txt` and `docs/DECISIONS.md` for the requirement or decision governing the task.
-4. Read the relevant sections of `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, `docs/TESTING.md`, and `docs/SECURITY.md` based on the files and boundaries affected.
+4. Read the relevant sections of `lite/FORMAT.md`, `lite/SECURITY.md` and `docs/SECURITY.md` based on the files and boundaries affected. `docs/ARCHITECTURE.md`, `docs/DEVELOPMENT.md`, `docs/TESTING.md` and `docs/RELEASES.md` describe the removed 1.x (.NET) app and are history.
 
 Read the complete product specification and complete documentation set only when the change is product-wide, changes architecture or trust boundaries, changes platform/release claims, introduces a new domain model, or cannot be safely scoped by search. A narrow documentation correction may begin after the relevant sections and repository state are understood. No application code, configuration, schema, packaging, or test change may begin before its applicable preflight is complete.
 
@@ -58,11 +58,11 @@ The requested device targets are Android, Windows, Fedora, and Ubuntu. A feature
 - Preserve timestamps, source, unit, freshness, and quality with collected data.
 - Keep the visual scene a projection of the domain model, never the source of truth.
 - Avoid speculative frameworks and abstractions that do not serve a current todo item or recorded decision.
-- Do not add advanced visual work while a prerequisite functional path in `TODO.md` is incomplete unless the user explicitly reprioritizes it.
+- Do not add advanced visual work while a prerequisite functional path in `docs/ROADMAP.md` is incomplete unless the user explicitly reprioritizes it.
 
 ## Test contract
 
-Tests must execute and must protect behavior important to the app's operation. Follow `docs/TESTING.md`.
+Tests must execute and must protect behavior important to the app's operation. Tests live next to the code: `dart test` in `lite/core`, `flutter test` in `lite/app`; CI (`.github/workflows/lite.yml`) is the gate.
 
 At minimum:
 
@@ -81,10 +81,9 @@ Read-only review, diagnosis, status reporting, or any task that leaves no tracke
 
 Every change must leave the documentation set accurate.
 
-- Update `TODO.md` when starting, completing, splitting, or discovering short-term work.
+- Update the row's status in `docs/ROADMAP.md` when starting, completing, splitting, or discovering work.
 - Update `docs/CHANGELOG.md` with user-visible or operational changes.
-- Update `docs/ARCHITECTURE.md` when components, boundaries, data flow, or deployment change.
-- Update `docs/TESTING.md` when test commands, fixtures, coverage obligations, or platform gates change.
+- Update `lite/FORMAT.md` when a file in the shared folder changes shape, and `lite/README.md` when what runs or how it is set up changes.
 - Update `docs/SECURITY.md` when trust boundaries, credentials, permissions, or data collection change.
 - Update `docs/DECISIONS.md` for any decision that constrains future implementation.
 - Keep completed todo history concise; durable history belongs in the change log and decision log.
@@ -97,7 +96,7 @@ Two AI agents, Claude and ChatGPT, work on this repository in parallel. Before a
 - There are no ownership areas. Take the next free task from its single ordered queue, claim it there, and work on your own branch (`claude/...` or `chatgpt/<task-id>-<topic>`) with a pull request. Never push to `main`, and never force-push, rebase, or commit to the other agent's branch.
 - Push work in progress often, keep a handoff note at the top of the PR description, and treat claims with no push for 24 hours as expired.
 - Shared model, security and sync changes need review by the other agent or Wilson before merge.
-- Edit shared logs (`TODO.md`, `docs/CHANGELOG.md`, `docs/DECISIONS.md`) only for your own task, append-only. Write any `.proto` field or schema version bump in your claim first.
+- Edit shared logs (`docs/ROADMAP.md`, `docs/CHANGELOG.md`, `docs/DECISIONS.md`) only for your own task, append-only. Write any `.proto` field or schema version bump in your claim first.
 
 ## Delegation within one agent
 
