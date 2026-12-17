@@ -23,7 +23,9 @@
                                   "update": {"auto": true}} (auto: Windows and
                                   Android install new releases on their own; default true),
                                   "controls": {"allow": ["<device id>", ...]} (who may change
-                                  settings; missing = every device, [] = none; lite/SECURITY.md)
+                                  settings; missing = every device, [] = none; lite/SECURITY.md),
+                                  "tailscale": {"keepOn": false} (Android stops turning
+                                  Tailscale back on when it goes off; default true)
 ```
 
 A device writes only inside its own `devices/<id>/`, so Syncthing never sees
@@ -315,6 +317,7 @@ deleted with the hourly history limit (`hourlyDays`).
 | `thing.plugged` / `thing.unplugged` | computers | an attached thing appeared or went |
 | `app.updated` | every device | the collector or app came back on a new version (`detail`: "old -> new") |
 | `control.applied` | every device | a request from another device was applied |
+| `tailscale.down` / `tailscale.reconnected` | Android | this device lost its Tailscale address and the app sent Tailscale "connect" / the address came back after that (`detail`: attempts, seconds down) |
 
 `readEvents(root, from, to, {device})` reads them all, oldest first, each
 with the `device` that wrote it.
