@@ -76,5 +76,7 @@
         <package android:name="com.github.catfriend1.syncthingandroid" />
         <package android:name="research.syncthing.android" />
         <package android:name="com.nutomic.syncthingandroid" />
+        <!-- Tailscale: see whether it is installed and send it "connect" (TailscaleKeeper.kt). -->
+        <package android:name="com.tailscale.ipn" />
     </queries>
 </manifest>

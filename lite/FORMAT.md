@@ -23,7 +23,9 @@
                                   "update": {"auto": true}} (auto: Windows and
                                   Android install new releases on their own; default true),
                                   "controls": {"allow": ["<device id>", ...]} (who may change
-                                  settings; missing = every device, [] = none; lite/SECURITY.md)
+                                  settings; missing = every device, [] = none; lite/SECURITY.md),
+                                  "tailscale": {"keepOn": false} (Android stops turning
+                                  Tailscale back on when it goes off; default true)
 ```
 
 A device writes only inside its own `devices/<id>/`, so Syncthing never sees
@@ -323,6 +325,7 @@ deleted with the hourly history limit (`hourlyDays`).
 | `thing.plugged` / `thing.unplugged` | computers | an attached thing appeared or went |
 | `app.updated` | every device | the collector or app came back on a new version (`detail`: "old -> new") |
 | `control.applied` | every device | a request from another device was applied |
+| `tailscale.down` / `tailscale.reconnected` | Android | this device lost its Tailscale address and the app sent Tailscale "connect" / the address came back after that (`detail`: attempts, seconds down) |
 
 `readEvents(root, from, to, {device})` reads them all, oldest first, each
 with the `device` that wrote it.
@@ -347,6 +350,8 @@ when something should happen, about which devices or things, and what to do.
   - `value`: `path` (e.g. `battery.pct`, `readings.ups.charge`), `op`
     (`<` `<=` `>` `>=` `==` `!=`), `value` (number, text or true/false; the
     ordering ops need a number), optional `for` (seconds it must hold).
+  - `logic` (T404): `expr` is a comparison (`type: value` with `path`, `op` and a typed `value`) or a group (`type: and`, `or` or `not` with a nonempty `children` array). NOT has exactly one input. The expression permits 64 nodes and eight levels including its root. All comparisons read the same report. Only the outer trigger has a hold time. Missing, unknown and mismatched values propagate as unknown unless a false AND input or true OR input resolves the group. Only true fires. Stale and disconnected sources do not qualify. Evaluators without logic support reject these rules. Ordered actions issue requests without waiting for results.
+  Example: `{"type":"logic","for":60,"expr":{"type":"and","children":[{"type":"value","path":"cpu.pct","op":">","value":85},{"type":"value","path":"battery.charging","op":"==","value":false}]}}`
   - `event`: `event` is an event type (`peer.offline`) or a prefix ending
     in `*` (`container.*`).
   - `unusual`: any `unusual.*` reading appears.
@@ -1118,10 +1123,15 @@ engine) writes them here, and every device reads them. No server and no SSH.
   "slug"}]}`, the site's category menu as last read by any device, so the
   picker needs no page load. Slugs that are not `[a-z0-9-]` are ignored.
 * `goodwill/wants.json`: `{"wants": [{"words", "max"?, "not"?}]}`, Deal
-  Sorter's wants list. Best for me keeps a listing whose title has at least
+  Sorter's optional wants list. Matches keeps a listing whose title has at least
   half of the words in `words` (all of one or two; "amp" also finds
   "amplifier"), none in `not`, and a price no more than a quarter over
   `max`, and ranks it 0 to 100 (`rankDeals` in `deal_sorter.dart`).
+
+Best deals needs no wants. It scores live listings by price compared with
+similar snapshots when available, bid count, time remaining and condition
+warnings in titles. Copy all exports the latest row per validated item
+across loaded scrapes, with estimated ended auctions listed separately.
 
 In the app: `goodwill_scrape.dart` (scrape and save), `GoodwillFiles`
 (read) and `deal_sorter.dart` (Deal Sorter), in `lite/app/lib/src/desk/`.
