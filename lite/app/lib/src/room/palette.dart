@@ -35,6 +35,10 @@ class RoomPalette extends StatefulWidget {
   static final recent = ValueNotifier<List<String>>(const []);
 
   /// Notes that [d] was just put in a room, for the hotbar.
+  /// Each shape's mark on its tile: owned, could buy (with its price) or
+  /// virtual ([inventoryMarks]); the room sets it.
+  static final marks = ValueNotifier<Map<String, InventoryMark>>(const {});
+
   static void used(ShapeDef d) => recent.value = [d.id, ...recent.value.where((x) => x != d.id)].take(9).toList();
   final ValueChanged<ShapeDef> onTap;
   final VoidCallback onMore;
@@ -221,6 +225,28 @@ class _RoomPaletteState extends State<RoomPalette> {
 
 /// One thing in the palette: its picture and its name. Dragging it up
 /// carries it into the room; sideways scrolls the palette.
+/// A tile's corner tag: green OWNED, an amber price tag (or BUY), a
+/// violet VIRTUAL.
+class _Mark extends StatelessWidget {
+  const _Mark(this.mark);
+  final InventoryMark mark;
+
+  @override
+  Widget build(BuildContext context) {
+    final (ramp, label) = switch (mark.own) {
+      'owned' => ('green', 'OWNED'),
+      'buy' => ('amber', mark.price ?? 'BUY'),
+      _ => ('violet', 'VIRTUAL'),
+    };
+    return Container(
+      key: ValueKey('mark-${mark.own}'),
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+      decoration: BoxDecoration(color: px(ramp, 1), border: Border.all(color: px(ramp, 3), width: 1)),
+      child: Text(label, style: TextStyle(color: px(ramp, 4), fontSize: 8, height: 1, fontWeight: FontWeight.w600, letterSpacing: .3)),
+    );
+  }
+}
+
 class _Tile extends StatelessWidget {
   const _Tile(this.family, {required this.onTap, this.root, this.inGrid = false});
 
@@ -247,10 +273,18 @@ class _Tile extends StatelessWidget {
       child: Column(
         children: [
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.all(3),
-              child: ShapeThumb(shape, root: root),
-            ),
+            child: Stack(children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.all(3),
+                  child: ShapeThumb(shape, root: root),
+                ),
+              ),
+              // Owned, could buy (its price) or virtual, as a small tag in
+              // the corner.
+              if (RoomPalette.marks.value[shape.id] case final m?)
+                Positioned(left: 2, top: 2, child: _Mark(m)),
+            ]),
           ),
           if (family.length > 1)
             // Its colours, picked once it is in the room.

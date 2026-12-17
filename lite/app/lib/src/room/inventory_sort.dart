@@ -66,3 +66,33 @@ Ink3 swatchOf(ShapeDef d) {
   }
   return d.palette.isEmpty ? ('grey', 5) : resolveInk(d.palette.values.first);
 }
+
+/// What a thing in the inventory is to you (Wilson 2026-12-03: owned, could
+/// buy with a price tag, or virtual): [own] is one of [ownStates]; [price]
+/// is the could-buy price label when a shop has one.
+typedef InventoryMark = ({String own, String? price});
+
+/// Each shape's mark, from where it already is: one you have standing as
+/// your own in one of your rooms is owned; a real product (a maker on the
+/// shape) or one the store sells is could-buy, with the store's price when
+/// [priceOf] knows it; everything else (generic furniture, decor, plain
+/// shapes) is virtual.
+Map<String, InventoryMark> inventoryMarks(Iterable<ShapeDef> shapes, Iterable<Room> spaces, {String? Function(RoomObject o)? priceOf}) {
+  final owned = <String>{};
+  final sold = <String, String?>{};
+  for (final r in spaces) {
+    for (final o in r.objects) {
+      final id = o.shape ?? o.kind;
+      if (!r.closed && o.ownership == 'owned') owned.add(id);
+      if (r.closed && o.ownership == 'buy') sold[id] = sold[id] ?? priceOf?.call(o);
+    }
+  }
+  return {
+    for (final d in shapes)
+      d.id: owned.contains(d.id)
+          ? (own: 'owned', price: null)
+          : sold.containsKey(d.id) || (d.maker ?? '').isNotEmpty
+              ? (own: 'buy', price: sold[d.id])
+              : (own: 'virtual', price: null),
+  };
+}
