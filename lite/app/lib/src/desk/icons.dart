@@ -4,9 +4,45 @@ import 'retro.dart';
 
 /// The desktop's icons: original 16x16 pixel drawings (no borrowed logos),
 /// shown at 2x on the desktop and 1x in title bars, the taskbar and menus.
-enum DeskIcon { browser, back, forward, stop, refresh, system, terminal, auctions, sorter, remote, files, folder, file, places, room, store, settings, network, logo, shutdown, help, warn }
+enum DeskIcon { tasks, disk, power, audio, phone, events, browser, back, forward, stop, refresh, system, terminal, auctions, sorter, remote, files, folder, file, places, room, store, settings, network, logo, shutdown, help, warn }
 
 const _art = <DeskIcon, List<String>>{
+  DeskIcon.tasks: [
+    '................','.wwwwwwwwwwwwwwk','.wBBBBBBBBBBBgdk','.wggggggggggggdk',
+    '.wgkkkkkkkkkkgdk','.wgkkkkklkkkkgdk','.wgkkkkklklkkgdk','.wgklkkklklkkgdk',
+    '.wgklklklklklgdk','.wgklklklklklgdk','.wgklklklklklgdk','.wgkkkkkkkkkkgdk',
+    '.wggggggggggggdk','.wdddddddddddddk','.kkkkkkkkkkkkkkk','................',
+  ],
+  DeskIcon.disk: [
+    '................','....kkkkkkkkkk..','...kwwwwwwwwwdk.','...kwggggggggdk.',
+    '..kwggwwwwgggdk.','..kwgwggggwggdk.','.kwggwgbkgwgggdk','.kwggwggggwgggdk',
+    'kwggggwwwwggggdk','kwwwwwwwwwwwwwwk','kwggggggggggggdk','kwdkkkkkkkkggldk',
+    'kwggggggggggggdk','kddddddddddddddk','kkkkkkkkkkkkkkkk','................',
+  ],
+  DeskIcon.power: [
+    '......kkkk......','......kwwk......','...kkkkkkkkkk...','...kwggggggdk...',
+    '...kwgggyygdk...','...kwggyyggdk...','...kwgyyyggdk...','...kwyyyyyykk...',
+    '...kwgggyygdk...','...kwggyyggdk...','...kwgyygggdk...','...kwgyggggdk...',
+    '...kwLLLLLLdk...','...kddddddddk...','...kkkkkkkkkk...','................',
+  ],
+  DeskIcon.audio: [
+    '................','......kk........','.....kyk....k...','....kyyk..k..k..',
+    '...kyyyk...k..k.','kkkkwyyk.k..k.k.','kwgywyyk..k.k..k','kwgywyyk..k.k..k',
+    'kwgywyyk..k.k..k','kkkkwyyk.k..k.k.','...kyyyk...k..k.','....kyyk..k..k..',
+    '.....kyk....k...','......kk........','................','................',
+  ],
+  DeskIcon.phone: [
+    '....kkkkkkkk....','....kggddggk....','....kgkkkkgk....','....kgkwwkgk....',
+    '....kgkcckgk....','....kgkcckgk....','....kgkCCkgk....','....kgkCCkgk....',
+    '....kgkBBkgk....','....kgkBBkgk....','....kgkBBkgk....','....kgkkkkgk....',
+    '....kggddggk....','....kddddddk....','....kkkkkkkk....','................',
+  ],
+  DeskIcon.events: [
+    '................','..kkkkkkkkkkkk..','..kBwwwwwwwwwk..','..kBwrwddddgwk..',
+    '..kBwwwwwwwwwk..','..kBwLwddddgwk..','..kBwwwwwwwwwk..','..kBwbwddddgwk..',
+    '..kBwwwwwwwwwk..','..kBwrwddddgwk..','..kBwwwwwwwwwk..','..kBwbwddddgwk..',
+    '..kBwwwwwwwwwk..','..kBgggggggggk..','..kkkkkkkkkkkk..','................',
+  ],
   DeskIcon.browser: [
     '................',
     '.kkkkkkkkkkkkkk.',
