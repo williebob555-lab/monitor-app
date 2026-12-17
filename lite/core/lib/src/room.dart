@@ -385,7 +385,7 @@ class Room implements Versioned {
     while (cur.on != null) {
       final under = object(cur.on!);
       if (under == null || !seen.add(under.id)) break;
-      z += under.z + levelOf(under, cur);
+      z += under.z + (attachedHeight(this, under, cur) ?? levelOf(under, cur));
       cur = under;
     }
     return z;
@@ -663,12 +663,30 @@ bool _passive(RoomObject o) => const {'door', 'window', 'rug', 'poster', 'pictur
 /// The solid parts of [o] as footprints with their heights.
 List<(List<(double, double)>, double, double)> _solids(Room room, RoomObject o) => [
       for (final b in boxesOf(room, o))
-        (
-          RoomObject(id: '', kind: 'box', name: '', a: b.a, b: b.b, w: b.w, d: b.d, h: b.h, rot: b.rot).footprint(),
-          b.z,
-          b.z + b.h,
-        ),
+        if (b.pitch == 0)
+          (
+            RoomObject(id: '', kind: 'box', name: '', a: b.a, b: b.b, w: b.w, d: b.d, h: b.h, rot: b.rot).footprint(),
+            b.z,
+            b.z + b.h,
+          )
+        else
+          _tipped(b),
     ];
+
+/// A part tipped by a joint (a raised boom) as a solid: the box round its
+/// corners, in its own heading, and the heights they span.
+(List<(double, double)>, double, double) _tipped(SceneBox b) {
+  final pts = [for (final f in b.faces()) ...f.corners];
+  final t = b.rot * math.pi / 180;
+  final (fa, fb) = (math.sin(t), math.cos(t));
+  final (xa, xb) = (-fb, fa);
+  double across((double, double, double) p) => (p.$1 - b.a) * xa + (p.$2 - b.b) * xb;
+  double ahead((double, double, double) p) => (p.$1 - b.a) * fa + (p.$2 - b.b) * fb;
+  final x0 = pts.map(across).reduce(math.min), x1 = pts.map(across).reduce(math.max);
+  final y0 = pts.map(ahead).reduce(math.min), y1 = pts.map(ahead).reduce(math.max);
+  (double, double) at(double x, double y) => (b.a + xa * x + fa * y, b.b + xb * x + fb * y);
+  return ([at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1)], pts.map((p) => p.$3).reduce(math.min), pts.map((p) => p.$3).reduce(math.max));
+}
 
 /// The things [o] passes into where it is now (OBJECT-RULES: nothing
 /// interpenetrates). Checked part by part, so things go under a desk's
@@ -928,6 +946,17 @@ bool stepLevel(Room room, RoomObject o, int dir) {
 /// Sets [o] on whatever is under it now (or the floor), keeping it where
 /// it is on the plan. Says whether that changed.
 bool landOn(Room room, RoomObject o) {
+  // Over a mount that takes its fitting: it attaches (a mic onto its
+  // stand's clip), and comes off when moved away.
+  if (attachTarget(room, o) case (final holder, final m)) {
+    final was = (o.on, o.extra['attach']);
+    attachTo(room, holder, m, o);
+    return was != (o.on, o.extra['attach']);
+  }
+  if (o.extra.remove('attach') != null) {
+    o.on = null;
+    o.z = 0;
+  }
   // Put in or under something on purpose, it stays there while it is
   // slid about inside it.
   if (o.extra['placed'] case final String id) {

@@ -346,6 +346,7 @@ class SceneBox {
     this.low = 0,
     this.taper = 1,
     this.lean = 0,
+    this.pitch = 0,
     this.inner = const {},
     this.color = 'body',
   });
@@ -378,6 +379,10 @@ class SceneBox {
   /// Degrees its top tips toward its front ([ShapePart.lean]).
   final double lean;
 
+  /// Degrees it is tipped forward about its own x axis through the centre
+  /// of its bottom ([ShapePart.pitch], from joints): a raised boom.
+  final double pitch;
+
   /// Faces that look into a hollow part ([ShapePart.open]): drawn in shadow.
   final Set<String> inner;
 
@@ -390,6 +395,10 @@ class SceneBox {
   /// front, from the centre of its bottom) in the room.
   P3 _at(double x, double y, double up) {
     if (lean != 0) y += up * math.tan(lean * math.pi / 180);
+    if (pitch != 0) {
+      final p = pitch * math.pi / 180, c = math.cos(p), s = math.sin(p);
+      (y, up) = (y * c + up * s, -y * s + up * c);
+    }
     final t = rot * math.pi / 180;
     final f = (math.sin(t), math.cos(t));
     final xs = (-f.$2, f.$1);
@@ -629,6 +638,13 @@ List<String> checkRackAssembly(Room room, RoomObject rack) {
 
 /// The parts [o] is drawn as: its shape file ([RoomObject.shape], else the
 /// shape named like its kind, else a plain box), stretched to its size.
+/// How [o]'s joints are posed in the room (`extra['joints']`: part id ->
+/// degrees).
+Map<String, double> jointAngles(RoomObject o) => switch (o.extra['joints']) {
+      final Map m => {for (final e in m.entries) if (e.key is String && e.value is num) e.key as String: (e.value as num).toDouble()},
+      _ => const {},
+    };
+
 List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
   final def = room.library.forObject(o.shape, o.kind);
   final k = _scaleOf(o, def);
@@ -655,9 +671,10 @@ List<SceneBox> boxesOf(Room room, RoomObject o, {bool open = false}) {
         low: p.low,
         taper: p.taper,
         lean: p.lean,
+        pitch: p.pitch,
       );
   return [
-    for (final part in def.parts)
+    for (final part in def.posed(jointAngles(o)))
       for (final p in part.scaled(k).copies(open: open))
         if (p.open == null) box(p, part) else ..._shell(box(p, part), p.open!, p.shell)
   ];
@@ -691,6 +708,7 @@ List<SceneBox> _shell(SceneBox whole, String open, double t) {
       ink: whole.ink,
       decor: {if (d != null) outer: d},
       lean: whole.lean,
+      pitch: whole.pitch,
       inner: {inside},
       color: whole.color,
     ));
@@ -1370,4 +1388,117 @@ RoomObject unmountFromRack(Room room, RoomObject rack, RackSlot s, double a, dou
       extra: {'rack-unit': {'units': s.units, if (s.panel != null) 'panel': s.panel}});
   room.objects.add(o);
   return o;
+}
+
+
+// ---- attaching: mounts (`kind: mount` snaps) ----
+
+/// A mount on [o] where it is in the room: its point, the way it faces
+/// out and the way is up on it, posed by [o]'s joints.
+({P3 at, P3 dir, P3 up}) mountPose(Room room, RoomObject o, ShapeSnap m) {
+  final def = room.library.forObject(o.shape, o.kind);
+  final k = _scaleOf(o, def);
+  final angles = jointAngles(o);
+  final p = def.posedPoint(angles, m.part, m.at);
+  final d = def.posedDir(angles, m.part, m.dir ?? (0, 1, 0)), u = def.posedDir(angles, m.part, m.up ?? (0, 0, 1));
+  final t = o.rot * math.pi / 180;
+  final f = (math.sin(t), math.cos(t)), x = (-f.$2, f.$1);
+  P3 turn(P3 v) => (x.$1 * v.$1 + f.$1 * v.$2, x.$2 * v.$1 + f.$2 * v.$2, v.$3);
+  final at = turn((p.$1 * k.$1, p.$2 * k.$2, p.$3 * k.$3));
+  return (at: (o.a + at.$1, o.b + at.$2, room.baseOf(o) + at.$3), dir: turn(d), up: turn(u));
+}
+
+/// The fitting [o] attaches by (a mount snap with `fits`), if any.
+ShapeSnap? fittingOf(Room room, RoomObject o) =>
+    room.library.forObject(o.shape, o.kind).snaps.where((s) => s.kind == 'mount' && s.fits != null).firstOrNull;
+
+/// The free mount near [o] that takes its fitting: on what (holder) and
+/// which snap. Near is within [reach] mm on the plan of where [o]'s own
+/// fitting is now.
+(RoomObject, ShapeSnap)? attachTarget(Room room, RoomObject o, {double reach = 150}) {
+  final fit = fittingOf(room, o);
+  if (fit == null) return null;
+  final mine = {o.id, for (final r in riders(room, o)) r.id};
+  final here = mountPose(room, o, fit).at;
+  (RoomObject, ShapeSnap)? best;
+  var bestD = reach;
+  for (final x in room.objects) {
+    if (mine.contains(x.id)) continue;
+    for (final m in room.library.forObject(x.shape, x.kind).snaps) {
+      if (m.kind != 'mount' || !m.accepts.contains(fit.fits)) continue;
+      if (room.objects.any((y) => y.id != o.id && y.on == x.id && y.extra['attach'] == m.id)) continue; // taken
+      final at = mountPose(room, x, m).at;
+      final d = math.sqrt(math.pow(at.$1 - here.$1, 2) + math.pow(at.$2 - here.$2, 2));
+      if (d < bestD) {
+        bestD = d;
+        best = (x, m);
+      }
+    }
+  }
+  return best;
+}
+
+/// Attaches [o] to mount [m] of [holder]: turned so its fitting faces the
+/// mount's way with up matching, its fitting on the mount's point. It then
+/// stands on [holder] (`on`, `extra['attach']`) and follows it.
+void attachTo(Room room, RoomObject holder, ShapeSnap m, RoomObject o) {
+  final fit = fittingOf(room, o)!;
+  final pose = mountPose(room, holder, m);
+  // Heading of a horizontal direction: rot turns (0, 1) in the shape's
+  // frame to (sin rot, cos rot) on the plan.
+  double heading(double a, double b) => math.atan2(a, b) * 180 / math.pi;
+  final def = room.library.forObject(o.shape, o.kind);
+  final fd = fit.dir ?? (0, -1, 0), fu = fit.up ?? (0, 0, 1);
+  // Match whichever of the mount's out and up lies flatter: a plug faces
+  // into its socket (its dir against the mount's), up stays up.
+  final flatDir = math.sqrt(pose.dir.$1 * pose.dir.$1 + pose.dir.$2 * pose.dir.$2), flatUp = math.sqrt(pose.up.$1 * pose.up.$1 + pose.up.$2 * pose.up.$2);
+  final (want, mine) = flatDir >= flatUp ? ((-pose.dir.$1, -pose.dir.$2), fd) : ((pose.up.$1, pose.up.$2), fu);
+  if ((mine.$1 * mine.$1 + mine.$2 * mine.$2) > 1e-6 && (want.$1 * want.$1 + want.$2 * want.$2) > 1e-6) {
+    o.rot = ((heading(want.$1, want.$2) - heading(-mine.$1, mine.$2)) % 360 + 360) % 360;
+  }
+  o
+    ..on = holder.id
+    ..z = 0;
+  o.extra
+    ..['attach'] = m.id
+    ..remove('level')
+    ..remove('placed')
+    ..remove('mount');
+  // Its fitting on the mount's point.
+  final k = _scaleOf(o, def);
+  final p = def.posedPoint(jointAngles(o), fit.part, fit.at);
+  final t = o.rot * math.pi / 180;
+  final f = (math.sin(t), math.cos(t)), x = (-f.$2, f.$1);
+  o.a = pose.at.$1 - (x.$1 * p.$1 * k.$1 + f.$1 * p.$2 * k.$2);
+  o.b = pose.at.$2 - (x.$2 * p.$1 * k.$1 + f.$2 * p.$2 * k.$2);
+}
+
+/// Puts everything attached to [holder] back on its mounts (after its
+/// joints moved or it turned).
+void reseatAttached(Room room, RoomObject holder) {
+  final snaps = room.library.forObject(holder.shape, holder.kind).snaps;
+  for (final o in [...room.objects]) {
+    if (o.on != holder.id || o.extra['attach'] is! String) continue;
+    final m = snaps.where((s) => s.id == o.extra['attach']).firstOrNull;
+    if (m == null) {
+      o.extra.remove('attach');
+      continue;
+    }
+    attachTo(room, holder, m, o);
+    reseatAttached(room, o);
+  }
+}
+
+/// How high above [holder]'s bottom [o]'s bottom is when attached: the
+/// mount's height less its own fitting's.
+double? attachedHeight(Room room, RoomObject holder, RoomObject o) {
+  final id = o.extra['attach'];
+  if (id is! String) return null;
+  final m = room.library.forObject(holder.shape, holder.kind).snaps.where((s) => s.id == id && s.kind == 'mount').firstOrNull;
+  final fit = fittingOf(room, o);
+  if (m == null || fit == null) return null;
+  final hd = room.library.forObject(holder.shape, holder.kind), od = room.library.forObject(o.shape, o.kind);
+  final mz = hd.posedPoint(jointAngles(holder), m.part, m.at).$3 * _scaleOf(holder, hd).$3;
+  final fz = od.posedPoint(jointAngles(o), fit.part, fit.at).$3 * _scaleOf(o, od).$3;
+  return mz - fz;
 }

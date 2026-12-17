@@ -76,7 +76,7 @@ const shapeDecor = {
 /// Snap kinds: `surface` (things stand here: at = centre, size = [w, d]),
 /// `rack` (19-inch rails: at = bottom of U1), `wall` (hangs on a wall at
 /// its back), `stack` (another of the same can stand on top).
-const snapKinds = {'surface', 'rack', 'wall', 'stack'};
+const snapKinds = {'surface', 'rack', 'wall', 'stack', 'mount'};
 
 typedef V3 = (double, double, double);
 
@@ -84,7 +84,19 @@ typedef V3 = (double, double, double);
 typedef Ink3 = (String, int);
 
 class ShapePart {
-  ShapePart({required this.id, required this.shape, required this.at, required this.size, this.rot = 0, this.color = 'body', Map<String, String>? faces, this.r = 0, this.sides = 12, this.low = 0, this.taper = 1, this.lean = 0, this.radial = 1, this.open, this.wall = 0, this.slide = 0}) : faces = faces ?? {};
+  ShapePart({required this.id, required this.shape, required this.at, required this.size, this.rot = 0, this.color = 'body', Map<String, String>? faces, this.r = 0, this.sides = 12, this.low = 0, this.taper = 1, this.lean = 0, this.radial = 1, this.open, this.wall = 0, this.slide = 0, this.parent, this.joint, this.pitch = 0}) : faces = faces ?? {};
+
+  /// The part it hangs from (`parent`): when a joint on that part or
+  /// further up turns, this part turns with it.
+  final String? parent;
+
+  /// A joint at this part ([PartJoint]): it and every part hanging from it
+  /// turn about [PartJoint.at] (a boom tilting, a stand head swivelling).
+  final PartJoint? joint;
+
+  /// Degrees the part is tipped forward about its own x axis, as posed by
+  /// its joints (never written in a shape file: [ShapeDef.posed] sets it).
+  final double pitch;
   final String id;
 
   /// One of [shapePrims].
@@ -135,7 +147,12 @@ class ShapePart {
   /// previews, so the inside can be seen.
   final double slide;
 
-  static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low', 'taper', 'lean', 'radial', 'open', 'wall', 'slide'};
+  static const _keys = {'id', 'shape', 'at', 'size', 'rot', 'color', 'faces', 'r', 'sides', 'low', 'taper', 'lean', 'radial', 'open', 'wall', 'slide', 'parent', 'joint'};
+
+  /// This part moved to [at], turned to [rot] and tipped by [pitch].
+  ShapePart posedAs(V3 at, double rot, double pitch) => ShapePart(
+      id: id, shape: shape, at: at, size: size, rot: rot, color: color, faces: faces, r: r, sides: sides, low: low, taper: taper, lean: lean,
+      radial: radial, open: open, wall: wall, slide: slide, parent: parent, joint: joint, pitch: pitch);
 
   /// The wall thickness used when [open].
   double get shell => wall > 0 ? wall : math.max(2.0, math.min(25.0, math.min(size.$1, math.min(size.$2, size.$3)) * 0.08));
@@ -165,7 +182,10 @@ class ShapePart {
                   taper: taper,
                   lean: lean,
                   open: this.open,
-                  wall: wall)
+                  wall: wall,
+                  parent: parent,
+                  joint: joint,
+                  pitch: pitch)
     ];
   }
 
@@ -186,6 +206,8 @@ class ShapePart {
         if (open != null) 'open': open,
         if (wall != 0) 'wall': _n(wall),
         if (slide != 0) 'slide': _n(slide),
+        if (parent != null) 'parent': parent,
+        if (joint != null) 'joint': joint!.toJson(),
       };
 
   /// This part in an instance [k] = (x, y, z) times the shape's size.
@@ -208,21 +230,89 @@ class ShapePart {
         radial: radial,
         open: open,
         wall: wall * math.min(k.$1, math.min(k.$2, k.$3)),
-        slide: slide * k.$2);
+        slide: slide * k.$2,
+        parent: parent,
+        joint: joint?.scaled(k),
+        pitch: pitch);
   }
 }
 
+/// A joint on a part (`joint` in a shape file): the part and everything
+/// hanging from it turn about [at] (mm, in the shape's frame), by [angle]
+/// degrees between [min] and [max]. A `swivel` turns about the vertical, a
+/// `tilt` tips the part's top toward its front (about its own x axis).
+/// Things in the room can be posed: a boom stand's arm raised, its head
+/// swung round (Wilson 2026-12-07: "microphone stands being able to
+/// articulate").
+class PartJoint {
+  PartJoint({required this.at, required this.axis, required this.min, required this.max, double angle = 0}) : angle = angle.clamp(min, max).toDouble();
+  final V3 at;
+
+  /// `swivel` or `tilt`.
+  final String axis;
+  final double min, max;
+
+  /// Where it rests unless the thing in the room is posed otherwise.
+  final double angle;
+
+  static const axes = {'swivel', 'tilt'};
+  static const _keys = {'at', 'axis', 'min', 'max', 'angle'};
+
+  static PartJoint? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final at = _v3(j['at']);
+    final min = j['min'], max = j['max'];
+    if (at == null || !axes.contains(j['axis']) || min is! num || max is! num || min > max) return null;
+    return PartJoint(at: at, axis: j['axis'] as String, min: min.toDouble(), max: max.toDouble(), angle: ((j['angle'] as num?) ?? 0).toDouble());
+  }
+
+  PartJoint scaled(V3 k) => PartJoint(at: (at.$1 * k.$1, at.$2 * k.$2, at.$3 * k.$3), axis: axis, min: min, max: max, angle: angle);
+
+  Map<String, Object?> toJson() => {
+        'at': [_n(at.$1), _n(at.$2), _n(at.$3)],
+        'axis': axis,
+        'min': _n(min),
+        'max': _n(max),
+        if (angle != 0) 'angle': _n(angle),
+      };
+}
+
 class ShapeSnap {
-  ShapeSnap({required this.id, required this.kind, required this.at, this.size});
+  ShapeSnap({required this.id, required this.kind, required this.at, this.size, this.dir, this.up, List<String>? accepts, this.fits, this.part, this.port}) : accepts = accepts ?? const [];
   final String id, kind;
   final V3 at;
   final (double, double)? size;
-  static const _keys = {'id', 'kind', 'at', 'size'};
+
+  /// A `mount` (an attachment point): which way it faces out ([dir]) and
+  /// which way is up on it ([up]), so what is attached can't land turned.
+  final V3? dir, up;
+
+  /// A mount that takes things: the fittings it takes ('mic-thread-5/8',
+  /// 'vesa-100', 'inset-geeekpi-dp-0100' ...).
+  final List<String> accepts;
+
+  /// A mount on a thing that attaches: the fitting it has.
+  final String? fits;
+
+  /// The part it is on, so it moves with that part's joints.
+  final String? part;
+
+  /// The port (`ports`) this mount is, for a connector: cables keep
+  /// reading ports, and a plug fits the port's kind.
+  final String? port;
+
+  static const _keys = {'id', 'kind', 'at', 'size', 'dir', 'up', 'accepts', 'fits', 'part', 'port'};
   Map<String, Object?> toJson() => {
         'id': id,
         'kind': kind,
         'at': [_n(at.$1), _n(at.$2), _n(at.$3)],
         if (size != null) 'size': [_n(size!.$1), _n(size!.$2)],
+        if (dir != null) 'dir': [_n(dir!.$1), _n(dir!.$2), _n(dir!.$3)],
+        if (up != null) 'up': [_n(up!.$1), _n(up!.$2), _n(up!.$3)],
+        if (accepts.isNotEmpty) 'accepts': accepts,
+        if (fits != null) 'fits': fits,
+        if (part != null) 'part': part,
+        if (port != null) 'port': port,
       };
 }
 
@@ -352,6 +442,8 @@ class ShapeDef implements Versioned {
             open: q['open'] as String?,
             wall: ((q['wall'] as num?) ?? 0).toDouble(),
             slide: ((q['slide'] as num?) ?? 0).toDouble(),
+            parent: q['parent'] as String?,
+            joint: PartJoint.fromJson(q['joint']),
           )
       ],
       snaps: [
@@ -360,7 +452,13 @@ class ShapeDef implements Versioned {
               id: (s as Map)['id'] as String,
               kind: s['kind'] as String,
               at: _v3(s['at'])!,
-              size: s['size'] is List ? (((s['size'] as List)[0] as num).toDouble(), ((s['size'] as List)[1] as num).toDouble()) : null)
+              size: s['size'] is List ? (((s['size'] as List)[0] as num).toDouble(), ((s['size'] as List)[1] as num).toDouble()) : null,
+              dir: _v3(s['dir']),
+              up: _v3(s['up']),
+              accepts: [for (final x in (s['accepts'] as List?) ?? const []) x as String],
+              fits: s['fits'] as String?,
+              part: s['part'] as String?,
+              port: s['port'] as String?)
       ],
       tags: [for (final x in (m['tags'] as List?) ?? const []) x as String],
       state: (m['state'] as String?) ?? 'active',
@@ -397,6 +495,58 @@ class ShapeDef implements Versioned {
   /// The palette colour of [part] as (ramp, step).
   Ink3 inkOf(ShapePart part) => resolveInk(palette[part.color] ?? part.color);
 
+  /// Its parts with joints, in order.
+  List<ShapePart> get jointParts => [for (final p in parts) if (p.joint != null) p];
+
+  /// The parts posed with [angles] (joint part id -> degrees; missing
+  /// ones at rest, every angle kept within its joint's range): each part
+  /// moved and turned by every joint at it or above it.
+  List<ShapePart> posed([Map<String, double> angles = const {}]) {
+    if (!parts.any((p) => p.joint != null)) return parts;
+    return [
+      for (final p in parts)
+        if (_pose(angles, p.id) case (final m, final swivel, final tilt))
+          p.posedAs(m.apply(p.at), p.rot + swivel, p.pitch + tilt)
+    ];
+  }
+
+  /// Point [v] of part [partId]'s frame (in the shape's frame at rest)
+  /// where it is when posed with [angles].
+  V3 posedPoint(Map<String, double> angles, String? partId, V3 v) => partId == null ? v : _pose(angles, partId).$1.apply(v);
+
+  /// Direction [v] on part [partId], posed.
+  V3 posedDir(Map<String, double> angles, String? partId, V3 v) => partId == null ? v : _pose(angles, partId).$1.turn(v);
+
+  /// The rigid move of part [id] by its joints and its parents' (root
+  /// first), with the total swivel and tilt.
+  (_Move, double, double) _pose(Map<String, double> angles, String id) {
+    final byId = {for (final p in parts) p.id: p};
+    final chain = <ShapePart>[];
+    final seen = <String>{};
+    for (var p = byId[id]; p != null && seen.add(p.id); p = p.parent == null ? null : byId[p.parent]) {
+      if (p.joint != null) chain.insert(0, p);
+    }
+    var m = _Move.none;
+    var swivel = 0.0, tilt = 0.0;
+    for (final j in chain) {
+      final jt = j.joint!;
+      final deg = (angles[j.id] ?? jt.angle).clamp(jt.min, jt.max).toDouble();
+      if (deg == 0) continue;
+      final pivot = m.apply(jt.at);
+      // A tilt tips the part's top toward its front: about z × front, the
+      // front at rest turned by the joints above ([m] holds their swivel).
+      final r = j.rot * math.pi / 180;
+      final axis = jt.axis == 'swivel' ? m.turn((0, 0, 1)) : m.turn((-math.cos(r), -math.sin(r), 0));
+      m = _Move.about(pivot, axis, deg * math.pi / 180).then(m);
+      if (jt.axis == 'swivel') {
+        swivel += deg;
+      } else {
+        tilt += deg;
+      }
+    }
+    return (m, swivel, tilt);
+  }
+
   /// The heights (mm above its bottom) things can stand at, highest first.
   List<double> get surfaces {
     final s = [for (final x in snaps) if (x.kind == 'surface') x.at.$3]..sort((a, b) => b.compareTo(a));
@@ -420,7 +570,9 @@ class ShapeDef implements Versioned {
       palette: {...this.palette, ...?palette},
       snaps: [
         for (final s in snaps)
-          ShapeSnap(id: s.id, kind: s.kind, at: (s.at.$1 * k.$1, s.at.$2 * k.$2, s.at.$3 * k.$3), size: s.size == null ? null : (s.size!.$1 * k.$1, s.size!.$2 * k.$2))
+          ShapeSnap(
+              id: s.id, kind: s.kind, at: (s.at.$1 * k.$1, s.at.$2 * k.$2, s.at.$3 * k.$3), size: s.size == null ? null : (s.size!.$1 * k.$1, s.size!.$2 * k.$2),
+              dir: s.dir, up: s.up, accepts: s.accepts, fits: s.fits, part: s.part, port: s.port)
       ],
       tags: tags ?? this.tags,
       // Solids are in fractions of their parts, so they stay as they are;
@@ -604,6 +756,19 @@ List<String> validateShape(Object? j) {
       if (q['wall'] != null && (q['open'] == null || q['wall'] is! num || (q['wall'] as num) <= 0 || (ps != null && (q['wall'] as num) * 2 >= math.min(ps.$1, math.min(ps.$2, ps.$3))))) {
         out.add('$where: wall is an open box\'s thickness (mm), under half its smallest side.');
       }
+      if (q['parent'] != null && (q['parent'] is! String || !parts.any((x) => x is Map && x['id'] == q['parent']) || q['parent'] == q['id'])) {
+        out.add('$where: parent must be the id of another part.');
+      }
+      if (q['joint'] != null) {
+        final jt = q['joint'];
+        if (jt is! Map) {
+          out.add('$where: joint must be an object {at, axis, min, max, angle}.');
+        } else {
+          unknown(jt, PartJoint._keys, '$where joint');
+          if (PartJoint.fromJson(jt) == null) out.add('$where: joint needs at [x, y, z], axis (swivel or tilt) and min <= max in degrees.');
+          if (jt['axis'] == 'tilt' && ((jt['min'] is num && (jt['min'] as num) < -170) || (jt['max'] is num && (jt['max'] as num) > 170))) out.add('$where: a tilt joint turns -170 to 170 degrees.');
+        }
+      }
       if (q['slide'] != null && (q['slide'] is! num || (q['slide'] as num) < 0 || (ps != null && (q['slide'] as num) > ps.$2 * 0.9))) out.add('$where: slide is how far it is pulled out toward its front, 0 to its depth (mm).');
       // Inside the shape's own size (1 mm slack for rounding), every copy,
       // its leaning top too.
@@ -634,6 +799,18 @@ List<String> validateShape(Object? j) {
     }
   }
 
+  if (parts is List) {
+    final parentOf = {for (final q in parts) if (q is Map && q['id'] is String && q['parent'] is String) q['id'] as String: q['parent'] as String};
+    for (final start in parentOf.keys) {
+      final seen = {start};
+      for (var at = parentOf[start]; at != null; at = parentOf[at]) {
+        if (!seen.add(at)) {
+          out.add('part "$start": its parents go round in a circle.');
+          break;
+        }
+      }
+    }
+  }
   final snaps = j['snaps'];
   if (snaps != null) {
     if (snaps is! List || snaps.length > 16) {
@@ -654,6 +831,24 @@ List<String> validateShape(Object? j) {
         }
         final ss = s['size'];
         if (ss != null && (ss is! List || ss.length != 2 || ss.any((x) => x is! num || x <= 0))) out.add('snaps[$i]: size must be [w, d] in mm.');
+        for (final k in ['dir', 'up']) {
+          if (s[k] != null) {
+            final v = _v3(s[k]);
+            if (v == null || (v.$1 * v.$1 + v.$2 * v.$2 + v.$3 * v.$3) < 1e-6) out.add('snaps[$i]: $k must be a direction [x, y, z].');
+          }
+        }
+        if (s['kind'] == 'mount') {
+          final acc = s['accepts'], fits = s['fits'];
+          final word = RegExp(r'^[a-z0-9][a-z0-9./_-]{0,47}$');
+          if (acc != null && (acc is! List || acc.isEmpty || acc.any((x) => x is! String || !word.hasMatch(x)))) out.add('snaps[$i]: accepts must list fittings like "mic-thread-5/8".');
+          if (fits != null && (fits is! String || !word.hasMatch(fits))) out.add('snaps[$i]: fits must be one fitting like "mic-thread-5/8".');
+          if ((acc == null) == (fits == null)) out.add('snaps[$i]: a mount either accepts fittings or fits one.');
+          if (s['dir'] == null || s['up'] == null) out.add('snaps[$i]: a mount needs dir and up, so what attaches can\'t land turned.');
+        } else if (s['accepts'] != null || s['fits'] != null || s['dir'] != null || s['up'] != null) {
+          out.add('snaps[$i]: accepts, fits, dir and up are for a mount.');
+        }
+        if (s['part'] != null && (parts is! List || !parts.any((x) => x is Map && x['id'] == s['part']))) out.add('snaps[$i]: part must be the id of one of its parts.');
+        if (s['port'] != null && (s['port'] is! String || !((j['ports'] as List?) ?? const []).any((x) => x is Map && x['id'] == s['port']))) out.add('snaps[$i]: port must be the id of one of its ports.');
       }
     }
   }
@@ -1218,3 +1413,131 @@ Object? jsonInAnswer(String text) {
 String prettyShapeJson(Object? j) => const JsonEncoder.withIndent('  ')
     .convert(j)
     .replaceAllMapped(RegExp(r'\[\s*(-?[\d.]+(?:,\s*-?[\d.]+)*)\s*\]'), (m) => '[${m.group(1)!.split(RegExp(r',\s*')).join(', ')}]');
+
+/// Where a joint swings a part into another part of the same thing at
+/// either end of its range (a boom tilted down through the stand's tube):
+/// each joint posed at its min and its max, the parts it moves tested
+/// against every part it doesn't move, apart from the one it hangs on.
+/// Parts that already overlap at rest are built that way and skipped.
+/// Empty when every joint swings clear.
+List<String> checkJoints(ShapeDef d, {double slack = 3}) {
+  final joints = d.jointParts;
+  if (joints.isEmpty) return const [];
+  final byId = {for (final p in d.parts) p.id: p};
+  bool under(ShapePart p, String top) {
+    final seen = <String>{};
+    for (ShapePart? q = p; q != null && seen.add(q.id); q = q.parent == null ? null : byId[q.parent]) {
+      if (q.id == top) return true;
+    }
+    return false;
+  }
+
+  List<_Block> blocks(List<ShapePart> parts) => [for (final p in parts) for (final c in p.copies()) _Block(c)];
+  final restBlocks = blocks(d.posed());
+  final out = <String>[];
+  for (final j in joints) {
+    final jt = j.joint!;
+    final moved = {for (final p in d.parts) if (under(p, j.id)) p.id};
+    final skip = <(String, String)>{};
+    for (final a in restBlocks) {
+      for (final b in restBlocks) {
+        if (moved.contains(a.part.id) && !moved.contains(b.part.id) && a.hits(b, slack)) skip.add((a.part.id, b.part.id));
+      }
+    }
+    for (final end in [jt.min, jt.max]) {
+      final posed = blocks(d.posed({j.id: end}));
+      final hit = <String>{};
+      for (final a in posed) {
+        if (!moved.contains(a.part.id)) continue;
+        for (final b in posed) {
+          if (moved.contains(b.part.id) || b.part.id == j.parent || skip.contains((a.part.id, b.part.id))) continue;
+          if (a.hits(b, slack) && hit.add('${a.part.id}/${b.part.id}')) {
+            out.add('${d.id}: joint ${j.id} at ${end.round()} degrees puts ${a.part.id} into ${b.part.id}.');
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/// A part as a solid block for [checkJoints]: its box, leaned and tipped,
+/// in the shape's frame.
+class _Block {
+  _Block(this.part)
+      : _f = (-math.sin(part.rot * math.pi / 180), math.cos(part.rot * math.pi / 180)),
+        _x = (math.cos(part.rot * math.pi / 180), math.sin(part.rot * math.pi / 180));
+  final ShapePart part;
+  final (double, double) _f, _x;
+
+  V3 _world(double x, double y, double up) {
+    if (part.lean != 0) y += up * math.tan(part.lean * math.pi / 180);
+    if (part.pitch != 0) {
+      final p = part.pitch * math.pi / 180, c = math.cos(p), s = math.sin(p);
+      (y, up) = (y * c + up * s, -y * s + up * c);
+    }
+    return (part.at.$1 + _x.$1 * x + _f.$1 * y, part.at.$2 + _x.$2 * x + _f.$2 * y, part.at.$3 + up);
+  }
+
+  /// Whether [v] is inside this block, [slack] mm in from every side.
+  bool holds(V3 v, double slack) {
+    final dx = v.$1 - part.at.$1, dy = v.$2 - part.at.$2;
+    final x = dx * _x.$1 + dy * _x.$2;
+    var y = dx * _f.$1 + dy * _f.$2;
+    var up = v.$3 - part.at.$3;
+    if (part.pitch != 0) {
+      final p = part.pitch * math.pi / 180, c = math.cos(p), s = math.sin(p);
+      (y, up) = (y * c - up * s, y * s + up * c);
+    }
+    if (part.lean != 0) y -= up * math.tan(part.lean * math.pi / 180);
+    final (w, dp, h) = part.size;
+    return x.abs() <= w / 2 - slack && y.abs() <= dp / 2 - slack && up >= slack && up <= h - slack;
+  }
+
+  /// Points through the block: a 5 x 5 x 5 grid, faces and inside.
+  late final List<V3> samples = [
+    for (var i = 0; i <= 4; i++)
+      for (var k = 0; k <= 4; k++)
+        for (var m = 0; m <= 4; m++) _world(part.size.$1 * (i / 4 - .5), part.size.$2 * (k / 4 - .5), part.size.$3 * m / 4)
+  ];
+
+  bool hits(_Block o, double slack) => samples.any((v) => o.holds(v, slack)) || o.samples.any((v) => holds(v, slack));
+}
+
+/// A rigid move: a turn [r] (3x3, rows) then a shift [t].
+class _Move {
+  const _Move(this.r, this.t);
+  final List<double> r;
+  final V3 t;
+  static const none = _Move([1, 0, 0, 0, 1, 0, 0, 0, 1], (0, 0, 0));
+
+  /// Turning by [a] radians about [axis] through [pivot].
+  factory _Move.about(V3 pivot, V3 axis, double a) {
+    final n = math.sqrt(axis.$1 * axis.$1 + axis.$2 * axis.$2 + axis.$3 * axis.$3);
+    final (x, y, z) = (axis.$1 / n, axis.$2 / n, axis.$3 / n);
+    final c = math.cos(a), s = math.sin(a), k = 1 - c;
+    final r = [
+      c + x * x * k, x * y * k - z * s, x * z * k + y * s,
+      y * x * k + z * s, c + y * y * k, y * z * k - x * s,
+      z * x * k - y * s, z * y * k + x * s, c + z * z * k,
+    ];
+    final turned = _Move(r, (0, 0, 0)).turn(pivot);
+    return _Move(r, (pivot.$1 - turned.$1, pivot.$2 - turned.$2, pivot.$3 - turned.$3));
+  }
+
+  V3 turn(V3 v) => (r[0] * v.$1 + r[1] * v.$2 + r[2] * v.$3, r[3] * v.$1 + r[4] * v.$2 + r[5] * v.$3, r[6] * v.$1 + r[7] * v.$2 + r[8] * v.$3);
+  V3 apply(V3 v) {
+    final q = turn(v);
+    return (q.$1 + t.$1, q.$2 + t.$2, q.$3 + t.$3);
+  }
+
+  /// This move after [first].
+  _Move then(_Move first) {
+    final a = r, b = first.r;
+    final m = [
+      for (var i = 0; i < 3; i++)
+        for (var j = 0; j < 3; j++) a[i * 3] * b[j] + a[i * 3 + 1] * b[3 + j] + a[i * 3 + 2] * b[6 + j],
+    ];
+    return _Move(m, apply(first.t));
+  }
+}

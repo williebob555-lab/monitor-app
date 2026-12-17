@@ -1,0 +1,555 @@
+{
+  "set": "stands",
+  "name": "Stands and mics",
+  "shapes": [
+    {
+      "v": 1,
+      "id": "km-210-9",
+      "name": "K&M 210/9 boom stand",
+      "kind": "mic-stand",
+      "maker": "K&M",
+      "model": "210/9 (21090-300-55, black)",
+      "size": [
+        660,
+        660,
+        1740
+      ],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://www.k-m.de/en/kmPdf/datasheet/ordernumber/21090-300-55",
+          "what": "Height 900-1605 mm, two-piece telescopic boom 435-745 mm, T-bar boom clamp, clutch height adjustment, foldable socket-mounted legs, zinc die-cast base, steel, 3/8\" thread, black",
+          "seen": "2026-12-07"
+        },
+        {
+          "what": "Estimates",
+          "note": "Leg span (about 640 mm), tube diameters (25 mm lower, 20 mm upper, 16 mm boom), clamp and counterweight sizes are estimated from product photos; the datasheet gives none. Clamp at 1220 mm, boom 700 mm. Tilt stops 35 deg short of upright (est.): the rear arm would hit the tube.",
+          "seen": "2026-12-07"
+        }
+      ],
+      "palette": {
+        "steel": "grey.1",
+        "grip": "grey.0",
+        "rubber": "grey.0",
+        "metal": "grey.4",
+        "cast": "grey.2"
+      },
+      "parts": [
+        {
+          "id": "base",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            30
+          ],
+          "size": [
+            56,
+            56,
+            62
+          ],
+          "color": "cast"
+        },
+        {
+          "id": "leg-1",
+          "shape": "wedge",
+          "at": [
+            -0.0,
+            165.0,
+            6
+          ],
+          "size": [
+            24,
+            300,
+            44
+          ],
+          "color": "steel",
+          "rot": 0,
+          "low": 0.22
+        },
+        {
+          "id": "foot-1",
+          "shape": "rbox",
+          "at": [
+            -0.0,
+            305.0,
+            0
+          ],
+          "size": [
+            30,
+            44,
+            20
+          ],
+          "color": "rubber",
+          "rot": 0,
+          "r": 8
+        },
+        {
+          "id": "leg-2",
+          "shape": "wedge",
+          "at": [
+            -142.9,
+            -82.5,
+            6
+          ],
+          "size": [
+            24,
+            300,
+            44
+          ],
+          "color": "steel",
+          "rot": 120,
+          "low": 0.22
+        },
+        {
+          "id": "foot-2",
+          "shape": "rbox",
+          "at": [
+            -264.1,
+            -152.5,
+            0
+          ],
+          "size": [
+            30,
+            44,
+            20
+          ],
+          "color": "rubber",
+          "rot": 120,
+          "r": 8
+        },
+        {
+          "id": "leg-3",
+          "shape": "wedge",
+          "at": [
+            142.9,
+            -82.5,
+            6
+          ],
+          "size": [
+            24,
+            300,
+            44
+          ],
+          "color": "steel",
+          "rot": 240,
+          "low": 0.22
+        },
+        {
+          "id": "foot-3",
+          "shape": "rbox",
+          "at": [
+            264.1,
+            -152.5,
+            0
+          ],
+          "size": [
+            30,
+            44,
+            20
+          ],
+          "color": "rubber",
+          "rot": 240,
+          "r": 8
+        },
+        {
+          "id": "lower-tube",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            90
+          ],
+          "size": [
+            25,
+            25,
+            790
+          ],
+          "color": "steel"
+        },
+        {
+          "id": "clutch",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            860
+          ],
+          "size": [
+            36,
+            36,
+            48
+          ],
+          "color": "grip"
+        },
+        {
+          "id": "upper-tube",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            905
+          ],
+          "size": [
+            20,
+            20,
+            295
+          ],
+          "color": "metal"
+        },
+        {
+          "id": "head",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            1195
+          ],
+          "size": [
+            30,
+            30,
+            20
+          ],
+          "color": "cast",
+          "joint": {
+            "at": [
+              0,
+              0,
+              1205
+            ],
+            "axis": "swivel",
+            "min": -180,
+            "max": 180
+          }
+        },
+        {
+          "id": "clamp",
+          "shape": "rbox",
+          "at": [
+            0,
+            0,
+            1210
+          ],
+          "size": [
+            44,
+            40,
+            40
+          ],
+          "color": "cast",
+          "r": 8,
+          "parent": "head",
+          "joint": {
+            "at": [
+              0,
+              0,
+              1230
+            ],
+            "axis": "tilt",
+            "min": 35,
+            "max": 150,
+            "angle": 70
+          }
+        },
+        {
+          "id": "t-bar",
+          "shape": "cylinder",
+          "at": [
+            30,
+            0,
+            1222
+          ],
+          "size": [
+            16,
+            16,
+            16
+          ],
+          "color": "grip",
+          "parent": "clamp"
+        },
+        {
+          "id": "boom-rear",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            1030
+          ],
+          "size": [
+            16,
+            16,
+            180
+          ],
+          "color": "steel",
+          "parent": "clamp"
+        },
+        {
+          "id": "counterweight",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            980
+          ],
+          "size": [
+            28,
+            28,
+            55
+          ],
+          "color": "cast",
+          "parent": "boom-rear"
+        },
+        {
+          "id": "boom",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            1250
+          ],
+          "size": [
+            14,
+            14,
+            465
+          ],
+          "color": "metal",
+          "parent": "clamp"
+        },
+        {
+          "id": "boom-tip",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            1715
+          ],
+          "size": [
+            10,
+            10,
+            15
+          ],
+          "color": "metal",
+          "parent": "boom"
+        }
+      ],
+      "snaps": [
+        {
+          "id": "boom-thread",
+          "kind": "mount",
+          "at": [
+            0,
+            0,
+            1730
+          ],
+          "part": "boom-tip",
+          "dir": [
+            0,
+            0,
+            1
+          ],
+          "up": [
+            0,
+            -1,
+            0
+          ],
+          "accepts": [
+            "mic-thread-3/8",
+            "mic-thread-5/8"
+          ]
+        }
+      ],
+      "tags": [
+        "microphone",
+        "stand",
+        "boom",
+        "tripod"
+      ]
+    },
+    {
+      "v": 1,
+      "id": "shure-sm58-a25d",
+      "name": "Shure SM58 in A25D clip",
+      "kind": "microphone",
+      "maker": "Shure",
+      "model": "SM58 with A25D clip",
+      "size": [
+        52,
+        84,
+        164
+      ],
+      "basis": "spec",
+      "sources": [
+        {
+          "url": "https://content-files.shure.com/publications/specSheet/en/sm58-spec-sheet.pdf#page=6",
+          "what": "51 mm grille diameter, 162 mm length, dark grey enamel handle, matte silver spherical mesh grille",
+          "seen": "2026-12-07"
+        },
+        {
+          "what": "Estimates",
+          "note": "Handle taper (about 32 mm at the XLR end to 46 mm at the band) and the A25D clip's size, hinge and 5/8\" thread insert are estimated from photos. The clip's hinge is the tilt joint; the XLR port is left off until ports move with joints.",
+          "seen": "2026-12-07"
+        }
+      ],
+      "palette": {
+        "body": "grey.2",
+        "band": "grey.7",
+        "mesh": "grey.8",
+        "clip": "grey.0",
+        "insert": "grey.4"
+      },
+      "parts": [
+        {
+          "id": "clip-collar",
+          "shape": "cylinder",
+          "at": [
+            0,
+            -34,
+            48
+          ],
+          "size": [
+            18,
+            16,
+            22
+          ],
+          "color": "insert"
+        },
+        {
+          "id": "clip-arm",
+          "shape": "rbox",
+          "at": [
+            0,
+            -22,
+            42
+          ],
+          "size": [
+            26,
+            12,
+            34
+          ],
+          "color": "clip",
+          "r": 4
+        },
+        {
+          "id": "clip-ring",
+          "shape": "rbox",
+          "at": [
+            0,
+            0,
+            40
+          ],
+          "size": [
+            42,
+            40,
+            36
+          ],
+          "color": "clip",
+          "r": 10,
+          "joint": {
+            "at": [
+              0,
+              -16,
+              58
+            ],
+            "axis": "tilt",
+            "min": -30,
+            "max": 150,
+            "angle": 100
+          }
+        },
+        {
+          "id": "handle",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            0
+          ],
+          "size": [
+            32,
+            32,
+            104
+          ],
+          "color": "body",
+          "parent": "clip-ring",
+          "taper": 1.42
+        },
+        {
+          "id": "band",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            104
+          ],
+          "size": [
+            48,
+            48,
+            8
+          ],
+          "color": "band",
+          "parent": "clip-ring"
+        },
+        {
+          "id": "grille",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            112
+          ],
+          "size": [
+            51,
+            51,
+            30
+          ],
+          "color": "mesh",
+          "parent": "clip-ring"
+        },
+        {
+          "id": "grille-top",
+          "shape": "cylinder",
+          "at": [
+            0,
+            0,
+            142
+          ],
+          "size": [
+            51,
+            51,
+            20
+          ],
+          "color": "mesh",
+          "parent": "clip-ring",
+          "taper": 0.5
+        }
+      ],
+      "snaps": [
+        {
+          "id": "thread",
+          "kind": "mount",
+          "at": [
+            0,
+            -42,
+            59
+          ],
+          "part": "clip-collar",
+          "dir": [
+            0,
+            -1,
+            0
+          ],
+          "up": [
+            0,
+            0,
+            1
+          ],
+          "fits": "mic-thread-5/8"
+        }
+      ],
+      "tags": [
+        "microphone",
+        "vocal",
+        "dynamic"
+      ]
+    }
+  ]
+}
