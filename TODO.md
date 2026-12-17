@@ -172,5 +172,10 @@ This file contains active and near-term tasks only. Read it with the required do
 - [x] T402 Refresh System and the tray, keep scaled windows reachable and sort current or saved Goodwill results without SSH.
 - [ ] T402 follow-up. Profile memory after WebView disposal and GPU scene entry on physical Android hardware. The optimized x64 emulator exceeded 250 MiB RSS after sorting and in the store.
 
-- [ ] T404 · Build desktop telemetry utilities over live device and attached equipment reports.
-- [ ] T404 · Save local desktop layouts and add a visual rule builder with compound conditions.
+- [x] T404 · Build desktop telemetry utilities over live device and attached equipment reports.
+- [x] T404 · Save local desktop layouts and add a visual rule builder with compound conditions.
+
+### T404 · Desktop
+
+- [x] Desktop monitoring tools, layout preferences and the compound rule editor in draft #187.
+- [ ] Validate installed Windows and Android interactions and mixed-version rule handling. Longer-range comparisons and synchronized replay across windows remain follow-up work.

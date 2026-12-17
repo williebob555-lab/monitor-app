@@ -461,3 +461,9 @@ When the Monitor folder is available, the room resolves the main monitor and ope
 The System window and status light listen to AppState for the installation chosen when the desktop opened. Reports pass through the existing assessment and freshness rules. Missing or stale reports cannot keep a green light. No extra collection cycle is involved. The desktop clock redraws independently of other programs.
 
 Deal Sorter processes current Goodwill rows and synced result history in a Dart isolate. It groups validated item URLs by their item path, deduplicates repeated captures and uses the newest data. Without a folder, current rows remain sortable and wants last for the window. A new refresh supersedes any older request.
+
+## T404 · Desktop utilities and compound rules
+
+Each telemetry window keeps a separate installation or thing ID. Selection changes neither the desktop host nor the SSH target. AppState notifications supply current reports and the existing session sample buffer. Event Viewer, History and Maintenance load recorded data off the UI thread at open and manual refresh. The desktop keeps icon order, pins, color and single-instance window bounds in the existing local desk.json.
+
+Rule drafts stay in the window. The desktop validates through Rule.parse or validateRule and persists through RuleSet.save. An optional logic trigger evaluates a tree of comparisons against one report at a time in RuleEngine. It uses the existing evaluator selection, scope, hold, cooldown, firing record and action dispatch. See lite/FORMAT.md.

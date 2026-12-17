@@ -434,3 +434,7 @@ This file records completed user-visible, operational, architectural, packaging,
 - System and the tray follow new, missing and stale reports while the desktop stays open. Window controls and menus stay reachable after changing display size, and clock ticks no longer rebuild every window.
 - Deal Sorter runs on this device. It includes unsaved results from the open Goodwill window and refreshes when brought forward with Sort deals. It shows all current listings before you add wants. Empty filters no longer copy unrelated results, and invalid price limits prompt for correction.
 - When every saved auction appears to have ended, Deal Sorter explains what happened and offers a button to open Goodwill Auctions.
+
+## T404 · Desktop programs
+
+Choose a device inside Task Manager, Disk Utility, Network, Power, Device Manager, Audio Mixer, Phone, Report Explorer, Event Viewer, History, Maintenance or System. Task Manager shows reported workloads and collector costs. The Network File menu still offers the overview and map. Desktop Properties saves shortcuts, color and layout locally. Rules adds a visual builder with nested logic, drag ordering and a read-only condition preview. Compound rules require an updated evaluator.

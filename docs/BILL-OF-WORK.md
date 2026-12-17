@@ -155,3 +155,7 @@ Desktop pointer and window state, Android start and installer cleanup, room text
 ### T402 · Live desktop and local deals (in review)
 
 Desktop status stays current. Menus fit the available screen. Deal Sorter reads current and synced auctions on the device without a remote sign-in.
+
+## T404 · Desktop functionality
+
+Task Manager, desktop utilities and the block rule editor are implemented in [draft #187](https://github.com/williebob555-lab/monitor-app/pull/187). Review and installed-device testing are pending. See [desktop screenshots](ui-concepts/t404/).

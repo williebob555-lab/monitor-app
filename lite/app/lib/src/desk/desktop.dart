@@ -74,7 +74,9 @@ class DeskWindow {
 }
 
 class RetroDesk extends StatefulWidget {
-  const RetroDesk({super.key, required this.apps, required this.machine, this.tray, this.onShutDown, this.welcome, this.startOpen = const [], this.pixelScale, this.onPixelScale});
+  const RetroDesk({super.key, required this.apps, required this.machine, this.tray, this.onShutDown, this.welcome, this.startOpen = const [], this.pixelScale, this.onPixelScale, this.readPreference, this.writePreference});
+  final String Function(String)? readPreference;
+  final void Function(String, String)? writePreference;
   final List<DeskApp> apps;
 
   /// Device pixels per desktop pixel, as chosen (null: automatic).
@@ -164,6 +166,11 @@ class DeskState extends State<RetroDesk> {
     final w = DeskWindow(a, Rect.fromLTWH(x.floorToDouble(), y.floorToDouble(), w0, h0), _serial++)..title = title;
     // A narrow screen (the phone) opens windows filling the desktop.
     w.maximized = a.maximized || size.width < 480;
+    final saved = pref('window.${a.id}').split(',').map(double.tryParse).whereType<double>().where((v) => v.isFinite).toList();
+    if (size.width >= 480 && a.single && saved.length == 5 && saved[2] >= 160 && saved[3] >= 90) {
+      w.rect = Rect.fromLTWH(saved[0], saved[1], saved[2], saved[3]);
+      w.maximized = saved[4] == 1;
+    }
     setState(() {
       windows.add(w);
       active = w;
@@ -193,7 +200,7 @@ class DeskState extends State<RetroDesk> {
         active = windows.where((x) => !x.minimized).lastOrNull;
       });
 
-  void toggleMax(DeskWindow w) => setState(() => w.maximized = !w.maximized);
+  void toggleMax(DeskWindow w) => setState(() { w.maximized = !w.maximized; remember(w); });
 
   void retitle(DeskWindow w, String? t) => setState(() => w.title = t);
 
@@ -375,7 +382,9 @@ class DeskState extends State<RetroDesk> {
             startOpen = false;
             openMenu = null;
           }),
-          child: const ColoredBox(color: W.desktop),
+          onSecondaryTap: personalize,
+          onLongPress: personalize,
+          child: ColoredBox(color: backgrounds[wallpaper] ?? W.desktop),
         ),
       ),
       Positioned(left: 0, top: 0, width: work.width, height: work.height, child: _icons(work)),
@@ -403,17 +412,95 @@ class DeskState extends State<RetroDesk> {
 
   // ---- desktop icons ----
 
+  static const backgrounds = {
+    'Teal': W.desktop, 'Navy': W.navy, 'Pine': Color(0xff004a32),
+    'Plum': Color(0xff602050), 'Slate': Color(0xff394555), 'Black': W.dark,
+  };
+
+  String pref(String key) => widget.readPreference?.call(key) ?? '';
+  void save(String key, String value) => widget.writePreference?.call(key, value);
+  late String wallpaper = pref('background');
+  late final order = pref('order').split(',').where((id) => id.isNotEmpty).toSet().toList();
+  late final pinned = {for (final a in widget.apps)
+    a.id: switch (pref('pin.${a.id}')) { '1' => true, '0' => false, _ => a.onDesktop }};
+
+  void remember(DeskWindow w) {
+    if (size.width < 480 || !w.app.single) return;
+    final r = w.rect;
+    save('window.${w.app.id}', [r.left, r.top, r.width, r.height, w.maximized ? 1 : 0].join(','));
+  }
+
+  void personalize() {
+    dialog<void>('Desktop Properties', (done) => StatefulBuilder(builder: (context, update) {
+      void change(VoidCallback fn) { setState(fn); update(() {}); }
+      return SizedBox(width: math.min(268, size.width - 14), child: Padding(
+        padding: const EdgeInsets.all(7),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const RText('Background', bold: true),
+          const SizedBox(height: 3),
+          Wrap(spacing: 2, children: [
+            for (final e in backgrounds.entries)
+              Semantics(label: e.key, child: RButton(
+                key: ValueKey('color-${e.key}'), width: 33, padding: const EdgeInsets.all(2),
+                down: (backgrounds[wallpaper] ?? W.desktop) == e.value,
+                onPressed: () => change(() {wallpaper = e.key; save('background', e.key);}),
+                child: ColoredBox(color: e.value, child: const SizedBox.expand()))),
+          ]),
+          const SizedBox(height: 6),
+          const RText('Desktop shortcuts', bold: true),
+          const RText('Drag icons to arrange. All programs stay on Start.', maxLines: null),
+          const SizedBox(height: 3),
+          SizedBox(height: math.min(174, size.height * .4), child: RField(child: RScroll(child: Column(children: [
+            for (final a in widget.apps.where((a) => a.id != 'shutdown'))
+              RButton(flat: true, key: ValueKey('pin-${a.id}'), onPressed: () => change(() {
+                pinned[a.id] = !(pinned[a.id] ?? a.onDesktop);
+                save('pin.${a.id}', pinned[a.id]! ? '1' : '0');
+              }), child: Row(children: [
+                RText(pinned[a.id] == true ? '[X]  ' : '[ ]  '), DeskIconView(a.icon),
+                const SizedBox(width: 5), Expanded(child: RText(a.title)),
+              ])),
+          ])))),
+          const SizedBox(height: 6),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            RButton.text('Defaults', onPressed: () => change(() {
+              wallpaper = ''; order.clear(); save('order',''); save('background','');
+              for (final a in widget.apps) {
+                pinned[a.id] = a.onDesktop;
+                save('pin.${a.id}', ''); save('window.${a.id}', '');
+              }
+            })),
+            const SizedBox(width: 5), RButton.text('OK', onPressed: done),
+          ]),
+        ]),
+      ));
+    }));
+  }
+
   Widget _icons(Size work) {
-    final apps = widget.apps.where((a) => a.onDesktop).toList();
+    final visible = {for (final a in widget.apps) if (pinned[a.id] ?? a.onDesktop) a.id: a};
+    final apps = [for (final id in {...order, ...visible.keys}) if (visible.containsKey(id)) visible[id]!];
     const cellW = 70.0, cellH = 58.0;
     final perCol = math.max(1, ((work.height - 6) / cellH).floor());
+    final columns = math.max(1, ((work.width - 4) / cellW).floor());
     return Stack(children: [
-      for (var i = 0; i < apps.length; i++)
+      for (var i = 0; i < math.min(apps.length, columns * perCol); i++)
         Positioned(
+          key: ValueKey('tile-${apps[i].id}'),
           left: 4 + (i ~/ perCol) * cellW,
           top: 6 + (i % perCol) * cellH,
           width: cellW,
           child: _DeskIconTile(
+            onMove: (delta) {
+              final col = (i ~/ perCol + (delta.dx / cellW).round()).clamp(0, columns - 1);
+              final row = (i % perCol + (delta.dy / cellH).round()).clamp(0, perCol - 1);
+              final to = math.min(apps.length - 1, col * perCol + row);
+              if (to == i) return;
+              setState(() {
+                apps.insert(to, apps.removeAt(i));
+                order..clear()..addAll(apps.map((a) => a.id));
+                save('order', order.join(','));
+              });
+            },
             app: apps[i],
             selected: selectedIcon == apps[i].id,
             onSelect: () => setState(() {
@@ -479,6 +566,7 @@ class DeskState extends State<RetroDesk> {
                 child: MouseRegion(
                   cursor: SystemMouseCursors.resizeUpLeftDownRight,
                   child: GestureDetector(
+                    onPanEnd: (_) => remember(w),
                     onPanUpdate: (d) => setState(() {
                       final current = _bounds(w, work);
                       w.rect = Rect.fromLTWH(
@@ -500,6 +588,7 @@ class DeskState extends State<RetroDesk> {
 
   Widget _titleBar(DeskWindow w, bool on, Size work) => GestureDetector(
         onDoubleTap: () => toggleMax(w),
+        onPanEnd: (_) => remember(w),
         onPanUpdate: w.maximized
             ? null
             : (d) => setState(() {
@@ -735,7 +824,8 @@ class _DeskClockState extends State<_DeskClock> {
 }
 
 class _DeskIconTile extends StatefulWidget {
-  const _DeskIconTile({required this.app, required this.selected, required this.onSelect, required this.onOpen});
+  final ValueChanged<Offset> onMove;
+  const _DeskIconTile({required this.onMove, required this.app, required this.selected, required this.onSelect, required this.onOpen});
   final DeskApp app;
   final bool selected;
   final VoidCallback onSelect, onOpen;
@@ -745,21 +835,31 @@ class _DeskIconTile extends StatefulWidget {
 
 class _DeskIconTileState extends State<_DeskIconTile> {
   DateTime? _last;
+  PointerDeviceKind? kind;
+  Offset drag = Offset.zero;
   @override
   Widget build(BuildContext context) => GestureDetector(
         key: ValueKey('icon-${widget.app.id}'),
         behavior: HitTestBehavior.opaque,
-        onTapDown: (event) {
+        onPanStart: (_) => _last = null,
+        onPanUpdate: (e) => setState(() => drag += e.delta),
+        onPanCancel: () => setState(() => drag = Offset.zero),
+        onPanEnd: (_) {
+          widget.onMove(drag);
+          setState(() => drag = Offset.zero);
+        },
+        onTapDown: (event) => kind = event.kind,
+        onTap: () {
           final t = DateTime.now();
           final twice = _last != null && t.difference(_last!) < const Duration(milliseconds: 450);
           _last = t;
           widget.onSelect();
-          if (twice || event.kind != PointerDeviceKind.mouse) {
+          if (twice || kind != PointerDeviceKind.mouse) {
             _last = null;
             widget.onOpen();
           }
         },
-        child: Column(children: [
+        child: Transform.translate(offset: drag, child: Column(children: [
           Stack(children: [
             DeskIconView(widget.app.icon, scale: 2),
             if (widget.selected) Positioned.fill(child: ColoredBox(color: W.navy.withValues(alpha: 0.5))),
@@ -770,7 +870,7 @@ class _DeskIconTileState extends State<_DeskIconTile> {
             decoration: widget.selected ? BoxDecoration(color: W.navy, border: Border.all(color: W.tooltip, width: 1)) : null,
             child: RText(widget.app.title, color: W.white, maxLines: 2, align: TextAlign.center),
           ),
-        ]),
+        ])),
       );
 }
 

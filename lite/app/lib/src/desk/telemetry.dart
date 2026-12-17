@@ -20,6 +20,8 @@ enum Utility {
   audio('Audio Mixer', DeskIcon.audio),
   phone('Phone', DeskIcon.phone),
   explorer('Report Explorer', DeskIcon.file),
+  history('History', DeskIcon.tasks),
+  maintenance('Maintenance', DeskIcon.settings),
   events('Event Viewer', DeskIcon.events);
 
   const Utility(this.title, this.icon);
@@ -59,12 +61,18 @@ List<DeskApp> telemetryApps(
             ),
         ]),
       ],
-      build: (_, _) => _UtilityWindow(state, initialId, tool),
+      build: (desk, win) => _UtilityWindow(
+        state,
+        initialId,
+        tool,
+        (name) => desk.retitle(win, '${tool.title} - $name'),
+      ),
     ),
 ];
 
 class _UtilityWindow extends StatefulWidget {
-  const _UtilityWindow(this.source, this.initialId, this.tool);
+  const _UtilityWindow(this.source, this.initialId, this.tool, this.title);
+  final ValueChanged<String> title;
   final AppState source;
   final String initialId;
   final Utility tool;
@@ -88,7 +96,16 @@ class _UtilityWindowState extends State<_UtilityWindow> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.title(source.names[id] ?? id);
+    });
+  }
+
   void choose(String next) {
+    widget.title(source.names[next] ?? next);
     setState(() {
       id = next;
       picking = false;
@@ -128,7 +145,7 @@ class _UtilityWindowState extends State<_UtilityWindow> {
                             bold: true,
                           ),
                         ),
-                        RText(picking ? 'Cancel' : 'Change...'),
+                        RText(picking ? 'Cancel' : 'Device...'),
                       ],
                     ),
                   ),
@@ -182,13 +199,29 @@ class _UtilityWindowState extends State<_UtilityWindow> {
           ];
           final body = picking
               ? _picker()
-              : tool == Utility.events
+              : tool == Utility.events || tool == Utility.history
               ? <Widget>[
-                  _Events(
-                    source.folder.root,
+                  if (tool == Utility.history)
+                    _note(
+                      'Recorded samples / CPU, memory, disk and battery in %, rx and tx in bytes/s.',
+                    ),
+                  _Archive(
+                    source,
                     id,
-                    key: ValueKey((source.folder.root, id)),
+                    tool,
+                    key: ValueKey((source.folder.root, id, tool)),
                   ),
+                  if (tool == Utility.events) ...[
+                    _heading('Requests from this device'),
+                    for (final req in source.asked.values.where(
+                      (e) => e.host == id || e.target == id,
+                    ))
+                      _pair(
+                        req.key,
+                        source.answerFor(req)?.message ?? 'No result received',
+                        detail: _stamp(req.time),
+                      ),
+                  ],
                 ]
               : status == null
               ? [
@@ -346,15 +379,62 @@ class _UtilityWindowState extends State<_UtilityWindow> {
         }
         final samples = source.live[id] ?? const <Report>[];
         return [
-          _heading('Processor'),
-          _meter('CPU usage', r.cpuPct),
+          const SizedBox(height: 6),
+          LayoutBuilder(
+            builder: (context, box) {
+              Widget plot(
+                String title,
+                double? value,
+                double? Function(Report) read,
+              ) => Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Row(
+                      children: [
+                        Expanded(child: RText(title)),
+                        RText(
+                          value == null
+                              ? 'Not reported'
+                              : '${value.toStringAsFixed(1)}%',
+                          bold: true,
+                          size: 10,
+                          color: W.navy,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (samples.length > 1) _trace(samples, read),
+                ],
+              );
+              final cpu = plot('CPU', r.cpuPct, (x) => x.cpuPct);
+              final memory = plot(
+                'Memory',
+                _percent(r.memUsed, r.memTotal),
+                (x) => _percent(x.memUsed, x.memTotal),
+              );
+              return box.maxWidth < 280
+                  ? Column(children: [cpu, memory])
+                  : Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: cpu),
+                        Expanded(child: memory),
+                      ],
+                    );
+            },
+          ),
           if (r.cpuNote != null) _note(r.cpuNote!),
-          if (samples.length > 1) _trace(samples, (x) => x.cpuPct),
-          ...group({'sys', 'temp', 'unusual'}),
-          _heading('Physical memory'),
-          ..._capacity(r.memUsed, r.memTotal),
-          if (samples.length > 1)
-            _trace(samples, (x) => _percent(x.memUsed, x.memTotal)),
+          if (r.memUsed != null && r.memTotal != null)
+            _pair(
+              'Memory',
+              '${fmtBytes(r.memUsed)} of ${fmtBytes(r.memTotal)}',
+            ),
+          if (_percent(r.memUsed, r.memTotal) != null)
+            _pair('Free', fmtBytes(r.memTotal! - r.memUsed!)),
+          ...group({'temp', 'unusual'}),
+          ...group({'sys'}),
           if (samples.length > 1)
             _note(
               'Session samples  |  ${_stamp(samples.first.time)} to ${_stamp(samples.last.time)}',
@@ -479,8 +559,9 @@ class _UtilityWindowState extends State<_UtilityWindow> {
           final x = extra[e.key];
           if (!'${e.key} ${e.value} ${x?.toJson() ?? ""}'
               .toLowerCase()
-              .contains(query))
+              .contains(query)) {
             continue;
+          }
           rows.add(
             x == null
                 ? _pair(e.key, e.value?.toString() ?? 'Unknown')
@@ -492,6 +573,31 @@ class _UtilityWindowState extends State<_UtilityWindow> {
           ...rows,
           if (rows.isEmpty) _note('No matching fields.'),
         ];
+      case Utility.maintenance:
+        final h = source.health;
+        return [
+          _pair('Installed', r.app ?? 'Not reported'),
+          if (source.latestUpdateVersion != null)
+            _pair('Latest known', source.latestUpdateVersion!),
+          if (id == source.host.id && source.updateMessage != null)
+            _note(source.updateMessage!),
+          _heading('Shared folder'),
+          if (h.clean) _note('No folder issues detected.'),
+          for (final c in h.conflicts) _pair('Conflict', c),
+          for (final u in h.unreadable) _pair('Unreadable', u),
+          for (final e in h.empty) _pair('No report', e),
+          for (final t in h.topology) _pair('Topology', t),
+          if (!r.isThing) ...[
+            _heading('Collector log'),
+            _Archive(
+              source,
+              id,
+              tool,
+              key: ValueKey((source.folder.root, id, tool)),
+            ),
+          ],
+        ];
+      case Utility.history:
       case Utility.events:
         throw StateError('Events use the recorded stream.');
     }
@@ -516,7 +622,7 @@ Widget _pair(
   decoration: const BoxDecoration(
     border: Border(bottom: BorderSide(color: W.light)),
   ),
-  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
+  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
   child: Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
@@ -536,7 +642,7 @@ Widget _pair(
           ),
         ],
       ),
-      if (detail != null)
+      if (detail != null && detail.isNotEmpty)
         RText(detail, color: const Color(0xff505050), maxLines: null),
     ],
   ),
@@ -552,7 +658,8 @@ Widget _reading(Reading x, {String? path}) {
     detail: [
       if (path != null && x.label != null) x.label!,
       ?x.level,
-      x.src ?? 'measured',
+      if (path != null || x.src != null && x.src != 'measured')
+        x.src ?? 'measured',
       ?x.from,
       ?x.note,
     ].join(' / '),
@@ -608,8 +715,9 @@ Widget _meter(String label, double? percent) => Padding(
 );
 Widget _trace(List<Report> samples, double? Function(Report) extract) {
   final points = [for (final sample in samples) (sample.time, extract(sample))];
-  if (points.where((p) => p.$2 != null).length < 2)
+  if (points.where((p) => p.$2 != null).length < 2) {
     return const SizedBox.shrink();
+  }
   return Padding(
     padding: const EdgeInsets.all(4),
     child: Bevelled(
@@ -641,16 +749,21 @@ class _Plot extends CustomPainter {
     DateTime? last;
     pen.strokeWidth = 1;
     for (final (time, value) in points) {
-      if (value == null || !value.isFinite) { previous = null; continue; }
+      if (value == null || !value.isFinite) {
+        previous = null;
+        continue;
+      }
       final x =
           (size.width - 2) *
           time.difference(points.first.$1).inMilliseconds /
           span;
       final y = (size.height - 2) * (1 - value.clamp(0, 100) / 100);
-      if (previous != null && last != null && time.difference(last).inSeconds <= 90) {
-        c.drawLine(previous, Offset(x,y), pen);
+      if (previous != null &&
+          last != null &&
+          time.difference(last).inSeconds <= 90) {
+        c.drawLine(previous, Offset(x, y), pen);
       }
-      previous = Offset(x,y);
+      previous = Offset(x, y);
       last = time;
       c.drawRect(Rect.fromLTWH(x, y, 2, 2), pen);
     }
@@ -660,40 +773,137 @@ class _Plot extends CustomPainter {
   bool shouldRepaint(_Plot old) => true;
 }
 
-class _Events extends StatefulWidget {
-  const _Events(this.root, this.id, {super.key});
-  final String root, id;
+/// Read the selected archive once on opening or refresh. File access never
+/// runs during a desktop repaint.
+typedef _Records = List<(String, String, String?)>;
+Future<_Records> _readRecords(
+  String root,
+  String dir,
+  String id,
+  Utility tool,
+) => Isolate.run(() {
+  final now = DateTime.now();
+  if (tool == Utility.events) {
+    return <(String, String, String?)>[
+      for (final e in readDeviceActivity(root, id, now))
+        (_stamp(e.time), e.type, [?e.device, ?e.name, ?e.detail].join(' / ')),
+    ];
+  }
+  if (tool == Utility.maintenance) {
+    final log = SyncFolder(root).readLog(id);
+    return <(String, String, String?)>[
+      for (final line in log.split('\n').reversed)
+        if (line.trim().isNotEmpty) ('', line.trimRight(), null),
+    ];
+  }
+  final detail = readDetail(dir, now);
+  final hourly = readHourly(dir, now);
+  final rows = <(String, String, String?)>[];
+  if (detail.isNotEmpty) {
+    final times = detail
+        .map(
+          (row) => DateTime.fromMillisecondsSinceEpoch(
+            ((row['t'] as num) * 1000).round(),
+          ),
+        )
+        .toList();
+    rows.add((
+      'Last 7 days',
+      '${detail.length} samples',
+      '${_stamp(times.first)} to ${_stamp(times.last)}',
+    ));
+    var largest = Duration.zero;
+    for (var i = 1; i < times.length; i++) {
+      final gap = times[i].difference(times[i - 1]);
+      if (gap > largest) largest = gap;
+    }
+    if (times.length > 1) {
+      rows.add((
+        'Longest interval',
+        '${largest.inSeconds} s',
+        'Between recorded samples',
+      ));
+    }
+  }
+  if (hourly.isNotEmpty) {
+    rows.add(('Last 30 days', '${hourly.length} hourly records', null));
+  }
+  for (final p in findPatterns(detail, hourly)) {
+    rows.add((
+      p.group,
+      p.text,
+      '${p.hours.toStringAsFixed(1)} h of data${p.estimated ? " / estimated" : ""}',
+    ));
+  }
+  for (final line in detail.reversed) {
+    final time = DateTime.fromMillisecondsSinceEpoch(
+      ((line['t'] as num) * 1000).round(),
+    );
+    rows.add((
+      _stamp(time),
+      [
+        for (final e in flattenJson(line).entries)
+          if (e.key != 't') '${e.key} ${e.value}',
+      ].join(' / '),
+      null,
+    ));
+  }
+  return rows;
+});
+
+class _Archive extends StatefulWidget {
+  const _Archive(this.source, this.id, this.tool, {required super.key});
+  final AppState source;
+  final String id;
+  final Utility tool;
   @override
-  State<_Events> createState() => _EventsState();
+  State<_Archive> createState() => _ArchiveState();
 }
 
-Future<List<Event>> _load(String root, String id) =>
-    Isolate.run(() => readDeviceActivity(root, id, DateTime.now()));
-
-class _EventsState extends State<_Events> {
-  late Future<List<Event>> events = _load(widget.root, widget.id);
+class _ArchiveState extends State<_Archive> {
+  Future<_Records> load() => _readRecords(
+    widget.source.folder.root,
+    widget.source.dirOf(widget.id),
+    widget.id,
+    widget.tool,
+  );
+  late Future<_Records> records = load();
+  int count = 25;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       RButton.text(
-        'Refresh last 7 days',
-        onPressed: () => setState(() => events = _load(widget.root, widget.id)),
+        'Refresh',
+        onPressed: () => setState(() {
+          records = load();
+          count = 25;
+        }),
       ),
       FutureBuilder(
-        future: events,
+        future: records,
         builder: (context, s) {
-          if (s.hasError) return _note('Could not read recorded events.');
-          if (!s.hasData) return _note('Reading events...');
-          if (s.data!.isEmpty)
-            return _note('No recorded events in the last 7 days.');
+          if (s.hasError) return _note('Could not read the selected records.');
+          if (s.connectionState != ConnectionState.done) {
+            return _note('Reading records...');
+          }
+          final rows = s.data!;
+          if (rows.isEmpty) {
+            return _note(switch (widget.tool) {
+              Utility.events => 'No events in the last 7 days.',
+              Utility.maintenance => 'No collector log available.',
+              _ => 'No recorded history available.',
+            });
+          }
           return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final e in s.data!)
-                _pair(
-                  _stamp(e.time),
-                  e.type,
-                  detail: [?e.device, ?e.name, ?e.detail].join(' / '),
+              for (final (key, value, detail) in rows.take(count))
+                key.isEmpty ? _note(value) : _pair(key, value, detail: detail),
+              if (rows.length > count)
+                RButton.text(
+                  'Show more',
+                  onPressed: () => setState(() => count += 25),
                 ),
             ],
           );
