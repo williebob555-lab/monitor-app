@@ -461,3 +461,4 @@ When the Monitor folder is available, the room resolves the main monitor and ope
 The System window and status light listen to AppState for the installation chosen when the desktop opened. Reports pass through the existing assessment and freshness rules. Missing or stale reports cannot keep a green light. No extra collection cycle is involved. The desktop clock redraws independently of other programs.
 
 Deal Sorter processes current Goodwill rows and synced result history in a Dart isolate. It groups validated item URLs by their item path, deduplicates repeated captures and uses the newest data. Without a folder, current rows remain sortable and wants last for the window. A new refresh supersedes any older request.
+T403 · Best deals scores the selected live results against the merged pool. Matches alone uses Wants. Copy all independently ranks copies of every loaded unique listing so changing the filter or copying cannot overwrite personal scores.
