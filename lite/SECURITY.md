@@ -75,6 +75,17 @@ store, `rules/<id>.json` when someone edits a rule, and its own
 - Rule ids follow the model id pattern before they become a file or folder
   name. A rule file over 64 KB, or one with any problem, never runs.
 
+## Turning Tailscale back on (Android)
+
+When an Android device has no Tailscale address, the collector sends the
+Tailscale app the broadcast Tailscale documents for other apps
+(`com.tailscale.ipn.CONNECT_VPN` to `com.tailscale.ipn.IPNReceiver`). It
+carries no data and grants nothing: Tailscale connects only with the account
+and VPN permission it already has, and otherwise asks on its own screen. The
+app never sends the disconnect action. It does nothing while another VPN holds
+Android's VPN slot, and nothing at all with `"tailscale": {"keepOn": false}` in
+`settings.json`. Tries back off to once an hour and each is logged.
+
 ## Updates
 
 - New versions come only from this repository's GitHub releases (`lite-v*`).
