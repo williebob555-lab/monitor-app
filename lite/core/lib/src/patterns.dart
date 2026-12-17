@@ -156,6 +156,8 @@ List<Pattern> findPatterns(List<Map<String, Object?>> detail, List<Map<String, O
   return [
     ..._battery(detail),
     ..._byTimeOfDay(hourly, 'cpu', 'Processor', 'CPU'),
+    ..._weekdays(hourly, 'cpu', 'Processor', 'CPU'),
+    ..._onHours(hourly),
     ..._usual(hourly, 'mem', 'Memory', 'Memory'),
     ..._usual(hourly, 'temp.cpu', 'Temperature', 'CPU temperature', unit: '°C'),
     ..._traffic(hourly),
@@ -429,6 +431,84 @@ List<Pattern> _byTimeOfDay(List<Map<String, Object?>> hourly, String k, String g
         text: '$label is busiest ${_parts[hi]} (${_f(avg(hi))} %) and quietest ${_parts[lo]} (${_f(avg(lo))} %)$zone, over ${_h(hours)}',
         value: avg(hi),
         unit: '%',
+        hours: hours),
+  ];
+}
+
+/// "CPU is about 12 % on weekdays and 3 % at weekends": only with at least
+/// two of each kind of day and a real difference (2 points and half again).
+List<Pattern> _weekdays(List<Map<String, Object?>> hourly, String k, String group, String label) {
+  final sum = [0.0, 0.0], n = [0, 0];
+  final days = [<int>{}, <int>{}];
+  for (final l in hourly) {
+    final v = _avg(l, k);
+    if (v == null) continue;
+    final d = DateTime.fromMillisecondsSinceEpoch((l['t']! as num).toInt() * 1000);
+    final i = d.weekday >= DateTime.saturday ? 1 : 0;
+    sum[i] += v;
+    n[i]++;
+    days[i].add(DateTime(d.year, d.month, d.day).millisecondsSinceEpoch);
+  }
+  if (days[0].length < 2 || days[1].length < 2 || n[0] < 6 || n[1] < 6) return const [];
+  final wd = sum[0] / n[0], we = sum[1] / n[1];
+  final hi = math.max(wd, we), lo = math.min(wd, we);
+  if (hi - lo < 2 || hi < lo * 1.5) return const [];
+  final hours = (n[0] + n[1]).toDouble();
+  return [
+    Pattern(
+        key: '$k.weekend',
+        group: group,
+        text: '$label is about ${_f(wd)} % on weekdays and ${_f(we)} % at weekends (over ${_h(hours)})',
+        value: we - wd,
+        unit: '%',
+        hours: hours),
+  ];
+}
+
+/// When a device is usually on, from the hours it wrote a summary for
+/// (a device writes nothing while off or asleep): "Usually on from 08:00 to
+/// 23:00", or "On around the clock". Needs a week of hourly lines; an hour
+/// counts as usual when the device was on in it on at least 60 % of days.
+List<Pattern> _onHours(List<Map<String, Object?>> hourly) {
+  if (hourly.length < 2) return const [];
+  final first = (hourly.first['t']! as num).toInt(), last = (hourly.last['t']! as num).toInt();
+  final span = (last - first) / 86400;
+  if (span < 7) return const [];
+  final seen = List<Set<int>>.generate(24, (_) => <int>{});
+  for (final l in hourly) {
+    final d = DateTime.fromMillisecondsSinceEpoch((l['t']! as num).toInt() * 1000);
+    seen[d.hour].add(DateTime(d.year, d.month, d.day).millisecondsSinceEpoch);
+  }
+  final days = span.ceil();
+  final on = [for (var h = 0; h < 24; h++) seen[h].length / days >= 0.6];
+  final count = on.where((x) => x).length;
+  final hours = hourly.length.toDouble();
+  final zone = DateTime.now().timeZoneOffset == Duration.zero ? ' (UTC)' : '';
+  if (count == 24) {
+    return [Pattern(key: 'on.hours', group: 'Power', text: 'On around the clock (over ${_h(span * 24)})', value: 24, unit: 'h/day', hours: hours)];
+  }
+  if (count == 0) {
+    return [Pattern(key: 'on.hours', group: 'Power', text: 'On now and then, at no usual time (over ${_h(span * 24)})', value: 0, unit: 'h/day', hours: hours)];
+  }
+  // The longest run of usual hours, wrapping past midnight.
+  var bestStart = 0, bestLen = 0;
+  for (var s = 0; s < 24; s++) {
+    if (!on[s] || on[(s + 23) % 24]) continue;
+    var len = 0;
+    while (len < 24 && on[(s + len) % 24]) {
+      len++;
+    }
+    if (len > bestLen) (bestStart, bestLen) = (s, len);
+  }
+  String hh(int h) => '${(h % 24).toString().padLeft(2, '0')}:00';
+  final also = count > bestLen ? ', and some other hours' : '';
+  return [
+    Pattern(
+        key: 'on.hours',
+        group: 'Power',
+        text: 'Usually on from ${hh(bestStart)} to ${hh(bestStart + bestLen)}$zone$also (over ${_h(span * 24)})',
+        value: count.toDouble(),
+        unit: 'h/day',
         hours: hours),
   ];
 }

@@ -44,7 +44,7 @@ void main() {
     expect(findPatterns(const [], hourly, names: {'x': 'X'}, upHours: up).single.text, startsWith('Reached X 83 %'));
   });
 
-  test('pattern values are kept one line per day and pruned with daily history', () {
+  test('pattern values are kept one line per day, and for good', () {
     final dir = Directory.systemTemp.createTempSync('pat');
     addTearDown(() => dir.deleteSync(recursive: true));
     const p = Pattern(key: 'battery.drain.off', group: 'Battery', text: '', value: 2.345, unit: '%/h', hours: 5);
@@ -56,10 +56,13 @@ void main() {
     expect(lines.length, 2); // the second write on day 1 replaced the first
     expect(seriesOf(lines, 'battery.drain.off'), [3, 2.35]);
     expect(lines.last.containsKey('x'), isFalse);
-    // Old years go with the daily retention.
+    // Learned patterns outlive the daily retention: they are what is left
+    // of a device's history once the raw lines go.
     final old = File('${dir.path}/history/patterns/2019.jsonl')..writeAsStringSync('{"t":1}\n');
+    final daily = File('${dir.path}/history/daily/2019.jsonl')..createSync(recursive: true)..writeAsStringSync('{"t":1}\n');
     HistoryWriter(dir.path, Directory.systemTemp.createTempSync('spool').path).prune(day2, Retention.fromJson({'dailyDays': 365}));
-    expect(old.existsSync(), isFalse);
+    expect(daily.existsSync(), isFalse);
+    expect(old.existsSync(), isTrue);
     expect(readPatternHistory(dir.path, day2).length, 2);
   });
 
@@ -121,5 +124,35 @@ void main() {
     final ev = [for (var i = 0; i < 3; i++) Event(now.subtract(Duration(days: i)), 'container.started', subject: 'ctr-x-pihole')];
     expect(restartsPattern(ev, 'ctr-x-pihole', now).single.text, startsWith('Started 3 times in 7 days'));
     expect(restartsPattern(ev, 'ctr-x-caddy', now).single.text, 'Not restarted in 7 days');
+  });
+
+  test('weekdays against weekends, only with a real difference and two of each', () {
+    // 2026-11-02 is a Monday: 14 days, CPU 20 % on weekdays, 4 % at weekends.
+    final start = DateTime(2026, 11, 2);
+    List<Map<String, Object?>> hourly(double weekday, double weekend) => [
+          for (var h = 0; h < 14 * 24; h += 3)
+            {
+              't': start.add(Duration(hours: h)).millisecondsSinceEpoch ~/ 1000,
+              'cpu': [1, start.add(Duration(hours: h)).weekday >= DateTime.saturday ? weekend : weekday, 50],
+            },
+        ];
+    final p = {for (final x in findPatterns(const [], hourly(20, 4))) x.key: x};
+    expect(p['cpu.weekend']!.text, startsWith('CPU is about 20 % on weekdays and 4.0 % at weekends'));
+    final same = {for (final x in findPatterns(const [], hourly(5, 4.5))) x.key: x};
+    expect(same.containsKey('cpu.weekend'), isFalse);
+  });
+
+  test('when a device is usually on: a run of hours, past midnight, or around the clock', () {
+    final start = DateTime(2026, 11, 2);
+    List<Map<String, Object?>> on(bool Function(int hour) up) => [
+          for (var h = 0; h < 10 * 24; h++)
+            if (up(h % 24)) {'t': start.add(Duration(hours: h)).millisecondsSinceEpoch ~/ 1000, 'n': 60},
+        ];
+    String? text(List<Map<String, Object?>> l) => findPatterns(const [], l).where((p) => p.key == 'on.hours').firstOrNull?.text;
+    expect(text(on((h) => h >= 8 && h < 23)), startsWith('Usually on from 08:00 to 23:00'));
+    expect(text(on((h) => h >= 20 || h < 2)), startsWith('Usually on from 20:00 to 02:00'));
+    expect(text(on((_) => true)), startsWith('On around the clock'));
+    // Under a week: nothing said yet.
+    expect(text(on((_) => true).take(5 * 24).toList()), isNull);
   });
 }
