@@ -18,6 +18,8 @@ import 'goodwill_files.dart';
 import 'goodwill_scrape.dart';
 import 'icons.dart';
 import 'retro.dart';
+import 'telemetry.dart';
+import 'rules_window.dart';
 
 /// What the room hands the desktop: the computer behind the screen, how to
 /// reach it, and the app's own places and settings (Wilson 2026-12-11:
@@ -122,6 +124,7 @@ class DeskSettings {
     final f = _file;
     if (f == null) return;
     try {
+      f.parent.createSync(recursive: true);
       final tmp = File('${f.path}.tmp');
       tmp.writeAsStringSync(const JsonEncoder.withIndent('  ').convert(_j));
       tmp.renameSync(f.path);
@@ -250,7 +253,7 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
       // store, etc through icons"); the room you are in zooms out to it.
       for (final p in host.places.take(4))
         DeskApp(id: 'place-${p.id}', title: p.name, icon: p.icon, action: host.goTo == null ? null : (d) => host.goTo!(p), build: (_, _) => const SizedBox()),
-      DeskApp(id: 'system', title: host.computer, icon: DeskIcon.system, size: const Size(300, 250), build: (d, w) => _SystemView(host)),
+      DeskApp(id: 'system', title: host.computer, icon: DeskIcon.system, size: const Size(300, 250), build: (d, w) => _SystemView(host, d, w)),
       DeskApp(id: 'places', title: 'Places', icon: DeskIcon.places, size: const Size(330, 200), build: (d, w) => _PlacesView(host)),
       DeskApp(
         id: 'terminal',
@@ -304,6 +307,8 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
       ),
       DeskApp(id: 'files', title: 'Files', icon: DeskIcon.files, size: const Size(440, 300), build: (d, w) => FilesView(desk: d, win: w, link: link)),
       DeskApp(id: 'remote', title: 'Remote Desktop', icon: DeskIcon.remote, size: const Size(320, 170), build: (d, w) => _RemoteView(desk: d, host: host)),
+      if (host.state case final state?) rulesApp(state),
+      if (host.state case final state?) ...telemetryApps(state, host.deviceId ?? state.host.id, host.openNetwork) else
       DeskApp(id: 'network', title: 'Network', icon: DeskIcon.network, action: (d) => host.openNetwork?.call(), size: Size.zero, build: (_, _) => const SizedBox()),
       DeskApp(id: 'settings', title: 'Settings', icon: DeskIcon.settings, size: const Size(320, 210), build: (d, w) => _SettingsView(desk: d, host: host, settings: settings)),
       DeskApp(id: 'shutdown', title: 'Shut Down', icon: DeskIcon.shutdown, onDesktop: false, action: (d) => d.shutDown(), build: (_, _) => const SizedBox()),
@@ -390,13 +395,17 @@ class _StatusBar extends StatelessWidget {
 // ---- System: the computer's live readout ----
 
 class _SystemView extends StatelessWidget {
-  const _SystemView(this.host);
+  const _SystemView(this.host, this.desk, this.window);
   final DeskHost host;
+  final DeskState desk;
+  final DeskWindow window;
   @override
   Widget build(BuildContext context) => host.watch(_readings);
 
   Widget _readings(BuildContext context) {
-    final status = host.status;
+    final state = host.state;
+    final id = window.data['report'] as String? ?? host.deviceId ?? state?.host.id;
+    final status = id == null ? null : state?.statusOf(id);
     final r = host.state == null ? host.report : status?.report;
     final level = host.state == null ? host.level : status?.level;
     final stale = status != null && !status.fresh;
@@ -408,6 +417,18 @@ class _SystemView extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.all(6),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (state != null)
+          RButton(onPressed: () async {
+            final next = await desk.dialog<String>('Choose device', (done) => SizedBox(
+              width: 220, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final entry in state.names.entries)
+                  RButton(height: null, padding: const EdgeInsets.all(5), onPressed: () => done(entry.key),
+                    child: RText('${entry.value} / ${entry.key}', maxLines: null)),
+              ])));
+            if (next == null || !context.mounted) return;
+            window.data['report'] = next;
+            desk.retitle(window, 'System - ${state.names[next] ?? next}');
+          }, child: RText('Device...   ${r?.name ?? id ?? host.computer}')),
         // The big readout panel, like the CD player's.
         Bevelled(
           bevel: Bevel.sunken,
@@ -1416,6 +1437,7 @@ class _SettingsView extends StatelessWidget {
           child: Wrap(spacing: 6, runSpacing: 10, children: [
             item(DeskIcon.settings, 'Setup', 'Folder, updates', host.openSettings),
             item(DeskIcon.network, 'Network', 'Devices map', host.openNetwork),
+            item(DeskIcon.places, 'Desktop', 'Shortcuts, colors', desk.personalize),
             item(DeskIcon.system, 'Display', 'Size ${desk.pixels}x${desk.wantPixels == null ? ' (auto)' : ''}', () => _displaySize(desk)),
           ]),
         ),

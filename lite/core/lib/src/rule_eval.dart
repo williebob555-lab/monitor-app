@@ -169,6 +169,13 @@ class RuleEngine {
       if (!rule.enabled) continue;
       final w = rule.when;
       switch (rule.trigger) {
+        case 'logic':
+          final expr = w['expr'] as Map;
+          for (final s in [...mine, ...others]) {
+            if (!rule.covers(s.id, _typeOf(s), isThing: s.isThing)) continue;
+            if (!logicReportCurrent(s, now)) continue;
+            consider(rule, s, matchLogic(s, expr) == true, null, '${s.name}: ${describeLogic(expr)}');
+          }
         case 'value':
           for (final s in [...mine, ...others]) {
             if (!rule.covers(s.id, _typeOf(s), isThing: s.isThing)) continue;
@@ -279,6 +286,34 @@ Object? ruleValue(Report s, String path) {
     if (u is num && t is num && t > 0) return (1000 * u / t).round() / 10;
   }
   return fieldAt(j, path);
+}
+
+bool logicReportCurrent(Report report, DateTime now) =>
+    report.connected != false && !report.time.isAfter(now.add(const Duration(minutes: 1))) && now.difference(report.time) <= freshLimit(report);
+
+/// Three-valued logic. A missing sensor never becomes true through NOT.
+bool? matchLogic(Report report, Map node) {
+  if(node['type']=='value'){
+    final path=node['path'] as String;
+    if(path.startsWith('readings.') && report.readings.any((r)=>'readings.${r.key}'==path && r.src=='unknown'))return null;
+    final actual=ruleValue(report,path), expected=node['value'];
+    if(actual==null || actual is Map || actual is List)return null;
+    if(expected is num && (actual is! num || !actual.isFinite))return null;
+    if(expected is String && actual is! String || expected is bool && actual is! bool)return null;
+    return _compare(actual,node['op'] as String,expected);
+  }
+  final children=(node['children'] as List).cast<Map>();
+  if(node['type']=='not'){
+    final value=matchLogic(report,children.single);
+    return value==null?null:!value;
+  }
+  final all=node['type']=='and';
+  var unknown=false;
+  for(final child in children){
+    final value=matchLogic(report,child);
+    if(value==null){unknown=true;}else if(value!=all){return !all;}
+  }
+  return unknown?null:all;
 }
 
 String _show(Object? v) => v == null ? 'unknown' : (v is double ? v.toStringAsFixed(1).replaceFirst(RegExp(r'\.0$'), '') : '$v');

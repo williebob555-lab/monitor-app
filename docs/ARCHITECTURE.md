@@ -462,3 +462,9 @@ The System window and status light listen to AppState for the installation chose
 
 Deal Sorter processes current Goodwill rows and synced result history in a Dart isolate. It groups validated item URLs by their item path, deduplicates repeated captures and uses the newest data. Without a folder, current rows remain sortable and wants last for the window. A new refresh supersedes any older request.
 T403 · Best deals scores the selected live results against the merged pool. Matches alone uses Wants. Copy all independently ranks copies of every loaded unique listing so changing the filter or copying cannot overwrite personal scores.
+
+## T404 · Desktop utilities and compound rules
+
+Each telemetry window keeps a separate installation or thing ID. Selection changes neither the desktop host nor the SSH target. AppState notifications supply current reports and the existing session sample buffer. Event Viewer, History and Maintenance load recorded data off the UI thread at open and manual refresh. The desktop keeps icon order, pins, color and single-instance window bounds in the existing local desk.json.
+
+Rule drafts stay in the window. The desktop validates through Rule.parse or validateRule and persists through RuleSet.save. An optional logic trigger evaluates a tree of comparisons against one report at a time in RuleEngine. It uses the existing evaluator selection, scope, hold, cooldown, firing record and action dispatch. See lite/FORMAT.md.

@@ -339,6 +339,8 @@ when something should happen, about which devices or things, and what to do.
   - `value`: `path` (e.g. `battery.pct`, `readings.ups.charge`), `op`
     (`<` `<=` `>` `>=` `==` `!=`), `value` (number, text or true/false; the
     ordering ops need a number), optional `for` (seconds it must hold).
+  - `logic` (T404): `expr` is a comparison (`type: value` with `path`, `op` and a typed `value`) or a group (`type: and`, `or` or `not` with a nonempty `children` array). NOT has exactly one input. The expression permits 64 nodes and eight levels including its root. All comparisons read the same report. Only the outer trigger has a hold time. Missing, unknown and mismatched values propagate as unknown unless a false AND input or true OR input resolves the group. Only true fires. Stale and disconnected sources do not qualify. Evaluators without logic support reject these rules. Ordered actions issue requests without waiting for results.
+  Example: `{"type":"logic","for":60,"expr":{"type":"and","children":[{"type":"value","path":"cpu.pct","op":">","value":85},{"type":"value","path":"battery.charging","op":"==","value":false}]}}`
   - `event`: `event` is an event type (`peer.offline`) or a prefix ending
     in `*` (`container.*`).
   - `unusual`: any `unusual.*` reading appears.

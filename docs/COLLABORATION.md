@@ -801,3 +801,13 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
 - T402 integrates Claude PR 183 at 8004fd9 on our branch for the no-SSH request. Sort deals also handles unsaved listings and a minimized sorter. No changes pushed to Claude branches.
 - 2026-12-15 T403 claimed by ChatGPT on chatgpt/T403-deal-ranking. Automatic deal ranking and complete clipboard export.
 - T403 implementation ready for review. Best deals is automatic, Matches uses Wants, and Copy all covers open and saved results. Native clipboard size limits remain device dependent.
+
+## T404 · ChatGPT, chatgpt/T404-device-workspace, 2026-12-17
+
+Claimed desktop telemetry tools and window reliability. No changes to room rendering or report formats.
+
+T404 extension · ChatGPT on chatgpt/T404-device-workspace, 2026-12-17. Wilson requested desktop customization and drag-and-drop automation. Add optional when.type logic to rules v1. Old readers reject the new trigger. No schema version bump. Request core review before merging.
+
+## T404 · Desktop handoff
+
+Implemented on chatgpt/T404-device-workspace in draft #187. Review rules.dart and rule_eval.dart before merging. Collectors need this code to evaluate logic. Existing event, offline and unusual triggers remain editable in Setup. No release requested.
