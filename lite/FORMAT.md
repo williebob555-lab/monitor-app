@@ -1112,10 +1112,15 @@ engine) writes them here, and every device reads them. No server and no SSH.
   "slug"}]}`, the site's category menu as last read by any device, so the
   picker needs no page load. Slugs that are not `[a-z0-9-]` are ignored.
 * `goodwill/wants.json`: `{"wants": [{"words", "max"?, "not"?}]}`, Deal
-  Sorter's wants list. Best for me keeps a listing whose title has at least
+  Sorter's optional wants list. Matches keeps a listing whose title has at least
   half of the words in `words` (all of one or two; "amp" also finds
   "amplifier"), none in `not`, and a price no more than a quarter over
   `max`, and ranks it 0 to 100 (`rankDeals` in `deal_sorter.dart`).
+
+Best deals needs no wants. It scores live listings by price compared with
+similar snapshots when available, bid count, time remaining and condition
+warnings in titles. Copy all exports the latest row per validated item
+across loaded scrapes, with estimated ended auctions listed separately.
 
 In the app: `goodwill_scrape.dart` (scrape and save), `GoodwillFiles`
 (read) and `deal_sorter.dart` (Deal Sorter), in `lite/app/lib/src/desk/`.

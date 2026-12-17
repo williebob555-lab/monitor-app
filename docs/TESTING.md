@@ -546,6 +546,7 @@ On an emulator, cold-launch with an empty Monitor folder and again with access t
 
 From `lite/app` run `flutter test test/room_page_test.dart test/desk_pointer_perf_test.dart test/desk_terminal_focus_test.dart test/retro_desk_test.dart test/desktop_inventory_test.dart test/store_boot_test.dart test/room_cables_test.dart` and `flutter analyze --no-fatal-infos`. The suite changes a real report while System is open, checks that stale data loses its live indicator, exercises a long menu at increased scale and verifies that clock ticks leave other programs alone. Deal tests run with no SSH target, both from saved files and directly from unsaved listings. Check an empty filtered copy, invalid budgets and a second scrape while the sorter is minimized.
 When every estimated end time is in the past, verify that the sorter explains why the list is empty and that Open Goodwill Auctions returns to the scraper.
+T403 · In the same retro desktop suite, verify automatic ranking with no Wants, condition warnings, missing prices, canonical links and 251 distinct exported rows. The widget test intercepts the platform clipboard call from an empty filtered view. Check native paste separately on each target.
 
 ## T404 · Desktop programs and visual rules
 
