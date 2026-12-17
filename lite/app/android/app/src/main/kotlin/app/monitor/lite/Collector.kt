@@ -118,6 +118,7 @@ object Collector {
             internalLog(ctx, "cannot write to ${dir.path} (all files access: ${canWrite()})")
             return next
         }
+        var checkSoon = false
         try {
             val now = System.currentTimeMillis()
             val j = JSONObject()
@@ -174,6 +175,10 @@ object Collector {
 
             val ip = tailscaleIp()
             j.put("ts", JSONObject().put("ip", ip ?: JSONObject.NULL))
+            // Tailscale off: ask the Tailscale app to connect (TailscaleKeeper.kt).
+            runCatching { TailscaleKeeper.check(ctx, root, dir, ip, now / 1000) }
+                .onSuccess { k -> j.getJSONArray("readings").put(k.reading); if (k.checkSoon) checkSoon = true }
+                .onFailure { log(dir, "ERROR tailscale keeper: $it") }
             j.put("st", JSONObject().put("up", tcp("127.0.0.1", 1000) == "open"))
 
             // What this device sees of the others.
@@ -268,7 +273,8 @@ object Collector {
         } catch (e: Throwable) {
             log(dir, "ERROR run failed: $e ${e.stackTrace.take(3).joinToString(" | ")}")
         }
-        return next
+        // Soon after a Tailscale connect attempt, to log whether it worked.
+        return if (checkSoon) minOf(next, TailscaleKeeper.CHECK_AFTER_S) else next
     }
 
     /** Requests other devices left for this one (lite/core control.dart):

@@ -218,6 +218,7 @@ String _trigger(Rule rule) => switch (rule.trigger) {
           final num hold when hold > 0 => ' for ${_duration(hold)}',
           _ => '',
         }}',
+  'logic' => describeLogic(rule.when['expr'] as Map),
   _ => rule.trigger,
 };
 
@@ -257,7 +258,7 @@ class _RuleDetails extends StatelessWidget {
       actions: [
         IconButton(
           tooltip: 'Edit rule',
-          onPressed: onEdit,
+          onPressed: rule.trigger == 'logic' ? null : onEdit,
           icon: const Icon(Icons.edit_outlined),
         ),
       ],
