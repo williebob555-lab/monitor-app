@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'editor.dart' show roomDimensions;
+import 'maker.dart';
 import 'outline_editor.dart';
 import 'panel_art.dart';
 import 'pixel_profiles.dart';
@@ -381,6 +382,12 @@ class _ShapePickerState extends State<_ShapePicker> {
     if (picked != null && mounted) Navigator.of(context).pop(picked);
   }
 
+  /// Snapping boxes and cylinders together, in the maker.
+  Future<void> _build() async {
+    final made = await makeThing(context, root: widget.root, me: widget.me);
+    if (made != null && mounted) Navigator.of(context).pop(made);
+  }
+
   @override
   Widget build(BuildContext context) {
     final groups = [
@@ -404,7 +411,8 @@ class _ShapePickerState extends State<_ShapePicker> {
                   decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search shapes', isDense: true),
                 ),
               ),
-              TextButton.icon(onPressed: () => _open(null, edit: true), icon: const Icon(Icons.add), label: const Text('Make one')),
+              TextButton.icon(key: const Key('build-one'), onPressed: _build, icon: const Icon(Icons.view_in_ar_outlined), label: const Text('Build one')),
+              IconButton(tooltip: 'Make one from a shape file', onPressed: () => _open(null, edit: true), icon: const Icon(Icons.code)),
             ]),
           ),
           Expanded(
