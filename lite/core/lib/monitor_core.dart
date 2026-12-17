@@ -43,6 +43,7 @@ export 'src/discover.dart';
 export 'src/photos.dart';
 export 'src/panelart/panelart.dart' show PanelSpec, Panel, Feature, renderPanel, renderAuto, panelWidthsMm, renderSpecFile, writePanel, rackWidthMm, unitMm, ramps, ledColours, partKinds;
 export 'src/room.dart';
+export 'src/unplaced.dart';
 export 'src/room_view.dart';
 export 'src/store.dart';
 export 'src/shape.dart';

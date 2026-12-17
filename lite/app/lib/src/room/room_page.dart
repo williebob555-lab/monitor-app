@@ -859,6 +859,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
 
   void _step(List<String> from, List<String> to) {
     if (from.isEmpty) return;
+    _toPlace = null;
     _closeNotice();
     final now = _snapshot();
     final back = Room.fromJson(jsonDecode(from.removeLast()));
@@ -943,8 +944,11 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     }
     if (o == null) return _zoomed(roomViewpoint(room, w, h, yaw: RoomCamera.cornerYaw + _orbit, pitch: RoomCamera.roomPitch + _tilt));
     if (f.screen) return screenViewpoint(room, o, w, h);
-    if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h));
-    final v = objectViewpoint(room, o, w, h);
+    // The up-close card covers the bottom of the screen: what is looked
+    // at goes above it (the UPS at U1 of a rack sat under the card).
+    final below = _cardHeight ?? (h * 0.2).clamp(90.0, 200.0);
+    if (f.slot != null) return _crisp(slotViewpoint(room, o, f.slot!, w, h, below: below));
+    final v = objectViewpoint(room, o, w, h, below: below);
     return o.kind == 'rack' ? _crisp(v) : v;
   }
 
@@ -1253,6 +1257,47 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     return true;
   }
 
+  /// The room as drawn: up close, without what stands between the camera
+  /// and the thing looked at (a chair in front of a rack hid its gear).
+  Room get drawn {
+    final id = focus.object;
+    if (editing || room.closed || id == null) return room;
+    final o = room.object(id);
+    if (o == null) return room;
+    final key = '$id|${identityHashCode(room)}|${room.objects.length}|${o.a},${o.b},${o.rot}';
+    if (_drawnKey != key) {
+      final hide = inFrontOf(room, o);
+      _drawnRoom = hide.isEmpty ? room : cutaway(room, hide);
+      _drawnKey = key;
+    }
+    return _drawnRoom!;
+  }
+
+  String? _drawnKey;
+  Room? _drawnRoom;
+
+  /// The up-close card's height with its margin, as last laid out.
+  double? _cardHeight;
+  final _cardKey = GlobalKey();
+
+  /// After a frame: when the card came out a different height than the
+  /// view left room for, the view moves so what is looked at clears it.
+  void _measureCard() {
+    if (!mounted) return;
+    final box = _cardKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final height = box.size.height + 24;
+    if ((height - (_cardHeight ?? 0)).abs() <= 12) return;
+    _cardHeight = height;
+    if (editing || room.closed || focus.object == null || focus.screen) return;
+    // Mid-glide, it just ends there instead; at rest, it glides over.
+    if (_glide.isAnimating) {
+      _to = viewFor(focus);
+    } else {
+      setState(_retarget);
+    }
+  }
+
   void _retarget() {
     _from = cam;
     _to = viewFor(focus);
@@ -1330,7 +1375,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
       return ids.isNotEmpty && lv.levelOfAll(ids) != Level.inactive;
     }
 
-    final key = StringBuffer(GpuMesh.signature(room))
+    final key = StringBuffer(GpuMesh.signature(drawn))
       ..write('|${identityHashCode(catalog)}|${Textures.shapeFacesDone}');
     for (final MapEntry(key: id, value: tag) in tags.entries) {
       key.write('|$id=${tag.$1}/${tag.$2}');
@@ -1341,7 +1386,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
     final k = key.toString();
     if (g.meshKey == k) return;
     final clock = Stopwatch()..start();
-    g.setMesh(GpuMesh.build(room, isOn: on, priceTags: tags, previous: g.mesh), k);
+    g.setMesh(GpuMesh.build(drawn, isOn: on, priceTags: tags, previous: g.mesh), k);
     debugPrint('GPU room: mesh ${g.mesh!.triangles} triangles, ${g.mesh!.lights.length} lamps, ${clock.elapsedMilliseconds} ms');
   }
 
@@ -1350,7 +1395,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   final hits = RoomHits();
 
   RoomObject? _pick(RoomCamera c, double x, double y) =>
-      (hits.sees(c) ? hits.objectAt(x, y) : pick(room, c, x, y)) ?? (editing ? pickOpening(room, c, x, y) : null);
+      (hits.sees(c) ? hits.objectAt(x, y) : pick(drawn, c, x, y)) ?? (editing ? pickOpening(room, c, x, y) : null);
 
   void _tap(Offset p) {
     final x = p.dx - _size.width / 2, y = p.dy - _size.height / 2;
@@ -1416,10 +1461,16 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
         return;
       }
     }
-    final o = _pick(c, x, y);
+    var o = _pick(c, x, y);
     if (o == null) {
       back();
       return;
+    }
+    // A cabinet with a rack in it: the rack is what there is to look at
+    // (Wilson's Tecmojo enclosures said only their name up close).
+    if (o.kind == 'cabinet') {
+      final inner = room.objects.where((x) => x.on == o!.id && x.kind == 'rack').firstOrNull;
+      if (inner != null) o = inner;
     }
     if (cur != null && o.id == cur.id) {
       // Up close already: the readings and buttons are on the readout
@@ -2074,6 +2125,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
 
   /// Writes the room to the shared folder (a new revision).
   void save({bool record = true}) {
+    _toPlace = null;
     final now = _snapshot();
     if (now != _was) {
       if (record) {
@@ -2210,6 +2262,97 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
   Future<void> browseShapes() async {
     final s = await pickShape(context, catalog, root: st.folder.exists ? st.folder.root : null, me: st.host.id);
     if (s != null) addShape(s);
+  }
+
+  // ---- devices that aren't in the room ----
+
+  bool get _showToPlace => editing && !_toPlaceHidden && stack.length == 1 && toPlace.isNotEmpty;
+
+  List<DeviceToPlace>? _toPlace;
+  DateTime? _toPlaceAt;
+
+  /// Put away for this edit (its x), back next time.
+  bool _toPlaceHidden = false;
+
+  /// The devices that report but stand in no room (2.11's rebuilt rooms
+  /// lost the UPS, the audio interface, the phone, the tablet: with the
+  /// room the main interface, they had nowhere to show their status).
+  /// Read again at most every 3 s.
+  List<DeviceToPlace> get toPlace {
+    final now = DateTime.now();
+    if (_toPlace == null || _toPlaceAt == null || now.difference(_toPlaceAt!) > const Duration(seconds: 3)) {
+      final rooms = [for (final r in spaces()) if (r.id != room.id) r, room];
+      _toPlace = room.closed ? const [] : devicesToPlace(rooms, st.reports, st.things);
+      _toPlaceAt = now;
+    }
+    return _toPlace!;
+  }
+
+  /// Puts [ds] in the room where each belongs (rack gear in a rack's free
+  /// units, a phone on the desk, a tower under it), saved, with Undo.
+  void putInRoom(List<DeviceToPlace> ds) {
+    if (ds.isEmpty) return;
+    final said = <String>[], wheres = <String>[];
+    RoomObject? last;
+    setState(() {
+      for (final d in ds) {
+        final (where, o) = placeDevice(room, d);
+        said.add('${d.name} $where');
+        wheres.add(where);
+        last = o;
+      }
+      if (ds.length == 1 && last != null) selected = last!.id;
+      _toPlace = null;
+    });
+    _loadPanels();
+    save();
+    // Several: how many went where ("2 in Tecmojo rack, 6 on Desk"), not
+    // a paragraph of names.
+    final counts = <String, int>{};
+    for (final w in wheres) {
+      final k = w.replaceFirst(RegExp(r', U\d+(-\d+)?$'), '');
+      counts[k] = (counts[k] ?? 0) + 1;
+    }
+    _notify(ds.length == 1 ? 'Put ${said.single}.' : 'Put ${ds.length} devices in: ${[for (final e in counts.entries) '${e.value} ${e.key}'].join(', ')}.', undo: undo);
+  }
+
+  /// The list of devices not in the room, each with Put in.
+  Future<void> chooseToPlace() async {
+    final list = toPlace;
+    final picked = await showModalBottomSheet<List<DeviceToPlace>>(
+      context: context,
+      backgroundColor: C.surface,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .7),
+          child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 12, 16, 12), children: [
+            Row(children: [
+              const Expanded(child: Text('Not in any room yet', style: TextStyle(color: C.text, fontSize: 15))),
+              PxButton('Put all in', key: const ValueKey('put-all-in'), onPressed: () => Navigator.pop(context, list)),
+            ]),
+            const SizedBox(height: 4),
+            Text('Each goes where it belongs: rack gear in a free rack unit, a phone, tablet or laptop on the desk, a computer under it. Move it after if it lives somewhere else.',
+                style: TextStyle(color: px('grey', 9), fontSize: 12)),
+            const SizedBox(height: 8),
+            for (final d in list)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(d.name, style: const TextStyle(color: C.text, fontSize: 14)),
+                      Text(_toPlaceWords(d), style: TextStyle(color: px('grey', 9), fontSize: 12)),
+                    ]),
+                  ),
+                  PxButton('Put in', key: ValueKey('put-in-${d.id}'), onPressed: () => Navigator.pop(context, [d])),
+                ]),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (picked != null && mounted) putInRoom(picked);
   }
 
   // ---- spaces ----
@@ -2479,6 +2622,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                 onPressed: () {
                   setState(() {
                     editing = true;
+                    _toPlaceHidden = false;
                     stack.removeRange(1, stack.length);
                   });
                   _retarget();
@@ -2589,7 +2733,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                             extra: editing
                                 ? () => _editFaces(size, roomLinks)
                                 : () => GpuMesh.extra([
-                                      for (final (_, host, face, colour, glow) in statusFaces(room, live, focus: f.object, spin: spin,
+                                      for (final (_, host, face, colour, glow) in statusFaces(drawn, live, focus: f.object, spin: spin,
                                           turnedLeft: (x) => x.normal.$1 * .45 + x.normal.$2 * .89 > 0))
                                         (host, face, colour, glow),
                                     ], _gpu!.mesh?.owners ?? const []),
@@ -2603,7 +2747,7 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                         ? null
                         : RoomPainter(
                             drawScene: !onGpu,
-                            room: room,
+                            room: drawn,
                             cam: cam!,
                             live: live,
                             panels: panels,
@@ -2632,8 +2776,10 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
               ),
             ),
             ),
-            if ((starter && !editing && stack.length == 1) || saveError != null || notice != null)
+            if ((starter && !editing && stack.length == 1) || saveError != null || notice != null || _showToPlace)
               Positioned(left: 12, right: 12, top: 8, child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (_showToPlace && notice == null)
+                  _ToPlaceNote(toPlace, onOpen: chooseToPlace, onClose: () => setState(() => _toPlaceHidden = true)),
                 if (starter && !editing && stack.length == 1)
                   _StarterNote(onKeep: save, onEdit: () {
                     setState(() => editing = true);
@@ -2706,7 +2852,10 @@ class RoomPageState extends State<RoomPage> with TickerProviderStateMixin, Widge
                 ),
               )
             else if (!editing && o != null)
-              Positioned(left: 12, right: 12, bottom: 12, child: _InfoCard(page: this, object: o, focus: f)),
+              Positioned(left: 12, right: 12, bottom: 12, child: Builder(builder: (context) {
+                WidgetsBinding.instance.addPostFrameCallback((_) => _measureCard());
+                return KeyedSubtree(key: _cardKey, child: _InfoCard(page: this, object: o, focus: f));
+              })),
           ]);
         });
 }
@@ -2733,6 +2882,39 @@ class _Note extends StatelessWidget {
           ]),
         ),
       );
+}
+
+/// How [d] would go in, in words.
+String _toPlaceWords(DeviceToPlace d) => switch (d.kind) {
+      'rack' => 'In a free rack unit (${d.units} U), or ${d.alone == 'audio-interface' ? 'on the desk' : 'on the floor'} with no rack room',
+      'audio-interface' => 'On the desk',
+      'tower' => 'Under the desk',
+      'phone' || 'tablet' || 'laptop' => 'On the desk',
+      _ => 'On the floor',
+    };
+
+/// In editing, the devices that aren't in the room: names, Put in, x.
+class _ToPlaceNote extends StatelessWidget {
+  const _ToPlaceNote(this.list, {required this.onOpen, required this.onClose});
+  final List<DeviceToPlace> list;
+  final VoidCallback onOpen, onClose;
+  @override
+  Widget build(BuildContext context) {
+    final names = [for (final d in list.take(4)) d.name, if (list.length > 4) '${list.length - 4} more'].join(', ');
+    return Container(
+      key: const ValueKey('to-place'),
+      padding: const EdgeInsets.fromLTRB(10, 4, 4, 4),
+      decoration: BoxDecoration(color: px('grey', 2), border: Border.all(color: px('amber', 3))),
+      child: Row(children: [
+        Expanded(
+          child: Text('${list.length} ${list.length == 1 ? 'device isn\'t' : 'devices aren\'t'} in any room: $names',
+              style: TextStyle(color: px('grey', 11), fontSize: 13)),
+        ),
+        Padding(padding: const EdgeInsets.only(left: 6), child: PxButton('Put in', key: const ValueKey('open-to-place'), onPressed: onOpen)),
+        IconButton(tooltip: 'Not now', visualDensity: VisualDensity.compact, icon: Icon(Icons.close, size: 16, color: px('grey', 9)), onPressed: onClose),
+      ]),
+    );
+  }
 }
 
 class _StarterNote extends StatelessWidget {
@@ -2909,11 +3091,12 @@ abstract final class _RoomZoom {
 }
 
 /// Whether [o] is the kind of thing that reports (so an unlinked one is
-/// worth a word), not furniture or decoration.
-bool _devicey(RoomObject o) => !const {
-      'rack', 'desk', 'corner-desk', 'table', 'shelf', 'chair', 'rug', 'lamp', 'plant', 'picture', 'clock', 'bed', 'door', 'window', 'box', 'bin', 'beanbag', 'stand', 'bookshelf',
-    }.contains(o.kind) &&
-    !o.kind.contains('desk') && !o.kind.contains('plant') && !o.kind.contains('lamp');
+/// worth a word): computers, screens and gear with a USB or network line,
+/// never furniture, panels, stands, instruments or speakers (Wilson's
+/// rack enclosures said "Not linked to a device" up close).
+bool _devicey(RoomObject o) => const {
+      'monitor', 'tower', 'laptop', 'phone', 'tablet', 'mini-pc', 'server', 'nas', 'router', 'switch', 'ups', 'audio-interface', 'mixer', 'receiver', 'camera', 'file-cabinet',
+    }.contains(o.kind);
 
 /// A status detail without the bookkeeping count ("18 of 20 readings
 /// available; the rest say why not."), which says nothing up close.
@@ -2948,6 +3131,10 @@ class _InfoCard extends StatelessWidget {
     } else {
       id = page.live.running(object.ids);
       title = object.name;
+      // Which device it is, when its name doesn't say ("Laptop" that is
+      // wc-beta): the readings are that device's.
+      final device = id == null ? null : (st.names[id] ?? id).replaceFirst(RegExp(r'^wc-'), '');
+      if (device != null && !object.name.toLowerCase().contains(device.toLowerCase())) title = '${object.name} · $device';
     }
     final status = id == null ? null : st.statusOf(id);
     final report = status?.report;
