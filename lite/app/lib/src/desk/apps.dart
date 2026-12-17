@@ -18,6 +18,7 @@ import 'goodwill_files.dart';
 import 'goodwill_scrape.dart';
 import 'icons.dart';
 import 'retro.dart';
+import 'telemetry.dart';
 
 /// What the room hands the desktop: the computer behind the screen, how to
 /// reach it, and the app's own places and settings (Wilson 2026-12-11:
@@ -304,6 +305,7 @@ List<DeskApp> deskApps(DeskHost host, DeskLink link, DeskSettings settings) => [
       ),
       DeskApp(id: 'files', title: 'Files', icon: DeskIcon.files, size: const Size(440, 300), build: (d, w) => FilesView(desk: d, win: w, link: link)),
       DeskApp(id: 'remote', title: 'Remote Desktop', icon: DeskIcon.remote, size: const Size(320, 170), build: (d, w) => _RemoteView(desk: d, host: host)),
+      if (host.state case final state?) ...telemetryApps(state, host.deviceId ?? state.host.id, host.openNetwork) else
       DeskApp(id: 'network', title: 'Network', icon: DeskIcon.network, action: (d) => host.openNetwork?.call(), size: Size.zero, build: (_, _) => const SizedBox()),
       DeskApp(id: 'settings', title: 'Settings', icon: DeskIcon.settings, size: const Size(320, 210), build: (d, w) => _SettingsView(desk: d, host: host, settings: settings)),
       DeskApp(id: 'shutdown', title: 'Shut Down', icon: DeskIcon.shutdown, onDesktop: false, action: (d) => d.shutDown(), build: (_, _) => const SizedBox()),

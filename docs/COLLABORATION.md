@@ -803,3 +803,5 @@ Design: docs/REMOTE-SCREEN.md; every question there is answered.
 ## T404 · ChatGPT, chatgpt/T404-device-workspace, 2026-12-17
 
 Claimed desktop telemetry tools and window reliability. No changes to room rendering or report formats.
+
+T404 extension · ChatGPT on chatgpt/T404-device-workspace, 2026-12-17. Wilson requested desktop customization and drag-and-drop automation. Add optional when.type logic to rules v1. Old readers reject the new trigger. No schema version bump. Request core review before merging.

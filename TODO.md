@@ -173,3 +173,4 @@ This file contains active and near-term tasks only. Read it with the required do
 - [ ] T402 follow-up. Profile memory after WebView disposal and GPU scene entry on physical Android hardware. The optimized x64 emulator exceeded 250 MiB RSS after sorting and in the store.
 
 - [ ] T404 · Build desktop telemetry utilities over live device and attached equipment reports.
+- [ ] T404 · Save local desktop layouts and add a visual rule builder with compound conditions.

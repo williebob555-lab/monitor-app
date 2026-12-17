@@ -508,7 +508,7 @@ class DeskState extends State<RetroDesk> {
         child: Container(
           height: 18,
           padding: const EdgeInsets.only(left: 2, right: 2),
-          decoration: BoxDecoration(gradient: LinearGradient(colors: on ? const [W.navy, W.navyEnd] : const [W.greyTitle, W.greyTitleEnd])),
+          color: on ? W.navy : W.greyTitle,
           child: Row(children: [
             DeskIconView(w.app.icon),
             const SizedBox(width: 3),
@@ -661,7 +661,7 @@ class DeskState extends State<RetroDesk> {
           // The banner down the side, with the computer's name.
           Container(
             width: 21,
-            decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.bottomCenter, end: Alignment.topCenter, colors: [W.navy, W.navyEnd])),
+            color: W.shadow,
             alignment: Alignment.bottomCenter,
             padding: const EdgeInsets.only(bottom: 6),
             child: RotatedBox(
@@ -842,7 +842,7 @@ class _DialogFrame extends StatelessWidget {
             Container(
               height: 18,
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              decoration: const BoxDecoration(gradient: LinearGradient(colors: [W.navy, W.navyEnd])),
+              color: W.navy,
               child: Row(children: [
                 Expanded(child: RText(title, color: W.white, bold: true)),
                 RButton(width: 16, height: 14, padding: EdgeInsets.zero, onPressed: onClose, child: PixelArt(_capArt[_Cap.close]!)),
