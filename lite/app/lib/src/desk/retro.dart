@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// The retro desktop's look (Wilson 2026-12-11: "heavy early Windows
 /// styling", his reference /mnt/project-files/retro-desktop/style-reference.png):
-/// grey 3D bevels, navy gradient title bars, a teal desktop and a pixel
+/// grey 3D bevels, solid navy title bars, a teal desktop and a pixel
 /// font. Everything here is drawn in desktop pixels; [RetroScreen] scales
 /// one desktop pixel to a whole number of device pixels.
 class W {
@@ -13,9 +13,7 @@ class W {
   static const shadow = Color(0xFF808080);
   static const dark = Color(0xFF000000);
   static const navy = Color(0xFF000080);
-  static const navyEnd = Color(0xFF1084D0);
   static const greyTitle = Color(0xFF808080);
-  static const greyTitleEnd = Color(0xFFB5B5B5);
   static const field = Color(0xFFFFFFFF);
   static const lcd = Color(0xFF000000);
   static const lcdOn = Color(0xFF30E030);
