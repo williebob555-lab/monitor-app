@@ -314,7 +314,7 @@ class InventoryDialog extends StatelessWidget {
           children: [
             DecoratedBox(
               decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [W.navy, W.navyEnd]),
+                color: W.navy,
               ),
               child: SizedBox(
                 height: 25,

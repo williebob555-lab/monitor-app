@@ -130,9 +130,46 @@ class Rule {
 }
 
 const _ops = {'<', '<=', '>', '>=', '==', '!='};
-const _triggers = {'value', 'event', 'unusual', 'offline'};
+const _triggers = {'value', 'event', 'unusual', 'offline', 'logic'};
 const _actions = {'notify', 'annotate', 'control'};
 const _scopeKeys = {'devices', 'things', 'types'};
+
+/// Limit both nesting and total work per evaluation of a synced file.
+String? logicProblem(Object? expression) {
+  var count = 0;
+  String? check(Object? node, int depth) {
+    if (node is! Map || ++count > 64 || depth > 8) return 'Use at most 64 blocks and 8 levels.';
+    switch (node['type']) {
+      case 'value':
+        final path = node['path'], value = node['value'];
+        if (path is! String || path.trim().isEmpty || path.length > 200) return 'Choose a field for each comparison.';
+        if (!_ops.contains(node['op'])) return 'Choose a comparison operator.';
+        if (value is num && value.isFinite) return null;
+        if ((value is bool || value is String && value.isNotEmpty) && const {'==','!='}.contains(node['op'])) return null;
+        return 'Use a number for ordering, or compare text with == or !=.';
+      case 'and':
+      case 'or':
+      case 'not':
+        final children = node['children'];
+        if (children is! List || children.isEmpty) return 'Every group needs a condition.';
+        if (node['type']=='not' && children.length!=1) return 'NOT takes exactly one input.';
+        for(final child in children){
+          final problem = check(child,depth+1);
+          if(problem!=null)return problem;
+        }
+        return null;
+      default: return 'Unknown condition block.';
+    }
+  }
+  return check(expression,1);
+}
+
+String describeLogic(Map node) {
+  if(node['type']=='value')return '${node['path']} ${node['op']} ${jsonEncode(node['value'])}';
+  final children=(node['children'] as List).cast<Map>().map(describeLogic);
+  if(node['type']=='not')return 'NOT (${children.single})';
+  return '(${children.join(node['type']=='and'?' AND ':' OR ')})';
+}
 
 /// Problems with a rule file, as sentences; empty when it is valid.
 List<String> validateRule(Object? j) {
@@ -162,6 +199,9 @@ List<String> validateRule(Object? j) {
           final v = w['value'];
           if (v is! num && v is! String && v is! bool) p.add('"when.value" must be a number, text or true/false');
           if (v is! num && const {'<', '<=', '>', '>='}.contains(w['op'])) p.add('"when.op" ${w['op']} needs a number');
+        case 'logic':
+          final problem = logicProblem(w['expr']);
+          if (problem != null) p.add(problem);
         case 'event':
           final e = w['event'];
           if (e is! String || !RegExp(r'^[a-z0-9._-]+\*?$').hasMatch(e)) p.add('"when.event" names an event type, e.g. peer.offline or container.*');
