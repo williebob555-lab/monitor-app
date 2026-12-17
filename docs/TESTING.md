@@ -546,3 +546,10 @@ On an emulator, cold-launch with an empty Monitor folder and again with access t
 
 From `lite/app` run `flutter test test/room_page_test.dart test/desk_pointer_perf_test.dart test/desk_terminal_focus_test.dart test/retro_desk_test.dart test/desktop_inventory_test.dart test/store_boot_test.dart test/room_cables_test.dart` and `flutter analyze --no-fatal-infos`. The suite changes a real report while System is open, checks that stale data loses its live indicator, exercises a long menu at increased scale and verifies that clock ticks leave other programs alone. Deal tests run with no SSH target, both from saved files and directly from unsaved listings. Check an empty filtered copy, invalid budgets and a second scrape while the sorter is minimized.
 When every estimated end time is in the past, verify that the sorter explains why the list is empty and that Open Goodwill Auctions returns to the scraper.
+T403 · In the same retro desktop suite, verify automatic ranking with no Wants, condition warnings, missing prices, canonical links and 251 distinct exported rows. The widget test intercepts the platform clipboard call from an empty filtered view. Check native paste separately on each target.
+
+## T404 · Desktop programs and visual rules
+
+From lite/app run `flutter test test/desktop_tools_test.dart test/retro_desk_test.dart test/desk_pointer_perf_test.dart test/desk_terminal_focus_test.dart test/desktop_inventory_test.dart test/rules_page_test.dart test/room_page_test.dart` and `dart analyze`. Set DESK_SHOTS to an output directory for widget captures with fixture reports. Check responsive layouts, independent sources, missing and stale reports, stored events, logs and history, local preferences after restart, drag insertion and ordering, read-only preview, saving and confirmation.
+
+From lite/core run `dart test test/rule_eval_test.dart test/rules_test.dart`. Verify nested logic, bounds, unknown input under NOT, one hold timer for the group and ordered actions. On real hardware verify touch and pointer dragging, keyboard access, zoom and rotation. Check a mixed-version shared folder before relying on compound rules.
