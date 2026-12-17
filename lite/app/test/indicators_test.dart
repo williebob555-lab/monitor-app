@@ -121,4 +121,20 @@ void main() {
     expect(l.lost, 1);
     expect(linkOf(r, (_) => false), isNull);
   });
+
+  test('a drive-bay light for each drive with health: green passes, amber hot or worn, red failing, dark asleep', () {
+    final room = Room(id: 'r', name: 'R', left: 3000, right: 3000, height: 2500)
+      ..objects.add(RoomObject(id: 'tower', kind: 'tower', name: 'T', a: 500, b: 500, w: 210, d: 450, h: 460, observes: 'alpha'));
+    final v = <String, Map<String, Object?>>{
+      'd1': {'disk.health': 'passed', 'disk.temp': 38},
+      'd2': {'disk.health': 'passed', 'disk.wear': 93},
+      'd3': {'disk.health': 'FAILING'},
+      'd4': {'disk.health': 'asleep'},
+    };
+    final live = RoomLive(level: (_) => Level.ok, value: (id, k) => v[id]?[k], name: (_) => null, disks: (id) => id == 'alpha' ? ['d1', 'd2', 'd3', 'd4'] : const []);
+    final drives = signsIn(room, live).where((s) => s.kind == SignKind.drive).toList();
+    expect(drives.map((s) => s.value), [0, 1, 2, null]);
+    expect(drives.where((s) => s.moves).length, 1);
+    expect(signSolids(room, drives, 0.2).length, 4);
+  });
 }

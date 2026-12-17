@@ -1,0 +1,266 @@
+{
+ "v": 1,
+ "id": "desk-radio",
+ "name": "Desk radio",
+ "kind": "radio",
+ "size": [
+  300,
+  140,
+  430
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a tabletop AM/FM radio with a telescopic antenna"
+  }
+ ],
+ "palette": {
+  "wood": "warm.3",
+  "cloth": "brown.3",
+  "dial": "warm.5",
+  "dark": "grey.2",
+  "knob": "grey.10",
+  "metal": "grey.9",
+  "green": "green.4",
+  "amber": "amber.4",
+  "red": "red.3"
+ },
+ "parts": [
+  {
+   "id": "foot-l",
+   "shape": "box",
+   "at": [
+    -120,
+    -6,
+    0
+   ],
+   "size": [
+    30,
+    110,
+    8
+   ],
+   "color": "dark"
+  },
+  {
+   "id": "foot-r",
+   "shape": "box",
+   "at": [
+    120,
+    -6,
+    0
+   ],
+   "size": [
+    30,
+    110,
+    8
+   ],
+   "color": "dark"
+  },
+  {
+   "id": "body",
+   "shape": "rbox",
+   "at": [
+    0,
+    -6,
+    8
+   ],
+   "size": [
+    300,
+    128,
+    172
+   ],
+   "color": "wood",
+   "r": 20
+  },
+  {
+   "id": "grille",
+   "shape": "panel",
+   "at": [
+    -62,
+    60,
+    26
+   ],
+   "size": [
+    150,
+    4,
+    136
+   ],
+   "color": "cloth",
+   "faces": {
+    "front": "grille"
+   }
+  },
+  {
+   "id": "dial",
+   "shape": "panel",
+   "at": [
+    80,
+    60,
+    104
+   ],
+   "size": [
+    112,
+    4,
+    56
+   ],
+   "color": "dial"
+  },
+  {
+   "id": "scale-green",
+   "shape": "box",
+   "at": [
+    45,
+    63,
+    108
+   ],
+   "size": [
+    40,
+    2,
+    6
+   ],
+   "color": "green"
+  },
+  {
+   "id": "scale-amber",
+   "shape": "box",
+   "at": [
+    87,
+    63,
+    108
+   ],
+   "size": [
+    34,
+    2,
+    6
+   ],
+   "color": "amber"
+  },
+  {
+   "id": "scale-red",
+   "shape": "box",
+   "at": [
+    121,
+    63,
+    108
+   ],
+   "size": [
+    24,
+    2,
+    6
+   ],
+   "color": "red"
+  },
+  {
+   "id": "bar-plate",
+   "shape": "panel",
+   "at": [
+    80,
+    60,
+    64
+   ],
+   "size": [
+    112,
+    4,
+    30
+   ],
+   "color": "dark"
+  },
+  {
+   "id": "knob-l",
+   "shape": "cylinder",
+   "at": [
+    52,
+    64,
+    22
+   ],
+   "size": [
+    30,
+    12,
+    30
+   ],
+   "color": "knob",
+   "sides": 10
+  },
+  {
+   "id": "knob-r",
+   "shape": "cylinder",
+   "at": [
+    108,
+    64,
+    22
+   ],
+   "size": [
+    30,
+    12,
+    30
+   ],
+   "color": "knob",
+   "sides": 10
+  },
+  {
+   "id": "handle",
+   "shape": "rbox",
+   "at": [
+    0,
+    -20,
+    180
+   ],
+   "size": [
+    180,
+    24,
+    14
+   ],
+   "color": "dark",
+   "r": 6
+  },
+  {
+   "id": "antenna-foot",
+   "shape": "cylinder",
+   "at": [
+    125,
+    -50,
+    180
+   ],
+   "size": [
+    16,
+    16,
+    12
+   ],
+   "color": "metal",
+   "sides": 8
+  },
+  {
+   "id": "antenna",
+   "shape": "cylinder",
+   "at": [
+    125,
+    -50,
+    192
+   ],
+   "size": [
+    6,
+    6,
+    228
+   ],
+   "color": "metal",
+   "sides": 6
+  },
+  {
+   "id": "antenna-tip",
+   "shape": "cylinder",
+   "at": [
+    125,
+    -50,
+    420
+   ],
+   "size": [
+    12,
+    12,
+    10
+   ],
+   "color": "metal",
+   "sides": 8
+  }
+ ]
+}

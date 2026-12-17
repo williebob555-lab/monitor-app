@@ -1,0 +1,115 @@
+{
+ "v": 1,
+ "id": "wall-calendar",
+ "name": "Outage calendar",
+ "kind": "calendar",
+ "size": [
+  400,
+  24,
+  576
+ ],
+ "basis": "estimated",
+ "sources": [
+  {
+   "what": "dimensions",
+   "note": "Original design for the room view, sized like a large wall calendar"
+  }
+ ],
+ "palette": {
+  "paper": "grey.12",
+  "band": "red.3",
+  "nail": "grey.5"
+ },
+ "parts": [
+  {
+   "id": "grid-page",
+   "shape": "panel",
+   "at": [
+    0,
+    -6,
+    0
+   ],
+   "size": [
+    400,
+    6,
+    340
+   ],
+   "color": "paper"
+  },
+  {
+   "id": "weekdays",
+   "shape": "box",
+   "at": [
+    0,
+    -2,
+    300
+   ],
+   "size": [
+    372,
+    3,
+    24
+   ],
+   "color": "band"
+  },
+  {
+   "id": "photo-page",
+   "shape": "panel",
+   "at": [
+    0,
+    -6,
+    340
+   ],
+   "size": [
+    400,
+    6,
+    220
+   ],
+   "color": "paper",
+   "faces": {
+    "front": "picture"
+   }
+  },
+  {
+   "id": "binding",
+   "shape": "box",
+   "at": [
+    0,
+    -2,
+    548
+   ],
+   "size": [
+    400,
+    10,
+    14
+   ],
+   "color": "band"
+  },
+  {
+   "id": "nail",
+   "shape": "cylinder",
+   "at": [
+    0,
+    -5,
+    562
+   ],
+   "size": [
+    14,
+    14,
+    14
+   ],
+   "color": "nail",
+   "sides": 8
+  }
+ ],
+ "snaps": [
+  {
+   "id": "wall",
+   "kind": "wall",
+   "at": [
+    0,
+    -12,
+    0
+   ]
+  }
+ ]
+}
