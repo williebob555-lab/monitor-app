@@ -21,6 +21,33 @@ void main() {
   Rule rule(Map<String, Object?> j) => Rule.parse({'id': 'r', 'then': [{'type': 'notify'}, {'type': 'annotate'}], ...j}).$1!;
   RuleSet set(Rule r) => RuleSet([r], {});
 
+  test('compound rule validates, round trips and fires once after the entire group holds', () {
+    final cpu={'type':'value','path':'cpu.pct','op':'>','value':80};
+    final battery={'type':'value','path':'battery.charging','op':'==','value':true};
+    final expr={'type':'and','children':[cpu,{'type':'not','children':[battery]}]};
+    final r=rule({'when':{'type':'logic','for':60,'expr':expr}});
+    RuleSet.save(root,r);
+    final rules=RuleSet.load(root);
+    expect(rules.rules.single.when,r.when);
+    expect(logicProblem({'type':'and','children':[]}),isNotNull);
+    expect(logicProblem({'type':'not','children':[cpu,cpu]}),isNotNull);
+    expect(logicProblem({'type':'or','children':List.filled(64,cpu)}),isNotNull);
+    final engine=RuleEngine('${dir.path}/logic.json');
+    List<Firing> tick(int minute,bool? charging){
+      final now=t0.add(Duration(minutes:minute));
+      final s=rep('a','windows',now,extra:{'cpu':{'pct':92},if(charging!=null)'battery':{'charging':charging}});
+      expect(matchLogic(s,{'type':'or','children':[cpu,battery]}),true);
+      return engine.evaluate(root:root,me:'a',rules:rules,reports:{'a':s},now:now);
+    }
+    for(var i=0;i<7;i++){expect(tick(i,true),isEmpty);}
+    expect(tick(7,false),isEmpty);
+    expect(tick(8,null),isEmpty);
+    expect(tick(9,false),isEmpty);
+    expect(tick(10,false).single.did,['notify','annotate']);
+    expect(tick(11,false),isEmpty);
+    expect(firedLines(root,'r').single['why'],contains('AND NOT'));
+  });
+
   test('the evaluator is the lowest fresh computer on a new enough version', () {
     final now = t0;
     expect(ruleEvaluator({
