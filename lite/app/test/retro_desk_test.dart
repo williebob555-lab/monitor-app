@@ -373,7 +373,7 @@ void main() {
     book.saveWants(const [Want('bass', max: 40, not: 'parts')]);
     final wants = book.wants();
     expect(wants.single.toString(), 'bass, up to \$40, not parts');
-    expect(sortDeals(all, DealView.best, wants, now).map((d) => d.id), ['1']);
+    expect(sortDeals(all, DealView.matches, wants, now).map((d) => d.id), ['1']);
     expect(sortDeals(all, DealView.endingSoon, wants, now).map((d) => d.id), ['3', '1']);
     expect(sortDeals(all, DealView.cheapest, wants, now).map((d) => d.id), ['3', '2', '1']);
     expect(sortDeals(all, DealView.rising, wants, now).map((d) => d.id), ['1']);
@@ -381,7 +381,7 @@ void main() {
     expect(squier.leftAt(now), '3h 0m');
   });
 
-  test('Best for me ranks by the wants: words, price, typical price, bids, time', () {
+  test('Matches ranks by the wants: words, price, typical price, bids, time', () {
     final now = DateTime.utc(2026, 12, 15, 16);
     Deal deal(int id, String title, double price, {int bids = 0, int hours = 10, String set = 'amplifiers-effects-20261215-105244'}) {
       final d = Deal({'item_id': '$id', 'title': title, 'price_value': price, 'bids': '$bids', 'ends_approx_utc': now.add(Duration(hours: hours)).toIso8601String()});
@@ -404,9 +404,35 @@ void main() {
     expect(ranked.first.score, greaterThan(ranked.last.score));
     expect(ranked.first.why, contains('2 of 2 words'));
     expect(ranked.first.why, contains('typical'));
-    expect(rankDeals(all, const [], now), isEmpty);
+    expect(rankDeals(all, const [], now), hasLength(all.length));
     expect(newestSet(all), 'amplifiers-effects-20261215-105244');
     expect(setLabel('amplifiers-effects-20261215-105244'), 'amplifiers-effects, 15 Dec 10:52');
+  });
+
+  test('Automatic ranking compares model prices and copies every item once', () {
+    final now = DateTime.utc(2026, 12, 15);
+    final all = DealBook.merge([
+      for (var i = 1; i <= 251; i++)
+        {
+          'url': 'https://shopgoodwill.com/item/$i?tracking=1',
+          'title': i == 1 ? 'Boss DD7 for parts' : 'Boss DD7',
+          'category': 'pedals',
+          if (i != 3) 'price_value': i,
+          'bids': '0',
+          'ends_approx_utc': now.add(Duration(hours: i == 251 ? -1 : 2)).toIso8601String(),
+        },
+      {'url': 'https://shopgoodwill.com/item/2'},
+    ]);
+    final ranked = sortDeals(all, DealView.best, const [Want('unrelated')], now);
+    expect(ranked, hasLength(250));
+    expect(ranked.first.price, 2);
+    expect(ranked.first.why, contains('median'));
+    expect(all[0].score, lessThan(all[99].score));
+    expect(all[2].score, lessThan(all[99].score));
+    final copy = chatGptPrompt(all, now);
+    expect(copy, isNot(contains('tracking')));
+    expect(copy, contains('Ended auctions'));
+    expect(RegExp(r'/item/(\d+)').allMatches(copy).map((m) => int.parse(m[1]!)), unorderedEquals(List.generate(251, (i) => i + 1)));
   });
 
   Future<void> waitForDeals(WidgetTester tester, SorterViewState sorter) async {
@@ -438,11 +464,21 @@ void main() {
     await tester.pump();
     await sort(2);
     expect(desk.windows.where((w) => w.app.id == 'sorter'), hasLength(1));
-    await tester.tap(find.text('Best for me'));
+    final sorter = tester.state<SorterViewState>(find.byType(SorterView));
+    expect(sorter.view, DealView.best);
+    expect(sorter.shown.single.score, greaterThan(0));
+    sorter.show(DealView.rising);
     await tester.pump();
-    await tester.tap(find.text('Copy'));
-    await tester.pump();
-    expect(find.textContaining('No listings in this view'), findsOneWidget);
+    expect(sorter.shown, isEmpty);
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = call.arguments['text'] as String;
+      return null;
+    });
+    await tester.tap(find.text('Copy all'));
+    await tester.pumpAndSettle();
+    expect(copied, contains('https://shopgoodwill.com/item/2'));
+    expect(copied, isNot(contains('budget I provide')));
   });
 
   testWidgets('expired deals explain the empty view and lead back to Auctions', (tester) async {
@@ -505,7 +541,7 @@ void main() {
     expect(find.text('Connect'), findsNothing);
     expect(DealBook(dir.path).wants().single.words, 'squier');
     expect(DealBook(dir.path).wants().single.max, 40);
-    expect(st.view, DealView.best);
+    expect(st.view, DealView.matches);
     expect(st.shown.single.title, 'Fender Squier bass');
     expect(st.shown.single.score, greaterThan(50));
     expect(find.text('Score'), findsOneWidget);
@@ -561,10 +597,10 @@ void main() {
     expect(rows.first.page.toString(), 'https://shopgoodwill.com/item/123');
     expect(rows.last.page, isNull);
     expect(() => readListings('{"a": 1}'), throwsFormatException);
-    final p = chatGptPrompt(rows, category: 'guitars', at: DateTime.utc(2026, 12, 12));
+    final p = chatGptPrompt([for (final r in rows) Deal(r.j)], DateTime.utc(2026, 12, 12));
     expect(p, contains('Do not bid or buy.'));
-    expect(p, contains('- Bass | \$20.00'));
-    expect(p, contains('Category: guitars'));
+    expect(p, contains('Bass | 20.00'));
+    expect(p, isNot(contains('https://shopgoodwill.com/item/123?')));
   });
 
   testWidgets('links open in the desktop\'s own Web Browser window', (tester) async {
